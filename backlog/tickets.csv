@@ -1,0 +1,812 @@
+Epic,Epic title,ID,Title,Type,Priority,Phase,Size,Depends on,Links,Acceptance,File
+AND-E01,Phase 0 spikes and decisions,AND-001,"Spike: Media3 matrix on Shield, Google TV Streamer, CCwGTV HD, Fire TV 4K Max",spike,P0,0,L,AND-131,"D1, D2, D3","Results table per device: DV, tunneling, passthrough, frame-rate switching; pass/fail report.",android.md
+AND-E01,Phase 0 spikes and decisions,AND-002,Spike: libmpv LGPL fallback sharing one FFmpeg build with Media3,spike,P0,0,M,—,"D1, A8","VC-1, MPEG-2 and styled ASS play; one FFmpeg `.so` serves both engines.",android.md
+AND-E01,Phase 0 spikes and decisions,AND-003,Spike: Rust core via UniFFI in Compose mobile + TV apps,spike,P0,0,M,CORE UniFFI spike,A2,Flow callbacks work; adds ≤ 8 MB per ABI; runs on armeabi-v7a.,android.md
+AND-E01,Phase 0 spikes and decisions,AND-004,Spike: Compose for TV home performance on the cheap reference device,spike,P0,0,M,—,D5,"8 rails × 40 posters: focus ≤ 100 ms, no dropped frames on CCwGTV HD.",android.md
+AND-E01,Phase 0 spikes and decisions,AND-005,Spike: libass overlay during tunneled HDR playback,spike,P0,0,M,AND-001,D7,"Styled subtitles visible and synced in tunneled HDR on two devices, or a documented fallback.",android.md
+AND-E01,Phase 0 spikes and decisions,AND-006,Open Google Play developer account (organization),decision,P0,0,S,Program decision: legal entity,—,Org account verified; owner and admin roles set.,android.md
+AND-E01,Phase 0 spikes and decisions,AND-007,Open Amazon Appstore developer account,decision,P0,0,S,AND-006,—,Account active; Live App Testing available.,android.md
+AND-E01,Phase 0 spikes and decisions,AND-008,Decide minimum SDK for mobile and TV,decision,P0,0,S,—,—,"Decision with device-share data (proposal: TV API 26, mobile API 28).",android.md
+AND-E01,Phase 0 spikes and decisions,AND-009,Decide 32-bit (armeabi-v7a) support for TV sticks,decision,P0,0,S,AND-003,D5,Decision with list of affected reference devices.,android.md
+AND-E01,Phase 0 spikes and decisions,AND-010,Decide application IDs and Play listing structure,decision,P0,0,S,—,—,IDs and one-vs-two listings recorded in plan.,android.md
+AND-E01,Phase 0 spikes and decisions,AND-012,Write signing-key and secret management plan,docs,P0,0,S,AND-010,—,"Plan covers Play App Signing, Amazon key, libre key, storage and rotation.",android.md
+AND-E03,Design system on Android,AND-023,"Design: TV information architecture (left drawer, pinned libraries)",design,P0,0,M,DS foundations,"D5, D6","Approved flows for home, drawer, libraries, search, settings.",android.md
+AND-E15,"Quality, performance and device lab",AND-116,Equip Android part of the device lab,infra,P0,0,S,—,—,"Devices listed in plan §8 bought, labelled, enrolled.",android.md
+AND-E20,Device lab prerequisites,AND-131,"Buy Phase 0 spike devices (Shield, GT Streamer, CCwGTV HD, Fire TV 4K Max, receiver)",infra,P0,0,S,—,"D1, D2, D3",Devices on hand before AND-001 starts.,android.md
+APL-E01,Phase 0 spikes and decisions,APL-001,Spike: native pipeline plays DV 8.1 + TrueHD MKV on Apple TV,spike,P0,0,L,—,"D1, D2, D3, A1","DV badge shows, 23.976 Hz switch, A/V drift ≤ ±20 ms over 2 h, seek ≤ 1 s, TrueHD → 7.1 PCM. Written pass/fail report.",apple.md
+APL-E01,Phase 0 spikes and decisions,APL-002,Spike: AVPlayer plays server fMP4 HLS remux with DV and Atmos,spike,P0,0,M,SRV remux spike,"D2, D3",Same test file plays with DV badge and E-AC-3 Atmos; start ≤ 2 s on LAN.,apple.md
+APL-E01,Phase 0 spikes and decisions,APL-003,"Spike: Rust core via UniFFI in SwiftUI on iOS, tvOS, macOS",spike,P0,0,M,CORE UniFFI spike,A2,Async calls and callback streams work on all three; adds ≤ 8 MB; no main-thread stall > 16 ms.,apple.md
+APL-E01,Phase 0 spikes and decisions,APL-004,Spike: libass overlay synced to AVPlayer and native pipeline,spike,P0,0,M,APL-001,D7,Reference anime ASS file matches mpv reference frames; no dropped frames on Apple TV 4K.,apple.md
+APL-E01,Phase 0 spikes and decisions,APL-006,Enrol Apple Developer Program as an organization,decision,P0,0,S,Program decision: legal entity,—,Org account active with D-U-N-S; owner and admin roles assigned.,apple.md
+APL-E01,Phase 0 spikes and decisions,APL-007,"Decide minimum OS versions (iOS, iPadOS, tvOS, macOS)",decision,P0,0,S,—,—,Written decision with device-share data; recorded in plan.,apple.md
+APL-E01,Phase 0 spikes and decisions,APL-009,"Write bundle ID, extension and entitlement plan",docs,P0,0,S,—,—,"Document lists IDs, extensions, entitlements, App Groups; reviewed.",apple.md
+APL-E03,Design system on Apple,APL-022,Design: Apple TV information architecture and navigation,design,P0,0,M,DS foundations,"D5, D6","Approved flows for home, pinned libraries, search, settings on TV.",apple.md
+CLD-E01,"Charter, privacy and decisions",CLD-001,"Draft ""free forever"" charter including the never-required list",docs,P0,0,S,—,"D9, A13",Charter lists the 9 never-required items; Sean approves.,cloud.md
+CLD-E01,"Charter, privacy and decisions",CLD-002,"Data inventory per service (fields, purpose, retention)",docs,P0,0,S,—,"D17, A12",Every stored field has a purpose and retention period.,cloud.md
+CLD-E01,"Charter, privacy and decisions",CLD-003,Decide which cloud services exist given the business model,decision,P0,0,S,—,A4,"ADR lists services in and out, tied to open decision 1.",cloud.md
+CLD-E01,"Charter, privacy and decisions",CLD-004,Relay cost model and free allowance proposal,decision,P0,0,S,—,D11,Cost per GB per region and proposed free allowance documented.,cloud.md
+CORE-E01,Foundations and spikes,CORE-001,"Set up core Rust workspace, CI, lint and test runners",infra,P0,0,S,—,A2,"`cargo test` and clippy run in CI on Linux, macOS and Windows for every PR.",core.md
+CORE-E01,Foundations and spikes,CORE-002,Spike: UniFFI async + callback streams to SwiftUI and Compose,spike,P0,0,M,CORE-001,A2,"Async call, stream and error mapping work on iOS, tvOS, Android phone and Android TV; result recorded.",core.md
+CORE-E01,Foundations and spikes,CORE-003,Spike: HLC event-log sync convergence property tests,spike,P0,0,M,CORE-001,"A5, D8","10,000 random runs across 3 simulated devices converge with no lost progress.",core.md
+CORE-E01,Foundations and spikes,CORE-005,Decision: binding strategy and UniFFI version pin,decision,P0,0,S,CORE-002,A2,Decision record merged with pinned version and upgrade policy.,core.md
+CORE-E01,Foundations and spikes,CORE-006,"Design public facade (Library, Playback, Downloads, Sync, Account, Diagnostics)",docs,P0,0,M,CORE-005,A2,"Facade interface reviewed by Apple, Android and desktop leads; fakes published.",core.md
+DS-E01,"Brand and visual direction: pick a look we can build on, before the product has a name",DS-001,Audit competitor UIs and write a do/don't pattern board,design,P0,0,S,—,"D5, D6","Board covers Plex, Infuse, Apple TV app, Netflix, Kodi skins, Plexamp, with at least 10 do and 10 don't notes.",design-system.md
+DS-E01,"Brand and visual direction: pick a look we can build on, before the product has a name",DS-002,Write design-system principles v1,docs,P0,0,S,DS-001,A9,Eight principles published in the docs repo and agreed by design lead and Sean.,design-system.md
+DS-E01,"Brand and visual direction: pick a look we can build on, before the product has a name",DS-003,Produce three visual direction boards,design,P0,0,M,DS-001,—,"Each board shows colour, type, focus and motion sketches on home, details and player screens.",design-system.md
+DS-E01,"Brand and visual direction: pick a look we can build on, before the product has a name",DS-004,Run TV legibility and focus spike on real TVs,spike,P0,0,M,DS-003,"D5, J4","Two type families × three focus treatments tested on Apple TV, Android TV and a webOS or Tizen set at 3 m; report names a winner.",design-system.md
+DS-E01,"Brand and visual direction: pick a look we can build on, before the product has a name",DS-005,Decide visual direction with Sean,decision,P0,0,S,"DS-003, DS-004",—,One direction chosen and recorded with reasons.,design-system.md
+DS-E01,"Brand and visual direction: pick a look we can build on, before the product has a name",DS-006,Write visual direction spec v1,design,P0,0,M,DS-005,—,"Spec lists neutral ramp, accent, type, radius, focus look and motion personality as candidate token values.",design-system.md
+DS-E02,"Token pipeline: one token source builds Swift, Kotlin, CSS and Figma",DS-010,Set up token repo structure in DTCG 2025.10 format,infra,P0,0,S,—,A9,"`tokens/` holds reference, system and component tiers; files validate against the DTCG schema in CI.",design-system.md
+DS-E02,"Token pipeline: one token source builds Swift, Kotlin, CSS and Figma",DS-011,Verify Style Dictionary mode support; choose pre-build approach,spike,P0,0,S,DS-010,A9,Written result says whether modes resolve natively or need our pre-build step; Terrazzo fallback noted.,design-system.md
+DS-E02,"Token pipeline: one token source builds Swift, Kotlin, CSS and Figma",DS-012,Build CSS custom properties and TS constants output,infra,P0,0,M,DS-011,A9,`tokens.css` switches by `[data-theme]` and `[data-form]`; `tokens.ts` exports typed values.,design-system.md
+DS-E02,"Token pipeline: one token source builds Swift, Kotlin, CSS and Figma",DS-013,Build Swift package output (`DSTokens`),infra,P0,0,M,DS-011,A9,"Swift package compiles for iOS, tvOS and macOS and exposes colours, fonts, spacing and motion presets per mode.",design-system.md
+DS-E02,"Token pipeline: one token source builds Swift, Kotlin, CSS and Figma",DS-014,Build Kotlin module output (`ds-tokens`),infra,P0,0,M,DS-011,A9,"Kotlin module compiles and exposes Compose `Color`, `TextStyle`, `Dp` and animation specs per mode.",design-system.md
+DS-E06,"Artwork-derived colour: every title gets a safe, matching palette",DS-050,Prototype palette extraction on 50 real titles,spike,P0,0,S,—,A11,Material Color Utilities run on 50 posters; results reviewed for muddy or garish cases.,design-system.md
+DSK-E01,The overlay gate (Phase 0),DSK-001,"Spike: transparent WebView2 over mpv child window, Windows 11 HDR",spike,P0,0,L,—,"A1, D2","All Windows tests in plan §6 pass: HDR10, frame pacing, z-order, refresh switch, passthrough, memory.",desktop.md
+DSK-E01,The overlay gate (Phase 0),DSK-002,Decision: Tauri overlay or Qt 6/QML fallback,decision,P0,0,S,"DSK-001, DSK-003, DSK-004",A1,Decision record with spike evidence merged.,desktop.md
+DSK-E01,The overlay gate (Phase 0),DSK-003,Spike: overlay on Linux X11 and KDE Plasma 6 Wayland,spike,P0,0,M,DSK-001,D2,X11 overlay works; Wayland works or degrades to SDR with a note.,desktop.md
+DSK-E01,The overlay gate (Phase 0),DSK-004,Spike: shared UI performance in WebKitGTK,spike,P0,0,M,—,D5,"TV-web budgets met on mid-range Linux laptop, or CEF/Qt option recorded.",desktop.md
+PGM-E01,Decisions that shape scope,PGM-001,"Decide business model: open source, open core, or proprietary",decision,P0,0,M,—,"D9, A8","A written decision with reasons, signed off by Sean; licence of our own code named.",program.md
+PGM-E01,Decisions that shape scope,PGM-002,Decide product name and trademark search,decision,P0,0,M,PGM-001,DS-005,Name chosen; trademark and app-store name searches show no blocking conflict.,program.md
+PGM-E01,Decisions that shape scope,PGM-003,Decide whether music mode ships in v1,decision,P0,0,S,—,"J8, D16",Decision recorded; app backlogs re-prioritized to match.,program.md
+PGM-E01,Decisions that shape scope,PGM-004,"Write the ""free forever"" charter",docs,P0,0,S,PGM-001,"D9, A13","Public-ready charter lists what stays free, including remote access to your own media.",program.md
+PGM-E01,Decisions that shape scope,PGM-005,Decide funding model from the six options,decision,P0,0,M,PGM-001,D9,One model chosen; CLD-003 and AND-013 updated to match.,program.md
+PGM-E02,Legal and licensing,PGM-010,Counsel review of LGPL shipping in app stores,decision,P0,0,M,PGM-001,A8,Written guidance on dynamic linking and relink obligations per store.,program.md
+PGM-E02,Legal and licensing,PGM-013,Clean-room rule and onboarding note for engineers,docs,P0,0,S,—,—,Every engineer acknowledges the rule in docs/00-scope-and-method.md before writing product code.,program.md
+PGM-E03,Device lab and reference media,PGM-020,Buy and set up the device lab,infra,P0,0,M,—,—,"Every device in program plan §7 is on a shelf, updated and inventoried.",program.md
+PGM-E03,Device lab and reference media,PGM-021,Build the legal reference media library,test,P0,0,L,—,"D1, D2, D3, D7","Library covers each codec, HDR format, DV profile 5/7/8, audio format and subtitle type, with a manifest.",program.md
+SRV-E01,Phase 0 spikes and decisions,SRV-001,Spike: scan 50k files into SQLite with bounded probe pool,spike,P0,0,M,—,D13,50k-file fixture scanned < 30 min on N100; home query p95 < 120 ms; written pass/fail report.,server.md
+SRV-E01,Phase 0 spikes and decisions,SRV-002,"Spike: remux MKV (HEVC, DV 8.1, TrueHD) to fMP4 HLS",spike,P0,0,M,—,"D1, J5",Apple TV and Android TV play the output with correct HDR flag; report lists failures.,server.md
+SRV-E01,Phase 0 spikes and decisions,SRV-003,Spike: Dolby Vision profile 7 → 8.1 conversion,spike,P0,0,M,SRV-002,D2,Five P7 FEL/MEL samples play as DV on a P8-only device; licence of any reused tool recorded.,server.md
+SRV-E01,Phase 0 spikes and decisions,SRV-004,"Decide FFmpeg build (LGPL default, optional GPL on server)",decision,P0,0,S,—,A8,ADR merged with counsel's view noted or explicitly pending.,server.md
+SRV-E01,Phase 0 spikes and decisions,SRV-005,Decide DV conversion tool: reuse vs write,decision,P0,0,S,SRV-003,D2,"ADR merged naming tool, licence and owner.",server.md
+SRV-E01,Phase 0 spikes and decisions,SRV-006,Write server threat model,docs,P0,0,M,—,"D11, D17","Threat model covers remote access, invites, plugins, tokens; reviewed by two engineers.",server.md
+SRV-E01,Phase 0 spikes and decisions,SRV-007,"Write API style guide (naming, paging, errors, versioning)",docs,P0,0,S,—,A3,Guide merged; linted in CI against the OpenAPI spec.,server.md
+SRV-E01,Phase 0 spikes and decisions,SRV-008,Spike: iroh hole punching from server to iOS and Android hello-world,spike,P0,0,M,—,"D11, A6",Connection succeeds across two consumer NATs and one CGNAT; relay fallback observed.,server.md
+SRV-E06,Metadata,SRV-059,"Decide commercial metadata licences (TMDB, TVDB)",decision,P0,0,S,—,D14,"ADR records terms, costs and launch gating.",server.md
+SRV-E14,Admin console (design specs; built by web team),SRV-140,Admin console information architecture,design,P0,0,M,—,"J1, J12",IA from plan §4.1 validated by card sort with 6 admins.,server.md
+TVW-E01,TV web foundations and spikes,TVW-001,Confirm browser engine versions per webOS/Tizen/Vega model year,spike,P0,0,S,—,D5,Table of engine versions and JS features per model year.,web.md
+TVW-E01,TV web foundations and spikes,TVW-002,Spike: Solid TV build as a Vega OS web app,spike,P0,0,M,WEB-002,D5,"Budgets met on Fire TV Stick 4K Max and HEVC/HDR10 plays, or RN-for-Vega fallback decided.",web.md
+TVW-E01,TV web foundations and spikes,TVW-003,Spike: Tizen AVPlay vs `<video>` for HDR10+ and track switching,spike,P0,0,S,—,"D2, D7",One path passes the matrix; per-model choice recorded.,web.md
+TVW-E01,TV web foundations and spikes,TVW-004,Decision: TV support floor (2021+) and fallback list,decision,P0,0,S,TVW-001,—,Published supported-models list.,web.md
+WEB-E01,Foundations and spikes,WEB-001,"Create web monorepo (Solid, TypeScript, Vite) with apps and packages layout",infra,P0,0,S,—,A10,Browser app builds and deploys a hello screen from CI.,web.md
+WEB-E01,Foundations and spikes,WEB-002,Spike: Solid rail screen performance on 2021 LG and Samsung,spike,P0,0,M,WEB-001,D5,"Focus ≤ 100 ms p95 and scroll ≥ 50 fps with 6 rails × 30 posters, or fallback recorded.",web.md
+WEB-E01,Foundations and spikes,WEB-003,Spike: browser direct-play reach on reference library,spike,P0,0,S,WEB-001,D1,Share of files needing no video transcode measured per browser.,web.md
+WEB-E01,Foundations and spikes,WEB-005,Decision: lint rule banning a second UI paradigm,decision,P0,0,S,WEB-001,—,"CI blocks imports of React, jQuery or other UI frameworks.",web.md
+WEB-E01,Foundations and spikes,WEB-006,Wire generated CSS-variable tokens from the design system,infra,P0,0,S,WEB-001,A9,Token changes flow to the web build with no hand edits.,web.md
+WEB-E05,Admin console,WEB-070,Design: manage-surface IA and setup wizard,design,P0,0,M,—,"J1, D13","Approved flows for wizard, libraries, users, remote access, health.",web.md
+WEB-E06,"Quality, accessibility and release",WEB-090,"Unit and component test setup (Vitest, Solid Testing Library)",test,P0,0,S,WEB-001,—,Tests run on every PR.,web.md
+AND-E02,Project foundation,AND-014,"Create Gradle project with modules, flavours and two app modules",infra,P0,1,M,AND-003,—,"`app-mobile`, `app-tv`, shared modules and `standard`/`libre`/`amazon` flavours build.",android.md
+AND-E02,Project foundation,AND-015,Add UniFFI binding compatibility tests in CI,test,P0,1,S,AND-016,A2,CI fails when bindings change shape without a version bump.,android.md
+AND-E02,Project foundation,AND-016,Build Rust core `.so` per ABI in CI,infra,P0,1,M,CORE build pipeline,A2,"arm64-v8a, armeabi-v7a, x86_64 artifacts produced on every main build.",android.md
+AND-E02,Project foundation,AND-017,Wrap core callbacks as Kotlin Flows,feature,P0,1,M,AND-016,A2,Sync events and download progress are Flows; cancellation propagates.,android.md
+AND-E02,Project foundation,AND-018,Store tokens in Keystore-backed encrypted storage,feature,P0,1,S,AND-017,R7,Tokens encrypted at rest; cleared on sign-out and device revocation.,android.md
+AND-E02,Project foundation,AND-019,"Set up CI: builds, unit, screenshot and UI tests for both apps",infra,P0,1,M,AND-014,—,Every PR runs all checks in ≤ 25 min.,android.md
+AND-E02,Project foundation,AND-020,Set up string resources and localization pipeline,infra,P0,1,S,AND-014,—,All strings in resources; pseudo-locale and RTL builds run in CI.,android.md
+AND-E02,Project foundation,AND-021,Add licence check (no GPL in app builds) and licence screen,infra,P0,1,S,AND-014,A8,CI fails on GPL dependencies; in-app screen lists all libraries.,android.md
+AND-E03,Design system on Android,AND-024,"Design: phone, tablet and foldable information architecture",design,P0,1,M,DS foundations,D6,"Bottom bar, rail and list-detail layouts approved for each window size class.",android.md
+AND-E03,Design system on Android,AND-025,Consume generated Kotlin tokens,feature,P0,1,S,DS token build,A9,"Lint blocks hard-coded colours, dimensions and durations.",android.md
+AND-E03,Design system on Android,AND-026,Build core Compose components,feature,P0,1,L,AND-025,A9,Core set matches DS inventory; screenshot test per state.,android.md
+AND-E03,Design system on Android,AND-027,"Build media components (poster card, rail, hero, episode row)",feature,P0,1,L,AND-026,D5,"Rails lazily render 1,000+ items without jank.",android.md
+AND-E03,Design system on Android,AND-029,Implement motion tokens with reduced-motion variants,feature,P0,1,S,AND-025,D5,"""Remove animations"" swaps every animation for its reduced variant.",android.md
+AND-E03,Design system on Android,AND-031,Set up screenshot testing (Roborazzi or Paparazzi),test,P0,1,S,AND-026,—,"Snapshots for phone, tablet, TV, font scales 100–200%, focus states.",android.md
+AND-E04,"Pairing, sign-in and profiles",AND-032,"Design: pairing, sign-in and onboarding flows",design,P0,1,M,AND-023,J3,"TV device code, QR, LAN discovery and phone approval designed in all states.",android.md
+AND-E05,"Home, library and details",AND-041,"Design: home, library and details for TV, phone and tablet",design,P0,1,L,"AND-023, AND-024",J4,"All states designed (loading, cached, empty, error, offline, child).",android.md
+AND-E08,Player experience,AND-066,Design: player for TV and touch,design,P0,1,L,DS player components,"J4, J5",Approved incl. stream panel and errors.,android.md
+AND-E09,Subtitles and audio tracks,AND-074,Design: track pickers and subtitle style settings,design,P0,1,S,AND-066,J9,"Labels show language, forced, SDH, commentary, codec.",android.md
+APL-E02,Project foundation,APL-013,Create Xcode workspace with SPM modules and three app targets,infra,P0,1,M,APL-003,—,"iOS, tvOS, macOS targets build; modules CoreBridge, DesignSystem, Features, Playback, Platform exist.",apple.md
+APL-E02,Project foundation,APL-014,Build Rust core as xcframework in CI,infra,P0,1,M,CORE build pipeline,A2,CI produces signed-off xcframework for device + simulator on all three OSes.,apple.md
+APL-E02,Project foundation,APL-015,Add UniFFI binding compatibility tests in CI,test,P0,1,S,APL-014,A2,CI fails when bindings change shape without a version bump.,apple.md
+APL-E02,Project foundation,APL-016,Wrap core callbacks as Swift async streams,feature,P0,1,M,APL-014,A2,Sync events and download progress arrive as `AsyncStream`; cancellation works.,apple.md
+APL-E02,Project foundation,APL-017,Store auth tokens in Keychain via core callback,feature,P0,1,S,APL-016,R7,Tokens survive reinstall rules as designed; never written to disk in plain text.,apple.md
+APL-E02,Project foundation,APL-018,"Set up CI: build, unit, snapshot and UI tests for all targets",infra,P0,1,M,APL-013,—,"Every PR runs builds and tests for iOS, tvOS, macOS in ≤ 25 min.",apple.md
+APL-E02,Project foundation,APL-019,Set up string catalogs and localization pipeline,infra,P0,1,S,APL-013,—,All user-facing strings come from String Catalogs; pseudo-locale build runs in CI.,apple.md
+APL-E02,Project foundation,APL-021,Add LGPL/licence check and in-app licence screen,infra,P0,1,S,APL-013,A8,CI fails on GPL components in app builds; licence screen lists every library.,apple.md
+APL-E03,Design system on Apple,APL-023,Design: iPhone and iPad information architecture,design,P0,1,M,DS foundations,D6,"Tab and sidebar models approved, incl. Stage Manager sizes.",apple.md
+APL-E03,Design system on Apple,APL-025,Consume generated Swift tokens in DesignSystem module,feature,P0,1,S,DS token build,A9,"No hard-coded colours, sizes or durations in app code (lint enforced).",apple.md
+APL-E03,Design system on Apple,APL-026,"Build core components in SwiftUI (buttons, fields, sheets, toasts…)",feature,P0,1,L,APL-025,A9,Core component set matches DS inventory; snapshot tests per state.,apple.md
+APL-E03,Design system on Apple,APL-027,"Build media components (poster card, rail, hero, episode row)",feature,P0,1,L,APL-026,D5,"Components render all variants; rails virtualize 1,000+ items smoothly.",apple.md
+APL-E03,Design system on Apple,APL-029,Implement motion tokens with reduced-motion variants,feature,P0,1,S,APL-025,D5,Every animation has a reduced variant; toggling Reduce Motion swaps them.,apple.md
+APL-E03,Design system on Apple,APL-031,Set up component snapshot test harness,test,P0,1,S,APL-026,—,"Snapshots cover light/dark, Dynamic Type XS–AX5, TV focus states.",apple.md
+APL-E04,"Pairing, sign-in and profiles",APL-032,"Design: pairing, sign-in and onboarding flows",design,P0,1,M,APL-022,J3,"Flows for TV device code, QR, local discovery and phone approval approved.",apple.md
+APL-E05,"Home, library and details",APL-041,"Design: home, library and details screens for TV and iPhone",design,P0,1,L,"APL-022, APL-023",J4,"All states designed (loading, cached, empty, error, offline, child).",apple.md
+APL-E08,Player experience,APL-063,"Design: player chrome for TV, touch and Mac",design,P0,1,L,DS player components,"J4, J5","Approved designs for all three, incl. stream panel and errors.",apple.md
+APL-E09,Subtitles and audio tracks,APL-071,Design: track pickers and subtitle style settings,design,P0,1,S,APL-063,J9,"Approved; labels show language, forced, SDH, commentary, codec.",apple.md
+APL-E16,"Quality, performance and device lab",APL-117,Equip Apple part of the device lab,infra,P0,1,S,—,—,"Devices in plan §8 bought, labelled and enrolled for testing.",apple.md
+CLD-E02,Platform and operations,CLD-010,Infrastructure as code for staging and production,infra,P0,1,M,CLD-003,—,Both environments created from code; teardown and rebuild tested.,cloud.md
+CLD-E02,Platform and operations,CLD-011,"Shared Rust service template (axum, auth, metrics, logs)",infra,P0,1,S,CLD-010,—,New service scaffolded in < 1 h from template.,cloud.md
+CLD-E02,Platform and operations,CLD-012,Public status page,infra,P0,1,S,CLD-010,—,Status page shows each service's uptime.,cloud.md
+CLD-E02,Platform and operations,CLD-013,Log retention and IP minimisation,infra,P0,1,S,CLD-002,D17,Logs older than 14 days deleted automatically (tested).,cloud.md
+CLD-E04,DNS and certificates,CLD-020,DNS-01 helper for `<server-id>.<domain>` Let's Encrypt certificates,feature,P0,1,M,CLD-031,D11,Server obtains and renews a certificate without user action.,cloud.md
+CLD-E04,DNS and certificates,CLD-021,Dynamic DNS updates from servers,feature,P0,1,S,CLD-020,D11,Address change reflected in DNS within 2 min.,cloud.md
+CLD-E03,Accounts and directory,CLD-031,Server registration with server key pair,feature,P0,1,M,CLD-011,D10,Server registers without sending any owner password.,cloud.md
+CLD-E03,Accounts and directory,CLD-032,Directory: server ID → addresses and iroh node ID,feature,P0,1,M,CLD-031,"J3, D11",App resolves a linked server's current address in < 500 ms.,cloud.md
+CLD-E08,Never-required guarantee,CLD-070,Offline-cloud CI scenario (block our domains),test,P0,1,M,SRV-191,"D10, A4","J1, J3, J4, J6 (direct), J9, J16 pass with our domains blocked.",cloud.md
+CLD-E08,Never-required guarantee,CLD-072,Privacy assertion tests (no forbidden fields stored),test,P0,1,S,CLD-002,D17,"Tests fail if titles, file names or playback events are stored.",cloud.md
+CORE-E01,Foundations and spikes,CORE-007,Build fake implementations of every facade for UI teams,feature,P0,1,M,CORE-006,A2,Apps can build screens against fakes with no server.,core.md
+CORE-E02,Build and distribution,CORE-010,Build Apple XCFramework + Swift package in CI,infra,P0,1,M,CORE-002,A2,"iOS, tvOS, macOS slices build and a sample app links them in CI.",core.md
+CORE-E02,Build and distribution,CORE-011,"Build Android AAR (arm64, armv7, x86_64) in CI",infra,P0,1,M,CORE-002,A2,AAR publishes to internal Maven; sample app on Android TV links it.,core.md
+CORE-E02,Build and distribution,CORE-015,Semver release process and changelog for the core,docs,P0,1,S,CORE-006,—,"Each release has a version, changelog and migration notes.",core.md
+CORE-E03,"API client, auth and discovery",CORE-020,Generate typed Rust API client from the server OpenAPI spec,feature,P0,1,M,CORE-001,A3,Client regenerates in CI when the spec changes; contract tests pass.,core.md
+CORE-E03,"API client, auth and discovery",CORE-021,"Retries, backoff and timeouts policy",feature,P0,1,S,CORE-020,D4,Requests retry idempotently with jittered backoff; policy documented.,core.md
+CORE-E03,"API client, auth and discovery",CORE-022,WebSocket event subscription,feature,P0,1,M,CORE-020,"A3, J13",Apps receive live progress and library events with auto-reconnect.,core.md
+CORE-E03,"API client, auth and discovery",CORE-023,Device-code login flow,feature,P0,1,M,CORE-020,"A7, J3",A TV can sign in by code; token stored via platform secure storage callback.,core.md
+CORE-E03,"API client, auth and discovery",CORE-024,Token refresh and secure storage callback interface,feature,P0,1,S,CORE-023,A7,Expired tokens refresh silently; tokens never written to plain files.,core.md
+CORE-E04,Offline store and sync,CORE-030,Local SQLite store with migrations,feature,P0,1,M,CORE-001,D8,Store opens in ≤ 50 ms on reference laptop; migrations tested up and down.,core.md
+CORE-E04,Offline store and sync,CORE-031,Metadata cache with cache-first reads,feature,P0,1,M,"CORE-030, CORE-020","J4, D5",Home and details render from cache before network returns.,core.md
+CORE-E04,Offline store and sync,CORE-033,HLC event log and offline queue,feature,P0,1,L,"CORE-003, CORE-030","A5, D8",Offline progress edits persist and push on reconnect.,core.md
+CORE-E04,Offline store and sync,CORE-034,"Per-field merge rules (progress, watched, ratings, playlists)",feature,P0,1,M,CORE-033,"A5, D8",Rules documented; property tests prove convergence per field.,core.md
+CORE-E04,Offline store and sync,CORE-036,Clock-skew and long-offline test scenarios,test,P0,1,S,CORE-033,D8,±10 min skew and 30-day offline scenarios pass in `sim/`.,core.md
+CORE-E05,Playback decision and media info,CORE-040,Device capability profile schema,feature,P0,1,M,CORE-006,"D1, D2, D3","Schema covers codecs, profiles, HDR/DV, audio passthrough, subtitles, containers, bitrate.",core.md
+CORE-E05,Playback decision and media info,CORE-041,"Mediainfo crate: codec strings, HDR and DV profile detection",feature,P0,1,M,CORE-001,D2,"Detects DV 5/7/8.x/10, HDR10+, HLG on the reference library with 100% accuracy.",core.md
+CORE-E05,Playback decision and media info,CORE-042,Decision engine: direct play / direct stream / transcode per stream,feature,P0,1,L,"CORE-040, CORE-041","A1, D1",Never transcodes video when only audio or container is the issue.,core.md
+CORE-E05,Playback decision and media info,CORE-043,Decision reason codes and alternatives,feature,P0,1,M,CORE-042,"D4, J5",Every plan returns reason codes and user-pickable alternatives.,core.md
+CORE-E05,Playback decision and media info,CORE-045,"Owner and user policy inputs (bitrate caps, never-transcode)",feature,P0,1,S,CORE-042,"J6, R5","Remote caps and ""ask me before transcoding"" change the plan as specified.",core.md
+CORE-E05,Playback decision and media info,CORE-046,Decision golden-test table from reference library × device matrix,test,P0,1,M,CORE-042,D1,Golden table reviewed by playback specialists; runs in CI.,core.md
+CORE-E05,Playback decision and media info,CORE-047,Design: plain-language strings for every reason code,design,P0,1,M,CORE-043,D4,Each code has user and admin text approved by design in English.,core.md
+CORE-E07,"Sessions, view models and handoff",CORE-060,Playback session tracking and progress reporting,feature,P0,1,M,CORE-033,"J4, D8",Progress saves at least every 10 s and on pause/stop.,core.md
+CORE-E07,"Sessions, view models and handoff",CORE-061,Structured playback-session log,feature,P0,1,M,CORE-060,"J12, D4","Log captures decision, route, buffering and errors with timestamps.",core.md
+CORE-E07,"Sessions, view models and handoff",CORE-063,Product spec: rail and ranking rules,design,P0,1,S,—,"J4, D6",Rules for each rail written and approved before CORE-062.,core.md
+CORE-E09,"Errors, diagnostics and privacy",CORE-080,"Shared error catalogue (codes, severity, fix actions)",feature,P0,1,M,CORE-006,D4,Every surfaced error maps to a catalogue entry.,core.md
+CORE-E09,"Errors, diagnostics and privacy",CORE-081,Design: error messages for the catalogue,design,P0,1,M,CORE-080,D4,User and admin copy approved for all P0 errors.,core.md
+CORE-E09,"Errors, diagnostics and privacy",CORE-082,Local log ring buffer,feature,P0,1,S,CORE-001,"J12, D17",Last 24 h of logs kept locally within 10 MB.,core.md
+CORE-E10,"Quality, simulator and docs",CORE-090,`sim/` fake server and network-condition harness,test,P0,1,M,CORE-020,—,Scenarios run in CI without a real server.,core.md
+CORE-E10,"Quality, simulator and docs",CORE-092,"Binding smoke-test apps (Swift, Kotlin) per release",test,P0,1,S,"CORE-010, CORE-011",A2,Every core release runs smoke suites on both bindings.,core.md
+CORE-E10,"Quality, simulator and docs",CORE-093,Developer guide for UI teams consuming the core,docs,P0,1,S,CORE-006,—,A new app developer can call the core in under a day.,core.md
+DS-E02,"Token pipeline: one token source builds Swift, Kotlin, CSS and Figma",DS-015,Build Figma variables import from tokens,infra,P0,1,M,DS-012,A9,Running the import updates Figma variable collections and modes with no manual edits.,design-system.md
+DS-E02,"Token pipeline: one token source builds Swift, Kotlin, CSS and Figma",DS-016,Publish token packages from CI with semantic versions,infra,P0,1,S,"DS-012, DS-013, DS-014",—,"Tagging a release publishes CSS/TS, Swift and Kotlin packages with a changelog.",design-system.md
+DS-E02,"Token pipeline: one token source builds Swift, Kotlin, CSS and Figma",DS-017,Add CI guard against hand-edited generated files,infra,P0,1,S,DS-016,—,A PR that edits a generated file fails CI with a clear message.,design-system.md
+DS-E03,"Foundations: colour, type, spacing, shape, elevation, imagery and accessibility rules",DS-020,Define colour reference ramps and semantic roles,design,P0,1,M,"DS-006, DS-010",—,"Neutral, accent and status ramps plus semantic roles exist as tokens for dark, light and high-contrast.",design-system.md
+DS-E03,"Foundations: colour, type, spacing, shape, elevation, imagery and accessibility rules",DS-021,Define handheld/desktop type scale,design,P0,1,S,DS-006,—,Display to caption roles plus timecode role exist as tokens with line heights.,design-system.md
+DS-E03,"Foundations: colour, type, spacing, shape, elevation, imagery and accessibility rules",DS-022,Define 10-foot TV type scale,design,P0,1,S,"DS-004, DS-021",D5,TV body is 28–32 px at 1080p layout and nothing is under 24 px.,design-system.md
+DS-E03,"Foundations: colour, type, spacing, shape, elevation, imagery and accessibility rules",DS-023,Define subtitle style tokens,design,P0,1,S,DS-021,"D7, J9","Size steps, background, edge and colour tokens exist; default face is Atkinson Hyperlegible Next.",design-system.md
+DS-E03,"Foundations: colour, type, spacing, shape, elevation, imagery and accessibility rules",DS-024,"Define spacing, grids and safe areas per form factor",design,P0,1,S,DS-010,—,"4-pt scale, layout grids and a 5% TV overscan-safe margin exist as tokens.",design-system.md
+DS-E03,"Foundations: colour, type, spacing, shape, elevation, imagery and accessibility rules",DS-025,Define shape and elevation tokens,design,P0,1,S,DS-020,—,Radius scale and elevation-by-tone-and-glow tokens exist for each theme.,design-system.md
+DS-E03,"Foundations: colour, type, spacing, shape, elevation, imagery and accessibility rules",DS-026,"Define imagery rules: ratios, focal points, placeholders, gradients",design,P0,1,S,DS-020,J4,"Spec covers 2:3, 16:9, 1:1, 21:9, blur-hash placeholders and legibility gradients.",design-system.md
+DS-E03,"Foundations: colour, type, spacing, shape, elevation, imagery and accessibility rules",DS-027,"Write accessibility foundations: contrast, targets, scaling, screen reader patterns",docs,P0,1,M,"DS-020, DS-021",D5,Rules published; every text/surface token pair meets 4.5:1 (3:1 for large text).,design-system.md
+DS-E04,"Icons and fonts: a licensed, consistent icon and type kit for every platform",DS-030,Select Phosphor subset and weights,design,P0,1,S,DS-006,—,"Subset list of needed icons in regular, bold and fill is in the repo with the MIT licence.",design-system.md
+DS-E04,"Icons and fonts: a licensed, consistent icon and type kit for every platform",DS-031,Draw custom media glyphs on Phosphor grid,design,P0,1,M,DS-030,"D4, J5","Play/pause, skip ±10/±30, subtitles, audio track, HDR, DV, Atmos, cast, PiP, chapters, up next drawn and reviewed at TV size.",design-system.md
+DS-E04,"Icons and fonts: a licensed, consistent icon and type kit for every platform",DS-032,"Build icon pipeline to Apple, Android and web formats",infra,P0,1,M,DS-030,—,"One source SVG set builds Apple vector assets, Android vector drawables and Solid components in CI.",design-system.md
+DS-E04,"Icons and fonts: a licensed, consistent icon and type kit for every platform",DS-034,Package UI and subtitle fonts with licences,infra,P0,1,S,DS-004,—,Variable UI font and Atkinson Hyperlegible Next ship in all three stacks with OFL files included.,design-system.md
+DS-E04,"Icons and fonts: a licensed, consistent icon and type kit for every platform",DS-035,"Write licence checklist for icons, fonts and trademarks",docs,P0,1,S,"DS-030, DS-034",—,"Checklist bans SF Symbols/SF Pro outside Apple, Segoe UI and Kodi assets, and covers Dolby/DTS logo rules.",design-system.md
+DS-E05,"Motion system: motion tokens, springs and choreography that explain changes",DS-040,"Define duration, easing and spring tokens with reduced pairs",design,P0,1,S,DS-006,—,Every motion token has a reduced-motion pair; tokens output to all three stacks.,design-system.md
+DS-E05,"Motion system: motion tokens, springs and choreography that explain changes",DS-041,Prototype focus grow-and-lift on real TVs,spike,P0,1,S,"DS-040, DS-004",D5,"Prototype runs on Apple TV, Android TV and a webOS/Tizen set; values recorded as tokens.",design-system.md
+DS-E05,"Motion system: motion tokens, springs and choreography that explain changes",DS-043,Specify player OSD show/hide and scrubber motion,design,P0,1,S,DS-040,J5,"Spec covers fade-in on input, 4 s auto-hide and thumbnail tracking.",design-system.md
+DS-E05,"Motion system: motion tokens, springs and choreography that explain changes",DS-044,Write TV motion budget rules,docs,P0,1,S,DS-041,D5,"Rules published: transform/opacity only on TV web, one large animating image at a time.",design-system.md
+DS-E06,"Artwork-derived colour: every title gets a safe, matching palette",DS-051,Define dynamic token mapping and contrast guard rules,design,P0,1,M,"DS-050, DS-020",A11,Rules map 3–5 tones to four dynamic tokens and clamp text contrast to ≥ 4.5:1.,design-system.md
+DS-E06,"Artwork-derived colour: every title gets a safe, matching palette",DS-052,Hand palette spec to server team for ingest,docs,P0,1,S,DS-051,A11,Server ticket created with the data shape and guard rules (cross-link SRV).,design-system.md
+DS-E06,"Artwork-derived colour: every title gets a safe, matching palette",DS-053,Implement dynamic tokens and guard in Solid,feature,P0,1,S,"DS-051, DS-012",A11,Details page tints from the item palette and falls back to brand accent when the guard fails.,design-system.md
+DS-E07,"Figma library: real, variable-bound components designers build every screen from",DS-060,Create Foundations file with variables and modes,design,P0,1,M,"DS-015, DS-020",A9,Colour (dark/light/high-contrast) and Form factor (handheld/desktop/tv) collections live and bound to type styles.,design-system.md
+DS-E07,"Figma library: real, variable-bound components designers build every screen from",DS-061,Create Icons file as components,design,P0,1,S,DS-031,—,All icons and media glyphs are published components.,design-system.md
+DS-E07,"Figma library: real, variable-bound components designers build every screen from",DS-062,Build core components in Figma with all states,design,P0,1,L,DS-060,—,"22 core components with rest/hover/focus/pressed/selected/disabled variants, bound to variables.",design-system.md
+DS-E07,"Figma library: real, variable-bound components designers build every screen from",DS-065,Build admin patterns in Figma,design,P0,1,M,DS-062,"J1, J12","Data table, form section, health card, session timeline, log viewer and wizard stepper exist.",design-system.md
+DS-E07,"Figma library: real, variable-bound components designers build every screen from",DS-068,Assemble licensed sample artwork set,design,P0,1,S,—,—,A placeholder poster/backdrop set we have rights to is in the library for palette testing.,design-system.md
+DS-E08,Core components: the 22 generic building blocks in all three stacks,DS-070,"Write component spec template (anatomy, states, a11y, tokens)",docs,P0,1,S,DS-002,—,Template used by every component spec.,design-system.md
+DS-E08,Core components: the 22 generic building blocks in all three stacks,DS-071,Spec all 22 core components,design,P0,1,L,"DS-070, DS-062",—,"Each spec lists anatomy, states, behaviour, a11y and tokens; reviewed by one engineer per stack.",design-system.md
+DS-E08,Core components: the 22 generic building blocks in all three stacks,DS-072,Set up Solid component package with Ark UI,infra,P0,1,S,DS-012,A10,"Package builds, tree-shakes and loads tokens; Ark UI pinned.",design-system.md
+DS-E08,Core components: the 22 generic building blocks in all three stacks,DS-073,"Build Solid: Button, Icon button, Toggle, Checkbox, Radio",feature,P0,1,M,"DS-071, DS-072",—,Components meet DS definition of done in Solid.,design-system.md
+DS-E08,Core components: the 22 generic building blocks in all three stacks,DS-074,"Build Solid: Text field, Search field, Select/Menu",feature,P0,1,M,"DS-071, DS-072",—,Components meet definition of done; keyboard and screen reader tested.,design-system.md
+DS-E08,Core components: the 22 generic building blocks in all three stacks,DS-075,"Build Solid: Dialog/Sheet, Tabs, Chip, Badge, Avatar",feature,P0,1,M,"DS-071, DS-072",—,Components meet definition of done.,design-system.md
+DS-E08,Core components: the 22 generic building blocks in all three stacks,DS-076,"Build Solid: Progress, Skeleton, Toast, Tooltip, List item",feature,P0,1,M,"DS-071, DS-072",—,Components meet definition of done.,design-system.md
+DS-E08,Core components: the 22 generic building blocks in all three stacks,DS-077,"Build Solid: Navigation, Top bar, Empty and Error states, Image",feature,P0,1,M,"DS-071, DS-072",J4,Components meet definition of done; Image shows blur-hash placeholder and focal-point crop.,design-system.md
+DS-E08,Core components: the 22 generic building blocks in all three stacks,DS-078,"Build Solid: Admin patterns (table, form, health card, timeline, logs, wizard)",feature,P0,1,L,"DS-065, DS-072","J1, J12",Admin patterns meet definition of done and power the setup wizard prototype.,design-system.md
+DS-E10,"TV focus system: focus is always visible, predictable and never lost",DS-090,Write TV focus and selection spec v1,design,P0,1,M,"DS-004, DS-041","D5, J4","Spec covers states, movement, row memory, Back rules, long press, announcements and timing.",design-system.md
+DS-E09,Media components: the 18 patterns that make it feel like a media product,DS-100,Spec all 18 media components,design,P0,1,L,"DS-070, DS-063","J4, J5, J9",Specs approved by product design and one engineer per stack.,design-system.md
+DS-E09,Media components: the 18 patterns that make it feel like a media product,DS-101,"Build Solid: Poster card, Shelf, Grid, Hero",feature,P0,1,L,"DS-100, DS-077",J4,Components meet definition of done; shelf virtualises 500 items smoothly in a browser.,design-system.md
+DS-E09,Media components: the 18 patterns that make it feel like a media product,DS-102,"Build Solid: Details page, Episode list",feature,P0,1,M,DS-101,J4,Components meet definition of done with dynamic palette.,design-system.md
+DS-E09,Media components: the 18 patterns that make it feel like a media product,DS-103,"Build Solid: Player chrome, Scrubber with trickplay",feature,P0,1,L,"DS-100, DS-043","J4, J5","OSD auto-hides; scrubber shows thumbnails, chapters and buffered range.",design-system.md
+DS-E09,Media components: the 18 patterns that make it feel like a media product,DS-104,"Build Solid: Track pickers, Stream details panel",feature,P0,1,M,DS-103,"J5, J9, D4",Pickers label forced/SDH/commentary; panel shows direct play/transcode reason.,design-system.md
+DS-E09,Media components: the 18 patterns that make it feel like a media product,DS-105,"Build Solid: Up next, Skip intro/credits, Search results",feature,P0,1,M,DS-103,"J4, J14",Countdown can be cancelled; results grouped by type.,design-system.md
+DS-E09,Media components: the 18 patterns that make it feel like a media product,DS-106,"Build Solid: Onboarding + device code, Profile switcher, Settings patterns",feature,P0,1,M,DS-100,"J1, J3",Device-code screen shows code and QR; profile switcher supports PIN.,design-system.md
+DS-E11,Documentation site: one place to learn and use the system,DS-120,Set up Astro Starlight docs site with live Solid components,infra,P0,1,M,DS-072,—,Site builds in CI and renders a live Button.,design-system.md
+DS-E11,Documentation site: one place to learn and use the system,DS-121,Generate token reference pages from token files,infra,P0,1,S,"DS-120, DS-016",—,Token pages update on every token release.,design-system.md
+DS-E11,Documentation site: one place to learn and use the system,DS-122,Write foundation pages,docs,P0,1,M,"DS-120, DS-027",—,"Colour, type, spacing, motion, focus, imagery and accessibility pages published.",design-system.md
+DS-E13,Quality: automated and real-device checks that keep the system honest,DS-130,Add Playwright visual regression for Solid components,test,P0,1,M,DS-073,—,Every PR runs screenshots for each component in each mode.,design-system.md
+DS-E13,Quality: automated and real-device checks that keep the system honest,DS-133,Add token contrast tests for all modes,test,P0,1,S,DS-020,—,CI fails if any text/surface pair falls below its contrast rule.,design-system.md
+DS-E13,Quality: automated and real-device checks that keep the system honest,DS-134,Add nightly palette-guard test on 500 artworks,test,P0,1,S,DS-053,A11,Nightly run reports any palette below 4.5:1 after the guard.,design-system.md
+DS-E13,Quality: automated and real-device checks that keep the system honest,DS-135,Add axe-core checks and manual a11y script for web,test,P0,1,S,DS-073,—,CI runs axe on every component story; manual script published.,design-system.md
+DS-E12,"Governance: a clear way to change, version and grow the system",DS-140,Write contribution process and proposal template,docs,P0,1,S,DS-002,—,Process published; first proposal goes through it.,design-system.md
+DS-E12,"Governance: a clear way to change, version and grow the system",DS-141,Write component definition of done,docs,P0,1,S,DS-002,—,Eight-point checklist published and used in PR template.,design-system.md
+DS-E12,"Governance: a clear way to change, version and grow the system",DS-142,"Set versioning, changelog and deprecation policy",docs,P0,1,S,DS-016,—,Policy published; changelog generated per release.,design-system.md
+DSK-E02,Shell and windowing,DSK-010,Tauri v2 shell skeleton loading the shared web app,infra,P0,1,M,DSK-002,A10,Shell boots the shared UI on Windows and Linux in CI builds.,desktop.md
+DSK-E03,Video engine and display,DSK-020,"LGPL libmpv build pipeline (Windows, Linux; x64, ARM64)",infra,P0,1,M,—,A8,CI produces LGPL-only libmpv + FFmpeg; licence check passes.,desktop.md
+PGM-E02,Legal and licensing,PGM-011,"Counsel review of codec patent exposure (HEVC, AV1 pool)",decision,P0,1,M,PGM-010,A8,Written guidance on software decode and server encode exposure.,program.md
+PGM-E03,Device lab and reference media,PGM-022,Publish the cross-platform playback test matrix,test,P0,1,M,"PGM-020, PGM-021",J5,"Matrix of file × device × expected result, runnable by QA each release.",program.md
+PGM-E04,Security and launch,PGM-030,Whole-system threat model,docs,P0,1,M,—,"A6, A7","Threat model covers server, remote access, invites, cloud and plugins; reviewed by the leads.",program.md
+PGM-E04,Security and launch,PGM-032,Moderated usability tests each phase,test,P0,1,M,—,"J1, J3, J4, J6",At least 5 participants per phase; findings filed as tickets.,program.md
+SRV-E02,Foundations,SRV-010,Create Rust workspace with crate layout from plan §5.1,infra,P0,1,S,—,—,"Workspace builds on Linux, macOS, Windows in CI.",server.md
+SRV-E02,Foundations,SRV-011,"Set up CI: build, test, lint, licence scan, SBOM",infra,P0,1,M,SRV-010,—,PR checks run in < 15 min; licence scanner blocks GPL in app-shared crates.,server.md
+SRV-E02,Foundations,SRV-012,Database layer with sqlx; SQLite and Postgres migrations,infra,P0,1,M,SRV-010,—,Same migration set passes on SQLite and Postgres in CI.,server.md
+SRV-E02,Foundations,SRV-013,Config system (file + env + admin API) with validation,feature,P0,1,S,SRV-010,—,Invalid config gives a plain-language error naming the setting.,server.md
+SRV-E02,Foundations,SRV-014,Structured logging with privacy filter,infra,P0,1,S,SRV-010,D17,Logs never contain tokens or passwords (tested).,server.md
+SRV-E02,Foundations,SRV-015,Durable background job queue with priorities,feature,P0,1,M,SRV-012,—,Jobs survive restart; playback-related jobs pre-empt scans.,server.md
+SRV-E02,Foundations,SRV-016,"Service integration: systemd, launchd, Windows service",infra,P0,1,M,SRV-010,J1,Server starts on boot on all three OSes.,server.md
+SRV-E03,API and real-time events,SRV-020,axum API skeleton with OpenAPI 3.1 generation,infra,P0,1,M,"SRV-010, SRV-007",A3,Spec published at a stable URL and validated in CI.,server.md
+SRV-E03,API and real-time events,SRV-021,"Generate Rust, TypeScript, Swift, Kotlin clients in CI",infra,P0,1,M,SRV-020,A3,Clients build and pass a smoke test against a test server.,server.md
+SRV-E03,API and real-time events,SRV-022,"WebSocket event channel (library, sessions, jobs)",feature,P0,1,M,SRV-020,J13,Clients receive library change within 1 s of scan commit.,server.md
+SRV-E03,API and real-time events,SRV-024,Server discovery endpoint `/.well-known/server`,feature,P0,1,S,SRV-020,J3,"Returns identity, version and auth methods without auth.",server.md
+SRV-E03,API and real-time events,SRV-026,Rate limiting and request size limits,infra,P0,1,S,SRV-020,—,Abusive clients get 429; normal use unaffected under load test.,server.md
+SRV-E04,"Auth, users and permissions",SRV-030,"Users, profiles and roles R1–R8 data model",feature,P0,1,M,SRV-012,—,All eight roles creatable; permission matrix unit-tested.,server.md
+SRV-E04,"Auth, users and permissions",SRV-031,Passkey (WebAuthn) registration and sign-in,feature,P0,1,M,SRV-030,A7,"Sign-in works in Safari, Chrome, Firefox with platform passkeys.",server.md
+SRV-E04,"Auth, users and permissions",SRV-032,Password fallback with lockout and rate limits,feature,P0,1,S,SRV-030,A7,10 failed attempts lock for 15 min; owner notified.,server.md
+SRV-E04,"Auth, users and permissions",SRV-033,Device authorization grant (TV code + QR),feature,P0,1,M,SRV-030,"J3, A7",TV paired in < 60 s by approving on phone.,server.md
+SRV-E04,"Auth, users and permissions",SRV-035,"Tokens: short-lived access, refresh, per-device revoke",feature,P0,1,M,SRV-030,—,Revoked device fails next request within 60 s.,server.md
+SRV-E04,"Auth, users and permissions",SRV-036,Policy module: limits enforced in every query,feature,P0,1,L,SRV-030,J10,Child profile cannot reach above-ceiling items via any endpoint (test suite).,server.md
+SRV-E04,"Auth, users and permissions",SRV-039,LAN device discovery via mDNS and approval queue,feature,P0,1,M,SRV-033,J3,"TV on LAN appears in admin ""approve"" queue without typing an address.",server.md
+SRV-E05,Library and scanner,SRV-040,Library and folder model with content-type detection,feature,P0,1,M,SRV-012,"J1, D13",Detects movies/shows/music/photos per folder with ≥ 90% accuracy on fixture set.,server.md
+SRV-E05,Library and scanner,SRV-041,Walker + probe pool with back-pressure,feature,P0,1,M,"SRV-040, SRV-015",D13,Scan never raises playback start time by more than 10%.,server.md
+SRV-E05,Library and scanner,SRV-042,File watching with `notify` and periodic reconcile,feature,P0,1,M,SRV-041,—,New file on local disk visible < 10 s; on SMB within one reconcile cycle.,server.md
+SRV-E05,Library and scanner,SRV-043,Fingerprints to detect moves and renames,feature,P0,1,S,SRV-041,D14,Renamed file keeps metadata and watch history.,server.md
+SRV-E05,Library and scanner,SRV-044,Items appear live during first scan,feature,P0,1,S,"SRV-041, SRV-022",J1,First items visible in web app < 30 s after adding a folder.,server.md
+SRV-E05,Library and scanner,SRV-046,Full-text search index (FTS5 / Postgres FTS),feature,P0,1,M,SRV-040,J14,Typo-tolerant search p95 < 150 ms on 50k items.,server.md
+SRV-E05,Library and scanner,SRV-047,"Home rails queries (continue, next up, recently added)",feature,P0,1,M,SRV-040,J4,Home rails p95 < 120 ms on 50k items.,server.md
+SRV-E06,Metadata,SRV-050,Matching pipeline (locks → NFO → tags → IDs → filename → search),feature,P0,1,L,SRV-040,D14,≥ 97% correct auto-match on the QA fixture library.,server.md
+SRV-E06,Metadata,SRV-051,TMDB provider (bring-your-own key),feature,P0,1,M,SRV-050,D14,Movies and shows enriched; attribution shown in clients.,server.md
+SRV-E06,Metadata,SRV-054,Field locks that survive rescans,feature,P0,1,S,SRV-050,J2,Locked field unchanged after forced full rescan (test).,server.md
+SRV-E06,Metadata,SRV-055,"""Fix match"" search, preview and apply API",feature,P0,1,M,SRV-050,J2,Mismatch fixed in 3 actions in the admin console.,server.md
+SRV-E06,Metadata,SRV-057,Artwork cache with resizing,feature,P0,1,M,SRV-050,J4,Resized variants served with caching headers; cache size capped.,server.md
+SRV-E07,Playback decision and sessions,SRV-060,Playback session API using shared `core-decision`,feature,P0,1,M,"SRV-020, SRV-218","D1, J5, A2","Returns mode, URLs and reasons for each capability profile in golden tests.",server.md
+SRV-E07,Playback decision and sessions,SRV-061,Reasons log per session (machine + plain-language),feature,P0,1,S,SRV-060,"D4, J12",Every downgrade has a stored reason code and message.,server.md
+SRV-E07,Playback decision and sessions,SRV-062,Progress reporting and resume points,feature,P0,1,S,"SRV-060, SRV-090","J4, D8",Resume within 2 s of the stop position on another device.,server.md
+SRV-E07,Playback decision and sessions,SRV-063,Quality limits per role/remote (bandwidth caps),feature,P0,1,M,"SRV-036, SRV-060",J6,Guest capped at set bitrate; reason shown when capped.,server.md
+SRV-E08,"Transcode, remux and packaging",SRV-070,"FFmpeg process supervisor (start, watch, kill, restart)",feature,P0,1,M,SRV-004,—,Crashed FFmpeg restarts and the session resumes within 3 s.,server.md
+SRV-E08,"Transcode, remux and packaging",SRV-071,Hardware detection and per-encoder self-test,feature,P0,1,M,SRV-070,D13,Overview shows working encoders; broken driver flagged with fix.,server.md
+SRV-E08,"Transcode, remux and packaging",SRV-072,Intel QSV/VAAPI and NVIDIA NVENC paths,feature,P0,1,L,"SRV-071, SRV-217",D1,3 concurrent 4K→1080p transcodes on N100 without buffering.,server.md
+SRV-E08,"Transcode, remux and packaging",SRV-074,HLS fMP4/CMAF packager with on-demand segments,feature,P0,1,L,SRV-070,D1,"Apple, Android, browsers play output; seek < 1 s on LAN.",server.md
+SRV-E08,"Transcode, remux and packaging",SRV-076,Direct play with HTTP range requests,feature,P0,1,S,SRV-020,D1,Seek anywhere in a 60 GB file < 500 ms on LAN.,server.md
+SRV-E08,"Transcode, remux and packaging",SRV-078,Segment cache with size cap and cleanup,feature,P0,1,S,SRV-074,—,Cache never exceeds configured size.,server.md
+SRV-E08,"Transcode, remux and packaging",SRV-079,Audio-only transcode path (to AAC/E-AC-3),feature,P0,1,S,SRV-070,D3,Video stays direct while audio is converted; reason logged.,server.md
+SRV-E09,Dolby Vision,SRV-080,DV RPU parsing and profile detection at scan,feature,P0,1,M,SRV-041,D2,Profiles 5/7/8 detected correctly on fixture set.,server.md
+SRV-E10,Sync log,SRV-090,HLC event log storage and per-field merge (shared `core-sync`),feature,P0,1,M,SRV-012,"A5, D8",Property tests: random event orders converge to the same state.,server.md
+SRV-E10,Sync log,SRV-091,Push/pull by cursor API,feature,P0,1,S,SRV-090,D8,Offline client replays 500 events in < 2 s.,server.md
+SRV-E10,Sync log,SRV-092,Materialized playstate view per profile,feature,P0,1,S,SRV-090,J4,Continue Watching correct after offline replay (test).,server.md
+SRV-E11,"Subtitles, audio tracks and extras",SRV-100,"Subtitle extraction and serving (SRT, ASS, PGS, VobSub)",feature,P0,1,M,SRV-041,"D7, J9",Clients get original subtitle formats without burn-in.,server.md
+SRV-E11,"Subtitles, audio tracks and extras",SRV-102,Burn-in fallback with reason logged,feature,P0,1,S,"SRV-100, SRV-072",D4,Burn-in only when client lacks support; reason in timeline.,server.md
+SRV-E11,"Subtitles, audio tracks and extras",SRV-104,"Clear track labels (forced, SDH, commentary, codec)",feature,P0,1,S,SRV-041,J9,Track names follow the label spec on fixture files.,server.md
+SRV-E12,Remote access,SRV-120,"Port mapping (UPnP, NAT-PMP, PCP)",feature,P0,1,M,SRV-010,D11,Port mapped on 5 common routers in the lab.,server.md
+SRV-E12,Remote access,SRV-121,DNS name + Let's Encrypt via cloud DNS-01 helper,feature,P0,1,M,CLD-020,D11,Valid HTTPS at `<server-id>.<domain>` without user setup.,server.md
+SRV-E12,Remote access,SRV-123,Reachability tests and status for admin console,feature,P0,1,M,SRV-120,"J1, J12",Status names method or one specific fix within 20 s.,server.md
+SRV-E14,Admin console (design specs; built by web team),SRV-141,"Setup wizard design, all states",design,P0,1,M,SRV-140,"J1, D13",Prototype test: 5 of 6 P2 users reach step 6 unaided.,server.md
+SRV-E14,Admin console (design specs; built by web team),SRV-142,Sessions + timeline + fix cards design,design,P0,1,M,SRV-140,"J12, D4",Users identify cause of a buffering scenario in < 1 min.,server.md
+SRV-E14,Admin console (design specs; built by web team),SRV-143,Invites and devices design,design,P0,1,M,SRV-140,"J3, J6, D12",Invite created and shared in < 30 s in test.,server.md
+SRV-E14,Admin console (design specs; built by web team),SRV-144,Remote access screen design with failure states,design,P0,1,S,SRV-140,D11,Each failure state has one named fix in copy.,server.md
+SRV-E14,Admin console (design specs; built by web team),SRV-147,Admin console copy deck (plain language),design,P0,1,M,SRV-141,D4,"Every error has ""what happened"" and ""what to do"" lines.",server.md
+SRV-E15,Diagnostics,SRV-150,Session timeline event model,feature,P0,1,M,SRV-061,J12,"Timeline shows request, decision, encoder, throughput, buffering events.",server.md
+SRV-E18,Security and privacy,SRV-180,TLS everywhere off-LAN; local certificates on LAN,feature,P0,1,M,SRV-121,D11,No plain HTTP off-LAN (tested).,server.md
+SRV-E18,Security and privacy,SRV-181,Dependency and vulnerability scanning in CI,infra,P0,1,S,SRV-011,—,High-severity advisories fail the build.,server.md
+SRV-E19,Distribution,SRV-190,"Docker image (amd64, arm64) with HW-accel docs",infra,P0,1,M,SRV-016,J1,Intel/NVIDIA acceleration works following docs only.,server.md
+SRV-E19,Distribution,SRV-191,Windows installer with tray app,infra,P0,1,M,SRV-016,J1,Install to first play < 10 min in test.,server.md
+SRV-E19,Distribution,SRV-192,macOS package with menu-bar app,infra,P0,1,M,SRV-016,J1,Same as Windows.,server.md
+SRV-E19,Distribution,SRV-193,"Linux deb, rpm and tarball",infra,P0,1,M,SRV-016,J1,"Installs on Ubuntu LTS, Debian, Fedora.",server.md
+SRV-E20,Performance and test infrastructure,SRV-200,"Fixture library generator (50k items, synthetic)",test,P0,1,M,—,—,Generator creates repeatable library in < 10 min.,server.md
+SRV-E20,Performance and test infrastructure,SRV-201,Performance budget tests in CI (plan §5.15),test,P0,1,M,SRV-200,—,Budget regressions fail the build.,server.md
+SRV-E20,Performance and test infrastructure,SRV-202,"Self-hosted GPU runners (Intel, NVIDIA, AMD)",infra,P0,1,M,SRV-011,—,Transcode suite runs per PR on each vendor.,server.md
+SRV-E20,Performance and test infrastructure,SRV-203,Golden tests: decisions vs QA reference media,test,P0,1,M,SRV-060,D1,Every reference file × device profile has an expected decision.,server.md
+SRV-E06,Metadata,SRV-216,Compute artwork colour palettes at ingest; serve with metadata,feature,P0,1,M,"SRV-057, DS-052",A11,Every artwork has a stored palette (Material Color Utilities port) returned in item metadata; same values on all clients.,server.md
+SRV-E08,"Transcode, remux and packaging",SRV-217,Typed transcode pipeline model + per-back-end argument generators,feature,P0,1,L,SRV-004,D1,Pipelines are typed data; each back-end generator has golden tests; no hand-built FFmpeg command strings (lint).,server.md
+SRV-E07,Playback decision and sessions,SRV-218,"Capability-report contract: clients report, server keeps no device profiles",feature,P0,1,M,SRV-020,"D1, J5",Decision uses only the client's report; no per-device profile files exist in the codebase (CI check).,server.md
+SRV-E20,Performance and test infrastructure,SRV-219,DB scale tests at 100k+ items and migration rehearsals,test,P0,1,M,"SRV-012, SRV-200",—,CI runs queries and every migration against a 100k+ item library; migrations are resumable and back up first.,server.md
+SRV-E19,Distribution,SRV-220,Single static binary; FFmpeg as separate swappable file with version check,infra,P0,1,M,"SRV-010, SRV-070",D13,One Linux binary (musl) runs on all target distros/NAS; server refuses unsupported FFmpeg with a fix message.,server.md
+SRV-E04,"Auth, users and permissions",SRV-221,"Scoped tokens for automation, plugins and scripts",feature,P0,1,M,SRV-035,—,Scripts and plugins get least-privilege revocable tokens; user tokens are never exposed to them (test).,server.md
+TVW-E01,TV web foundations and spikes,TVW-005,TV build target with legacy transpile and polyfills,infra,P0,1,M,"WEB-001, TVW-001",D5,TV bundle runs on the oldest supported engine.,web.md
+WEB-E01,Foundations and spikes,WEB-007,Bundle-size and performance budgets in CI,test,P0,1,S,WEB-001,D5,CI fails when initial JS > 180 KB (browser) or > 220 KB (TV).,web.md
+WEB-E02,Shared packages,WEB-010,Generate TypeScript API client and WebSocket events from OpenAPI,feature,P0,1,M,WEB-001,A3,Client regenerates in CI; contract tests pass against the server.,web.md
+WEB-E02,Shared packages,WEB-011,Cache-first data layer on IndexedDB,feature,P0,1,M,WEB-010,"J4, D5",Home renders from cache before the network returns.,web.md
+WEB-E02,Shared packages,WEB-012,Live store updates from WebSocket events,feature,P0,1,S,WEB-010,"D8, J13",Progress from another device appears within 2 s.,web.md
+WEB-E02,Shared packages,WEB-013,PlayerAdapter interface and event model,feature,P0,1,S,WEB-001,A1,One interface used by every adapter; documented.,web.md
+WEB-E02,Shared packages,WEB-014,Capability probe package (browser),feature,P0,1,M,WEB-013,D1,"Probe reports codecs, HDR and audio to the server at start.",web.md
+WEB-E02,Shared packages,WEB-016,Focus package: Solid wrappers over Norigin spatial navigation,feature,P0,1,L,WEB-001,"D5, A10","FocusRow, FocusGrid and FocusTrap work with D-pad, keyboard and pointer.",web.md
+WEB-E02,Shared packages,WEB-017,"Focus ""never lost"" recovery and walk tests",test,P0,1,M,WEB-016,D5,Automated walk tests on every screen never leave focus on nothing.,web.md
+WEB-E02,Shared packages,WEB-018,Component library on Ark UI with our tokens,feature,P0,1,L,WEB-006,"A9, A10",Core components pass axe and keyboard tests.,web.md
+WEB-E02,Shared packages,WEB-019,"Media components: poster card, rail, hero, details header",feature,P0,1,L,WEB-018,J4,Components match design specs in all states and both form factors.,web.md
+WEB-E02,Shared packages,WEB-020,i18n package with plural rules and right-to-left support,feature,P0,1,M,WEB-001,—,All strings externalised; RTL layout snapshot tests pass.,web.md
+WEB-E03,Browser watch experience,WEB-030,"Design: browser IA, top bar with pinnable libraries",design,P0,1,M,—,"D6, J4",Approved IA with pin/reorder/hide flows.,web.md
+WEB-E03,Browser watch experience,WEB-031,Design: five states for every watch screen,design,P0,1,M,WEB-030,"D4, D5","Loading, loaded, empty, error, offline designed for each screen.",web.md
+WEB-E03,Browser watch experience,WEB-032,"Home screen with continue watching, next up and library rails",feature,P0,1,M,"WEB-011, WEB-019","J4, D6",Rail order matches the core rail spec.,web.md
+WEB-E03,Browser watch experience,WEB-033,"Library grid with sort, filter and A–Z jump",feature,P0,1,M,WEB-019,J4,10k-item library scrolls at 60 fps (virtualised).,web.md
+WEB-E03,Browser watch experience,WEB-034,"Details pages for movie, show, season and episode",feature,P0,1,M,WEB-019,"J4, J9",Versions and languages are visible before pressing play.,web.md
+WEB-E03,Browser watch experience,WEB-035,Search with grouped results,feature,P0,1,M,WEB-010,J14,First results in ≤ 150 ms on LAN.,web.md
+WEB-E03,Browser watch experience,WEB-036,"Profile picker, kids profiles and PIN entry",feature,P0,1,M,WEB-018,"J10, R6",Child profiles cannot reach content above their ceiling.,web.md
+WEB-E03,Browser watch experience,WEB-037,"Personal settings: subtitles style, quality, language",feature,P0,1,S,WEB-018,J9,Settings sync to other devices.,web.md
+WEB-E03,Browser watch experience,WEB-038,"Pin, reorder and hide libraries and rails",feature,P0,1,S,WEB-032,D6,User order persists and syncs.,web.md
+WEB-E03,Browser watch experience,WEB-039,Pairing approval page for TV device codes,feature,P0,1,S,WEB-010,J3,Entering a code pairs the TV in under 60 s end to end.,web.md
+WEB-E03,Browser watch experience,WEB-040,Guest invite landing page with smart app links,feature,P0,1,M,WEB-010,"J6, D12",Guest is watching in < 3 min in moderated tests.,web.md
+WEB-E04,Browser player,WEB-050,"Design: player chrome, track panel and stream-details panel",design,P0,1,M,—,"J5, J9, D4","Approved designs for pointer, keyboard and touch.",web.md
+WEB-E04,Browser player,WEB-051,MSE player adapter with hls.js; native HLS in Safari,feature,P0,1,L,WEB-013,D1,Reference library plays per S-WEB-2 results in all four browsers.,web.md
+WEB-E04,Browser player,WEB-052,Player chrome with auto-hide and keyboard shortcuts,feature,P0,1,M,"WEB-050, WEB-051",J4,All shortcuts work; controls hide after 3 s.,web.md
+WEB-E04,Browser player,WEB-053,Trickplay scrubber with chapter marks,feature,P0,1,M,WEB-052,J4,Thumbnails appear within 100 ms of hover.,web.md
+WEB-E04,Browser player,WEB-054,Audio and subtitle track panel with clear labels,feature,P0,1,M,WEB-052,"J9, D7",Track choice remembered per show and profile.,web.md
+WEB-E04,Browser player,WEB-055,ASS via JASSUB; PGS canvas renderer; WebVTT native,feature,P0,1,L,WEB-051,D7,"No server burn-in for ASS/PGS in Chrome, Edge, Safari, Firefox.",web.md
+WEB-E04,Browser player,WEB-056,Stream-details panel with decision reasons,feature,P0,1,M,WEB-051,"D4, J5",Shows direct play/stream/transcode and plain-language reasons.,web.md
+WEB-E04,Browser player,WEB-057,"Skip intro, skip credits and up-next overlays",feature,P0,1,M,WEB-052,J4,Overlays appear at server markers and can be dismissed.,web.md
+WEB-E04,Browser player,WEB-059,"""Report a problem"" from the player",feature,P0,1,S,WEB-056,J12,Report attaches the session log only with user consent.,web.md
+WEB-E04,Browser player,WEB-060,Playback matrix tests across browsers,test,P0,1,M,WEB-051,D1,"Play-start, seek and track switch automated in CI for 4 browsers.",web.md
+WEB-E05,Admin console,WEB-071,"Setup wizard (owner, folders, type detection, remote access)",feature,P0,1,L,"WEB-070, WEB-010","J1, D13",First play on a TV in < 10 min in moderated tests.,web.md
+WEB-E05,Admin console,WEB-072,Libraries management with live scan progress,feature,P0,1,M,WEB-071,J1,Items appear during scan; scan never blocks the UI.,web.md
+WEB-E05,Admin console,WEB-073,"Users, roles and invites",feature,P0,1,M,WEB-071,"J6, R1–R8",Admin creates invite links with library and quality limits.,web.md
+WEB-E05,Admin console,WEB-074,Devices list with revoke,feature,P0,1,S,WEB-073,R7,Revoking a device signs it out within 10 s.,web.md
+WEB-E05,Admin console,WEB-075,Remote access status and guided fixes,feature,P0,1,M,WEB-071,"J1, D11",Shows route in use and a named fix when unreachable.,web.md
+WEB-E05,Admin console,WEB-076,"Overview dashboard: sessions, transcodes, CPU/GPU",feature,P0,1,M,WEB-012,J12,Live session list updates every 2 s.,web.md
+WEB-E05,Admin console,WEB-077,Session timeline diagnostics with one-tap fixes,feature,P0,1,L,WEB-076,"J12, D4",Top 10 failure causes show a plain explanation and a fix button.,web.md
+WEB-E05,Admin console,WEB-078,Playback and transcoding settings with hardware test,feature,P0,1,M,WEB-071,D13,Hardware encoder auto-detected and tested from the UI.,web.md
+WEB-E05,Admin console,WEB-082,Code-split manage surface by role,infra,P0,1,S,WEB-070,—,Watch-only users never download admin code.,web.md
+WEB-E06,"Quality, accessibility and release",WEB-091,Playwright end-to-end suite for watch and admin flows,test,P0,1,M,"WEB-032, WEB-071","J1, J4, J6","J1, J4, J6 automated and green.",web.md
+WEB-E06,"Quality, accessibility and release",WEB-092,axe accessibility checks in CI,test,P0,1,S,WEB-018,P10,No serious axe violations on key screens.,web.md
+WEB-E06,"Quality, accessibility and release",WEB-096,Lighthouse CI performance budgets,test,P0,1,S,WEB-007,D5,Warm home ≤ 1.0 s on reference laptop profile.,web.md
+WEB-E06,"Quality, accessibility and release",WEB-097,Web app developer guide and adapter docs,docs,P0,1,S,WEB-013,—,New developer can add a screen in a day.,web.md
+AND-E03,Design system on Android,AND-028,Build Compose-for-TV components and the focus contract,feature,P0,2,L,AND-027,D5,"Focus look, focus memory per rail and edge rules match spec.",android.md
+AND-E04,"Pairing, sign-in and profiles",AND-033,Discover local servers with Network Service Discovery,feature,P0,2,M,AND-017,"J3, D10",LAN servers appear in ≤ 3 s without internet.,android.md
+AND-E04,"Pairing, sign-in and profiles",AND-034,Pair TV with device code and QR,feature,P0,2,M,SRV device-code auth,"J3, A7",Pairing completes in ≤ 60 s after approval on another device.,android.md
+AND-E04,"Pairing, sign-in and profiles",AND-036,Sign in with passkey via Credential Manager,feature,P0,2,M,SRV passkeys,A7,Passkey sign-in works with Google Password Manager and a hardware key.,android.md
+AND-E04,"Pairing, sign-in and profiles",AND-038,Build profile picker with PIN entry,feature,P0,2,M,AND-027,"J4, J10",Last profile remembered; PIN entry works with D-pad and touch.,android.md
+AND-E05,"Home, library and details",AND-042,Build home screen with rails and hero,feature,P0,2,M,AND-027,"J4, D5","Cached home in ≤ 2.0 s on cheap TV, ≤ 1.2 s on Shield.",android.md
+AND-E05,"Home, library and details",AND-043,Cache-first loading from the offline database,feature,P0,2,M,CORE offline DB,"J4, D5","Cached content shows instantly, then refreshes without layout jumps.",android.md
+AND-E05,"Home, library and details",AND-044,"Let users pin, hide and reorder rails and libraries",feature,P0,2,M,"AND-042, SRV profile prefs",D6,Changes sync across the profile's devices.,android.md
+AND-E05,"Home, library and details",AND-045,Show Continue Watching and Next Up correctly,feature,P0,2,S,CORE sync,"J4, D8",Matches server after offline use; finished items never shown.,android.md
+AND-E05,"Home, library and details",AND-046,"Build library grid with sort, filter and jump-to-letter",feature,P0,2,M,AND-027,J4,"50,000-item library scrolls without dropped frames on Shield.",android.md
+AND-E05,"Home, library and details",AND-047,"Build details pages (movie, show, season, episode)",feature,P0,2,L,AND-027,J4,"Versions, languages, cast, related; Resume/Restart work.",android.md
+AND-E07,Playback engines and output,AND-053,Define PlaybackEngine interface and engine selector,feature,P0,2,M,CORE playback decision,A1,Core decision picks engine per file; engines swappable in tests.,android.md
+AND-E07,Playback engines and output,AND-054,Build Media3 engine,feature,P0,2,L,"AND-053, AND-001","D1, D2",Reference library hardware-decodable files play on all lab TVs.,android.md
+AND-E07,Playback engines and output,AND-055,Enable tunneled playback where supported,feature,P0,2,M,"AND-054, AND-005","D3, D5",Tunneling on for supported devices; A/V drift ≤ ±20 ms over 2 h.,android.md
+AND-E07,Playback engines and output,AND-056,Ship one shared FFmpeg build for Media3 extension and mpv,infra,P0,2,M,AND-002,A8,One LGPL FFmpeg `.so` per ABI used by both engines.,android.md
+AND-E07,Playback engines and output,AND-058,Build runtime capability probe,feature,P0,2,M,AND-053,"D1, D2, D3","Profile lists codecs/profiles, HDR types, DV profiles, encoded audio formats, tunneling; re-probes on HDMI or route change.",android.md
+AND-E07,Playback engines and output,AND-059,Build output service: frame-rate and display-mode switching,feature,P0,2,M,AND-054,"D3, J5",Seamless switch on Android 11+; mode-switch fallback on older; display restored after stop/error in 100% of lab runs.,android.md
+AND-E07,Playback engines and output,AND-060,Handle HDR and Dolby Vision paths per device,feature,P0,2,M,AND-058,D2,DV on licensed devices; HDR10 base or server tone-map elsewhere; stream panel names the path.,android.md
+AND-E07,Playback engines and output,AND-061,Handle audio passthrough and decode paths,feature,P0,2,M,AND-058,D3,TrueHD/DTS-HD passthrough on Shield to lab receiver; decode or server fallback elsewhere.,android.md
+AND-E07,Playback engines and output,AND-062,Fall back gracefully when an engine fails mid-play,feature,P0,2,M,AND-053,D4,Retries next engine or server transcode and tells the user why.,android.md
+AND-E08,Player experience,AND-067,Build player chrome and transport per form factor,feature,P0,2,L,"AND-054, AND-066",J4,"D-pad, media keys and touch controls work as specified.",android.md
+AND-E08,Player experience,AND-068,Build trickplay scrubber with thumbnails and acceleration,feature,P0,2,M,SRV trickplay,J4,Thumbnails track scrub within 100 ms; hold-to-scrub accelerates.,android.md
+AND-E08,Player experience,AND-069,Build stream details panel,feature,P0,2,M,AND-058,"J5, D4","Shows codec, HDR/DV, frame rate, display mode, audio path, engine, play method and reason.",android.md
+AND-E08,Player experience,AND-070,"Show skip intro, skip credits and up next",feature,P0,2,M,SRV media segments,J4,Overlays at server markers; up next countdown cancellable.,android.md
+AND-E08,Player experience,AND-071,Save progress on every exit path,feature,P0,2,S,CORE sync,D8,"Process death, crash and offline cases keep progress within 5 s.",android.md
+AND-E08,Player experience,AND-073,"Add ""Report a problem"" with diagnostics bundle",feature,P0,2,M,CORE diagnostics,"J12, D4, D17",User previews the bundle before sending to their admin.,android.md
+AND-E09,Subtitles and audio tracks,AND-075,Build shared subtitle renderer (libass + bitmap formats),feature,P0,2,L,AND-005,"J9, D7",Reference subtitle set renders on both engines with no server burn-in.,android.md
+AND-E09,Subtitles and audio tracks,AND-076,Build audio and subtitle pickers,feature,P0,2,M,AND-074,J9,Track switch ≤ 1 s.,android.md
+AND-E09,Subtitles and audio tracks,AND-077,Remember track choices per show and profile,feature,P0,2,S,CORE preferences,J9,Next episode uses the same languages.,android.md
+AND-E09,Subtitles and audio tracks,AND-078,Respect system caption style (CaptioningManager),feature,P0,2,S,AND-075,"D7, P10",System caption changes apply to text subtitles.,android.md
+AND-E10,"Downloads and offline (phone, tablet)",AND-081,"Design: downloads, rules and storage screens",design,P0,2,M,AND-024,"J7, D15","All states incl. waiting for server, paused, failed with reason.",android.md
+AND-E11,"Music mode, session and Android Auto",AND-090,Build Media3 session service on the core media-browse API,feature,P0,2,M,CORE media-browse API,"J8, J14","Notifications, lock screen, Auto, TV channels and voice read one browse tree.",android.md
+AND-E13,OS integrations,AND-100,Publish TV home-screen channels and Watch Next,feature,P0,2,M,AND-090,D5,Continue Watching appears in Google TV home and deep-links into playback.,android.md
+AND-E13,OS integrations,AND-101,"Support App Links for invites, pairing and items",feature,P0,2,M,CLD smart links,"J6, J3",Verified links open the right screen or the store.,android.md
+AND-E14,Accessibility,AND-106,Add content descriptions and state to every component,feature,P0,2,M,AND-026,P10,Accessibility Scanner finds no unlabeled controls.,android.md
+AND-E14,Accessibility,AND-107,Make TV rails and grids announce position,feature,P0,2,S,AND-028,P10,"""Continue Watching, item 3 of 12"" read on focus.",android.md
+AND-E14,Accessibility,AND-110,Run TalkBack release script on phone and TV,test,P0,2,S,AND-106,P10,Signed-off results attached to each release.,android.md
+AND-E15,"Quality, performance and device lab",AND-111,Enforce performance budgets with Macrobenchmark and Baseline Profiles,test,P0,2,M,AND-019,D5,"CI fails on start, scroll, focus or memory regressions beyond 10%.",android.md
+AND-E15,"Quality, performance and device lab",AND-112,Enforce APK size budget per ABI,test,P0,2,S,AND-019,D5,CI fails if any per-ABI build exceeds 45 MB.,android.md
+AND-E15,"Quality, performance and device lab",AND-113,Automate reference-library playback runs on lab devices,test,P0,2,L,QA reference library,"D1, D2, D3","Nightly report per file: engine, play method, display mode, audio path, drift, dropped frames.",android.md
+AND-E15,"Quality, performance and device lab",AND-114,Build D-pad focus test harness for every TV screen,test,P0,2,M,AND-028,D5,Scripted D-pad paths assert focused node on every screen in CI.,android.md
+AND-E16,Distribution and store readiness,AND-118,Set up Play internal/closed tracks with automated uploads,infra,P0,2,S,"AND-006, AND-012",—,Every main-branch build reaches internal testers.,android.md
+AND-E16,Distribution and store readiness,AND-119,Set up Amazon Live App Testing for Fire OS builds,infra,P0,2,S,AND-007,—,Fire OS testers receive builds automatically.,android.md
+AND-E17,Diagnostics and privacy,AND-127,Trust-on-first-use pinning for local self-signed servers,feature,P0,2,S,AND-033,D10,First pairing pins the cert; a changed cert prompts the user.,android.md
+APL-E03,Design system on Apple,APL-028,Implement tvOS focus styles and focus memory per rail,feature,P0,2,M,APL-027,D5,Focus look matches spec; returning to a rail restores last item.,apple.md
+APL-E04,"Pairing, sign-in and profiles",APL-033,Discover local servers via Bonjour (multicast entitlement),feature,P0,2,M,APL-009,"J3, D10",Servers on the LAN appear in ≤ 3 s; works without internet.,apple.md
+APL-E04,"Pairing, sign-in and profiles",APL-034,Pair Apple TV with device code and QR,feature,P0,2,M,SRV device-code auth,"J3, A7",TV shows code + QR; approval on phone completes pairing in ≤ 60 s.,apple.md
+APL-E04,"Pairing, sign-in and profiles",APL-036,"Sign in with passkey on iPhone, iPad, Mac",feature,P0,2,M,SRV passkeys,A7,Passkey sign-in works with iCloud Keychain and a hardware key.,apple.md
+APL-E04,"Pairing, sign-in and profiles",APL-038,Build profile picker with PIN entry,feature,P0,2,M,APL-027,"J4, J10",Last profile remembered; PIN entry works with remote and touch.,apple.md
+APL-E05,"Home, library and details",APL-042,Build home screen with rails and hero,feature,P0,2,M,APL-027,"J4, D5",Home renders from cache in ≤ 1.2 s on Apple TV 4K.,apple.md
+APL-E05,"Home, library and details",APL-043,Cache-first loading from the offline database,feature,P0,2,M,CORE offline DB,"J4, D5","Home and library show cached data instantly, then refresh without layout jumps.",apple.md
+APL-E05,"Home, library and details",APL-044,"Let users pin, hide and reorder rails and libraries",feature,P0,2,M,"APL-042, SRV profile prefs",D6,Changes sync across the profile's devices.,apple.md
+APL-E05,"Home, library and details",APL-045,Show Continue Watching and Next Up correctly,feature,P0,2,S,CORE sync,"J4, D8",Matches server state after offline use; never shows finished items.,apple.md
+APL-E05,"Home, library and details",APL-046,"Build library grid with sort, filter and jump-to-letter",feature,P0,2,M,APL-027,J4,"50,000-item library scrolls at 60 fps on Apple TV 4K.",apple.md
+APL-E05,"Home, library and details",APL-047,"Build details pages (movie, show, season, episode)",feature,P0,2,L,APL-027,J4,"Shows versions, languages, cast, related; Resume/Restart work.",apple.md
+APL-E07,Playback engines,APL-053,Define PlaybackEngine protocol and engine selector,feature,P0,2,M,CORE playback decision,A1,Core decision chooses engine per item; engines are swappable in tests.,apple.md
+APL-E07,Playback engines,APL-054,Build AVPlayerEngine for server HLS and native files,feature,P0,2,L,"APL-053, APL-002","D1, D2",Reference library HLS items play with correct HDR mode and audio.,apple.md
+APL-E07,Playback engines,APL-055,Build NativePipelineEngine (FFmpeg demux → VideoToolbox → display layer),feature,P0,2,XL,APL-001,"D1, D2","Split into demux, decode, render, A/V sync, seek tickets before work starts.",apple.md
+APL-E07,Playback engines,APL-057,Probe device capabilities and report to core,feature,P0,2,M,APL-053,"D1, D2, D3","Profile lists HDR modes, hardware codecs, audio route, channels; refreshes on display or route change.",apple.md
+APL-E07,Playback engines,APL-058,Match frame rate and dynamic range on Apple TV,feature,P0,2,M,APL-055,D3,Display switches before first frame; honours Match Content settings.,apple.md
+APL-E07,Playback engines,APL-059,"Handle audio paths (E-AC-3 Atmos, TrueHD and DTS to PCM)",feature,P0,2,M,"APL-055, APL-011",D3,Each path produces the expected output on the lab receiver; stream panel names it.,apple.md
+APL-E07,Playback engines,APL-061,"Configure audio session, interruptions and route changes",feature,P0,2,S,APL-054,J8,"Calls, AirPods and HDMI changes pause/resume correctly.",apple.md
+APL-E07,Playback engines,APL-062,Fall back gracefully when an engine fails mid-play,feature,P0,2,M,APL-053,D4,Engine failure retries with next engine or server transcode and tells the user why.,apple.md
+APL-E08,Player experience,APL-064,Build player chrome and transport controls per form factor,feature,P0,2,L,"APL-054, APL-063",J4,"Siri Remote, touch and keyboard controls all work as specified.",apple.md
+APL-E08,Player experience,APL-065,Build trickplay scrubber with thumbnails,feature,P0,2,M,SRV trickplay,J4,Thumbnails track scrub position within 100 ms.,apple.md
+APL-E08,Player experience,APL-066,"Build stream details panel (""what is happening"")",feature,P0,2,M,APL-057,"J5, D4","Shows codec, HDR/DV profile, frame rate, display mode, audio path, play method and reason.",apple.md
+APL-E08,Player experience,APL-067,"Show skip intro, skip credits and up next",feature,P0,2,M,SRV media segments,J4,Overlays appear at server markers; up next countdown can be cancelled.,apple.md
+APL-E08,Player experience,APL-068,Save progress instantly and on every exit path,feature,P0,2,S,CORE sync,D8,"Force-quit, crash and offline cases all keep progress within 5 s.",apple.md
+APL-E08,Player experience,APL-070,"Add ""Report a problem"" with diagnostics bundle",feature,P0,2,M,CORE diagnostics,"J12, D4, D17",User previews bundle contents before sending to their server admin.,apple.md
+APL-E09,Subtitles and audio tracks,APL-072,"Build shared subtitle overlay (text, ASS via libass, PGS bitmaps)",feature,P0,2,L,APL-004,"J9, D7",Reference subtitle set renders correctly on all engines with no server burn-in.,apple.md
+APL-E09,Subtitles and audio tracks,APL-073,Build audio and subtitle pickers,feature,P0,2,M,APL-071,J9,Switching tracks takes ≤ 1 s without restarting playback where the engine allows.,apple.md
+APL-E09,Subtitles and audio tracks,APL-074,Remember track choices per show and per profile,feature,P0,2,S,CORE preferences,J9,Next episode uses the same languages automatically.,apple.md
+APL-E09,Subtitles and audio tracks,APL-075,Respect system caption style (MediaAccessibility),feature,P0,2,S,APL-072,"D7, P10",Changing system caption settings changes our text subtitles.,apple.md
+APL-E10,"Downloads and offline (iPhone, iPad, Mac)",APL-078,"Design: downloads, rules and storage screens",design,P0,2,M,APL-023,"J7, D15","All states designed: queued, waiting for server, paused, failed with reason.",apple.md
+APL-E13,OS integrations,APL-097,"Build Top Shelf extension (Continue Watching, Recently Added)",feature,P0,2,M,APL-045,D5,Top Shelf shows items and deep-links into playback.,apple.md
+APL-E13,OS integrations,APL-101,Support universal links and the custom URL scheme,feature,P0,2,M,CLD smart links,"J6, J3","Invite, pairing and item links open the right screen or the App Store.",apple.md
+APL-E15,Accessibility,APL-109,"Add VoiceOver labels, values and hints to every component",feature,P0,2,M,APL-026,P10,Accessibility audit finds no unlabeled controls.,apple.md
+APL-E15,Accessibility,APL-110,Make rails and grids announce position on Apple TV,feature,P0,2,S,APL-028,P10,"""Row: Continue Watching, 3 of 12"" read on focus.",apple.md
+APL-E15,Accessibility,APL-113,Run VoiceOver release script on all four form factors,test,P0,2,S,APL-109,P10,Signed-off script results attached to every release.,apple.md
+APL-E16,"Quality, performance and device lab",APL-114,Enforce performance budgets in CI,test,P0,2,M,APL-018,D5,"CI fails on start, scroll, play-start or memory regressions beyond 10%.",apple.md
+APL-E16,"Quality, performance and device lab",APL-115,Automate reference-library playback runs on lab devices,test,P0,2,L,QA reference library,"D1, D2, D3","Nightly report: engine, play method, display mode, drift, dropped frames per file.",apple.md
+APL-E17,Distribution and store readiness,APL-119,Set up TestFlight groups and automated uploads,infra,P0,2,S,APL-006,—,Every main-branch build reaches internal testers.,apple.md
+APL-E18,Diagnostics and privacy,APL-125,Explain the local-network permission before the prompt,design,P0,2,S,APL-033,J3,Pre-prompt screen shown once; denial path explains how to fix.,apple.md
+APL-E07,Playback engines,APL-130,"Build the output service (frame rate, dynamic range, audio route)",feature,P0,2,M,APL-053,"D3, J5","One module owns display and audio-route changes; display is restored after stop, error or early exit in 100% of lab runs.",apple.md
+APL-E13,OS integrations,APL-131,"Feed Top Shelf, widgets, CarPlay and Siri from the core media-browse API",feature,P0,2,M,CORE media-browse API,"J8, J14",Every integration reads one tree + search + now-playing API; no integration has its own server calls.,apple.md
+CLD-E05,Relay,CLD-040,"iroh relay deployment, one region",infra,P0,2,M,"CLD-010, SRV-008","D11, A6",Apps behind CGNAT reach server through relay.,cloud.md
+CLD-E05,Relay,CLD-041,Relay metering per server ID and caps,feature,P0,2,M,CLD-040,D11,Bytes counted per server; cap enforced with clear in-app message.,cloud.md
+CLD-E07,Invites and smart links,CLD-055,Smart-link service `go.<domain>/i/<code>`,feature,P0,2,M,CLD-032,"J6, D12","Link opens installed app or correct store on iOS, Android, Apple TV via phone, web.",cloud.md
+CLD-E07,Invites and smart links,CLD-056,"Invite landing page states (open, expired, revoked, used)",design,P0,2,S,—,"J6, D12",Each state has plain copy and one action; never asks for an account.,cloud.md
+CORE-E03,"API client, auth and discovery",CORE-025,LAN discovery (mDNS/SSDP),feature,P0,2,M,CORE-020,"J3, D10",Apps find servers on the LAN with no internet in ≤ 3 s.,core.md
+CORE-E03,"API client, auth and discovery",CORE-027,Connection strategy: direct → iroh QUIC → relay,feature,P0,2,L,CORE-020,"A6, D11",Core connects behind CGNAT via hole punching or relay and reports the route used.,core.md
+CORE-E05,Playback decision and media info,CORE-044,Dolby Vision profile 7 → 8.1 rewrite path in decisions,feature,P0,2,S,CORE-042,D2,Decision selects server rewrite when device supports 8.1 but not 7.,core.md
+CORE-E06,Tracks and subtitles,CORE-050,"Track selection rules (language, forced, SDH, commentary)",feature,P0,2,M,CORE-042,"J9, D7",Rules pick correct default tracks across the reference library.,core.md
+CORE-E06,Tracks and subtitles,CORE-051,Per-show and per-profile track memory,feature,P0,2,S,"CORE-050, CORE-034","J9, D7",Choice made on one episode applies to the rest of the show on every device.,core.md
+CORE-E06,Tracks and subtitles,CORE-052,Clear track labels from stream metadata,feature,P0,2,S,CORE-041,J9,"Labels show language, type and codec in plain words.",core.md
+CORE-E07,"Sessions, view models and handoff",CORE-062,"Home rails view model (continue watching, next up, pinned libraries)",feature,P0,2,M,CORE-031,"J4, D6",Same rail order on all platforms; golden tests match the product spec.,core.md
+CORE-E08,Downloads,CORE-070,Design: download rule types and states,design,P0,2,S,—,"J7, D15",Rule types and every state have approved designs and copy.,core.md
+CORE-E09,"Errors, diagnostics and privacy",CORE-083,Opt-in diagnostics bundle builder,feature,P0,2,M,"CORE-082, CORE-061","J12, D17",User previews and chooses to send a bundle; nothing sent otherwise.,core.md
+DS-E06,"Artwork-derived colour: every title gets a safe, matching palette",DS-054,Implement dynamic tokens and guard in SwiftUI,feature,P0,2,S,"DS-051, DS-013",A11,Same behaviour as DS-053 on iOS and tvOS.,design-system.md
+DS-E06,"Artwork-derived colour: every title gets a safe, matching palette",DS-055,Implement dynamic tokens and guard in Compose,feature,P0,2,S,"DS-051, DS-014",A11,Same behaviour as DS-053 on Android phone and TV.,design-system.md
+DS-E07,"Figma library: real, variable-bound components designers build every screen from",DS-063,Build media components in Figma with all states,design,P0,2,L,DS-062,"J4, J5","18 media components including stream details panel, bound to variables.",design-system.md
+DS-E07,"Figma library: real, variable-bound components designers build every screen from",DS-064,Build TV variants file with overscan-safe frames,design,P0,2,M,"DS-063, DS-022",D5,"TV variants exist for every component used on TV, with focus as a first-class variant.",design-system.md
+DS-E08,Core components: the 22 generic building blocks in all three stacks,DS-079,Set up SwiftUI component package,infra,P0,2,S,DS-013,A10,"Swift package builds for iOS, tvOS, macOS and loads tokens via environment.",design-system.md
+DS-E08,Core components: the 22 generic building blocks in all three stacks,DS-080,Build SwiftUI core components (styles over native controls),feature,P0,2,L,"DS-071, DS-079",—,All 22 core components exist in SwiftUI and meet definition of done on iOS and tvOS.,design-system.md
+DS-E08,Core components: the 22 generic building blocks in all three stacks,DS-081,Set up Compose component module,infra,P0,2,S,DS-014,A10,Module builds for phone and TV targets and loads tokens via CompositionLocal.,design-system.md
+DS-E08,Core components: the 22 generic building blocks in all three stacks,DS-082,Build Compose core components (re-themed foundation),feature,P0,2,L,"DS-071, DS-081",—,All 22 core components exist in Compose and meet definition of done on phone and TV.,design-system.md
+DS-E08,Core components: the 22 generic building blocks in all three stacks,DS-083,Build on-screen keyboard for TV web,feature,P0,2,M,"DS-073, DS-090","J3, J14","Keyboard works with Norigin on webOS and Tizen, supports layouts and a voice button slot.",design-system.md
+DS-E10,"TV focus system: focus is always visible, predictable and never lost",DS-091,Implement focus spec on tvOS (focus engine styling),feature,P0,2,M,"DS-090, DS-080",D5,Scripted focus checklist passes on Apple TV 4K.,design-system.md
+DS-E10,"TV focus system: focus is always visible, predictable and never lost",DS-092,Implement focus spec in Compose for TV,feature,P0,2,M,"DS-090, DS-082",D5,Scripted focus checklist passes on Shield and Google TV Streamer.,design-system.md
+DS-E10,"TV focus system: focus is always visible, predictable and never lost",DS-093,Implement focus spec with Norigin in Solid,feature,P0,2,M,"DS-090, DS-101",D5,Scripted focus checklist passes on webOS and Tizen 2021 sets.,design-system.md
+DS-E10,"TV focus system: focus is always visible, predictable and never lost",DS-094,Build TV focus checklist test script,test,P0,2,S,DS-090,D5,Checklist runnable by QA on any TV build in under 30 minutes.,design-system.md
+DS-E10,"TV focus system: focus is always visible, predictable and never lost",DS-095,Measure focus latency on reference TVs,test,P0,2,S,"DS-091, DS-092, DS-093",D5,"Focus visual changes in under 100 ms on all reference devices, or a bug is filed.",design-system.md
+DS-E09,Media components: the 18 patterns that make it feel like a media product,DS-107,Build SwiftUI media components (tvOS + iOS),feature,P0,2,XL,"DS-100, DS-080","J4, J5, J9",Split into per-component tickets before start; all 18 meet definition of done on tvOS and iOS.,design-system.md
+DS-E09,Media components: the 18 patterns that make it feel like a media product,DS-108,Build Compose media components (TV + phone),feature,P0,2,XL,"DS-100, DS-082","J4, J5, J9","Split into per-component tickets before start; all 18 meet definition of done on Android TV and phone, using tv-material where it fits.",design-system.md
+DS-E11,Documentation site: one place to learn and use the system,DS-123,Write component pages with per-stack code,docs,P0,2,L,"DS-120, DS-071",—,"Each core and media component has a page with SwiftUI, Compose and Solid examples.",design-system.md
+DS-E13,Quality: automated and real-device checks that keep the system honest,DS-131,Add SwiftUI snapshot tests,test,P0,2,M,DS-080,—,Snapshots run in CI for iOS and tvOS in each mode.,design-system.md
+DS-E13,Quality: automated and real-device checks that keep the system honest,DS-132,Add Compose screenshot tests,test,P0,2,M,DS-082,—,Snapshots run in CI for phone and TV in each mode.,design-system.md
+DS-E13,Quality: automated and real-device checks that keep the system honest,DS-136,"Run native screen reader pass per release (VoiceOver, TalkBack, TV readers)",test,P0,2,M,"DS-080, DS-082",—,Checklist completed each release with defects filed.,design-system.md
+DS-E13,Quality: automated and real-device checks that keep the system honest,DS-137,Run real-TV legibility check at each phase gate,test,P0,2,S,DS-064,D5,Checklist completed on reference TVs at 3 m before each phase exit.,design-system.md
+DS-E13,Quality: automated and real-device checks that keep the system honest,DS-138,Profile TV web rail scrolling on 2021 webOS and Tizen,test,P0,2,M,DS-093,D5,"Rail scroll holds 50+ fps on reference sets, or optimisation tickets are filed.",design-system.md
+SRV-E07,Playback decision and sessions,SRV-064,"Per-show, per-profile audio/subtitle language memory",feature,P0,2,S,SRV-060,"J9, D7",Next episode starts with last chosen tracks.,server.md
+SRV-E07,Playback decision and sessions,SRV-065,Up next and skip markers in session data,feature,P0,2,S,"SRV-060, SRV-111",J4,Clients receive intro/credits markers and next item.,server.md
+SRV-E08,"Transcode, remux and packaging",SRV-077,GPU HDR → SDR tone mapping,feature,P0,2,M,SRV-072,D2,SDR output matches reference frames within tolerance.,server.md
+SRV-E09,Dolby Vision,SRV-081,On-the-fly P7 → 8.1 during remux,feature,P0,2,L,"SRV-005, SRV-074",D2,"P7 files play as DV on Fire TV, Shield and Apple TV.",server.md
+SRV-E11,"Subtitles, audio tracks and extras",SRV-101,ASS font collection from attachments,feature,P0,2,S,SRV-100,D7,Styled ASS renders with embedded fonts on clients.,server.md
+SRV-E11,"Subtitles, audio tracks and extras",SRV-110,Trickplay sprite generation job,feature,P0,2,M,SRV-015,J4,Sprites exist for new items within 24 h; low priority.,server.md
+SRV-E11,"Subtitles, audio tracks and extras",SRV-111,Intro and credits detection (audio fingerprint),feature,P0,2,L,SRV-015,J4,≥ 90% correct intro markers on fixture shows.,server.md
+SRV-E12,Remote access,SRV-122,iroh endpoint with relay fallback,feature,P0,2,L,SRV-008,"D11, A6",Native apps connect behind CGNAT; relay used only when P2P fails.,server.md
+SRV-E12,Remote access,SRV-126,Bandwidth caps per guest and total,feature,P0,2,S,SRV-063,J6,Total remote bandwidth never exceeds owner cap.,server.md
+SRV-E15,Diagnostics,SRV-151,Cause detectors for top 10 failure causes,feature,P0,2,L,SRV-150,"J12, D4",Each detector fires correctly on a scripted reproduction.,server.md
+SRV-E15,Diagnostics,SRV-152,One-tap fix actions API,feature,P0,2,M,SRV-151,J12,Each detector maps to a fix that the API can apply.,server.md
+TVW-E01,TV web foundations and spikes,TVW-006,TV device lab with remote-key injection and nightly runs,infra,P0,2,M,TVW-005,D5,Nightly report of budgets per lab device.,web.md
+TVW-E02,10-foot experience,TVW-010,Design: 10-foot IA with left rail and pinned libraries,design,P0,2,M,—,"D5, D6",Approved IA with overscan-safe layouts at 1920×1080.,web.md
+TVW-E02,10-foot experience,TVW-011,Design: TV focus states and remote key map per platform,design,P0,2,S,TVW-010,D5,Focus visible at 3 m; every action reachable with D-pad + OK + Back.,web.md
+WEB-E06,"Quality, accessibility and release",WEB-093,"Manual screen-reader pass (VoiceOver, NVDA) per release",test,P0,2,S,WEB-092,P10,Checklist signed off each release.,web.md
+AND-E04,"Pairing, sign-in and profiles",AND-035,Approve a TV from the phone by scanning its QR,feature,P0,3,S,AND-034,J3,"Scan and confirm profile; TV signs in. Uses a small QR decoder, not ML Kit.",android.md
+AND-E04,"Pairing, sign-in and profiles",AND-040,Accept invites via App Links,feature,P0,3,M,"AND-101, SRV invites","J6, D12","Invite opens app or store, creates guest profile, first play in ≤ 3 min.",android.md
+AND-E10,"Downloads and offline (phone, tablet)",AND-082,Execute core download jobs with WorkManager and a data-sync service,feature,P0,3,L,CORE download manager,"J7, D15","Downloads survive app close, network loss and reboot.",android.md
+AND-E10,"Downloads and offline (phone, tablet)",AND-083,"Add download rules (""next 3 unwatched, keep updated"")",feature,P0,3,M,AND-082,"J7, D15",New episodes download on Wi-Fi; watched ones clean up if enabled.,android.md
+AND-E10,"Downloads and offline (phone, tablet)",AND-084,Choose download quality with size estimates,feature,P0,3,S,SRV transcode-for-download,J7,Estimate within 15% of actual.,android.md
+AND-E10,"Downloads and offline (phone, tablet)",AND-085,"Download full packages (video, audio, subs, trickplay, markers, art)",feature,P0,3,M,AND-082,"J7, D15",Offline item has the same player features as online.,android.md
+AND-E10,"Downloads and offline (phone, tablet)",AND-086,Play downloads offline on both engines,feature,P0,3,S,AND-085,J7,Airplane-mode test passes for the reference library.,android.md
+AND-E10,"Downloads and offline (phone, tablet)",AND-087,Test offline progress sync across two devices,test,P0,3,S,CORE sync,"J7, D8",Offline watching on two devices merges correctly.,android.md
+AND-E14,Accessibility,AND-108,Support 200% font scale without hiding actions,feature,P0,3,M,AND-026,P10,Key flows usable at 200% on phone and tablet.,android.md
+AND-E15,"Quality, performance and device lab",AND-115,"Write Compose UI tests for J3, J4, J7, J9",test,P0,3,M,AND-019,"J3, J4, J7, J9",Flows pass on emulators in CI.,android.md
+AND-E16,Distribution and store readiness,AND-122,Declare foreground-service types and permissions,docs,P0,3,S,AND-082,—,Play pre-launch report shows no policy warnings.,android.md
+APL-E04,"Pairing, sign-in and profiles",APL-035,Approve a device from iPhone (scan QR),feature,P0,3,S,APL-034,J3,Scanning the QR on iPhone approves the TV after confirming the profile.,apple.md
+APL-E04,"Pairing, sign-in and profiles",APL-040,Accept invites via universal link,feature,P0,3,M,"APL-101, SRV invites","J6, D12","Invite link opens app (or App Store), creates guest profile, first play in ≤ 3 min.",apple.md
+APL-E10,"Downloads and offline (iPhone, iPad, Mac)",APL-079,Execute core download jobs with background URLSession,feature,P0,3,L,CORE download manager,"J7, D15",Downloads continue with app closed; resume after network loss.,apple.md
+APL-E10,"Downloads and offline (iPhone, iPad, Mac)",APL-080,"Add download rules (""next 3 unwatched, keep updated"")",feature,P0,3,M,APL-079,"J7, D15",New episodes download automatically on Wi-Fi; watched ones clean up if enabled.,apple.md
+APL-E10,"Downloads and offline (iPhone, iPad, Mac)",APL-081,Choose download quality with size estimates,feature,P0,3,S,SRV transcode-for-download,J7,Size estimate within 15% of actual.,apple.md
+APL-E10,"Downloads and offline (iPhone, iPad, Mac)",APL-082,Play downloaded files offline with full engine support,feature,P0,3,S,APL-055,J7,Airplane-mode test passes for the reference library.,apple.md
+APL-E10,"Downloads and offline (iPhone, iPad, Mac)",APL-083,Sync offline progress when back online,test,P0,3,S,CORE sync,"J7, D8",Airplane-mode watch on two devices merges correctly.,apple.md
+APL-E12,"Casting, AirPlay and hand-off",APL-092,Support AirPlay video and audio,feature,P0,3,S,APL-054,J13,Route picker works; resumes at same position on the AirPlay device.,apple.md
+APL-E15,Accessibility,APL-111,"Support Dynamic Type, Bold Text, Increase Contrast",feature,P0,3,M,APL-026,P10,Layouts hold at AX5 without truncating key actions.,apple.md
+APL-E16,"Quality, performance and device lab",APL-116,"Write XCUITest flows for J3, J4, J7, J9",test,P0,3,M,APL-018,"J3, J4, J7, J9",Flows pass on iOS and tvOS simulators in CI.,apple.md
+CLD-E05,Relay,CLD-042,"Relays in 3 regions (US, EU, APAC) with routing",infra,P0,3,M,CLD-040,D11,App picks nearest relay; failover tested.,cloud.md
+CLD-E05,Relay,CLD-043,Free relay allowance per household,feature,P0,3,S,"CLD-041, CLD-004",D9,Allowance honoured; no paywall to reach own media within it.,cloud.md
+CLD-E05,Relay,CLD-045,Relay load test and cost report,test,P0,3,S,CLD-042,—,Report shows cost per stream-hour per region.,cloud.md
+CLD-E08,Never-required guarantee,CLD-071,Cloud-outage chaos test for all clients,test,P0,3,M,CLD-070,D10,Each client keeps home playback working during simulated outage.,cloud.md
+CORE-E08,Downloads,CORE-071,Download queue with resume and checksum verify,feature,P0,3,L,CORE-030,"J7, D15",Interrupted downloads resume; corrupt files are re-fetched.,core.md
+CORE-E08,Downloads,CORE-072,"Rules engine (next N unwatched, season, playlist, auto-delete)",feature,P0,3,M,"CORE-071, CORE-070","J7, D15",Rules add and remove items as episodes are watched.,core.md
+CORE-E08,Downloads,CORE-073,Storage quotas and Wi-Fi-only policy,feature,P0,3,S,CORE-071,J7,Downloads stop at quota and respect network policy.,core.md
+CORE-E08,Downloads,CORE-074,Download rendition requests to server,feature,P0,3,M,"CORE-042, CORE-071","J7, D15",Core requests a smaller or compatible rendition when needed.,core.md
+CORE-E08,Downloads,CORE-075,Platform background-transfer callback interface,feature,P0,3,M,CORE-071,J7,iOS URLSession and Android WorkManager drive transfers under core control.,core.md
+CORE-E08,Downloads,CORE-076,Airplane-mode test suite,test,P0,3,M,CORE-072,"J7, D8","Offline watch, progress, and reconnect scenarios pass on iOS and Android.",core.md
+DS-E09,Media components: the 18 patterns that make it feel like a media product,DS-109,"Build mini-player, PiP controls, cast picker (SwiftUI, Compose)",feature,P0,3,M,"DS-107, DS-108",J13,Components meet definition of done on iOS and Android phones.,design-system.md
+DS-E09,Media components: the 18 patterns that make it feel like a media product,DS-110,"Build downloads UI patterns (SwiftUI, Compose)",feature,P0,3,M,"DS-107, DS-108","J7, D15","Download states (queued, downloading, paused, failed with reason, done) are clear in both stacks.",design-system.md
+DSK-E02,Shell and windowing,DSK-017,Design: desktop windowed layouts and title bar,design,P0,3,M,—,J4,Approved layouts from 960×600 up to 4K.,desktop.md
+DSK-E04,Audio,DSK-040,Design: audio device picker and passthrough settings,design,P0,3,S,—,D3,Approved picker with format checkboxes and test tone.,desktop.md
+DSK-E05,Desktop integrations and HTPC mode,DSK-053,Design: HTPC 10-foot mode on the desktop,design,P0,3,S,TVW-010,D5,Approved specs reusing TV components plus gamepad map.,desktop.md
+SRV-E16,Downloads for offline,SRV-160,"Download job API with rules (""next 3 unwatched"")",feature,P0,3,M,"SRV-015, SRV-060","J7, D15",Rule keeps 3 episodes ready as episodes are watched.,server.md
+SRV-E16,Downloads for offline,SRV-161,"Storage-aware download transcodes (queue, priority)",feature,P0,3,M,"SRV-160, SRV-072",D15,Download transcodes never starve live playback.,server.md
+SRV-E16,Downloads for offline,SRV-162,Resumable downloads (range + checksums),feature,P0,3,S,SRV-160,D15,Interrupted download resumes without restarting.,server.md
+SRV-E16,Downloads for offline,SRV-163,Download failure reasons in plain language,feature,P0,3,S,SRV-160,"D4, D15",Every failed download has a reason shown on the device.,server.md
+WEB-E06,"Quality, accessibility and release",WEB-095,WCAG 2.2 AA audit before beta,test,P0,3,M,WEB-093,P10,External or internal audit report with all AA issues fixed.,web.md
+APL-E14,Mac app,APL-102,Build Mac window model (library + player windows),feature,P0,4,M,APL-024,—,Multiple windows; state restores on relaunch.,apple.md
+APL-E14,Mac app,APL-103,Build full menu bar and keyboard shortcuts,feature,P0,4,M,APL-024,P10,Every player action has a menu item and shortcut; cheatsheet on ⌘/.,apple.md
+APL-E14,Mac app,APL-104,Support EDR output on XDR and HDR displays,feature,P0,4,S,APL-055,D2,HDR10 and DV titles show extended range on MacBook Pro XDR.,apple.md
+CORE-E02,Build and distribution,CORE-013,Expose core to Tauri as in-process commands,infra,P0,4,M,CORE-006,A2,Desktop shell calls every facade through typed commands.,core.md
+CORE-E09,"Errors, diagnostics and privacy",CORE-085,Privacy review of all data the core stores and sends,test,P0,4,S,CORE-083,"D17, A12",Review signed off; data inventory published.,core.md
+DSK-E02,Shell and windowing,DSK-011,Link shared core in-process via Tauri commands,feature,P0,4,M,CORE-013,A2,Every core facade reachable from the UI.,desktop.md
+DSK-E02,Shell and windowing,DSK-012,Custom title bar with native window controls per OS,feature,P0,4,S,DSK-010,—,"Drag, snap, maximise and close behave natively on Windows, GNOME and KDE.",desktop.md
+DSK-E02,Shell and windowing,DSK-013,Single instance and deep-link handling,feature,P0,4,S,DSK-010,J6,Invite links open the running app at the right screen.,desktop.md
+DSK-E03,Video engine and display,DSK-021,Windows video surface: mpv `gpu-next` in child HWND under WebView2,feature,P0,4,L,"DSK-001, DSK-020","A1, D1",Production version of the spike passes the spike tests.,desktop.md
+DSK-E03,Video engine and display,DSK-022,Linux video surface: X11 child window and Wayland subsurface,feature,P0,4,L,"DSK-003, DSK-020","A1, D1","Plays on GNOME Wayland, KDE Wayland and X11 sessions.",desktop.md
+DSK-E03,Video engine and display,DSK-023,`tauri-mpv` PlayerAdapter for the shared UI,feature,P0,4,M,"WEB-013, DSK-021",A1,Shared player UI controls mpv with no desktop-only UI code.,desktop.md
+DSK-E03,Video engine and display,DSK-024,Hardware decoding defaults and fallbacks,feature,P0,4,S,DSK-021,D1,D3D11VA/VAAPI/NVDEC used when available; software fallback logged.,desktop.md
+DSK-E03,Video engine and display,DSK-025,Windows HDR on/off switching per monitor,feature,P0,4,M,DSK-021,"D2, J5","HDR content turns Windows HDR on and restores it after, if the user allows.",desktop.md
+DSK-E03,Video engine and display,DSK-026,Dolby Vision tone-mapping to HDR10/SDR with visible note,feature,P0,4,S,DSK-021,D2,"DV files play with correct colours and the stream panel says ""tone-mapped"".",desktop.md
+DSK-E03,Video engine and display,DSK-027,Refresh-rate matching on Windows,feature,P0,4,M,DSK-021,"D3, J5",23.976 content switches the display and restores on exit.,desktop.md
+DSK-E03,Video engine and display,DSK-030,Subtitle style settings mapped to mpv/libass,feature,P0,4,S,DSK-023,"D7, J9",User subtitle styles apply; ASS files keep authored styling.,desktop.md
+DSK-E03,Video engine and display,DSK-031,mpv live stats in stream-details panel,feature,P0,4,S,"DSK-023, WEB-056","D4, J5","Panel shows decoder, refresh, dropped frames, audio mode, HDR in/out.",desktop.md
+DSK-E04,Audio,DSK-041,WASAPI exclusive mode with passthrough formats,feature,P0,4,M,DSK-021,"D3, J5",TrueHD Atmos and DTS-HD MA reach an AV receiver untouched.,desktop.md
+DSK-E04,Audio,DSK-042,PipeWire/ALSA HDMI passthrough on Linux,feature,P0,4,M,DSK-022,D3,TrueHD and DTS-HD passthrough work on lab Linux machines.,desktop.md
+DSK-E04,Audio,DSK-043,Passthrough test tone and fallback explanation,feature,P0,4,S,DSK-041,"D3, D4",Failed passthrough falls back to PCM with a plain-language note.,desktop.md
+DSK-E05,Desktop integrations and HTPC mode,DSK-050,Windows System Media Transport Controls,feature,P0,4,S,DSK-023,—,Media keys and Windows media overlay control playback.,desktop.md
+DSK-E05,Desktop integrations and HTPC mode,DSK-051,Linux MPRIS over D-Bus,feature,P0,4,S,DSK-023,—,GNOME and KDE media widgets control playback.,desktop.md
+DSK-E05,Desktop integrations and HTPC mode,DSK-052,Remappable keyboard shortcuts and `?` sheet,feature,P0,4,S,DSK-023,—,Every shortcut remappable and listed.,desktop.md
+DSK-E05,Desktop integrations and HTPC mode,DSK-054,HTPC mode using TV-web components,feature,P0,4,M,"DSK-053, TVW-013",D5,Full browse and play with remote or gamepad only.,desktop.md
+DSK-E05,Desktop integrations and HTPC mode,DSK-055,"Gamepad input (XInput, SDL) and CEC-as-keyboard mapping",feature,P0,4,M,DSK-054,D5,Gamepad map works per spec on Windows and Linux.,desktop.md
+DSK-E06,"Packaging, updates and signing prep",DSK-060,"MSI installer (x64, ARM64)",infra,P0,4,M,DSK-010,—,Clean install and uninstall on Windows 10 and 11.,desktop.md
+DSK-E06,"Packaging, updates and signing prep",DSK-061,"Flatpak manifest with permissions for GPU, audio, D-Bus",infra,P0,4,M,DSK-010,—,Flatpak plays with passthrough and MPRIS on lab machines.,desktop.md
+DSK-E06,"Packaging, updates and signing prep",DSK-063,Tauri updater with stable and beta channels,infra,P0,4,M,DSK-060,—,App updates itself from a signed manifest; rollback tested.,desktop.md
+DSK-E06,"Packaging, updates and signing prep",DSK-064,"Signing preparation: CI slots, updater keys, repo GPG keys",infra,P0,4,S,DSK-063,—,Keys stored as CI secrets; signing steps present but disabled.,desktop.md
+DSK-E06,"Packaging, updates and signing prep",DSK-067,Open-source notices and LGPL relinking instructions,docs,P0,4,S,DSK-020,A8,Notices screen and relinking guide ship with every build.,desktop.md
+DSK-E07,Quality and accessibility,DSK-070,Automated mpv playback tests over reference library on CI,test,P0,4,M,DSK-020,D1,≥ 95% of reference files direct-play in CI runs.,desktop.md
+DSK-E07,Quality and accessibility,DSK-071,"HDR, refresh and passthrough lab checklist per release",test,P0,4,S,"DSK-027, DSK-041","D2, D3","Checklist signed off on Windows HDR monitor, LG OLED and receiver.",desktop.md
+DSK-E07,Quality and accessibility,DSK-073,Playwright suite against desktop build via Tauri WebDriver,test,P0,4,S,"DSK-010, WEB-091",—,Shared UI end-to-end tests pass in the desktop shell.,desktop.md
+DSK-E07,Quality and accessibility,DSK-074,"Screen-reader pass (NVDA, Narrator, Orca)",test,P0,4,S,DSK-010,P10,Checklist signed off each release.,desktop.md
+DSK-E07,Quality and accessibility,DSK-075,Memory and start-time budgets in CI,test,P0,4,S,DSK-021,D5,"Idle ≤ 150 MB, 4K playback ≤ 400 MB, cold start ≤ 1.2 s.",desktop.md
+SRV-E17,"Backup, restore and migration",SRV-170,"Scheduled backup (DB, config, keys, optional artwork)",feature,P0,4,M,SRV-012,J16,Backup runs on schedule; integrity verified.,server.md
+SRV-E17,"Backup, restore and migration",SRV-171,Restore with path remapping and identity kept,feature,P0,4,M,SRV-170,J16,Clients reconnect to restored server without re-pairing.,server.md
+SRV-E17,"Backup, restore and migration",SRV-172,Recovery kit (server ID + recovery key),feature,P0,4,S,SRV-170,"J16, D10","Owner regains access with kit alone, no cloud.",server.md
+TVW-E04,Packaging and stores,TVW-040,webOS `.ipk` packaging script and appinfo,infra,P0,4,S,TVW-005,—,CI produces an installable `.ipk` for lab TVs.,web.md
+TVW-E04,Packaging and stores,TVW-041,Tizen `.wgt` packaging with certificate placeholders,infra,P0,4,S,TVW-005,—,CI produces a `.wgt`; signing slots exist but stay empty.,web.md
+TVW-E04,Packaging and stores,TVW-042,Vega OS web-app packaging and manifest,infra,P0,4,S,TVW-002,—,CI produces a Vega package installable in developer mode.,web.md
+AND-E16,Distribution and store readiness,AND-120,Pass Android TV quality guidelines review,test,P0,5,M,AND-028,D5,Internal checklist passes; Play TV review approved.,android.md
+AND-E16,Distribution and store readiness,AND-121,Write Play Data Safety and Amazon privacy declarations,docs,P0,5,S,—,D17,Declarations say no data collected except opt-in crash reports.,android.md
+AND-E16,Distribution and store readiness,AND-123,Publish LGPL relinking materials,docs,P0,5,S,AND-021,A8,Materials published and linked from licence screen.,android.md
+APL-E17,Distribution and store readiness,APL-120,Write App Store privacy manifest and nutrition labels,docs,P0,5,S,—,D17,"Labels say ""Data not collected"" except opt-in crash reports.",apple.md
+APL-E17,Distribution and store readiness,APL-121,Prepare App Review notes with a demo server,docs,P0,5,S,SRV demo instance,—,Review notes and demo credentials ready; demo has only licensed content.,apple.md
+APL-E17,Distribution and store readiness,APL-122,Publish LGPL relinking materials,docs,P0,5,S,APL-021,A8,Materials published and linked from licence screen.,apple.md
+CLD-E01,"Charter, privacy and decisions",CLD-005,Publish privacy page in plain language,docs,P0,5,S,CLD-002,D17,Page published; matches data inventory exactly.,cloud.md
+CLD-E10,Security and later phases,CLD-090,External security review of cloud services,test,P0,5,M,"CLD-040, CLD-055",—,No open high/critical findings at 1.0.,cloud.md
+CLD-E10,Security and later phases,CLD-091,Abuse handling process and relay terms of use,docs,P0,5,S,CLD-041,—,Published process; legal-request playbook written.,cloud.md
+CORE-E10,"Quality, simulator and docs",CORE-094,Interface freeze for 1.0 and migration guide,docs,P0,5,S,CORE-015,—,1.0 interface tagged; breaking-change policy published.,core.md
+PGM-E02,Legal and licensing,PGM-014,Privacy policy and data-handling statement,docs,P0,5,M,PGM-001,D17,Policy matches the opt-in telemetry design and is reviewed by counsel.,program.md
+PGM-E04,Security and launch,PGM-031,Third-party security audit before 1.0,test,P0,5,L,PGM-030,—,Audit report received; all high findings fixed.,program.md
+PGM-E04,Security and launch,PGM-034,v1.0 launch plan,docs,P0,5,M,"PGM-004, PGM-014",—,"Launch checklist covers stores, docs site, support, migration guides and the charter.",program.md
+SRV-E17,"Backup, restore and migration",SRV-173,Plex importer,feature,P0,5,L,"SRV-050, SRV-090",D18,"Imports users, history, ratings, collections from fixture DB; report lists gaps.",server.md
+SRV-E17,"Backup, restore and migration",SRV-174,Jellyfin importer,feature,P0,5,M,"SRV-050, SRV-090",D18,"Same as Plex importer, Jellyfin fixtures.",server.md
+SRV-E17,"Backup, restore and migration",SRV-176,Importer dry-run preview,feature,P0,5,S,SRV-173,D18,Preview shows counts before any write.,server.md
+SRV-E18,Security and privacy,SRV-183,Third-party penetration test,test,P0,5,M,SRV-180,—,No open high/critical findings at 1.0.,server.md
+SRV-E19,Distribution,SRV-194,Synology and Unraid packages,infra,P0,5,M,SRV-190,J1,Installs from each platform's app catalogue format.,server.md
+SRV-E20,Performance and test infrastructure,SRV-204,"Server docs site (install, hardware, remote access, API)",docs,P0,5,M,—,J1,Docs cover every install path and fix card.,server.md
+TVW-E02,10-foot experience,TVW-012,Left navigation rail with expand-on-focus,feature,P0,5,M,"WEB-016, TVW-010",D6,Libraries are one press away from any screen.,web.md
+TVW-E02,10-foot experience,TVW-013,"10-foot home, library grid, details and search screens",feature,P0,5,L,TVW-012,"J4, J14",All screens pass walk tests and budgets on lab TVs.,web.md
+TVW-E02,10-foot experience,TVW-015,Pairing screen with code and QR,feature,P0,5,S,WEB-039,J3,Paired in < 60 s without typing on the TV.,web.md
+TVW-E02,10-foot experience,TVW-016,TV player OSD with seek acceleration and overlays,feature,P0,5,M,WEB-052,"J4, J5",Hold-to-seek accelerates 10 → 30 → 60 s; overlays take focus.,web.md
+TVW-E02,10-foot experience,TVW-017,"Per-platform remote key tables (webOS, Tizen, Vega)",feature,P0,5,S,TVW-011,D5,"Back, media and colour keys behave per spec on each platform.",web.md
+TVW-E02,10-foot experience,TVW-019,"Voice-guide announcements (LG Audio Guidance, Samsung Voice Guide)",feature,P0,5,M,TVW-013,P10,Focus changes and player state are announced.,web.md
+TVW-E03,TV playback and capability probes,TVW-030,webOS player adapter on platform `<video>`,feature,P0,5,M,WEB-013,"D1, D2","HDR10, HLG and Dolby Vision play directly on LG lab TVs.",web.md
+TVW-E03,TV playback and capability probes,TVW-031,Tizen AVPlay player adapter,feature,P0,5,M,TVW-003,"D1, D2",HDR10 and HDR10+ play directly on Samsung lab TVs.,web.md
+TVW-E03,TV playback and capability probes,TVW-032,Vega OS player adapter,feature,P0,5,M,TVW-002,"D1, D2","HEVC, HDR10 and track switching work on the Vega lab stick.",web.md
+TVW-E03,TV playback and capability probes,TVW-033,"Capability probes for webOS, Tizen and Vega",feature,P0,5,M,WEB-014,"D1, D3","Probe reports codecs, HDR and audio per device at start.",web.md
+TVW-E03,TV playback and capability probes,TVW-034,"Per-model override table (Samsung no DV/DTS, LG 2020+ no DTS)",feature,P0,5,S,TVW-033,D3,Overrides apply and server converts unsupported audio.,web.md
+TVW-E03,TV playback and capability probes,TVW-036,"Subtitles on TV: JASSUB where CPU allows, else explained burn-in",feature,P0,5,M,"WEB-055, WEB-004",D7,Heavy tracks fall back with a visible reason.,web.md
+TVW-E03,TV playback and capability probes,TVW-037,TV playback matrix tests on lab devices,test,P0,5,M,"TVW-030, TVW-031, TVW-032","D1, D2",Reference library results recorded per TV each night.,web.md
+TVW-E04,Packaging and stores,TVW-043,LG Content Store submission,infra,P0,5,M,TVW-040,—,Submission accepted.,web.md
+TVW-E04,Packaging and stores,TVW-044,Samsung Apps TV submission,infra,P0,5,M,TVW-041,—,Submission accepted.,web.md
+TVW-E04,Packaging and stores,TVW-045,Amazon Appstore (Vega) submission alongside Fire OS listing,infra,P0,5,M,TVW-042,—,Vega listing live; Fire OS listing unaffected.,web.md
+TVW-E04,Packaging and stores,TVW-046,Store assets and listing copy per TV store,design,P0,5,S,—,—,Screenshots and copy approved per store.,web.md
+AND-E01,Phase 0 spikes and decisions,AND-011,Decide libre-flavour distribution (F-Droid vs own repo),decision,P1,0,S,Program decision: business model,D17,Decision recorded with licence implications.,android.md
+APL-E01,Phase 0 spikes and decisions,APL-005,Spike: MPVKit LGPL build on tvOS and iOS,spike,P1,0,M,—,"D1, A8",VC-1 and MPEG-2 play; App Store validation passes with dynamic frameworks.,apple.md
+APL-E01,Phase 0 spikes and decisions,APL-008,Decide whether to support Apple TV HD (A8 chip),decision,P1,0,S,APL-007,D5,Decision with performance test of a prototype rail screen.,apple.md
+APL-E01,Phase 0 spikes and decisions,APL-010,Decide universal purchase vs separate App Store records,decision,P1,0,S,Program decision: business model,—,Decision recorded with pricing implications.,apple.md
+APL-E01,Phase 0 spikes and decisions,APL-011,Decide Dolby MAT route for TrueHD Atmos on Apple TV,decision,P1,0,S,Program open decision 3,D3,"Decision: licence pursued or PCM-only, with cost and timeline.",apple.md
+APL-E01,Phase 0 spikes and decisions,APL-012,Re-check this plan against the mobile/TV teardown,docs,P1,0,S,Teardown report,—,Plan updated with any new lessons; changes listed in a short note.,apple.md
+CORE-E01,Foundations and spikes,CORE-004,Spike: decision + mediainfo WASM on 2020–2021 webOS/Tizen,spike,P1,0,S,CORE-001,A2,"Module loads and runs in ≤ 100 ms on lab TVs, or a TS-port decision is recorded.",core.md
+DS-E01,"Brand and visual direction: pick a look we can build on, before the product has a name",DS-007,Add name-ready logo and wordmark slots,design,P1,0,S,DS-006,—,Logo slot components exist in Figma and code; swapping the logo changes no layout.,design-system.md
+DSK-E01,The overlay gate (Phase 0),DSK-005,Baseline: compare HDR against Jellyfin Desktop 2.0 on same monitor,test,P1,0,S,DSK-001,D2,Side-by-side notes show our HDR is correct where the OpenGL + sRGB path is not.,desktop.md
+WEB-E01,Foundations and spikes,WEB-004,Spike: JASSUB ASS rendering on 2021 TVs,spike,P1,0,S,WEB-001,D7,"Typical anime tracks render with no dropped subtitle frames, or burn-in rule recorded.",web.md
+AND-E02,Project foundation,AND-022,Verify libre flavour has no Play Services or proprietary SDKs,test,P1,1,S,AND-014,D17,Dependency scan of libre build finds no `com.google.android.gms` or Firebase.,android.md
+APL-E02,Project foundation,APL-020,Add local feature flags tied to server capabilities,infra,P1,1,S,APL-016,—,Features can be toggled per build and per server version.,apple.md
+CLD-E03,Accounts and directory,CLD-030,Optional account with passkey sign-in,feature,P1,1,M,CLD-011,"D10, A7",Account created with a passkey; no password required.,cloud.md
+CLD-E03,Accounts and directory,CLD-033,Link and unlink server from account,feature,P1,1,S,"CLD-030, CLD-031",D10,Unlinking removes all directory data for that server within 1 h.,cloud.md
+CORE-E02,Build and distribution,CORE-012,Build WASM package for decision and mediainfo,infra,P1,1,S,CORE-004,A2,"Package ≤ 300 KB gzipped, published to internal npm.",core.md
+CORE-E02,Build and distribution,CORE-014,Track binary size per target in CI,test,P1,1,S,"CORE-010, CORE-011",—,CI fails if any target grows > 6 MB per architecture.,core.md
+CORE-E10,"Quality, simulator and docs",CORE-091,50k-item library performance scenario,test,P1,1,S,"CORE-090, CORE-031",D5,Home view model ≤ 30 ms from cache with 50k items.,core.md
+DS-E02,"Token pipeline: one token source builds Swift, Kotlin, CSS and Figma",DS-018,Add lint rule against raw values in components (all stacks),infra,P1,1,M,DS-016,—,"Lint fails on hard-coded colours, sizes or durations in Solid, Swift and Kotlin component code.",design-system.md
+DS-E05,"Motion system: motion tokens, springs and choreography that explain changes",DS-042,Prototype poster-to-details shared-element transition,design,P1,1,M,DS-040,J4,Prototype exists with durations and easings recorded as tokens.,design-system.md
+DS-E13,Quality: automated and real-device checks that keep the system honest,DS-139,Add CI asset licence scan,test,P1,1,S,DS-035,—,"CI fails if a banned font, icon set or logo appears in a build.",design-system.md
+DS-E12,"Governance: a clear way to change, version and grow the system",DS-143,Start weekly office hours and monthly pattern review,docs,P1,1,S,—,—,Calendar set; notes kept in repo.,design-system.md
+PGM-E02,Legal and licensing,PGM-012,Open Dolby and DTS licensing conversations,decision,P1,1,L,PGM-001,"APL-011, D3","Terms and cost known for MAT output and for using the ""Dolby Vision""/""Atmos"" names.",program.md
+SRV-E05,Library and scanner,SRV-048,Linux inotify limit check and fix guidance,feature,P1,1,S,SRV-042,D13,Overview shows a fix card when the limit is too low.,server.md
+SRV-E06,Metadata,SRV-058,"Low-confidence ""needs review"" queue",feature,P1,1,S,SRV-050,J2,Matches below threshold appear in the queue with suggestions.,server.md
+SRV-E14,Admin console (design specs; built by web team),SRV-145,"Libraries, fix-match and bulk edit design",design,P1,1,M,SRV-140,J2,Mismatch fixed in 3 actions in prototype test.,server.md
+SRV-E19,Distribution,SRV-197,"Signing pipeline stubs (Authenticode, notarization, GPG)",infra,P1,1,S,SRV-011,—,Pipeline has signing steps that no-op until keys exist.,server.md
+SRV-E19,Distribution,SRV-222,Routine toolchain and dependency upgrades every release,infra,P1,1,S,SRV-011,—,Release checklist includes Rust toolchain and dependency bumps; no runtime past vendor support.,server.md
+WEB-E02,Shared packages,WEB-015,Load core decision WASM with TypeScript fallback,feature,P1,1,S,WEB-014,A2,"Decision runs via WASM where available, TS otherwise, same results.",web.md
+WEB-E06,"Quality, accessibility and release",WEB-094,Visual regression snapshots per theme and form factor,test,P1,1,M,WEB-019,—,Snapshot diffs reviewed on PRs.,web.md
+AND-E03,Design system on Android,AND-030,Apply server-provided artwork palettes,feature,P1,2,S,SRV palette metadata,A11,Details/player use title palette with text contrast ≥ 4.5:1.,android.md
+AND-E04,"Pairing, sign-in and profiles",AND-037,Sign in with OIDC via Custom Tabs,feature,P1,2,S,SRV OIDC,A7,Flow completes with a test provider; libre flavour uses any browser.,android.md
+AND-E04,"Pairing, sign-in and profiles",AND-039,Enforce child profile limits in UI,feature,P1,2,M,"AND-038, SRV ratings",J10,"Nothing above the ceiling reachable via rails, search, artwork or links.",android.md
+AND-E05,"Home, library and details",AND-048,Support multiple versions of one title,feature,P1,2,S,AND-047,D1,User picks a version; app suggests the best for this device.,android.md
+AND-E06,Search,AND-050,Design: TV search (keyboard + voice) and mobile search,design,P1,2,S,AND-023,J14,Approved incl. no-results and offline states.,android.md
+AND-E06,Search,AND-051,Build search with grouped results,feature,P1,2,M,SRV search,J14,First results ≤ 150 ms on LAN.,android.md
+AND-E06,Search,AND-052,Add in-app voice input and recent searches on TV,feature,P1,2,S,AND-051,J14,Voice fills the query on Google TV and Fire OS; recents per profile.,android.md
+AND-E07,Playback engines and output,AND-057,Build libmpv fallback engine,feature,P1,2,L,AND-056,D1,Files Media3 can't play fall back automatically with no user setting.,android.md
+AND-E07,Playback engines and output,AND-063,Add per-format playback overrides in settings,feature,P1,2,S,AND-058,J5,User can force passthrough on/off per format and frame-rate mode.,android.md
+AND-E07,Playback engines and output,AND-064,Maintain a device quirks table in the core,feature,P1,2,S,CORE playback decision,D1,"Known device bugs handled by data, not code branches; table versioned.",android.md
+AND-E07,Playback engines and output,AND-065,Use Amazon's Media3 port on Fire OS where it helps,spike,P1,2,S,AND-054,"D2, D3",Comparison on Fire TV 4K Max; decision recorded.,android.md
+AND-E11,"Music mode, session and Android Auto",AND-089,"Design: music mode for TV, phone and tablet",design,P1,2,L,DS music components,"J8, D16","Home, album, artist, playlist, queue and now playing approved.",android.md
+AND-E13,OS integrations,AND-102,Integrate Fire OS recommendations and Recents row,feature,P1,2,M,AND-090,D5,Items appear in Fire OS home rows on Fire TV 4K Max.,android.md
+AND-E13,OS integrations,AND-103,"Integrate system voice search (Google Assistant, Alexa)",feature,P1,2,M,"AND-090, AND-051",J14,"""Play X on [app]"" starts playback on Google TV and Fire OS.",android.md
+AND-E15,"Quality, performance and device lab",AND-117,Run moderated usability tests on TV each phase,test,P1,2,M,AND-042,"J3, J4",Report per phase; findings filed as tickets.,android.md
+AND-E17,Diagnostics and privacy,AND-126,Add opt-in crash reporting (self-hostable endpoint),feature,P1,2,S,CORE diagnostics,"D17, A12",Off by default; destination chosen by the user.,android.md
+APL-E03,Design system on Apple,APL-030,Apply server-provided artwork palettes to screens,feature,P1,2,S,SRV palette metadata,A11,Details and player backgrounds use title palette with contrast ≥ 4.5:1.,apple.md
+APL-E04,"Pairing, sign-in and profiles",APL-037,Sign in with OIDC (external identity provider),feature,P1,2,S,SRV OIDC,A7,`ASWebAuthenticationSession` flow completes with a test provider.,apple.md
+APL-E04,"Pairing, sign-in and profiles",APL-039,Enforce child profile limits in UI,feature,P1,2,M,"APL-038, SRV ratings",J10,"No content above the ceiling appears in rails, search, artwork or deep links.",apple.md
+APL-E05,"Home, library and details",APL-048,Support multiple versions of one title,feature,P1,2,S,APL-047,D1,User can pick a version; app suggests the best for this device.,apple.md
+APL-E06,Search,APL-050,Design: search on TV (keyboard + dictation) and touch,design,P1,2,S,APL-022,J14,Approved designs incl. empty and no-results states.,apple.md
+APL-E06,Search,APL-051,Build search with grouped results,feature,P1,2,M,"SRV search, APL-027",J14,First results ≤ 150 ms on LAN; grouped by type.,apple.md
+APL-E06,Search,APL-052,Support Siri dictation and recent searches on TV,feature,P1,2,S,APL-051,J14,Dictation fills the query; recent searches shown per profile.,apple.md
+APL-E07,Playback engines,APL-056,Build MPVEngine fallback via MPVKit,feature,P1,2,M,APL-005,D1,Codecs without hardware decode play locally instead of transcoding.,apple.md
+APL-E11,Music mode and CarPlay,APL-085,"Design: music mode for TV, iPhone, iPad, Mac",design,P1,2,L,DS music components,"J8, D16","Home, album, artist, playlist, queue and now playing approved.",apple.md
+APL-E11,Music mode and CarPlay,APL-089,Request CarPlay audio entitlement,decision,P1,2,S,APL-006,J8,Entitlement granted or request status tracked.,apple.md
+APL-E16,"Quality, performance and device lab",APL-118,Run moderated usability tests on Apple TV each phase,test,P1,2,M,APL-042,"J3, J4",Report per phase with findings filed as tickets.,apple.md
+APL-E18,Diagnostics and privacy,APL-124,Add opt-in crash reporting (self-hostable endpoint),feature,P1,2,S,CORE diagnostics,"D17, A12","Off by default; when on, reports go to the user's server or our endpoint as chosen.",apple.md
+CORE-E03,"API client, auth and discovery",CORE-026,Cloud directory lookup (optional),feature,P1,2,S,CORE-025,D10,Signed-in users see their servers; lookup failure never blocks LAN use.,core.md
+CORE-E03,"API client, auth and discovery",CORE-028,Reachability and route diagnostics record,feature,P1,2,S,CORE-027,"J12, D4",Each connection attempt logs route results for the diagnostics bundle.,core.md
+CORE-E04,Offline store and sync,CORE-032,Image cache index and eviction policy,feature,P1,2,S,CORE-030,D5,Image cache stays under the configured cap with LRU eviction.,core.md
+CORE-E07,"Sessions, view models and handoff",CORE-064,Search ranking helper over local index,feature,P1,2,M,CORE-031,J14,Typo-tolerant results from cache in ≤ 150 ms on reference laptop.,core.md
+CORE-E09,"Errors, diagnostics and privacy",CORE-084,Opt-in crash reporting with symbol upload,infra,P1,2,M,"CORE-010, CORE-011",D17,Crashes symbolicate across Rust/Swift/Kotlin only when opted in.,core.md
+DS-E04,"Icons and fonts: a licensed, consistent icon and type kit for every platform",DS-033,Animate play/pause morph per stack,feature,P1,2,S,"DS-031, DS-040",—,"Morph runs in SwiftUI, Compose and Solid and has a reduced-motion version.",design-system.md
+DS-E07,"Figma library: real, variable-bound components designers build every screen from",DS-066,Build page templates from library instances only,design,P1,2,M,"DS-063, DS-064",J4,"Home, details, player, search, settings and onboarding templates per form factor contain zero detached shapes.",design-system.md
+DS-E11,Documentation site: one place to learn and use the system,DS-124,Add native screenshots and videos from snapshot tests,infra,P1,2,M,"DS-131, DS-132",—,Native component pages show auto-generated images.,design-system.md
+DS-E11,Documentation site: one place to learn and use the system,DS-125,Build TV simulator page with safe-area overlay,feature,P1,2,M,"DS-093, DS-120",D5,Arrow-key navigation over real components at 1080p with a toggleable safe area.,design-system.md
+DS-E12,"Governance: a clear way to change, version and grow the system",DS-144,Run quarterly Figma ↔ code drift audit,test,P1,2,S,DS-067,—,Audit report lists drift items with tickets.,design-system.md
+SRV-E03,API and real-time events,SRV-023,"Remote-control events (play, pause, seek, handoff)",feature,P1,2,M,SRV-022,J13,Phone pauses TV within 300 ms on LAN.,server.md
+SRV-E03,API and real-time events,SRV-025,API versioning: support current and previous,infra,P1,2,S,SRV-020,—,Contract tests pass for N and N-1 client versions.,server.md
+SRV-E04,"Auth, users and permissions",SRV-034,"OIDC sign-in (Authelia, Authentik, Keycloak, Google, Microsoft)",feature,P1,2,M,SRV-030,A7,Tested against Authentik and Keycloak in CI.,server.md
+SRV-E04,"Auth, users and permissions",SRV-037,Profile PINs and child profiles with time windows,feature,P1,2,M,SRV-036,J10,Child profile blocked outside its time window; PIN needed to exit.,server.md
+SRV-E04,"Auth, users and permissions",SRV-038,Audit log for admin actions,feature,P1,2,S,SRV-030,—,"Every admin change recorded with who, when, what.",server.md
+SRV-E05,Library and scanner,SRV-045,Versions and editions (multiple files per item),feature,P1,2,M,SRV-040,J5,4K and 1080p versions show as one item with a version picker.,server.md
+SRV-E06,Metadata,SRV-052,TheTVDB provider and alternate episode orders,feature,P1,2,M,SRV-050,"D14, J2",Absolute/DVD/aired orders selectable per show.,server.md
+SRV-E06,Metadata,SRV-053,MusicBrainz + Cover Art Archive provider,feature,P1,2,M,SRV-050,J8,Albums matched by tags and release ID; rate limit respected.,server.md
+SRV-E06,Metadata,SRV-056,Bulk metadata edit API,feature,P1,2,M,SRV-054,J2,Edit 200 items' genre in one request < 2 s.,server.md
+SRV-E12,Remote access,SRV-124,Expert mode: reverse proxy and custom domain,feature,P1,2,S,SRV-120,D11,"Documented setups for Caddy, nginx, Traefik pass tests.",server.md
+SRV-E15,Diagnostics,SRV-153,"Support bundle (user-chosen, redacted)",feature,P1,2,S,SRV-014,D17,"Bundle contains no tokens, emails or file paths unless opted in.",server.md
+SRV-E15,Diagnostics,SRV-154,"""Report a problem"" from clients linked to session",feature,P1,2,S,SRV-150,J12,Admin sees viewer's report on the right session.,server.md
+SRV-E18,Security and privacy,SRV-184,"Fuzzing for filename, NFO, subtitle and manifest parsers",test,P1,2,M,"SRV-050, SRV-100",—,Fuzzers run nightly; no crashes for 7 days before 1.0.,server.md
+WEB-E03,Browser watch experience,WEB-041,"Music mode in browser: home, album, artist, queue, now playing",feature,P1,2,L,WEB-019,"J8, D16",Gapless album playback in Chrome and Safari.,web.md
+WEB-E04,Browser player,WEB-058,Picture-in-Picture and media session controls,feature,P1,2,S,WEB-051,—,OS media keys and PiP work in Chrome and Safari.,web.md
+AND-E08,Player experience,AND-072,"Add Picture in Picture on phone, tablet and supported TVs",feature,P1,3,M,AND-054,—,Auto-enter on Home gesture; controls work in PiP.,android.md
+AND-E09,Subtitles and audio tracks,AND-079,Search and load subtitles from the server,feature,P1,3,S,SRV subtitle search,J9,Results load in ≤ 3 s.,android.md
+AND-E09,Subtitles and audio tracks,AND-080,Adjust subtitle and audio sync offset,feature,P1,3,S,AND-075,J9,50 ms steps; saved per item.,android.md
+AND-E11,"Music mode, session and Android Auto",AND-091,Build music mode browse and now playing,feature,P1,3,L,"AND-089, AND-090","J8, D16",Albums play gapless; queue editing works.,android.md
+AND-E11,"Music mode, session and Android Auto",AND-092,Build gapless playback with ReplayGain,feature,P1,3,M,AND-091,"J8, D16",No audible gap on reference gapless albums.,android.md
+AND-E11,"Music mode, session and Android Auto",AND-093,Add mini-player and media notification controls,feature,P1,3,M,AND-090,J8,"Controls in notification, lock screen and Bluetooth devices.",android.md
+AND-E11,"Music mode, session and Android Auto",AND-094,Support Android Auto media browsing,feature,P1,3,M,AND-090,J8,"Recently played, playlists, albums, artists, downloads and voice search work in the Desktop Head Unit and a real car.",android.md
+AND-E11,"Music mode, session and Android Auto",AND-095,Download playlists and albums for offline music,feature,P1,3,S,AND-083,"J8, D15",Rule-based offline music like video downloads.,android.md
+AND-E12,Casting and hand-off,AND-096,Cast to Google Cast devices from phone (standard flavour),feature,P1,3,M,WEB cast receiver,J13,Casting works to Google TV Streamer and Chromecast; phone becomes remote.,android.md
+AND-E12,Casting and hand-off,AND-098,"Hand off playback to our other apps (""Play on…"")",feature,P1,3,M,SRV session commands,J13,Target resumes within 3 s at the same second.,android.md
+AND-E12,Casting and hand-off,AND-099,Use the phone as a remote for a TV session,feature,P1,3,M,AND-098,J13,Controls reach the TV in ≤ 300 ms on LAN.,android.md
+AND-E14,Accessibility,AND-109,Support keyboard and Switch Access on tablets and ChromeOS,feature,P1,3,S,AND-026,P10,All flows completable without touch.,android.md
+AND-E18,Large screens,AND-128,Build adaptive layouts for every window size class,feature,P1,3,M,AND-024,D6,List-detail and rail layouts at medium/expanded widths; fold postures handled.,android.md
+APL-E03,Design system on Apple,APL-024,"Design: Mac information architecture, menus and shortcuts",design,P1,3,M,APL-023,—,"Window model, full menu map and shortcut list approved.",apple.md
+APL-E08,Player experience,APL-069,Add Picture in Picture on all form factors,feature,P1,3,M,APL-054,—,"PiP works on iPhone, iPad, Apple TV and Mac with both main engines.",apple.md
+APL-E09,Subtitles and audio tracks,APL-076,Search and download subtitles from the server,feature,P1,3,S,SRV subtitle search,J9,Online subtitle results appear in picker and load in ≤ 3 s.,apple.md
+APL-E09,Subtitles and audio tracks,APL-077,Adjust subtitle and audio sync offset,feature,P1,3,S,APL-072,J9,Offset in 50 ms steps; saved per item.,apple.md
+APL-E11,Music mode and CarPlay,APL-086,Build music mode browse and now playing,feature,P1,3,L,APL-085,"J8, D16",Album plays gapless; queue editing works.,apple.md
+APL-E11,Music mode and CarPlay,APL-087,Build gapless audio playback with ReplayGain,feature,P1,3,M,APL-086,"J8, D16",No audible gap on reference gapless albums; ReplayGain track/album modes.,apple.md
+APL-E11,Music mode and CarPlay,APL-088,Add mini-player and lock-screen Now Playing,feature,P1,3,M,APL-086,J8,"Artwork and controls on lock screen, Control Center, AirPods.",apple.md
+APL-E11,Music mode and CarPlay,APL-090,Build CarPlay audio app,feature,P1,3,M,"APL-089, APL-086",J8,"Recently played, playlists, albums, artists, downloads work in CarPlay simulator and a real car.",apple.md
+APL-E11,Music mode and CarPlay,APL-091,Download playlists and albums for offline music,feature,P1,3,S,APL-080,"J8, D15",Rule-based offline music like video downloads.,apple.md
+APL-E12,"Casting, AirPlay and hand-off",APL-093,Cast to Google Cast devices from iPhone and iPad,feature,P1,3,M,WEB cast receiver,J13,Casting works to Google TV Streamer and Chromecast; phone becomes remote.,apple.md
+APL-E12,"Casting, AirPlay and hand-off",APL-094,"Hand off playback to our other apps (""Play on…"")",feature,P1,3,M,SRV session commands,J13,Target device resumes within 3 s at the same second.,apple.md
+APL-E12,"Casting, AirPlay and hand-off",APL-095,Use the phone as a remote for a TV session,feature,P1,3,M,APL-094,J13,"Play/pause, seek, tracks control the TV with ≤ 300 ms delay on LAN.",apple.md
+CLD-E06,Push notifications,CLD-050,Push dispatcher for APNs and FCM,feature,P1,3,M,CLD-011,J7,Server-originated push arrives on iOS and Android in < 10 s.,cloud.md
+CLD-E06,Push notifications,CLD-051,Server-encrypted push payloads,feature,P1,3,S,CLD-050,D17,Cloud stores and forwards only ciphertext (test).,cloud.md
+CLD-E06,Push notifications,CLD-052,Push opt-in per device and per event type,feature,P1,3,S,CLD-050,D17,User turns off each event type; no further pushes sent.,cloud.md
+CLD-E07,Invites and smart links,CLD-057,Deferred deep link after app install,feature,P1,3,M,CLD-055,J6,Fresh install opens straight into the invite flow.,cloud.md
+CORE-E06,Tracks and subtitles,CORE-053,Online subtitle search client,feature,P1,3,M,CORE-020,J9,Search returns ranked results via the server's subtitle provider.,core.md
+CORE-E06,Tracks and subtitles,CORE-054,Subtitle timing offset model,feature,P1,3,S,CORE-050,J9,Offsets save per item and sync.,core.md
+CORE-E07,"Sessions, view models and handoff",CORE-065,Session handoff messages (play on another device),feature,P1,3,M,"CORE-022, CORE-060",J13,Handoff resumes on target within 3 s on LAN.,core.md
+DS-E07,"Figma library: real, variable-bound components designers build every screen from",DS-067,Set up Code Connect for all three stacks,infra,P1,3,M,"DS-062, DS-080",—,"Each core and media component shows SwiftUI, Compose and Solid snippets in Figma Dev Mode.",design-system.md
+DS-E09,Media components: the 18 patterns that make it feel like a media product,DS-111,"Build Now Playing (audio) and music mode patterns, all stacks",feature,P1,3,L,DS-100,"J8, D16",Now Playing with tinted background and queue exists in all three stacks.,design-system.md
+PGM-E04,Security and launch,PGM-033,Public beta programme,infra,P1,3,M,—,—,Beta channels live on every shipped platform with a feedback path.,program.md
+APL-E14,Mac app,APL-105,Play local files by drag and drop without a server,feature,P1,4,M,APL-055,D1,Dropped MKV plays with full engine features and no server.,apple.md
+APL-E14,Mac app,APL-107,Ship notarized direct-download build alongside Mac App Store,infra,P1,4,M,APL-006,—,Notarized DMG builds in CI; auto-update via Sparkle.,apple.md
+APL-E15,Accessibility,APL-112,Support Full Keyboard Access and Switch Control,feature,P1,4,S,APL-103,P10,All flows completable without touch or pointer.,apple.md
+DS-E08,Core components: the 22 generic building blocks in all three stacks,DS-084,Add macOS pointer and desktop density variants (SwiftUI),feature,P1,4,M,DS-080,—,Hover states and desktop density work on macOS.,design-system.md
+DS-E08,Core components: the 22 generic building blocks in all three stacks,DS-085,Add desktop density and pointer states (Solid/Tauri),feature,P1,4,M,DS-077,—,Desktop mode passes definition of done on Windows and Linux.,design-system.md
+DS-E09,Media components: the 18 patterns that make it feel like a media product,DS-112,Build 10-foot HTPC mode for desktop (Solid),feature,P1,4,M,"DS-101, DS-090",J4,Desktop app runs the TV layout with keyboard and remote input.,design-system.md
+DSK-E02,Shell and windowing,DSK-014,Multi-monitor window memory and fullscreen per monitor,feature,P1,4,S,DSK-010,—,Window reopens on its last monitor; fullscreen stays on that monitor.,desktop.md
+DSK-E02,Shell and windowing,DSK-015,System tray / notification-area menu,feature,P1,4,S,DSK-010,—,Tray shows now playing with play/pause and quit.,desktop.md
+DSK-E02,Shell and windowing,DSK-016,Mini-player window (always on top),feature,P1,4,M,DSK-020,—,Mini-player controls playback and returns to full window.,desktop.md
+DSK-E03,Video engine and display,DSK-028,Refresh-rate matching on Linux (xrandr; KDE/wlroots where available),feature,P1,4,M,DSK-022,D3,"Works on X11 and KDE; other compositors show ""not available here"".",desktop.md
+DSK-E05,Desktop integrations and HTPC mode,DSK-056,Power actions and launch-in-HTPC option,feature,P1,4,S,DSK-054,—,Sleep/shutdown from app; app can start at login in HTPC mode.,desktop.md
+DSK-E06,"Packaging, updates and signing prep",DSK-062,"AppImage, deb and rpm builds",infra,P1,4,M,DSK-010,—,Packages install on Ubuntu LTS and Fedora.,desktop.md
+DSK-E07,Quality and accessibility,DSK-072,"Linux distro matrix runs (Ubuntu, Fedora KDE, X11, Steam Deck)",test,P1,4,M,DSK-061,—,Matrix results recorded each release.,desktop.md
+SRV-E08,"Transcode, remux and packaging",SRV-073,"AMD (AMF, VAAPI), Apple VideoToolbox, Rockchip paths",feature,P1,4,L,"SRV-071, SRV-217",D1,Each path passes the transcode test suite on reference hardware.,server.md
+SRV-E14,Admin console (design specs; built by web team),SRV-146,"Backup, restore and migration design",design,P1,4,M,SRV-140,"J16, D18",Restore wizard prototype tested with path remap.,server.md
+SRV-E19,Distribution,SRV-196,"Auto-update channels (stable, beta) owner-controlled",feature,P1,4,M,SRV-191,—,"Owner can pin, defer or roll back an update.",server.md
+AND-E16,Distribution and store readiness,AND-124,Publish libre build,infra,P1,5,M,"AND-011, AND-022",D17,Libre build available from the chosen channel with reproducible build notes.,android.md
+AND-E16,Distribution and store readiness,AND-125,"Produce store screenshots, banners and videos",design,P1,5,M,Brand decision,—,"Assets for phone, tablet, TV and Fire OS listings.",android.md
+APL-E17,Distribution and store readiness,APL-123,Produce store screenshots and previews per device,design,P1,5,M,Brand decision,—,Screenshots for all required device sizes.,apple.md
+CLD-E04,DNS and certificates,CLD-022,Fallback certificate provider and renewal retries,infra,P1,5,S,CLD-020,—,Renewal succeeds when primary provider is blocked (test).,cloud.md
+CLD-E03,Accounts and directory,CLD-034,"Account web page: servers, devices, data export, delete",feature,P1,5,M,CLD-030,D17,User exports and deletes account; deletion completes within 30 days.,cloud.md
+CLD-E05,Relay,CLD-044,Open-source the relay and self-host guide,docs,P1,5,S,CLD-040,D10,Owner runs own relay from one container using the guide.,cloud.md
+CLD-E07,Invites and smart links,CLD-058,Localize landing pages,feature,P1,5,S,CLD-056,—,Pages available in launch languages.,cloud.md
+DS-E01,"Brand and visual direction: pick a look we can build on, before the product has a name",DS-008,Apply final name and logo once chosen,design,P1,5,S,DS-007,—,"Final brand assets replace placeholders across Figma, tokens and docs.",design-system.md
+DS-E11,Documentation site: one place to learn and use the system,DS-126,Publish docs site publicly for 1.0,docs,P1,5,S,DS-123,—,Public URL live with brand applied.,design-system.md
+DS-E14,Should-have and later: extend the system after v1,DS-155,Add right-to-left layout support across stacks,feature,P1,5,M,"DS-080, DS-082, DS-077",—,Core and media components mirror correctly in an RTL locale on all three stacks.,design-system.md
+DSK-E04,Audio,DSK-044,Device quirk table for receivers and drivers,feature,P1,5,S,DSK-043,D3,Known quirks auto-apply; table updatable without app release.,desktop.md
+DSK-E06,"Packaging, updates and signing prep",DSK-065,Flathub submission,infra,P1,5,S,DSK-061,—,App listed on Flathub.,desktop.md
+PGM-E02,Legal and licensing,PGM-015,Content policy for plugins and add-ons,docs,P1,5,S,PGM-001,SRV-130,Policy bans piracy-oriented plugins and defines takedown process.,program.md
+SRV-E11,"Subtitles, audio tracks and extras",SRV-103,Subtitle provider plugin interface (OpenSubtitles first),feature,P1,5,M,SRV-130,J9,Admin-enabled search returns and saves subtitles.,server.md
+SRV-E12,Remote access,SRV-125,Self-hosted relay option,feature,P1,5,S,SRV-122,D11,Owner points server at own relay; apps use it.,server.md
+SRV-E13,Plugins,SRV-130,Extism host with permission manifest and limits,feature,P1,5,L,"SRV-010, SRV-221",—,Plugins never load into the server process; a plugin exceeding memory/time is stopped; server unaffected.,server.md
+SRV-E13,Plugins,SRV-131,"Plugin types: metadata, parser, subtitles, notifications, auth",feature,P1,5,L,SRV-130,—,One reference plugin per type passes tests.,server.md
+SRV-E13,Plugins,SRV-132,Plugin signing and unsigned opt-in,feature,P1,5,M,SRV-130,—,Unsigned plugin requires explicit admin confirmation.,server.md
+SRV-E13,Plugins,SRV-134,Plugin developer docs and SDK templates,docs,P1,5,M,SRV-131,—,Template plugin builds in Rust and one other language.,server.md
+SRV-E17,"Backup, restore and migration",SRV-175,Emby importer,feature,P1,5,M,"SRV-050, SRV-090",D18,"Same as Plex importer, Emby fixtures.",server.md
+SRV-E18,Security and privacy,SRV-182,Opt-in telemetry framework (off by default),feature,P1,5,M,SRV-014,"D17, A12",No outbound telemetry without opt-in (network test).,server.md
+TVW-E02,10-foot experience,TVW-014,On-screen keyboard and platform voice search hand-off,feature,P1,5,M,TVW-013,J14,Search works with keyboard; voice where platform allows.,web.md
+TVW-E02,10-foot experience,TVW-018,LG Magic Remote pointer support,feature,P1,5,S,WEB-016,D5,Pointer hover focuses; D-pad resumes from that item.,web.md
+TVW-E03,TV playback and capability probes,TVW-035,Re-probe on display or audio output change,feature,P1,5,S,TVW-033,D3,Connecting a soundbar updates the profile and next decision.,web.md
+WEB-E05,Admin console,WEB-079,"Backup, restore and migration screens",feature,P1,5,M,WEB-071,"J16, D18",Import from Plex/Jellyfin/Emby runs from the console.,web.md
+CLD-E10,Security and later phases,CLD-060,Federation directory: server-to-server invites,feature,P1,6,L,CLD-032,—,Two owners share a library via server-to-server invite.,cloud.md
+DS-E14,Should-have and later: extend the system after v1,DS-150,Extend patterns for standalone music app,design,P1,6,L,DS-111,"J8, D16",Music app templates built from library components only.,design-system.md
+DSK-E04,Audio,DSK-045,Bit-perfect music output (exclusive mode) for music mode,feature,P1,6,S,DSK-041,"J8, D16",FLAC plays bit-perfect at source sample rate.,desktop.md
+DSK-E05,Desktop integrations and HTPC mode,DSK-058,Offline downloads on desktop via core download manager,feature,P1,6,M,CORE-071,"J7, D15",Downloads finish or explain why; play offline.,desktop.md
+SRV-E21,Later phases (placeholders),SRV-210,Federation: server-to-server shares and unified library,feature,P1,6,XL,"SRV-090, CLD-060",—,Two-server household test passes (split before work).,server.md
+WEB-E05,Admin console,WEB-080,Metadata fix-match and bulk edit,feature,P1,6,L,WEB-072,"J2, D14",Mismatch fixed in 3 actions; locks survive rescans.,web.md
+AND-E01,Phase 0 spikes and decisions,AND-013,Decide in-app purchase abstraction (Play Billing + Amazon IAP),decision,P2,1,S,Program decision: business model,—,Decision or explicit deferral recorded.,android.md
+DS-E03,"Foundations: colour, type, spacing, shape, elevation, imagery and accessibility rules",DS-028,Define optional TV focus sound and mobile haptic tokens,design,P2,2,S,DS-020,—,Tokens exist; sound is off by default.,design-system.md
+WEB-E03,Browser watch experience,WEB-042,Shared-element transitions with View Transitions API,feature,P2,2,S,WEB-034,—,Poster → details transition; reduced-motion fallback.,web.md
+AND-E05,"Home, library and details",AND-049,Play trailers from details,feature,P2,3,S,AND-047,—,Local or linked trailer plays in the player.,android.md
+AND-E10,"Downloads and offline (phone, tablet)",AND-088,Allow downloads to SD card / external storage,feature,P2,3,S,AND-082,D15,Location choice persists; missing card handled gracefully.,android.md
+AND-E12,Casting and hand-off,AND-097,Decide whether our TV app acts as a Cast receiver,decision,P2,3,S,AND-096,J13,Decision recorded with Google policy check.,android.md
+AND-E13,OS integrations,AND-104,Add library-artwork screensaver (DreamService),feature,P2,3,S,AND-027,—,Screensaver shows artwork with no burn-in risk (slow drift).,android.md
+AND-E13,OS integrations,AND-105,Add Continue Watching widget (Glance),feature,P2,3,M,AND-045,—,Widget updates within 15 min of progress changes.,android.md
+AND-E18,Large screens,AND-129,"Support mouse, trackpad and keyboard shortcuts on ChromeOS",feature,P2,3,S,AND-128,—,Hover states and shortcuts for player and navigation.,android.md
+APL-E05,"Home, library and details",APL-049,Play trailers from details,feature,P2,3,S,APL-047,—,Local or linked trailer plays in the player.,apple.md
+APL-E13,OS integrations,APL-098,Build Continue Watching widget,feature,P2,3,M,APL-045,—,Widget updates within 15 min of progress changes.,apple.md
+APL-E13,OS integrations,APL-099,Add App Intents and Siri phrases,feature,P2,3,M,APL-053,J14,"""Play the next episode of X"" works on iPhone and Apple TV.",apple.md
+CORE-E04,Offline store and sync,CORE-035,Sync conflict surfacing for user-visible conflicts,feature,P2,3,S,CORE-034,D8,Rare visible conflicts emit an event with designed copy.,core.md
+DS-E12,"Governance: a clear way to change, version and grow the system",DS-145,Define and report adoption metrics,docs,P2,3,S,DS-140,—,Dashboard or report shows DS coverage of screens and open a11y defects.,design-system.md
+APL-E10,"Downloads and offline (iPhone, iPad, Mac)",APL-084,Let Mac users choose a download folder,feature,P2,4,S,APL-079,—,Folder choice persists with security-scoped bookmark.,apple.md
+APL-E12,"Casting, AirPlay and hand-off",APL-096,"Support Apple Handoff between iPhone, iPad and Mac",feature,P2,4,S,APL-094,J13,"""Continue on Mac"" appears in the Dock.",apple.md
+APL-E13,OS integrations,APL-100,Index library items in Spotlight,feature,P2,4,S,CORE offline DB,J14,Searching a title in Spotlight opens its details page.,apple.md
+APL-E14,Mac app,APL-106,Add menu-bar mini-player for music,feature,P2,4,S,APL-086,J8,Music controls in menu bar extra.,apple.md
+APL-E14,Mac app,APL-108,Add 10-foot mode for Mac connected to a TV,feature,P2,4,M,APL-028,D5,Mac app shows TV layout with remote/keyboard focus.,apple.md
+APL-E07,Playback engines,APL-060,Add Dolby MAT output for TrueHD Atmos (if licensed),feature,P2,5,L,APL-011,D3,Receiver shows Dolby Atmos for TrueHD Atmos sources.,apple.md
+CLD-E09,Entitlements (only if the business model needs them),CLD-080,Signed entitlement tokens verified offline by server,feature,P2,5,M,CLD-003,D9,Server validates token with no network; tampered token rejected.,cloud.md
+CLD-E09,Entitlements (only if the business model needs them),CLD-081,Grace period on network failure,feature,P2,5,S,CLD-080,D9,Paid features keep working 30 days without cloud contact.,cloud.md
+CLD-E09,Entitlements (only if the business model needs them),CLD-082,Plans page showing free-forever list first,design,P2,5,S,CLD-001,D9,Free list appears above any price.,cloud.md
+CORE-E05,Playback decision and media info,CORE-048,TypeScript port of decision for TV web (if WASM fails),feature,P2,5,M,"CORE-004, CORE-046",D1,TS port passes the same golden tests.,core.md
+SRV-E08,"Transcode, remux and packaging",SRV-075,DASH manifest from the same segments,feature,P2,5,S,SRV-074,—,DASH clients play the same segment set.,server.md
+SRV-E11,"Subtitles, audio tracks and extras",SRV-112,Chapter images,feature,P2,5,S,SRV-110,—,Chapter thumbnails served for chaptered files.,server.md
+AND-E19,Watch together (Phase 6),AND-130,Build watch-together client on server sync,feature,P2,6,L,SRV watch-party,J11,Mixed Android and Apple devices stay within 0.5 s.,android.md
+AND-E20,Device lab prerequisites,AND-132,Explore standalone music app sharing modules,spike,P2,6,M,AND-091,D16,Module split plan and effort estimate.,android.md
+APL-E19,Watch together (Phase 6),APL-126,Design: watch-together on Apple devices,design,P2,6,M,—,J11,Flow approved incl. SharePlay and cross-platform parties.,apple.md
+APL-E19,Watch together (Phase 6),APL-127,Build watch-together with server sync and SharePlay,feature,P2,6,L,SRV watch-party,J11,Mixed Apple and Android devices stay within 0.5 s.,apple.md
+APL-E20,Later platforms,APL-129,Explore standalone music app sharing modules,spike,P2,6,M,APL-086,D16,Module split plan and effort estimate.,apple.md
+CLD-E10,Security and later phases,CLD-061,Opt-in encrypted watch-state backup,feature,P2,6,M,"CLD-030, SRV-090",D8,Restored server recovers history from encrypted backup; cloud cannot read it.,cloud.md
+DS-E06,"Artwork-derived colour: every title gets a safe, matching palette",DS-056,Add curator palette override UI spec,design,P2,6,S,DS-051,J2,Admin can pick or reset a title's palette; spec handed to web team.,design-system.md
+DS-E14,Should-have and later: extend the system after v1,DS-151,Design watch-together components,design,P2,6,M,DS-100,J11,"Join, presence and shared-control components specced and built in Solid.",design-system.md
+DS-E14,Should-have and later: extend the system after v1,DS-152,Design metadata power-editing patterns,design,P2,6,M,DS-078,"J2, D14","Bulk edit, field lock and fix-match patterns specced.",design-system.md
+DSK-E03,Video engine and display,DSK-029,Linux HDR enablement per compositor,feature,P2,6,M,DSK-022,D2,HDR10 output on KDE Plasma 6 verified; others stay SDR.,desktop.md
+DSK-E05,Desktop integrations and HTPC mode,DSK-057,Play local files dropped onto the window,feature,P2,6,M,DSK-023,D1,Local file plays without a server; admins can add to library.,desktop.md
+DSK-E06,"Packaging, updates and signing prep",DSK-066,MSIX package and Microsoft Store submission,infra,P2,6,M,DSK-060,—,MSIX passes Store certification.,desktop.md
+SRV-E09,Dolby Vision,SRV-082,Optional library pre-conversion job (originals untouched),feature,P2,6,M,SRV-081,D2,Admin can pre-convert a library; originals byte-identical after.,server.md
+SRV-E13,Plugins,SRV-133,Out-of-process plugin bridge over public API,feature,P2,6,M,SRV-130,—,Example heavy plugin runs in its own process.,server.md
+SRV-E15,Diagnostics,SRV-155,Viewing stats dashboard data (Tautulli-style),feature,P2,6,M,SRV-150,—,Per-user and per-library stats API with date ranges.,server.md
+SRV-E19,Distribution,SRV-195,QNAP and TrueNAS packages,infra,P2,6,M,SRV-190,—,Installs on each platform.,server.md
+SRV-E21,Later phases (placeholders),SRV-211,Watch-together coordinator,feature,P2,6,L,SRV-022,J11,4 mixed clients stay within 0.5 s for 30 min.,server.md
+SRV-E21,Later phases (placeholders),SRV-212,Collection rules (smart collections),feature,P2,6,M,SRV-050,—,Rule-based collection updates on scan.,server.md
+SRV-E21,Later phases (placeholders),SRV-215,Music power features (sonic analysis for radio),feature,P2,6,L,SRV-053,"J8, D16",Radio from a track yields similar-sounding tracks in blind test.,server.md
+WEB-E05,Admin console,WEB-081,Plugin management screens,feature,P2,6,M,WEB-071,—,"Install, configure and remove sandboxed plugins.",web.md
+DSK-E08,Qt 6/QML fallback (only if DSK-002 chooses it),DSK-080,Qt 6 shell with mpv in its own native window and QML overlay,feature,P3,4,L,DSK-002,A1,Passes the same overlay tests as DSK-001.,desktop.md
+DSK-E08,Qt 6/QML fallback (only if DSK-002 chooses it),DSK-081,Rust core bridge for Qt (C ABI / cxx),feature,P3,4,M,DSK-080,A2,QML calls every core facade.,desktop.md
+DSK-E08,Qt 6/QML fallback (only if DSK-002 chooses it),DSK-082,Token export to QML-friendly format,infra,P3,4,S,DSK-080,A9,Tokens generate for QML with no hand edits.,desktop.md
+DSK-E08,Qt 6/QML fallback (only if DSK-002 chooses it),DSK-083,Rebuild v1 screens in QML,feature,P3,4,XL,DSK-081,J4,Split into per-screen tickets before work starts.,desktop.md
+DSK-E08,Qt 6/QML fallback (only if DSK-002 chooses it),DSK-084,LGPL Qt compliance review,test,P3,4,S,DSK-080,A8,Legal sign-off on Qt modules used and linking.,desktop.md
+APL-E20,Later platforms,APL-128,Explore Apple Vision Pro app (immersive theater),spike,P3,7,M,APL-055,—,Prototype and business case written.,apple.md
+CLD-E10,Security and later phases,CLD-062,Live TV guide-data proxy (if licensing needs it),feature,P3,7,M,—,J15,Guide data reaches servers within licence terms.,cloud.md
+DS-E14,Should-have and later: extend the system after v1,DS-153,Add Roku SceneGraph token output,infra,P3,7,M,DS-016,—,Tokens build to a SceneGraph theme file.,design-system.md
+DS-E14,Should-have and later: extend the system after v1,DS-154,Evaluate Lightning renderer for very low-end TVs,spike,P3,7,M,DS-138,—,Spike reports frame rate and a11y trade-offs on a low-end set.,design-system.md
+SRV-E21,Later phases (placeholders),SRV-213,"Library ""TV channels"" (scheduled playback)",feature,P3,7,L,SRV-074,—,A channel plays scheduled items continuously.,server.md
+SRV-E21,Later phases (placeholders),SRV-214,Live TV and DVR back end,feature,P3,7,XL,SRV-133,J15,HDHomeRun tuner records to library (split before work).,server.md
+TVW-E10,Later: low-end TV renderer,TVW-090,Evaluate Lightning renderer for pre-2021 TVs,spike,P3,7,M,WEB-002,D5,Business case and performance results recorded.,web.md
+TVW-E10,Later: low-end TV renderer,TVW-091,React Native for Vega shell (if TVW-002 fails),feature,P3,7,L,TVW-002,D5,Native player hosted; tokens reused; budgets met.,web.md

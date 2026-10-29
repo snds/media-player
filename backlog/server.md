@@ -1,0 +1,279 @@
+# Backlog — Server (`SRV`)
+
+_Plan: [plans/01-server.md](../plans/01-server.md). Format: [program plan §8](../plans/00-program-plan.md#8-backlog-structure)._
+_Priority: P0 must for its phase · P1 should · P2 could · P3 later. Size: S ≤ 3 days · M ≤ 2 weeks · L ≤ 4 weeks · XL = placeholder, split before work._
+
+### SRV-E01 — Phase 0 spikes and decisions
+Goal: prove the risky server paths and settle the choices that are hard to undo.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-001 | Spike: scan 50k files into SQLite with bounded probe pool | spike | P0 | 0 | M | — | D13 | 50k-file fixture scanned < 30 min on N100; home query p95 < 120 ms; written pass/fail report. |
+| SRV-002 | Spike: remux MKV (HEVC, DV 8.1, TrueHD) to fMP4 HLS | spike | P0 | 0 | M | — | D1, J5 | Apple TV and Android TV play the output with correct HDR flag; report lists failures. |
+| SRV-003 | Spike: Dolby Vision profile 7 → 8.1 conversion | spike | P0 | 0 | M | SRV-002 | D2 | Five P7 FEL/MEL samples play as DV on a P8-only device; licence of any reused tool recorded. |
+| SRV-004 | Decide FFmpeg build (LGPL default, optional GPL on server) | decision | P0 | 0 | S | — | A8 | ADR merged with counsel's view noted or explicitly pending. |
+| SRV-005 | Decide DV conversion tool: reuse vs write | decision | P0 | 0 | S | SRV-003 | D2 | ADR merged naming tool, licence and owner. |
+| SRV-006 | Write server threat model | docs | P0 | 0 | M | — | D11, D17 | Threat model covers remote access, invites, plugins, tokens; reviewed by two engineers. |
+| SRV-007 | Write API style guide (naming, paging, errors, versioning) | docs | P0 | 0 | S | — | A3 | Guide merged; linted in CI against the OpenAPI spec. |
+| SRV-008 | Spike: iroh hole punching from server to iOS and Android hello-world | spike | P0 | 0 | M | — | D11, A6 | Connection succeeds across two consumer NATs and one CGNAT; relay fallback observed. |
+
+### SRV-E02 — Foundations
+Goal: a Rust workspace, database and CI that every other epic builds on.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-010 | Create Rust workspace with crate layout from plan §5.1 | infra | P0 | 1 | S | — | — | Workspace builds on Linux, macOS, Windows in CI. |
+| SRV-011 | Set up CI: build, test, lint, licence scan, SBOM | infra | P0 | 1 | M | SRV-010 | — | PR checks run in < 15 min; licence scanner blocks GPL in app-shared crates. |
+| SRV-012 | Database layer with sqlx; SQLite and Postgres migrations | infra | P0 | 1 | M | SRV-010 | — | Same migration set passes on SQLite and Postgres in CI. |
+| SRV-013 | Config system (file + env + admin API) with validation | feature | P0 | 1 | S | SRV-010 | — | Invalid config gives a plain-language error naming the setting. |
+| SRV-014 | Structured logging with privacy filter | infra | P0 | 1 | S | SRV-010 | D17 | Logs never contain tokens or passwords (tested). |
+| SRV-015 | Durable background job queue with priorities | feature | P0 | 1 | M | SRV-012 | — | Jobs survive restart; playback-related jobs pre-empt scans. |
+| SRV-016 | Service integration: systemd, launchd, Windows service | infra | P0 | 1 | M | SRV-010 | J1 | Server starts on boot on all three OSes. |
+
+### SRV-E03 — API and real-time events
+Goal: one documented API that generates every client.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-020 | axum API skeleton with OpenAPI 3.1 generation | infra | P0 | 1 | M | SRV-010, SRV-007 | A3 | Spec published at a stable URL and validated in CI. |
+| SRV-021 | Generate Rust, TypeScript, Swift, Kotlin clients in CI | infra | P0 | 1 | M | SRV-020 | A3 | Clients build and pass a smoke test against a test server. |
+| SRV-022 | WebSocket event channel (library, sessions, jobs) | feature | P0 | 1 | M | SRV-020 | J13 | Clients receive library change within 1 s of scan commit. |
+| SRV-023 | Remote-control events (play, pause, seek, handoff) | feature | P1 | 2 | M | SRV-022 | J13 | Phone pauses TV within 300 ms on LAN. |
+| SRV-024 | Server discovery endpoint `/.well-known/server` | feature | P0 | 1 | S | SRV-020 | J3 | Returns identity, version and auth methods without auth. |
+| SRV-025 | API versioning: support current and previous | infra | P1 | 2 | S | SRV-020 | — | Contract tests pass for N and N-1 client versions. |
+| SRV-026 | Rate limiting and request size limits | infra | P0 | 1 | S | SRV-020 | — | Abusive clients get 429; normal use unaffected under load test. |
+
+### SRV-E04 — Auth, users and permissions
+Goal: secure sign-in that is easy on TVs, with roles R1–R8.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-030 | Users, profiles and roles R1–R8 data model | feature | P0 | 1 | M | SRV-012 | — | All eight roles creatable; permission matrix unit-tested. |
+| SRV-031 | Passkey (WebAuthn) registration and sign-in | feature | P0 | 1 | M | SRV-030 | A7 | Sign-in works in Safari, Chrome, Firefox with platform passkeys. |
+| SRV-032 | Password fallback with lockout and rate limits | feature | P0 | 1 | S | SRV-030 | A7 | 10 failed attempts lock for 15 min; owner notified. |
+| SRV-033 | Device authorization grant (TV code + QR) | feature | P0 | 1 | M | SRV-030 | J3, A7 | TV paired in < 60 s by approving on phone. |
+| SRV-034 | OIDC sign-in (Authelia, Authentik, Keycloak, Google, Microsoft) | feature | P1 | 2 | M | SRV-030 | A7 | Tested against Authentik and Keycloak in CI. |
+| SRV-035 | Tokens: short-lived access, refresh, per-device revoke | feature | P0 | 1 | M | SRV-030 | — | Revoked device fails next request within 60 s. |
+| SRV-036 | Policy module: limits enforced in every query | feature | P0 | 1 | L | SRV-030 | J10 | Child profile cannot reach above-ceiling items via any endpoint (test suite). |
+| SRV-037 | Profile PINs and child profiles with time windows | feature | P1 | 2 | M | SRV-036 | J10 | Child profile blocked outside its time window; PIN needed to exit. |
+| SRV-038 | Audit log for admin actions | feature | P1 | 2 | S | SRV-030 | — | Every admin change recorded with who, when, what. |
+| SRV-221 | Scoped tokens for automation, plugins and scripts | feature | P0 | 1 | M | SRV-035 | — | Scripts and plugins get least-privilege revocable tokens; user tokens are never exposed to them (test). |
+| SRV-039 | LAN device discovery via mDNS and approval queue | feature | P0 | 1 | M | SRV-033 | J3 | TV on LAN appears in admin "approve" queue without typing an address. |
+
+### SRV-E05 — Library and scanner
+Goal: fast scans that never block the UI and survive moves and network shares.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-040 | Library and folder model with content-type detection | feature | P0 | 1 | M | SRV-012 | J1, D13 | Detects movies/shows/music/photos per folder with ≥ 90% accuracy on fixture set. |
+| SRV-041 | Walker + probe pool with back-pressure | feature | P0 | 1 | M | SRV-040, SRV-015 | D13 | Scan never raises playback start time by more than 10%. |
+| SRV-042 | File watching with `notify` and periodic reconcile | feature | P0 | 1 | M | SRV-041 | — | New file on local disk visible < 10 s; on SMB within one reconcile cycle. |
+| SRV-043 | Fingerprints to detect moves and renames | feature | P0 | 1 | S | SRV-041 | D14 | Renamed file keeps metadata and watch history. |
+| SRV-044 | Items appear live during first scan | feature | P0 | 1 | S | SRV-041, SRV-022 | J1 | First items visible in web app < 30 s after adding a folder. |
+| SRV-045 | Versions and editions (multiple files per item) | feature | P1 | 2 | M | SRV-040 | J5 | 4K and 1080p versions show as one item with a version picker. |
+| SRV-046 | Full-text search index (FTS5 / Postgres FTS) | feature | P0 | 1 | M | SRV-040 | J14 | Typo-tolerant search p95 < 150 ms on 50k items. |
+| SRV-047 | Home rails queries (continue, next up, recently added) | feature | P0 | 1 | M | SRV-040 | J4 | Home rails p95 < 120 ms on 50k items. |
+| SRV-048 | Linux inotify limit check and fix guidance | feature | P1 | 1 | S | SRV-042 | D13 | Overview shows a fix card when the limit is too low. |
+
+### SRV-E06 — Metadata
+Goal: accurate matches, editable fields that survive rescans, and licensing-safe providers.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-050 | Matching pipeline (locks → NFO → tags → IDs → filename → search) | feature | P0 | 1 | L | SRV-040 | D14 | ≥ 97% correct auto-match on the QA fixture library. |
+| SRV-051 | TMDB provider (bring-your-own key) | feature | P0 | 1 | M | SRV-050 | D14 | Movies and shows enriched; attribution shown in clients. |
+| SRV-052 | TheTVDB provider and alternate episode orders | feature | P1 | 2 | M | SRV-050 | D14, J2 | Absolute/DVD/aired orders selectable per show. |
+| SRV-053 | MusicBrainz + Cover Art Archive provider | feature | P1 | 2 | M | SRV-050 | J8 | Albums matched by tags and release ID; rate limit respected. |
+| SRV-054 | Field locks that survive rescans | feature | P0 | 1 | S | SRV-050 | J2 | Locked field unchanged after forced full rescan (test). |
+| SRV-055 | "Fix match" search, preview and apply API | feature | P0 | 1 | M | SRV-050 | J2 | Mismatch fixed in 3 actions in the admin console. |
+| SRV-056 | Bulk metadata edit API | feature | P1 | 2 | M | SRV-054 | J2 | Edit 200 items' genre in one request < 2 s. |
+| SRV-057 | Artwork cache with resizing | feature | P0 | 1 | M | SRV-050 | J4 | Resized variants served with caching headers; cache size capped. |
+| SRV-058 | Low-confidence "needs review" queue | feature | P1 | 1 | S | SRV-050 | J2 | Matches below threshold appear in the queue with suggestions. |
+| SRV-059 | Decide commercial metadata licences (TMDB, TVDB) | decision | P0 | 0 | S | — | D14 | ADR records terms, costs and launch gating. |
+| SRV-216 | Compute artwork colour palettes at ingest; serve with metadata | feature | P0 | 1 | M | SRV-057, DS-052 | A11 | Every artwork has a stored palette (Material Color Utilities port) returned in item metadata; same values on all clients. |
+
+### SRV-E07 — Playback decision and sessions
+Goal: pick the best path for every device and record why.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-218 | Capability-report contract: clients report, server keeps no device profiles | feature | P0 | 1 | M | SRV-020 | D1, J5 | Decision uses only the client's report; no per-device profile files exist in the codebase (CI check). |
+| SRV-060 | Playback session API using shared `core-decision` | feature | P0 | 1 | M | SRV-020, SRV-218 | D1, J5, A2 | Returns mode, URLs and reasons for each capability profile in golden tests. |
+| SRV-061 | Reasons log per session (machine + plain-language) | feature | P0 | 1 | S | SRV-060 | D4, J12 | Every downgrade has a stored reason code and message. |
+| SRV-062 | Progress reporting and resume points | feature | P0 | 1 | S | SRV-060, SRV-090 | J4, D8 | Resume within 2 s of the stop position on another device. |
+| SRV-063 | Quality limits per role/remote (bandwidth caps) | feature | P0 | 1 | M | SRV-036, SRV-060 | J6 | Guest capped at set bitrate; reason shown when capped. |
+| SRV-064 | Per-show, per-profile audio/subtitle language memory | feature | P0 | 2 | S | SRV-060 | J9, D7 | Next episode starts with last chosen tracks. |
+| SRV-065 | Up next and skip markers in session data | feature | P0 | 2 | S | SRV-060, SRV-111 | J4 | Clients receive intro/credits markers and next item. |
+
+### SRV-E08 — Transcode, remux and packaging
+Goal: reliable hardware paths with HLS fMP4/CMAF output.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-217 | Typed transcode pipeline model + per-back-end argument generators | feature | P0 | 1 | L | SRV-004 | D1 | Pipelines are typed data; each back-end generator has golden tests; no hand-built FFmpeg command strings (lint). |
+| SRV-070 | FFmpeg process supervisor (start, watch, kill, restart) | feature | P0 | 1 | M | SRV-004 | — | Crashed FFmpeg restarts and the session resumes within 3 s. |
+| SRV-071 | Hardware detection and per-encoder self-test | feature | P0 | 1 | M | SRV-070 | D13 | Overview shows working encoders; broken driver flagged with fix. |
+| SRV-072 | Intel QSV/VAAPI and NVIDIA NVENC paths | feature | P0 | 1 | L | SRV-071, SRV-217 | D1 | 3 concurrent 4K→1080p transcodes on N100 without buffering. |
+| SRV-073 | AMD (AMF, VAAPI), Apple VideoToolbox, Rockchip paths | feature | P1 | 4 | L | SRV-071, SRV-217 | D1 | Each path passes the transcode test suite on reference hardware. |
+| SRV-074 | HLS fMP4/CMAF packager with on-demand segments | feature | P0 | 1 | L | SRV-070 | D1 | Apple, Android, browsers play output; seek < 1 s on LAN. |
+| SRV-075 | DASH manifest from the same segments | feature | P2 | 5 | S | SRV-074 | — | DASH clients play the same segment set. |
+| SRV-076 | Direct play with HTTP range requests | feature | P0 | 1 | S | SRV-020 | D1 | Seek anywhere in a 60 GB file < 500 ms on LAN. |
+| SRV-077 | GPU HDR → SDR tone mapping | feature | P0 | 2 | M | SRV-072 | D2 | SDR output matches reference frames within tolerance. |
+| SRV-078 | Segment cache with size cap and cleanup | feature | P0 | 1 | S | SRV-074 | — | Cache never exceeds configured size. |
+| SRV-079 | Audio-only transcode path (to AAC/E-AC-3) | feature | P0 | 1 | S | SRV-070 | D3 | Video stays direct while audio is converted; reason logged. |
+
+### SRV-E09 — Dolby Vision
+Goal: DV plays as DV on every DV-capable device we support.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-080 | DV RPU parsing and profile detection at scan | feature | P0 | 1 | M | SRV-041 | D2 | Profiles 5/7/8 detected correctly on fixture set. |
+| SRV-081 | On-the-fly P7 → 8.1 during remux | feature | P0 | 2 | L | SRV-005, SRV-074 | D2 | P7 files play as DV on Fire TV, Shield and Apple TV. |
+| SRV-082 | Optional library pre-conversion job (originals untouched) | feature | P2 | 6 | M | SRV-081 | D2 | Admin can pre-convert a library; originals byte-identical after. |
+
+### SRV-E10 — Sync log
+Goal: watch state that merges correctly across devices and offline use.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-090 | HLC event log storage and per-field merge (shared `core-sync`) | feature | P0 | 1 | M | SRV-012 | A5, D8 | Property tests: random event orders converge to the same state. |
+| SRV-091 | Push/pull by cursor API | feature | P0 | 1 | S | SRV-090 | D8 | Offline client replays 500 events in < 2 s. |
+| SRV-092 | Materialized playstate view per profile | feature | P0 | 1 | S | SRV-090 | J4 | Continue Watching correct after offline replay (test). |
+
+### SRV-E11 — Subtitles, audio tracks and extras
+Goal: tracks that render natively, plus trickplay and skip markers.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-100 | Subtitle extraction and serving (SRT, ASS, PGS, VobSub) | feature | P0 | 1 | M | SRV-041 | D7, J9 | Clients get original subtitle formats without burn-in. |
+| SRV-101 | ASS font collection from attachments | feature | P0 | 2 | S | SRV-100 | D7 | Styled ASS renders with embedded fonts on clients. |
+| SRV-102 | Burn-in fallback with reason logged | feature | P0 | 1 | S | SRV-100, SRV-072 | D4 | Burn-in only when client lacks support; reason in timeline. |
+| SRV-103 | Subtitle provider plugin interface (OpenSubtitles first) | feature | P1 | 5 | M | SRV-130 | J9 | Admin-enabled search returns and saves subtitles. |
+| SRV-104 | Clear track labels (forced, SDH, commentary, codec) | feature | P0 | 1 | S | SRV-041 | J9 | Track names follow the label spec on fixture files. |
+| SRV-110 | Trickplay sprite generation job | feature | P0 | 2 | M | SRV-015 | J4 | Sprites exist for new items within 24 h; low priority. |
+| SRV-111 | Intro and credits detection (audio fingerprint) | feature | P0 | 2 | L | SRV-015 | J4 | ≥ 90% correct intro markers on fixture shows. |
+| SRV-112 | Chapter images | feature | P2 | 5 | S | SRV-110 | — | Chapter thumbnails served for chaptered files. |
+
+### SRV-E12 — Remote access
+Goal: remote access that works behind CGNAT with no router setup.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-120 | Port mapping (UPnP, NAT-PMP, PCP) | feature | P0 | 1 | M | SRV-010 | D11 | Port mapped on 5 common routers in the lab. |
+| SRV-121 | DNS name + Let's Encrypt via cloud DNS-01 helper | feature | P0 | 1 | M | CLD-020 | D11 | Valid HTTPS at `<server-id>.<domain>` without user setup. |
+| SRV-122 | iroh endpoint with relay fallback | feature | P0 | 2 | L | SRV-008 | D11, A6 | Native apps connect behind CGNAT; relay used only when P2P fails. |
+| SRV-123 | Reachability tests and status for admin console | feature | P0 | 1 | M | SRV-120 | J1, J12 | Status names method or one specific fix within 20 s. |
+| SRV-124 | Expert mode: reverse proxy and custom domain | feature | P1 | 2 | S | SRV-120 | D11 | Documented setups for Caddy, nginx, Traefik pass tests. |
+| SRV-125 | Self-hosted relay option | feature | P1 | 5 | S | SRV-122 | D11 | Owner points server at own relay; apps use it. |
+| SRV-126 | Bandwidth caps per guest and total | feature | P0 | 2 | S | SRV-063 | J6 | Total remote bandwidth never exceeds owner cap. |
+
+### SRV-E13 — Plugins
+Goal: sandboxed plugins that cannot crash or leak the server.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-130 | Extism host with permission manifest and limits | feature | P1 | 5 | L | SRV-010, SRV-221 | — | Plugins never load into the server process; a plugin exceeding memory/time is stopped; server unaffected. |
+| SRV-131 | Plugin types: metadata, parser, subtitles, notifications, auth | feature | P1 | 5 | L | SRV-130 | — | One reference plugin per type passes tests. |
+| SRV-132 | Plugin signing and unsigned opt-in | feature | P1 | 5 | M | SRV-130 | — | Unsigned plugin requires explicit admin confirmation. |
+| SRV-133 | Out-of-process plugin bridge over public API | feature | P2 | 6 | M | SRV-130 | — | Example heavy plugin runs in its own process. |
+| SRV-134 | Plugin developer docs and SDK templates | docs | P1 | 5 | M | SRV-131 | — | Template plugin builds in Rust and one other language. |
+
+### SRV-E14 — Admin console (design specs; built by web team)
+Goal: the "manage" surface that makes P2 a confident admin.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-140 | Admin console information architecture | design | P0 | 0 | M | — | J1, J12 | IA from plan §4.1 validated by card sort with 6 admins. |
+| SRV-141 | Setup wizard design, all states | design | P0 | 1 | M | SRV-140 | J1, D13 | Prototype test: 5 of 6 P2 users reach step 6 unaided. |
+| SRV-142 | Sessions + timeline + fix cards design | design | P0 | 1 | M | SRV-140 | J12, D4 | Users identify cause of a buffering scenario in < 1 min. |
+| SRV-143 | Invites and devices design | design | P0 | 1 | M | SRV-140 | J3, J6, D12 | Invite created and shared in < 30 s in test. |
+| SRV-144 | Remote access screen design with failure states | design | P0 | 1 | S | SRV-140 | D11 | Each failure state has one named fix in copy. |
+| SRV-145 | Libraries, fix-match and bulk edit design | design | P1 | 1 | M | SRV-140 | J2 | Mismatch fixed in 3 actions in prototype test. |
+| SRV-146 | Backup, restore and migration design | design | P1 | 4 | M | SRV-140 | J16, D18 | Restore wizard prototype tested with path remap. |
+| SRV-147 | Admin console copy deck (plain language) | design | P0 | 1 | M | SRV-141 | D4 | Every error has "what happened" and "what to do" lines. |
+
+### SRV-E15 — Diagnostics
+Goal: explain every playback problem and offer the fix.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-150 | Session timeline event model | feature | P0 | 1 | M | SRV-061 | J12 | Timeline shows request, decision, encoder, throughput, buffering events. |
+| SRV-151 | Cause detectors for top 10 failure causes | feature | P0 | 2 | L | SRV-150 | J12, D4 | Each detector fires correctly on a scripted reproduction. |
+| SRV-152 | One-tap fix actions API | feature | P0 | 2 | M | SRV-151 | J12 | Each detector maps to a fix that the API can apply. |
+| SRV-153 | Support bundle (user-chosen, redacted) | feature | P1 | 2 | S | SRV-014 | D17 | Bundle contains no tokens, emails or file paths unless opted in. |
+| SRV-154 | "Report a problem" from clients linked to session | feature | P1 | 2 | S | SRV-150 | J12 | Admin sees viewer's report on the right session. |
+| SRV-155 | Viewing stats dashboard data (Tautulli-style) | feature | P2 | 6 | M | SRV-150 | — | Per-user and per-library stats API with date ranges. |
+
+### SRV-E16 — Downloads for offline
+Goal: downloads that finish or explain why.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-160 | Download job API with rules ("next 3 unwatched") | feature | P0 | 3 | M | SRV-015, SRV-060 | J7, D15 | Rule keeps 3 episodes ready as episodes are watched. |
+| SRV-161 | Storage-aware download transcodes (queue, priority) | feature | P0 | 3 | M | SRV-160, SRV-072 | D15 | Download transcodes never starve live playback. |
+| SRV-162 | Resumable downloads (range + checksums) | feature | P0 | 3 | S | SRV-160 | D15 | Interrupted download resumes without restarting. |
+| SRV-163 | Download failure reasons in plain language | feature | P0 | 3 | S | SRV-160 | D4, D15 | Every failed download has a reason shown on the device. |
+
+### SRV-E17 — Backup, restore and migration
+Goal: move, recover or switch from competitors without losing history.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-170 | Scheduled backup (DB, config, keys, optional artwork) | feature | P0 | 4 | M | SRV-012 | J16 | Backup runs on schedule; integrity verified. |
+| SRV-171 | Restore with path remapping and identity kept | feature | P0 | 4 | M | SRV-170 | J16 | Clients reconnect to restored server without re-pairing. |
+| SRV-172 | Recovery kit (server ID + recovery key) | feature | P0 | 4 | S | SRV-170 | J16, D10 | Owner regains access with kit alone, no cloud. |
+| SRV-173 | Plex importer | feature | P0 | 5 | L | SRV-050, SRV-090 | D18 | Imports users, history, ratings, collections from fixture DB; report lists gaps. |
+| SRV-174 | Jellyfin importer | feature | P0 | 5 | M | SRV-050, SRV-090 | D18 | Same as Plex importer, Jellyfin fixtures. |
+| SRV-175 | Emby importer | feature | P1 | 5 | M | SRV-050, SRV-090 | D18 | Same as Plex importer, Emby fixtures. |
+| SRV-176 | Importer dry-run preview | feature | P0 | 5 | S | SRV-173 | D18 | Preview shows counts before any write. |
+
+### SRV-E18 — Security and privacy
+Goal: safe by default; audited before 1.0.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-180 | TLS everywhere off-LAN; local certificates on LAN | feature | P0 | 1 | M | SRV-121 | D11 | No plain HTTP off-LAN (tested). |
+| SRV-181 | Dependency and vulnerability scanning in CI | infra | P0 | 1 | S | SRV-011 | — | High-severity advisories fail the build. |
+| SRV-182 | Opt-in telemetry framework (off by default) | feature | P1 | 5 | M | SRV-014 | D17, A12 | No outbound telemetry without opt-in (network test). |
+| SRV-183 | Third-party penetration test | test | P0 | 5 | M | SRV-180 | — | No open high/critical findings at 1.0. |
+| SRV-184 | Fuzzing for filename, NFO, subtitle and manifest parsers | test | P1 | 2 | M | SRV-050, SRV-100 | — | Fuzzers run nightly; no crashes for 7 days before 1.0. |
+
+### SRV-E19 — Distribution
+Goal: install in under 10 minutes on every common host.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-190 | Docker image (amd64, arm64) with HW-accel docs | infra | P0 | 1 | M | SRV-016 | J1 | Intel/NVIDIA acceleration works following docs only. |
+| SRV-191 | Windows installer with tray app | infra | P0 | 1 | M | SRV-016 | J1 | Install to first play < 10 min in test. |
+| SRV-192 | macOS package with menu-bar app | infra | P0 | 1 | M | SRV-016 | J1 | Same as Windows. |
+| SRV-193 | Linux deb, rpm and tarball | infra | P0 | 1 | M | SRV-016 | J1 | Installs on Ubuntu LTS, Debian, Fedora. |
+| SRV-194 | Synology and Unraid packages | infra | P0 | 5 | M | SRV-190 | J1 | Installs from each platform's app catalogue format. |
+| SRV-195 | QNAP and TrueNAS packages | infra | P2 | 6 | M | SRV-190 | — | Installs on each platform. |
+| SRV-196 | Auto-update channels (stable, beta) owner-controlled | feature | P1 | 4 | M | SRV-191 | — | Owner can pin, defer or roll back an update. |
+| SRV-220 | Single static binary; FFmpeg as separate swappable file with version check | infra | P0 | 1 | M | SRV-010, SRV-070 | D13 | One Linux binary (musl) runs on all target distros/NAS; server refuses unsupported FFmpeg with a fix message. |
+| SRV-222 | Routine toolchain and dependency upgrades every release | infra | P1 | 1 | S | SRV-011 | — | Release checklist includes Rust toolchain and dependency bumps; no runtime past vendor support. |
+| SRV-197 | Signing pipeline stubs (Authenticode, notarization, GPG) | infra | P1 | 1 | S | SRV-011 | — | Pipeline has signing steps that no-op until keys exist. |
+
+### SRV-E20 — Performance and test infrastructure
+Goal: budgets enforced in CI on reference hardware.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-200 | Fixture library generator (50k items, synthetic) | test | P0 | 1 | M | — | — | Generator creates repeatable library in < 10 min. |
+| SRV-201 | Performance budget tests in CI (plan §5.15) | test | P0 | 1 | M | SRV-200 | — | Budget regressions fail the build. |
+| SRV-202 | Self-hosted GPU runners (Intel, NVIDIA, AMD) | infra | P0 | 1 | M | SRV-011 | — | Transcode suite runs per PR on each vendor. |
+| SRV-203 | Golden tests: decisions vs QA reference media | test | P0 | 1 | M | SRV-060 | D1 | Every reference file × device profile has an expected decision. |
+| SRV-219 | DB scale tests at 100k+ items and migration rehearsals | test | P0 | 1 | M | SRV-012, SRV-200 | — | CI runs queries and every migration against a 100k+ item library; migrations are resumable and back up first. |
+| SRV-204 | Server docs site (install, hardware, remote access, API) | docs | P0 | 5 | M | — | J1 | Docs cover every install path and fix card. |
+
+### SRV-E21 — Later phases (placeholders)
+Goal: track big future work; split before starting.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-210 | Federation: server-to-server shares and unified library | feature | P1 | 6 | XL | SRV-090, CLD-060 | — | Two-server household test passes (split before work). |
+| SRV-211 | Watch-together coordinator | feature | P2 | 6 | L | SRV-022 | J11 | 4 mixed clients stay within 0.5 s for 30 min. |
+| SRV-212 | Collection rules (smart collections) | feature | P2 | 6 | M | SRV-050 | — | Rule-based collection updates on scan. |
+| SRV-213 | Library "TV channels" (scheduled playback) | feature | P3 | 7 | L | SRV-074 | — | A channel plays scheduled items continuously. |
+| SRV-214 | Live TV and DVR back end | feature | P3 | 7 | XL | SRV-133 | J15 | HDHomeRun tuner records to library (split before work). |
+| SRV-215 | Music power features (sonic analysis for radio) | feature | P2 | 6 | L | SRV-053 | J8, D16 | Radio from a track yields similar-sounding tracks in blind test. |

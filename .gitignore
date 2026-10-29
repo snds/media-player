@@ -1,0 +1,3 @@
+# Downloaded installers and unpacked apps (untrusted, large, third-party). Never commit.
+_teardown-cache/
+.DS_Store
