@@ -33,8 +33,9 @@ Limits we hold to:
 
 - **Official sources only.** Vendor websites, vendor GitHub releases, F-Droid. No mirror or warez sites.
 - **No running downloaded binaries.** Static inspection only. Downloads live in `_teardown-cache/` (git-ignored).
-- **Proprietary apps (Plex, Emby, Infuse, Channels and others).** Their terms of service usually forbid reverse engineering. We stop at fingerprinting and public information. That is enough to learn their architecture. Deeper decompiling of their logic is a legal risk with little extra value.
-- **iOS / tvOS / smart-TV store apps** ship encrypted or sealed. We cannot inspect them. We rely on public info and open-source equivalents.
+- **Proprietary apps (Plex, Emby, Stremio, Channels and others).** _Changed 2026-10-29 by Sean's decision._ We now decompile these too: jadx/apktool for Android, ILSpy for .NET, and asar/bundle unpacking plus symbol, string and linked-library inspection for native builds. Sean accepts the terms-of-service risk; most of these terms forbid reverse engineering. We record findings as plain-language notes. We still never copy their code, assets or text into the product. We never record keys, tokens or credentials found inside a build. We also never bypass licence checks or paywalls.
+- **iOS / tvOS / smart-TV store apps** ship encrypted (Apple FairPlay) or sealed. Opening them would mean breaking DRM, which we do not do. We rely on public info and open-source equivalents.
+- **Tools.** jadx 1.5.6, apktool 3.0.3, ILSpy CLI 8.2 (on .NET 8, installed in `_teardown-cache/tools/`), 7-Zip, otool, nm, strings. Decompiled output lives in `_teardown-cache/decomp/` and never enters git. Findings: `research/teardown/decompile/`.
 - **"Every version."** We record the full version history from release pages. We download the current version plus one version at each major architecture change (for example Plex Media Player on Qt → Plex HTPC → new Plex Desktop). Older point releases add gigabytes and little insight.
 
 ## Clean-room rule for the build phase
@@ -49,6 +50,7 @@ Product code is written from our own specs. Library use (for example linking lib
 |---|---|
 | App teardowns: desktop, web, server | `research/teardown/desktop-web-server.md` |
 | App teardowns: mobile and TV | `research/teardown/mobile-tv.md` |
+| Decompile pass (all apps, incl. proprietary) — start with the summary | `research/teardown/decompile/00-summary.md` |
 | Competitive analysis: major players | `research/competitive/major-players.md` |
 | Smaller players, valuable features, user pain | `research/competitive/niche-players-and-pain-points.md` |
 | Tech-stack evaluation | `docs/tech-stack-evaluation.md` |
