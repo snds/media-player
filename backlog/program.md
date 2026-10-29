@@ -44,3 +44,35 @@ Goal: ship 1.0 safely.
 | PGM-032 | Moderated usability tests each phase | test | P0 | 1 | M | — | J1, J3, J4, J6 | At least 5 participants per phase; findings filed as tickets. |
 | PGM-033 | Public beta programme | infra | P1 | 3 | M | — | — | Beta channels live on every shipped platform with a feedback path. |
 | PGM-034 | v1.0 launch plan | docs | P0 | 5 | M | PGM-004, PGM-014 | — | Launch checklist covers stores, docs site, support, migration guides and the charter. |
+
+### PGM-E05 — Planning set v2 (2026-10-29): decisions and tiers
+Goal: record the engineering and experience decisions and settle the open tier, legal and partner calls they raise.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| PGM-035 | Adopt engineering set: record E1–E16 and D-1..D-3 in the decision log | decision | P0 | 0 | S | — | A2, A4, engineering/00-engineering-plan.md | Each decision has an owner, status and link to its engineering doc. |
+| PGM-036 | Adopt the surface tiers and parity levels in the program plan | decision | P0 | 0 | S | — | D5, experience/00-experience-plan.md | Tier table agreed by Sean and referenced from plans/00. |
+| PGM-037 | Decide Vega OS tier and phase (Tier 1? Phase 3 vs 5) after TVW-002 | decision | P0 | 0 | S | TVW-002 | D5, engineering/00-engineering-plan.md, experience/00-experience-plan.md | Decision recorded with spike data and Fire TV reach estimate: Vega's tier and its phase (3 or 5). |
+| PGM-038 | Counsel read on the TrueHD → APAC → MAT re-render route for Atmos (option C) | decision | P1 | 0 | S | PGM-012 | D3, A8, engineering/00-engineering-plan.md, engineering/surfaces/tvos.md | Written counsel opinion on Dolby/DTS licensing exposure; APL-011 updated with option C status. |
+| PGM-039 | Tier 3 trigger review each phase (usage, support asks, partner replies) | docs | P2 | 3 | S | SRV-182 | engineering/surfaces/tier-3-platforms.md | Each phase review lists every trigger with its current value and a promote/hold call. |
+
+### PGM-E06 — Planning set v2 (2026-10-29): lab, parity and walk tests
+Goal: prove each surface matches the parity matrix and golden path on real devices before its beta.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| PGM-040 | Expand device lab per core/06 §4 | infra | P0 | 0 | M | PGM-020 | D1–D3, engineering/core/06-conformance-and-quality.md | Every listed device is on hand and enrolled in nightly runs by end of the phase it is first needed. |
+| PGM-041 | Parity matrix sign-off per Tier 1 surface before its beta | test | P0 | 2 | M | PGM-022 | D1–D8, engineering/00-engineering-plan.md | Every Tier 1 surface's matrix column is verified in the lab; deviations match the written reasons. |
+| PGM-042 | Golden-path walk test per TV surface each release | test | P0 | 2 | M | DS-156 | D5, experience/01-golden-path-tv.md | Scripted GP-1 … GP-10 run on each lab TV with timings recorded against this page. |
+| PGM-043 | Moderated setup tests per install target | test | P0 | 1 | M | PGM-032 | J1, experience/05-roles-and-server-journeys.md | Each packaged target meets its §S13 budget with 5 P2 participants. |
+
+### PGM-E07 — Planning set v2 (2026-10-29): product tracking
+Goal: run the decision register, checkpoint reviews, metrics and store readiness from product/.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| PGM-044 | Run the decision register in product/00 §12 as a live log | docs | P0 | 0 | S | PGM-035 | product/00-product-plan.md §12 | Every DR row has an owner, status and date; reviewed at every checkpoint. |
+| PGM-045 | Checkpoint review ritual: one review per CP with signed exit criteria | docs | P0 | 0 | S | — | product/01-roadmap.md | Each CP in product/01 has a dated review note with pass/fail per exit criterion. |
+| PGM-046 | Product metrics plan that respects A12 (lab, store consoles, beta cohorts) | decision | P0 | 3 | S | PGM-014 | product/00-product-plan.md §8, D17 | DR-46 decided; metric sources in product/00 §8 confirmed or replaced. |
+| PGM-047 | Store-readiness tracker per store from product/02 §(d) | infra | P1 | 2 | S | SRV-236 | product/02-checklist-map.md | Every store has a live checklist; first external beta submission uses it. |
+

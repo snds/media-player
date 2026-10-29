@@ -277,3 +277,51 @@ Goal: track big future work; split before starting.
 | SRV-213 | Library "TV channels" (scheduled playback) | feature | P3 | 7 | L | SRV-074 | — | A channel plays scheduled items continuously. |
 | SRV-214 | Live TV and DVR back end | feature | P3 | 7 | XL | SRV-133 | J15 | HDHomeRun tuner records to library (split before work). |
 | SRV-215 | Music power features (sonic analysis for radio) | feature | P2 | 6 | L | SRV-053 | J8, D16 | Radio from a track yields similar-sounding tracks in blind test. |
+
+### SRV-E22 — Planning set v2 (2026-10-29): receivers and media delivery
+Goal: let Cast and AirPlay receivers play, subtitle and report progress without our app's headers.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-223 | Signed short-lived media URLs for HLS, direct play and receivers | feature | P0 | 1 | M | SRV-035, SRV-074 | J13, A7, engineering/core/02-playback-core.md | AirPlay and Cast receivers play from URLs with no headers; URLs expire and are bound to session and device. |
+| SRV-224 | Web-safe variant profile (fMP4/HLS, WebVTT, non-TrueHD audio) as a first-class output | feature | P0 | 1 | M | SRV-074, SRV-079, SRV-100 | D1, D7, engineering/core/02-playback-core.md | Cast, Vega WebView and Safari receive a variant chosen by the decision with reasons; golden tests cover each. |
+| SRV-225 | Burn in image subtitles (PGS, VobSub) for AirPlay and Cast receivers on request | feature | P1 | 3 | M | SRV-224, SRV-100 | D7, engineering/surfaces/airplay.md | Selecting a PGS track while casting or AirPlaying produces a burned-in variant within the play-start budget; reason logged. |
+| SRV-226 | Scoped short-lived playback-session token for receivers | feature | P1 | 3 | S | SRV-035, SRV-221 | A7, engineering/surfaces/cast-receiver.md | Token allows progress and segment access for one session only and expires with it. |
+| SRV-227 | CORS headers on manifests, segments and subtitles | feature | P1 | 3 | S | SRV-074 | engineering/surfaces/cast-receiver.md | Cast receiver loads media and WebVTT cross-origin; only the registered receiver origin is allowed. |
+
+### SRV-E23 — Planning set v2 (2026-10-29): setup checks and secure address
+Goal: every install reaches a trusted HTTPS address and names its own misconfiguration in plain words.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-228 | Serve the web app over HTTPS on the server's DNS name (LAN and remote), offered in setup | feature | P0 | 1 | M | SRV-121, SRV-141, SRV-180, CLD-020 | E9, J1, A6, D11, engineering/core/04-identity-pairing-networking.md, engineering/surfaces/web.md | Setup wizard offers option A and explains B/C trade-offs, recording the choice; a browser on the LAN and one off-LAN both load the app with a trusted certificate and no mixed-content errors. |
+| SRV-229 | Container and host detectors in the wizard: Docker-on-Mac, bridge networking, GPU visibility | feature | P0 | 1 | M | SRV-071, WEB-071, SRV-190 | D13, J1, engineering/surfaces/server-targets.md, experience/05-roles-and-server-journeys.md | Wizard names the problem and the fix in one sentence for Docker-on-Mac and bridge networking; each misconfigured compose fixture (bridge, no `/dev/dri`, wrong group gid) yields the exact compose line to add. |
+| SRV-230 | Per-box capability messages from the self-test | design | P0 | 1 | S | SRV-071, SRV-147 | D13, engineering/surfaces/server-targets.md | Each §6 box shows the agreed plain-language message in usability tests. |
+| SRV-231 | Folder-permission and empty-mount detectors with uid/gid in the message | feature | P0 | 1 | S | SRV-040 | J1, D13, experience/05-roles-and-server-journeys.md | Docker, Synology, TrueNAS, SELinux fixtures each produce the right message. |
+| SRV-232 | CGNAT / double-NAT detector feeding the remote-access verdict | feature | P0 | 1 | S | SRV-120, CLD-032 | D11, experience/05-roles-and-server-journeys.md | Lab CGNAT and double-NAT setups named correctly in ≤ 20 s. |
+| SRV-233 | Spike: IPv6 direct reachability as a remote-access rung | spike | P1 | 2 | S | SRV-123 | D11, experience/05-roles-and-server-journeys.md | Report on share of lab/beta homes reachable over IPv6 behind CGNAT. |
+| SRV-234 | "Which files need conversion?" report for no-GPU hardware | feature | P1 | 2 | S | SRV-060, SRV-071 | D13, S3, experience/05-roles-and-server-journeys.md | Report lists files per household device that would need a transcode. |
+| SRV-235 | Server/client version-compatibility responses and copy | feature | P0 | 1 | S | SRV-024, SRV-025 | S12, experience/05-roles-and-server-journeys.md | Old client and old server each get the specific state from §S12 in contract tests. |
+
+### SRV-E24 — Planning set v2 (2026-10-29): install targets and store review
+Goal: ship the server on every target box with signed packages, and give store reviewers a working demo server.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-236 | Public demo server for store reviewers (licensed media, per-store accounts) | infra | P0 | 1 | M | PGM-021, SRV-180, CLD-010 | APL-121, TVW-043, TVW-044, TVW-045, DSK-065, engineering/surfaces/server-targets.md, engineering/00-engineering-plan.md | Always-on instance reachable worldwide over HTTPS; only licensed media; one read-only reviewer account per store; on the status page; used in every store submission checklist. |
+| SRV-237 | Mac server as notarized pkg installing a launchd daemon | infra | P1 | 4 | M | SRV-016 | A4, engineering/surfaces/macos.md | Server installs, survives reboot, and reaches the LAN without a Local Network prompt. |
+| SRV-238 | Synology Container Manager supported compose path (pre-package) | infra | P0 | 1 | S | SRV-190 | J1, experience/05-roles-and-server-journeys.md | Moderated test on a DS-class box reaches first play ≤ 15 min. |
+| SRV-239 | Synology developer application and DSM 7 unprivileged SPK | infra | P1 | 3 | M | SRV-220 | SRV-194, engineering/surfaces/server-targets.md | Application filed in Phase 3; SPK installs, starts and stops on DSM 7 without root on two models. |
+| SRV-240 | winget manifest and apt/dnf repositories for the server | infra | P1 | 1 | S | SRV-191, SRV-193 | engineering/surfaces/server-targets.md | `winget install`, `apt install` and `dnf install` install and upgrade signed builds. |
+| SRV-241 | cosign signing of container images | infra | P1 | 1 | S | SRV-190 | SRV-197, engineering/surfaces/server-targets.md | Images verify with `cosign verify` against our public key. |
+| SRV-242 | Raspberry Pi 5 / arm64 package with "direct play tier" setup copy | infra | P2 | 5 | S | SRV-193, SRV-071 | J1, experience/05-roles-and-server-journeys.md | Installs on Pi OS 64-bit; setup states the no-conversion limit before folders are added. |
+
+### SRV-E25 — Planning set v2 (2026-10-29): households and operations
+Goal: invites, restarts, sleep and wake behave the way a household expects.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-243 | Invite backend: create, limits, expiry, redeem, revoke, convert | feature | P0 | 1 | M | SRV-030, SRV-036 | J6, D12, experience/05-roles-and-server-journeys.md | Guest redeems a link and plays in < 3 min; works with cloud blocked via server `/i/<code>`. |
+| SRV-244 | Planned-restart notice to active sessions; update waits for idle | feature | P1 | 4 | S | SRV-022, SRV-196 | S8, experience/05-roles-and-server-journeys.md | Players show the notice ≥ 60 s before restart and resume after. |
+| SRV-245 | Wake-on-LAN registration and client "Wake" action | feature | P2 | 3 | S | SRV-039 | S12, experience/05-roles-and-server-journeys.md | Sleeping server woken from a TV in lab test. |
+| SRV-246 | Quiet hours / let disks sleep for background jobs | feature | P2 | 5 | S | SRV-015 | engineering/surfaces/server-targets.md | With quiet hours on, no background job wakes the disks in the window. |

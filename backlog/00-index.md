@@ -1,6 +1,6 @@
 # Backlog index
 
-_Answer first:_ **811 tickets in 118 epics, across 9 backlog files.** Start with the **Phase 0 critical path** below: 5 program decisions and 29 spikes. Their results decide whether the plans hold.
+_Answer first:_ **1006 tickets in 149 epics, across 9 backlog files.** Start with the **Phase 0 critical path** below: 9 program decisions and 37 spikes. Their results decide whether the plans hold.
 Everything is also in [tickets.csv](tickets.csv) for import into GitHub Issues, Linear or Jira. Regenerate it with `python3 -I tools/backlog_to_csv.py` (add `--check` to validate only).
 
 Ticket format, priorities and sizes: [program plan §8](../plans/00-program-plan.md#8-backlog-structure). Phases: [program plan §4](../plans/00-program-plan.md#4-phases).
@@ -10,18 +10,18 @@ Ticket format, priorities and sizes: [program plan §8](../plans/00-program-plan
 
 | Backlog | Plan | Tickets | P0 | P1 | P2 | P3 |
 |---|---|---|---|---|---|---|
-| [program.md](program.md) (`PGM`) | [00-program-plan](../plans/00-program-plan.md) | 19 | 15 | 4 | 0 | 0 |
-| [server.md](server.md) (`SRV`) | [01-server](../plans/01-server.md) | 149 | 108 | 30 | 9 | 2 |
-| [core.md](core.md) (`CORE`) | [02-shared-core](../plans/02-shared-core.md) | 67 | 53 | 12 | 2 | 0 |
-| [web.md](web.md) (`WEB`, `TVW`) | [03-web-and-tv-web](../plans/03-web-and-tv-web.md) | 96 | 82 | 10 | 2 | 2 |
-| [desktop.md](desktop.md) (`DSK`) | [04-desktop-windows-linux](../plans/04-desktop-windows-linux.md) | 59 | 39 | 12 | 3 | 5 |
-| [apple.md](apple.md) (`APL`) | [05-apple](../plans/05-apple.md) | 131 | 84 | 34 | 12 | 1 |
-| [android.md](android.md) (`AND`) | [06-android](../plans/06-android.md) | 132 | 90 | 33 | 9 | 0 |
-| [design-system.md](design-system.md) (`DS`) | [07-design-system](../plans/07-design-system.md) | 117 | 91 | 19 | 5 | 2 |
+| [program.md](program.md) (`PGM`) | [00-program-plan](../plans/00-program-plan.md) | 32 | 26 | 5 | 1 | 0 |
+| [server.md](server.md) (`SRV`) | [01-server](../plans/01-server.md) | 173 | 119 | 40 | 12 | 2 |
+| [core.md](core.md) (`CORE`) | [02-shared-core](../plans/02-shared-core.md) | 118 | 92 | 20 | 6 | 0 |
+| [web.md](web.md) (`WEB`, `TVW`) | [03-web-and-tv-web](../plans/03-web-and-tv-web.md) | 135 | 99 | 24 | 7 | 5 |
+| [desktop.md](desktop.md) (`DSK`) | [04-desktop-windows-linux](../plans/04-desktop-windows-linux.md) | 73 | 43 | 18 | 5 | 7 |
+| [apple.md](apple.md) (`APL`) | [05-apple](../plans/05-apple.md) | 154 | 92 | 45 | 16 | 1 |
+| [android.md](android.md) (`AND`) | [06-android](../plans/06-android.md) | 154 | 98 | 43 | 10 | 3 |
+| [design-system.md](design-system.md) (`DS`) | [07-design-system](../plans/07-design-system.md) | 126 | 94 | 25 | 5 | 2 |
 | [cloud.md](cloud.md) (`CLD`) | [08-cloud-services](../plans/08-cloud-services.md) | 41 | 25 | 11 | 4 | 1 |
-| **Total** | | **811** | **587** | **165** | **46** | **13** |
+| **Total** | | **1006** | **688** | **231** | **66** | **21** |
 
-By type: 450 feature · 94 infra · 81 design · 75 test · 44 docs · 36 spike · 31 decision. By size: 316 S · 407 M · 82 L · 6 XL (the XL ones must be split before work starts).
+By type: 536 feature · 123 infra · 99 test · 92 design · 60 spike · 53 docs · 43 decision. By size: 443 S · 465 M · 92 L · 6 XL (the XL ones must be split before work starts).
 
 ## Phase 0 critical path (do these first)
 
@@ -59,6 +59,7 @@ Device lab and reference media ([PGM-E03](program.md#pgm-e03--device-lab-and-ref
 ## Known overlaps to merge on import
 - DS-154 and TVW-090 both evaluate the Lightning renderer for low-end TVs. Keep TVW-090; link DS-154 to it.
 - AND-132 and APL-129 both explore a standalone music app. Merge into one cross-platform epic when PGM-003 is decided.
+- **Planning set v2 (2026-10-29).** The proposed tickets in [engineering/](../engineering/00-engineering-plan.md) and [experience/](../experience/00-experience-plan.md) are imported as 190 new tickets in 29 "Planning set v2" epics. Duplicates were merged on import, and the Engage version of Continue Watching was folded into AND-100. Related pairs to reconcile: SRV-225 (receiver burn-in) vs SRV-102; SRV-239 (Synology SPK) vs SRV-194; DSK-088 (Store listing with the Win32 MSI) may replace DSK-066; TVW-110 (Vega hybrid shell) is option B, while TVW-091 stays the all-native fallback.
 
 ## All epics, by the phase they start in
 
@@ -88,6 +89,17 @@ Device lab and reference media ([PGM-E03](program.md#pgm-e03--device-lab-and-ref
 | [PGM-E01 Decisions that shape scope](program.md#pgm-e01--decisions-that-shape-scope) | Program | 5 | 5 | 0 | 0 | 0 |
 | [PGM-E02 Legal and licensing](program.md#pgm-e02--legal-and-licensing) | Program | 6 | 4 | 2 | 0 | 0 |
 | [PGM-E03 Device lab and reference media](program.md#pgm-e03--device-lab-and-reference-media) | Program | 3 | 3 | 0 | 0 | 0 |
+| [CORE-E11 Planning set v2: runtime, bindings and shared crates](core.md#core-e11--planning-set-v2-2026-10-29-runtime-bindings-and-shared-crates) | Shared core | 12 | 10 | 2 | 0 | 0 |
+| [CORE-E14 Planning set v2: adapter contract and conformance](core.md#core-e14--planning-set-v2-2026-10-29-adapter-contract-and-conformance) | Shared core | 9 | 8 | 1 | 0 | 0 |
+| [TVW-E13 Planning set v2: Vega OS](web.md#tvw-e13--planning-set-v2-2026-10-29-vega-os) | Web + TV web | 6 | 5 | 1 | 0 | 0 |
+| [DSK-E09 Planning set v2: Windows](desktop.md#dsk-e09--planning-set-v2-2026-10-29-windows) | Desktop | 6 | 2 | 3 | 1 | 0 |
+| [DSK-E10 Planning set v2: Linux](desktop.md#dsk-e10--planning-set-v2-2026-10-29-linux) | Desktop | 5 | 2 | 2 | 1 | 0 |
+| [APL-E21 Planning set v2: Apple TV](apple.md#apl-e21--planning-set-v2-2026-10-29-apple-tv) | Apple | 7 | 4 | 2 | 1 | 0 |
+| [AND-E21 Planning set v2: Android TV and Google TV](android.md#and-e21--planning-set-v2-2026-10-29-android-tv-and-google-tv) | Android | 8 | 4 | 2 | 1 | 1 |
+| [AND-E22 Planning set v2: phone, tablet and car](android.md#and-e22--planning-set-v2-2026-10-29-phone-tablet-and-car) | Android | 9 | 2 | 5 | 0 | 2 |
+| [PGM-E05 Planning set v2: decisions and tiers](program.md#pgm-e05--planning-set-v2-2026-10-29-decisions-and-tiers) | Program | 5 | 3 | 1 | 1 | 0 |
+| [PGM-E06 Planning set v2: lab, parity and walk tests](program.md#pgm-e06--planning-set-v2-2026-10-29-lab-parity-and-walk-tests) | Program | 4 | 4 | 0 | 0 | 0 |
+| [PGM-E07 Planning set v2: product tracking](program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking) | Program | 4 | 3 | 1 | 0 | 0 |
 
 ### Starts in Phase 1
 
@@ -145,6 +157,17 @@ Device lab and reference media ([PGM-E03](program.md#pgm-e03--device-lab-and-ref
 | [DS-E12 Governance](design-system.md#ds-e12--governance-a-clear-way-to-change-version-and-grow-the-system) | Design system | 6 | 3 | 2 | 1 | 0 |
 | [DS-E13 Quality](design-system.md#ds-e13--quality-automated-and-real-device-checks-that-keep-the-system-honest) | Design system | 10 | 9 | 1 | 0 | 0 |
 | [PGM-E04 Security and launch](program.md#pgm-e04--security-and-launch) | Program | 5 | 4 | 1 | 0 | 0 |
+| [SRV-E22 Planning set v2: receivers and media delivery](server.md#srv-e22--planning-set-v2-2026-10-29-receivers-and-media-delivery) | Server | 5 | 2 | 3 | 0 | 0 |
+| [SRV-E23 Planning set v2: setup checks and secure address](server.md#srv-e23--planning-set-v2-2026-10-29-setup-checks-and-secure-address) | Server | 8 | 6 | 2 | 0 | 0 |
+| [SRV-E24 Planning set v2: install targets and store review](server.md#srv-e24--planning-set-v2-2026-10-29-install-targets-and-store-review) | Server | 7 | 2 | 4 | 1 | 0 |
+| [SRV-E25 Planning set v2: households and operations](server.md#srv-e25--planning-set-v2-2026-10-29-households-and-operations) | Server | 4 | 1 | 1 | 2 | 0 |
+| [CORE-E12 Planning set v2: player, capabilities and session timeline](core.md#core-e12--planning-set-v2-2026-10-29-player-capabilities-and-session-timeline) | Shared core | 10 | 9 | 1 | 0 | 0 |
+| [CORE-E13 Planning set v2: storage, identity and networking](core.md#core-e13--planning-set-v2-2026-10-29-storage-identity-and-networking) | Shared core | 10 | 9 | 1 | 0 | 0 |
+| [CORE-E15 Planning set v2: experience behaviours](core.md#core-e15--planning-set-v2-2026-10-29-experience-behaviours) | Shared core | 10 | 3 | 3 | 4 | 0 |
+| [WEB-E08 Planning set v2: browser app, setup and casting](web.md#web-e08--planning-set-v2-2026-10-29-browser-app-setup-and-casting) | Web + TV web | 8 | 3 | 4 | 1 | 0 |
+| [TVW-E12 Planning set v2: Tizen](web.md#tvw-e12--planning-set-v2-2026-10-29-tizen) | Web + TV web | 7 | 4 | 1 | 2 | 0 |
+| [AND-E23 Planning set v2: Fire OS](android.md#and-e23--planning-set-v2-2026-10-29-fire-os) | Android | 5 | 2 | 3 | 0 | 0 |
+| [DS-E15 Planning set v2: experience designs and checks](design-system.md#ds-e15--planning-set-v2-2026-10-29-experience-designs-and-checks) | Design system | 9 | 3 | 6 | 0 | 0 |
 
 ### Starts in Phase 2
 
@@ -171,6 +194,9 @@ Device lab and reference media ([PGM-E03](program.md#pgm-e03--device-lab-and-ref
 | [AND-E14 Accessibility](android.md#epic-and-e14--accessibility) | Android | 5 | 4 | 1 | 0 | 0 |
 | [AND-E16 Distribution and store readiness](android.md#epic-and-e16--distribution-and-store-readiness) | Android | 8 | 6 | 2 | 0 | 0 |
 | [AND-E17 Diagnostics and privacy](android.md#epic-and-e17--diagnostics-and-privacy) | Android | 2 | 1 | 1 | 0 | 0 |
+| [WEB-E07 Planning set v2: Cast Web Receiver](web.md#web-e07--planning-set-v2-2026-10-29-cast-web-receiver) | Web + TV web | 6 | 0 | 5 | 1 | 0 |
+| [TVW-E11 Planning set v2: webOS](web.md#tvw-e11--planning-set-v2-2026-10-29-webos) | Web + TV web | 7 | 3 | 3 | 1 | 0 |
+| [APL-E22 Planning set v2: iPhone and iPad](apple.md#apl-e22--planning-set-v2-2026-10-29-iphone-and-ipad) | Apple | 10 | 3 | 5 | 2 | 0 |
 
 ### Starts in Phase 3
 
@@ -183,6 +209,8 @@ Device lab and reference media ([PGM-E03](program.md#pgm-e03--device-lab-and-ref
 | [APL-E12 Casting, AirPlay and hand-off](apple.md#epic-apl-e12--casting-airplay-and-hand-off) | Apple | 5 | 1 | 3 | 1 | 0 |
 | [AND-E12 Casting and hand-off](android.md#epic-and-e12--casting-and-hand-off) | Android | 4 | 0 | 3 | 1 | 0 |
 | [AND-E18 Large screens](android.md#epic-and-e18--large-screens) | Android | 2 | 0 | 1 | 1 | 0 |
+| [APL-E24 Planning set v2: AirPlay and admin actions](apple.md#apl-e24--planning-set-v2-2026-10-29-airplay-and-admin-actions) | Apple | 2 | 0 | 2 | 0 | 0 |
+| [DSK-E12 Planning set v2: desktop OS floor](desktop.md#dsk-e12--planning-set-v2-2026-10-29-desktop-os-floor) | Desktop | 1 | 0 | 1 | 0 | 0 |
 
 ### Starts in Phase 4
 
@@ -194,6 +222,7 @@ Device lab and reference media ([PGM-E03](program.md#pgm-e03--device-lab-and-ref
 | [DSK-E07 Quality and accessibility](desktop.md#epic-dsk-e07--quality-and-accessibility) | Desktop | 6 | 5 | 1 | 0 | 0 |
 | [DSK-E08 Qt 6/QML fallback (only if DSK-002 chooses it)](desktop.md#epic-dsk-e08--qt-6qml-fallback-only-if-dsk-002-chooses-it) | Desktop | 5 | 0 | 0 | 0 | 5 |
 | [APL-E14 Mac app](apple.md#epic-apl-e14--mac-app) | Apple | 7 | 3 | 2 | 2 | 0 |
+| [APL-E23 Planning set v2: Mac](apple.md#apl-e23--planning-set-v2-2026-10-29-mac) | Apple | 4 | 1 | 2 | 1 | 0 |
 
 ### Starts in Phase 5
 
@@ -204,6 +233,7 @@ Device lab and reference media ([PGM-E03](program.md#pgm-e03--device-lab-and-ref
 | [CLD-E10 Security and later phases](cloud.md#cld-e10--security-and-later-phases) | Cloud | 5 | 2 | 1 | 1 | 1 |
 | [TVW-E03 TV playback and capability probes](web.md#epic-tvw-e03--tv-playback-and-capability-probes) | Web + TV web | 8 | 7 | 1 | 0 | 0 |
 | [DS-E14 Should-have and later](design-system.md#ds-e14--should-have-and-later-extend-the-system-after-v1) | Design system | 6 | 0 | 2 | 2 | 2 |
+| [TVW-E14 Planning set v2: TV pairing and discovery](web.md#tvw-e14--planning-set-v2-2026-10-29-tv-pairing-and-discovery) | Web + TV web | 2 | 2 | 0 | 0 | 0 |
 
 ### Starts in Phase 6
 
@@ -213,6 +243,8 @@ Device lab and reference media ([PGM-E03](program.md#pgm-e03--device-lab-and-ref
 | [APL-E19 Watch together (Phase 6)](apple.md#epic-apl-e19--watch-together-phase-6) | Apple | 2 | 0 | 0 | 2 | 0 |
 | [APL-E20 Later platforms](apple.md#epic-apl-e20--later-platforms) | Apple | 2 | 0 | 0 | 1 | 1 |
 | [AND-E19 Watch together (Phase 6)](android.md#epic-and-e19--watch-together-phase-6) | Android | 1 | 0 | 0 | 1 | 0 |
+| [TVW-E15 Planning set v2: Tier 3 TV platforms](web.md#tvw-e15--planning-set-v2-2026-10-29-tier-3-tv-platforms) | Web + TV web | 3 | 0 | 0 | 0 | 3 |
+| [DSK-E11 Planning set v2: consoles and Steam (Tier 3)](desktop.md#dsk-e11--planning-set-v2-2026-10-29-consoles-and-steam-tier-3) | Desktop | 2 | 0 | 0 | 0 | 2 |
 
 ### Starts in Phase 7
 

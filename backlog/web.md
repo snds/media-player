@@ -165,3 +165,84 @@ Only if Solid DOM is too slow on older or cheaper TVs.
 |---|---|---|---|---|---|---|---|---|
 | TVW-090 | Evaluate Lightning renderer for pre-2021 TVs | spike | P3 | 7 | M | WEB-002 | D5 | Business case and performance results recorded. |
 | TVW-091 | React Native for Vega shell (if TVW-002 fails) | feature | P3 | 7 | L | TVW-002 | D5 | Native player hosted; tokens reused; budgets met. |
+
+### WEB-E07 — Planning set v2 (2026-10-29): Cast Web Receiver
+Goal: our own Cast receiver plays our server's media and reports to it directly.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| WEB-098 | Register Cast application ID and host the receiver | infra | P1 | 2 | S | — | engineering/surfaces/cast-receiver.md | App ID registered; receiver served over HTTPS from a versioned static URL; lab devices registered for testing. |
+| WEB-099 | Spike: Cast media over A6 TLS, self-signed TLS and plain HTTP on LAN | spike | P1 | 2 | S | SRV-121 | A6, engineering/surfaces/cast-receiver.md | Written result per receiver model; default LAN route chosen. |
+| WEB-100 | Build the custom Cast Web Receiver (CAF v3) | feature | P1 | 3 | L | WEB-098, SRV-223, CORE-097, SRV-074 | J13, D1, engineering/surfaces/cast-receiver.md, engineering/00-engineering-plan.md | HLS fMP4 and MP4 from our server play on Streamer, CCwGTV and Chromecast 3rd gen with WebVTT subtitles; idle screen shown with no sender; receiver reports capabilities to the core; AND-096 and APL-093 unblocked. |
+| WEB-101 | Receiver capability report via canDisplayType sent to the core | feature | P1 | 3 | S | WEB-100, CORE-040 | D1, D2, engineering/surfaces/cast-receiver.md | Report lists video codecs/HDR, DV P5, AC-3/E-AC-3 and Atmos flags; server decision uses it; report appears in diagnostics. |
+| WEB-102 | Receiver reports progress to the server with a scoped session token | feature | P1 | 3 | S | SRV-226, WEB-100 | A5, GP-9, engineering/surfaces/cast-receiver.md | With the sender asleep, progress is saved every 10 s and on stop; token cannot be used outside that session. |
+| WEB-103 | Design: receiver idle, loading and error screens | design | P2 | 3 | S | WEB-100 | D4, engineering/surfaces/cast-receiver.md | Screens use design-system tokens and pass the Cast design checklist items for receivers. |
+
+### WEB-E08 — Planning set v2 (2026-10-29): browser app, setup and casting
+Goal: the browser app is installable, secure on shared computers, and starts fast; setup explains the secure address.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| WEB-104 | Spike: ManagedMediaSource playback on iPhone (eviction, AirPlay quirk) | spike | P0 | 1 | S | WEB-051 | engineering/surfaces/web.md | 2-hour HEVC and H.264 HLS plays on iOS 26 Safari and home-screen app without stalls; fallback rules recorded. |
+| WEB-105 | Session cookie auth (HttpOnly, SameSite) with shared-computer mode | feature | P0 | 1 | S | CORE-024 | D12, engineering/surfaces/web.md | No long-lived token readable by JS; shared-computer sessions end on browser close. |
+| WEB-106 | Detect DNS-rebinding-blocked routers with router-exception guidance | feature | P1 | 1 | S | SRV-228, WEB-075, CLD-020 | D11, S5, engineering/surfaces/web.md, experience/05-roles-and-server-journeys.md | Wizard and clients detect that the DNS name does not resolve to the LAN address (blocked private answers), show router-exception guidance, and offer relay or expert mode; LAN falls back where allowed. |
+| WEB-107 | Setup wizard: secure-address consent and passkey-later path | design | P0 | 1 | S | WEB-070, CLD-020 | J1, S5, experience/05-roles-and-server-journeys.md | Prototype test: owners understand what leaves the house; phone setup completes without passkey. |
+| WEB-108 | Service worker app shell keyed to server version | feature | P1 | 2 | S | WEB-001 | SRV-196, engineering/surfaces/web.md | After a server update the client prompts reload; an old shell never calls a newer API. |
+| WEB-109 | PWA manifest with shortcuts (Continue Watching, Search) | feature | P2 | 2 | S | WEB-032 | engineering/surfaces/web.md | Installable on Chrome, Edge, Safari macOS and iOS home screen; shortcuts open the right screen. |
+| WEB-110 | Cast Web Sender (Chrome) and AirPlay button (Safari) in the player | feature | P1 | 3 | M | WEB-051 | J13, engineering/surfaces/web.md | Cast to the custom receiver and AirPlay to an Apple TV both start at the current position. |
+| WEB-111 | Predictive remux start from Detail screen | feature | P1 | 2 | S | WEB-056, SRV-074 | J4, experience/04-journeys-by-surface.md | When the core predicts a remux, play-start ≤ 3 s in browser tests. |
+
+### TVW-E11 — Planning set v2 (2026-10-29): webOS
+Goal: LG sets pass review, keep developer mode alive in the lab, and handle DTS, Back and low RAM correctly.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| TVW-092 | Spike: in-app DTS and DTS:X playback on LG 2023 OLED and QNED85+ | spike | P1 | 2 | S | TVW-006 | D3, TVW-034, engineering/surfaces/webos.md | DTS track plays (or fails) from our app via `<video>`; result recorded per model; table row set. |
+| TVW-093 | LG Developer Mode session auto-extend and expiry alert in the lab | infra | P0 | 2 | S | TVW-006 | engineering/surfaces/webos.md | Lab TVs stay in Developer Mode for 30 days unattended; alert fires 24 h before expiry. |
+| TVW-094 | Check whether webOS Re:New upgrades change the web engine | spike | P2 | 2 | S | TVW-001 | TVW-005, engineering/surfaces/webos.md | A 2022/2023 lab set upgraded in place reports its engine and probe results; table keys updated. |
+| TVW-095 | Register LG Seller Lounge account (company) and reserve app name | infra | P1 | 2 | S | PGM-002 | TVW-043, engineering/surfaces/webos.md | Seller account active; app ID reserved; self-checklist template downloaded. |
+| TVW-096 | LG UX scenario document and self-checklist for submission | docs | P0 | 5 | S | TVW-013, SRV-236 | TVW-043, engineering/surfaces/webos.md | Documents match the shipped build; reviewer can play on the demo server from the notes. |
+| TVW-097 | webOS exit and Back behaviour via `webOS.platformBack()` | feature | P0 | 5 | S | TVW-017 | experience/02, engineering/surfaces/webos.md | Back on root shows LG's exit popup; Back elsewhere goes to parent; walk test passes. |
+| TVW-098 | Low-RAM mode for sets reporting ≤ 1.5 GB `ddrSize` | feature | P1 | 5 | S | TVW-033 | D5, engineering/surfaces/webos.md | Smaller posters and JASSUB off by default; budgets met on the 2021 LCD. |
+
+### TVW-E12 — Planning set v2 (2026-10-29): Tizen
+Goal: Samsung partnership, signing and AVPlay details are in place for the Samsung launch.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| TVW-099 | Samsung Partner Seller application and follow-up | decision | P0 | 1 | M | PGM-002, PGM-004 | TVW-044, engineering/surfaces/tizen.md | Partnership request filed by end of Phase 1; outcome (approved, or US-only launch) recorded by end of Phase 3. |
+| TVW-100 | Samsung author and distributor certificates with lab DUIDs | infra | P0 | 2 | S | TVW-099 | TVW-041, engineering/surfaces/tizen.md | CI signs `.wgt`; every lab TV installs it; certificate secrets in CI slots. |
+| TVW-101 | Spike: HEVC Main10 and HDR10 on a 2025 PREMIUM3/4 set | spike | P2 | 2 | S | TVW-006 | TVW-034, engineering/surfaces/tizen.md | 10-bit HDR10 sample plays or fails; table row set. |
+| TVW-102 | Smart Hub Preview tiles served per device | feature | P2 | 5 | S | TVW-015, SRV-062 | TVW-012, engineering/surfaces/tizen.md | Tiles show Continue Watching on a set that supports Preview; deep link opens the title. |
+| TVW-103 | AVPlay caption layer: draw `onsubtitlechange` cues with our styles | feature | P0 | 5 | S | TVW-031, WEB-037 | D7, engineering/surfaces/tizen.md | WebVTT/SRT cues render with user caption style over AVPlay; position and timing match the reference clip. |
+| TVW-104 | Tizen on-screen Return/Exit controls (Tizen build only, if Samsung's checklist requires) | feature | P1 | 5 | S | TVW-013, TVW-011 | D5, experience/02, experience/03-surface-variances.md, engineering/surfaces/tizen.md | Samsung UX checklist requirement confirmed or recorded as not required; if required, controls appear only on Tizen, are focusable, never take default focus, pass a walk test and the checklist review. |
+| TVW-105 | AVPlay suspend/resume handling | feature | P0 | 5 | S | TVW-031 | engineering/surfaces/tizen.md | Home → back to app resumes at the same position within 3 s; no decoder leak after 20 cycles. |
+
+### TVW-E13 — Planning set v2 (2026-10-29): Vega OS
+Goal: choose and build the Vega shell on measured data from real Fire TV sticks.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| TVW-106 | Buy Vega lab devices (Stick 4K 3rd gen, 4K Select, Stick HD) | infra | P0 | 0 | S | PGM-020 | TVW-006, engineering/surfaces/vega-os.md | Devices in developer mode in the lab. |
+| TVW-107 | Spike: Rust core static library inside a Vega C++ Turbo Module | spike | P0 | 0 | M | CORE-001 | TVW-002, E11, engineering/surfaces/vega-os.md, engineering/core/01-app-core.md | A decision call returns from Rust on the Stick 4K 3rd gen; target triple, libc and toolchain steps recorded; or failure recorded and WASM/TS chosen. |
+| TVW-108 | Spike: option A vs option B on Fire TV Stick 4K 3rd gen (memory, layering, playback) | spike | P0 | 0 | L | WEB-016, TVW-107 | TVW-002, D5, engineering/surfaces/vega-os.md | Both options measured: memory during 4K HDR < 400 MiB, OSD visible over native video, MKV/HEVC HDR10 direct play, VoiceView reads focus; choice recorded. |
+| TVW-109 | Spike: Vega HTTP allow-list and LAN TLS behaviour | spike | P0 | 0 | S | SRV-180 | CLD-020, engineering/surfaces/vega-os.md | Confirmed whether LAN IP over HTTP is possible; DNS-name TLS path works against a test server. |
+| TVW-110 | RN host shell: WebView, message bridge, native player, key events | feature | P0 | 5 | L | TVW-108 | TVW-032, TVW-042, engineering/surfaces/vega-os.md | Golden path runs end to end on the lab stick within Amazon KPIs. |
+| TVW-111 | Fire OS ↔ Vega parity check in the conformance suite | test | P1 | 5 | S | TVW-110, AND-116 | core/06, engineering/surfaces/vega-os.md | Screen order, strings and reason codes match between the two builds. |
+
+### TVW-E14 — Planning set v2 (2026-10-29): TV pairing and discovery
+Goal: web TVs that cannot scan the network still pair quickly.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| TVW-112 | Phone-assisted server discovery for TVs without mDNS (webOS, Tizen, Vega) | feature | P0 | 5 | M | TVW-015, WEB-039 | J3, D10, experience/03-surface-variances.md | Scanning the TV's QR with a signed-in phone tells the TV the server address; paired in ≤ 60 s. |
+| TVW-113 | Pass bar for pairing on web TVs set at 90 s | test | P0 | 5 | S | TVW-015 | J3, experience/04-journeys-by-surface.md | Moderated tests on webOS, Tizen, Vega meet ≤ 90 s. |
+
+### TVW-E15 — Planning set v2 (2026-10-29): Tier 3 TV platforms
+Goal: answer the gating questions for Roku, VIDAA and Titan OS before committing to them.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| TVW-114 | Check Roku on-device-authentication rule against device-code pairing | spike | P3 | 6 | S | TVW-015 | smart-tv.md §3.7, engineering/surfaces/tier-3-platforms.md | Written answer (from Roku docs or partner support) on whether QR/code pairing passes certification. |
+| TVW-115 | VIDAA partner enquiry and engine/codec questionnaire | decision | P3 | 6 | S | PGM-002 | smart-tv.md §4, engineering/surfaces/tier-3-platforms.md | Enquiry sent; engine version and partner terms recorded. |
+| TVW-116 | Titan OS hosted TV build, key map and per-model table | feature | P3 | 6 | M | TVW-013, TVW-034 | smart-tv.md §6, engineering/surfaces/tier-3-platforms.md | Build passes DevView self-test on a 2025 Philips set; intake test passes. |

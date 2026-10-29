@@ -109,3 +109,42 @@ Same core and mpv layer, different UI shell.
 | DSK-082 | Token export to QML-friendly format | infra | P3 | 4 | S | DSK-080 | A9 | Tokens generate for QML with no hand edits. |
 | DSK-083 | Rebuild v1 screens in QML | feature | P3 | 4 | XL | DSK-081 | J4 | Split into per-screen tickets before work starts. |
 | DSK-084 | LGPL Qt compliance review | test | P3 | 4 | S | DSK-080 | A8 | Legal sign-off on Qt modules used and linking. |
+
+### DSK-E09 — Planning set v2 (2026-10-29): Windows
+Goal: a signed, store-listed Windows app that always restores the display and respects system captions.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| DSK-085 | DSK-001 path P3: mpv composition swapchain under composition-hosted WebView2 | spike | P0 | 0 | M | DSK-020 | DSK-001, D-2, engineering/surfaces/windows.md | P3 measured against every plan 04 §6 Windows test; result recorded next to P1 and P2. |
+| DSK-086 | Code signing for desktop builds from first public beta | infra | P0 | 3 | S | DSK-064, PGM-033 | SRV-197, engineering/surfaces/windows.md | Every public build and update manifest is Authenticode-signed; signing route (Artifact Signing or OV) recorded. |
+| DSK-087 | winget manifest for the desktop app | infra | P1 | 4 | S | DSK-060 | engineering/surfaces/windows.md | `winget install` installs and upgrades the signed MSI. |
+| DSK-088 | Microsoft Store listing with the Win32 MSI | infra | P1 | 5 | S | DSK-060, DSK-086, SRV-236 | DSK-066, engineering/surfaces/windows.md | Listing live; silent install passes Store checks; reviewer notes include demo server. |
+| DSK-089 | Restore display mode and HDR state after a crash | feature | P1 | 4 | S | DSK-025, DSK-027 | D3, engineering/surfaces/windows.md | Killing the app mid-playback leaves the display at its original mode and HDR state. |
+| DSK-090 | Read Windows caption style settings and apply to mpv | feature | P2 | 4 | S | DSK-030 | WEB-037, engineering/surfaces/windows.md | Changing Windows caption settings changes subtitle style unless the user overrides in-app. |
+
+### DSK-E10 — Planning set v2 (2026-10-29): Linux
+Goal: settle the LGPL Linux renderer and get a from-source Flathub build.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| DSK-091 | Decision D-1: Linux renderer under LGPL | decision | P0 | 0 | S | DSK-003 | A8, PGM-010, engineering/surfaces/linux.md | Option recorded with reasons; plan 04 and DSK-022 updated. |
+| DSK-092 | Spike: mpv-owned Wayland window for HDR with our controls | spike | P1 | 4 | M | DSK-091, DSK-003 | DSK-029, D2, A8, engineering/surfaces/linux.md, engineering/core/02-playback-core.md | HDR10 clip shows HDR on KDE 6.4+ and GNOME 48+; controls usable; window stacking behaviour recorded. |
+| DSK-093 | Flathub from-source build dry run (Tauri, libmpv, FFmpeg, vendored crates and npm) | infra | P0 | 2 | M | DSK-020 | DSK-061, engineering/surfaces/linux.md | Offline `flatpak-builder` build succeeds in CI from the generated sources. |
+| DSK-094 | Reserve and verify Flathub app ID on our domain | infra | P1 | 2 | S | PGM-002 | DSK-065, engineering/surfaces/linux.md | App ID reserved; domain verification passes. |
+| DSK-095 | Steam Deck / Steam Machine game-mode profile and Steam Input template | feature | P2 | 5 | S | DSK-054, DSK-055 | DSK-072, engineering/surfaces/linux.md | Launched as a non-Steam game, the app opens in HTPC mode and every action works with the controller. |
+
+### DSK-E11 — Planning set v2 (2026-10-29): consoles and Steam (Tier 3)
+Goal: answer the Xbox and Steam questions before committing to them.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| DSK-096 | Spike: Solid TV UI + 4K HDR10 playback under 1 GB on Xbox Series S | spike | P3 | 7 | M | WEB-016, DSK-002 | desktop-console-web-server.md §4, engineering/surfaces/tier-3-platforms.md | Memory, HDR10 mode switch, passthrough and DV behaviour measured on a Dev Mode Series S; go/no-go recorded. |
+| DSK-097 | Ask Valve about a Steam listing route for a media player | decision | P3 | 6 | S | PGM-002 | linux.md §3, engineering/surfaces/tier-3-platforms.md | Written answer recorded. |
+
+### DSK-E12 — Planning set v2 (2026-10-29): desktop OS floor
+Goal: settle the Windows floor for the desktop app before its beta.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| DSK-098 | Decide Windows 11-only floor for the desktop app | decision | P1 | 3 | S | — | product/00-product-plan.md DR-44 | Floor recorded; DSK installer and docs match. |
+

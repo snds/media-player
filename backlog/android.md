@@ -181,7 +181,7 @@ Goal: the app feels at home on Google TV, Fire OS and phones.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| AND-100 | Publish TV home-screen channels and Watch Next | feature | P0 | 2 | M | AND-090 | D5 | Continue Watching appears in Google TV home and deep-links into playback. |
+| AND-100 | Publish TV home-screen channels and Watch Next | feature | P0 | 2 | M | AND-090, AND-133 | D5, engineering/surfaces/android-tv.md | Continue Watching appears in Google TV home and deep-links into playback. Published via Engage (up to 5 items per profile) where access is granted; Watch Next used where Engage is unavailable. |
 | AND-101 | Support App Links for invites, pairing and items | feature | P0 | 2 | M | CLD smart links | J6, J3 | Verified links open the right screen or the store. |
 | AND-102 | Integrate Fire OS recommendations and Recents row | feature | P1 | 2 | M | AND-090 | D5 | Items appear in Fire OS home rows on Fire TV 4K Max. |
 | AND-103 | Integrate system voice search (Google Assistant, Alexa) | feature | P1 | 2 | M | AND-090, AND-051 | J14 | "Play X on [app]" starts playback on Google TV and Fire OS. |
@@ -256,3 +256,43 @@ Goal: the hardware the spikes depend on is in place.
 |---|---|---|---|---|---|---|---|---|
 | AND-131 | Buy Phase 0 spike devices (Shield, GT Streamer, CCwGTV HD, Fire TV 4K Max, receiver) | infra | P0 | 0 | S | — | D1, D2, D3 | Devices on hand before AND-001 starts. |
 | AND-132 | Explore standalone music app sharing modules | spike | P2 | 6 | M | AND-091 | D16 | Module split plan and effort estimate. |
+
+### AND-E21 — Planning set v2 (2026-10-29): Android TV and Google TV
+Goal: Google TV home, local-network rules, Cast Connect and audio probing are ready for the TV beta.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| AND-133 | Apply for Engage SDK access and record the outcome | decision | P0 | 0 | S | AND-006 | GP-10, D6, engineering/surfaces/android-tv.md, engineering/00-engineering-plan.md | Application sent to Google; written outcome and fallback plan (Watch Next until H2 2027) recorded. |
+| AND-134 | Local-network permission (API 37): NSD picker first, runtime permission on demand | feature | P0 | 2 | M | AND-033, CORE-122, CORE-025 | J3, GP-1, A6, D10, engineering/surfaces/android-tv.md, experience/03-surface-variances.md | At target API 37, servers are found via the picker without the permission; automatic discovery asks with an explanation; denial shows a recovery screen; works on TV and phone. |
+| AND-135 | CI check: 32/64-bit ABIs and 16 KB alignment for every native library | infra | P0 | 1 | S | AND-016, AND-112 | engineering/surfaces/android-tv.md | Build fails if any `.so` lacks either ABI or is not 16 KB aligned. |
+| AND-136 | Audio sink probe via getDirectProfilesForAttributes with pre-33 fallback | feature | P0 | 2 | S | AND-058 | D3, engineering/surfaces/android-tv.md | Probe lists sink encodings on API 33+ and via HDMI broadcast below; re-probes on route change; result in diagnostics. |
+| AND-137 | Cast Connect receiver in the TV app | feature | P1 | 3 | M | AND-096 | J13, engineering/surfaces/android-tv.md | A cast from our phone app launches the TV app at the right position; Web Receiver used when the TV app is absent. |
+| AND-138 | Spike: on-device DV P7 → P8.1 via libdovi in our extractor | spike | P2 | 3 | M | AND-060, CORE-044 | D2, engineering/surfaces/android-tv.md | P7 MEL file plays as DV P8.1 on Shield and Streamer without server conversion; written pass/fail. |
+| AND-139 | Spike: picture-profile API on Android TV 16 | spike | P3 | 5 | S | AND-059 | D5, engineering/surfaces/android-tv.md | Written result on Streamer once updated: API, devices, value. |
+| AND-140 | Add Realtek-based TV and HDR10+-only TV to the lab | infra | P1 | 1 | S | AND-116 | engineering/surfaces/android-tv.md | Both devices in the nightly playback run. |
+
+### AND-E22 — Planning set v2 (2026-10-29): phone, tablet and car
+Goal: signing, large screens, downloads and store policy are ready for the phone beta.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| AND-141 | Register standard and libre signing keys with Android developer verification | infra | P0 | 0 | S | AND-012 | engineering/surfaces/android-mobile.md | Both packages registered; keys in the hardware-backed store; recovery procedure written. |
+| AND-142 | Size-class and foldable-posture test suite at target API 37 | test | P0 | 3 | M | AND-128 | D6, engineering/surfaces/android-mobile.md | Screenshot tests at compact/medium/expanded/large widths and tabletop posture; no locked orientation at > 600 dp. |
+| AND-143 | ChromeOS discovery test with manual-address fallback | test | P1 | 3 | S | AND-134 | GP-1, engineering/surfaces/android-mobile.md | On x86_64 and arm64 Chromebooks, discovery result recorded; manual address and cloud directory always reachable. |
+| AND-144 | Evaluate user-initiated data transfer jobs for downloads | spike | P1 | 3 | S | AND-082 | J7, D15, engineering/surfaces/android-mobile.md | Written result vs dataSync foreground service on Android 14–17, with the chosen design. |
+| AND-145 | Account-deletion statement and link for Play policy | docs | P1 | 5 | S | SRV-030 | A4, engineering/surfaces/android-mobile.md | Play policy check passes; in-app and web text explain that accounts live on the user's server, with a link to delete. |
+| AND-146 | Decide whether to ship the Fire tablet amazon variant | decision | P3 | 5 | S | AND-151 | engineering/surfaces/android-mobile.md | Decision with build cost and device-share estimate. |
+| AND-147 | Check Meta Quest 2D panel compatibility of the libre build | spike | P3 | 7 | S | AND-124 | engineering/surfaces/android-mobile.md | Written result: install path, input, playback and store rules. |
+| AND-148 | Android Auto voice search and Desktop Head Unit tests in CI | test | P1 | 3 | S | AND-094 | J8, engineering/surfaces/car-audio.md | DHU test plays a voice-searched album; car quality checklist passes internally. |
+| AND-149 | Admin quick actions from push (approve device, apply fix) | feature | P1 | 3 | M | CLD-050, SRV-152 | J3, J12, experience/05-roles-and-server-journeys.md | As APL-154 on Android. |
+
+### AND-E23 — Planning set v2 (2026-10-29): Fire OS
+Goal: the amazon build passes Fire TV review and works with Fire OS networking and voice.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| AND-150 | Remove CAMERA and other phone-only permissions from the amazon build | infra | P0 | 2 | S | AND-014 | engineering/surfaces/fire-os.md | Merged manifest of the amazon variant has no CAMERA permission; CI fails if it returns. |
+| AND-151 | Run the libre-dependency check on the amazon variant | test | P0 | 1 | S | AND-022 | engineering/surfaces/fire-os.md | CI fails if any Play Services or Google-only SDK appears in the amazon build. |
+| AND-152 | Add a Fire OS 14 TV set to the lab | infra | P1 | 1 | S | AND-116 | engineering/surfaces/fire-os.md | Device in the nightly playback and focus runs. |
+| AND-153 | Test ACCESS_LOCAL_NETWORK behaviour on Fire OS at target API 37 | test | P1 | 3 | S | AND-134 | GP-1, engineering/surfaces/fire-os.md | Written result on Fire OS 7, 8 and 14 devices; discovery works or the fallback path is documented. |
+| AND-154 | Spike: Alexa voice search and playback route for third-party video apps | spike | P1 | 2 | S | AND-103 | J14, engineering/surfaces/fire-os.md | Written result naming the supported Alexa/Alexa+ integration and its requirements. |

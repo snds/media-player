@@ -1,0 +1,446 @@
+checkpoint_id,surface,item,ticket_ids,owner_role,status,doc_link
+CP-0.1,all,ENTRY: Sean approves this planning set as the basis for Phase 0.,,Program lead,todo,product/01-roadmap.md
+CP-0.1,all,EXIT: Decision log exists; every developer account and entitlement request is filed; lab ordered; clean-room note signed by every engineer.,,Program lead,todo,product/01-roadmap.md
+CP-0.1,program,"Decision log created with A1–A13, E1–E16, D-1…D-3 and the register in product/00 §12",PGM-035,Program lead,todo,product/00-product-plan.md
+CP-0.1,program,Every engineer signs the clean-room rule,PGM-013,Program lead,todo,backlog/program.md
+CP-0.1,program,Device lab ordered to the core/06 §4 list,PGM-020; PGM-040,QA lead,todo,engineering/core/06-conformance-and-quality.md
+CP-0.1,program,Reference media library started with manifests,PGM-021; CORE-134,QA lead,todo,engineering/core/06-conformance-and-quality.md
+CP-0.1,tvos;ios;ipados;macos,Apple Developer Program organisation enrolment (D-U-N-S) filed,APL-006,Apple lead,todo,engineering/surfaces/tvos.md
+CP-0.1,ios;car-audio,CarPlay audio entitlement requested by the Account Holder (moved from Phase 2),APL-089,Apple lead,todo,engineering/surfaces/car-audio.md
+CP-0.1,android-tv;android-mobile,Google Play organisation account opened,AND-006,Android lead,todo,engineering/surfaces/android-tv.md
+CP-0.1,fire-os,Amazon developer account opened,AND-007,Android lead,todo,engineering/surfaces/fire-os.md
+CP-0.1,android-tv,Google Engage SDK access applied for; outcome recorded,AND-133,Android lead,todo,engineering/surfaces/android-tv.md
+CP-0.1,android-mobile,Standard and libre signing keys registered for developer verification,AND-012; AND-141,Android lead,todo,engineering/surfaces/android-mobile.md
+CP-0.1,vega-os,"Vega lab devices bought (Stick 4K 3rd gen, 4K Select, Stick HD)",TVW-106,Web lead,todo,engineering/surfaces/vega-os.md
+CP-0.1,design-system,Competitor UI audit and design-system principles v1,DS-001; DS-002,DS lead,todo,backlog/00-index.md
+CP-0.2,all,ENTRY: Options papers for each decision are written (one page each).,,Sean,todo,product/01-roadmap.md
+CP-0.2,all,"EXIT: PGM-001, PGM-005, PGM-003 decided and recorded; tier table adopted; OS floors closed; name shortlist in trademark search.",,Sean,todo,product/01-roadmap.md
+CP-0.2,program,Business model decided (open source / open core / proprietary),PGM-001,Sean,todo,backlog/program.md
+CP-0.2,program,Funding model chosen from the six options,PGM-005,Sean,todo,backlog/program.md
+CP-0.2,program,"Music mode in v1 decided (recommended: yes, as a mode)",PGM-003,Sean,todo,backlog/program.md
+CP-0.2,program,Product name shortlist in trademark and store-name search,PGM-002,Sean,todo,backlog/program.md
+CP-0.2,program,Surface tier table in product/00 §6 adopted,PGM-036,Sean,todo,product/00-product-plan.md
+CP-0.2,program,Counsel guidance on LGPL in app stores,PGM-010,Program lead,todo,backlog/program.md
+CP-0.2,program,Free-forever charter drafted with the never-required list,PGM-004; CLD-001,Program lead,todo,backlog/program.md
+CP-0.2,design-system,Visual direction chosen with Sean,DS-003; DS-005,Design lead,todo,backlog/00-index.md
+CP-0.2,server,TMDB/TVDB commercial licence route decided,SRV-059,Server lead,todo,backlog/00-index.md
+CP-0.2,server,FFmpeg build and DV conversion tool decided,SRV-004; SRV-005,Server lead,todo,backlog/00-index.md
+CP-0.2,cloud,Cloud services list and relay cost model fit the business model,CLD-003; CLD-004,Cloud lead,todo,backlog/00-index.md
+CP-0.2,tvos;ios;ipados;macos,Apple OS floor set to 26; Apple TV HD dropped; universal purchase decided,APL-007; APL-008; APL-010,Apple lead,todo,engineering/00-engineering-plan.md
+CP-0.2,android-tv;fire-os;android-mobile,"Android floor API 28; armeabi-v7a + arm64-v8a, 16 KB aligned; app IDs fixed with Vega in mind",AND-008; AND-009; AND-010,Android lead,todo,engineering/00-engineering-plan.md
+CP-0.2,webos;tizen,"TV-web floor 2021 (webOS 6, Tizen 6) and fallback list",TVW-004,Web lead,todo,engineering/surfaces/webos.md
+CP-0.3,all,ENTRY: Lab devices for each spike are on hand; reference media v1 exists.,,Core lead + QA lead,todo,product/01-roadmap.md
+CP-0.3,all,"EXIT: Every spike gate in backlog/00-index.md has a written pass/fail; each failed gate has a filed plan change; token pipeline emits Swift, Kotlin and CSS; adapter contract v0 published.",,Core lead + QA lead,todo,product/01-roadmap.md
+CP-0.3,windows,DSK-001 run on three paths incl. composition swapchain; DSK-002 decided,DSK-001; DSK-085; DSK-002; DSK-005,Desktop lead,todo,engineering/surfaces/windows.md
+CP-0.3,linux,Linux renderer decided under LGPL (D-1); WebKitGTK performance measured,DSK-091; DSK-003; DSK-004,Desktop lead,todo,engineering/surfaces/linux.md
+CP-0.3,tvos,"Native pipeline, in-process remux, AVPlayer HLS, libass and MPVKit Metal spikes have results",APL-001; APL-132; APL-002; APL-004; APL-005,Apple lead,todo,engineering/surfaces/tvos.md
+CP-0.3,tvos,AVPlayer over LAN TLS spike; legal read on APAC route,APL-135; PGM-038,Apple lead,todo,engineering/surfaces/tvos.md
+CP-0.3,android-tv;fire-os,"Media3 matrix, libmpv fallback, libass in tunnelling and Compose-for-TV performance spikes have results",AND-001; AND-002; AND-004; AND-005,Android lead,todo,engineering/surfaces/android-tv.md
+CP-0.3,core,"UniFFI on Swift and Kotlin, sync convergence and binding strategy decided",CORE-002; APL-003; AND-003; CORE-003; CORE-005,Core lead,todo,engineering/core/01-app-core.md
+CP-0.3,core,"Headless runtime drives one screen on SwiftUI, Compose and Solid from one interface crate",CORE-095; CORE-096,Core lead,todo,engineering/core/01-app-core.md
+CP-0.3,core;webos;tizen;vega-os,"Full and tv-lite WASM core run on webOS 6, Tizen 6 and a Vega stick",CORE-097; CORE-004,Core lead,todo,engineering/core/01-app-core.md
+CP-0.3,server,"50k scan, MKV→fMP4 remux, DV 7→8.1 and iroh hole-punching spikes have results",SRV-001; SRV-002; SRV-003; SRV-008,Server lead,todo,backlog/00-index.md
+CP-0.3,webos;tizen,"Solid rails on 2021 sets with real DOM focus, browser reach, JASSUB, engine table, AVPlay vs video",WEB-002; WEB-003; WEB-004; TVW-001; TVW-003,Web lead,todo,engineering/surfaces/tizen.md
+CP-0.3,vega-os,"Vega option A vs B, Rust in a Turbo Module, HTTP allow-list/LAN TLS; Vega phase decided",TVW-002; TVW-108; TVW-107; TVW-109; PGM-037,Web lead,todo,engineering/surfaces/vega-os.md
+CP-0.3,design-system,TV legibility/focus spike on real TVs; Style Dictionary modes; artwork palette prototype,DS-004; DS-011; DS-050,DS lead,todo,backlog/00-index.md
+CP-0.3,design-system,"Token pipeline outputs CSS, Swift and Kotlin from one DTCG source",DS-010; DS-012; DS-013; DS-014,DS lead,todo,backlog/00-index.md
+CP-0.3,core,Surface adapter contract v0 published to surface teams,CORE-127,Core lead,todo,engineering/core/05-surface-adapter-contract.md
+CP-0.3,program,Parity matrix v0 agreed by every surface lead,PGM-035,Program lead,todo,engineering/parity-matrix.md
+CP-1.1,all,"ENTRY: CP-0.3 passed, or its failures were re-planned and approved by Sean.",,Core lead,todo,product/01-roadmap.md
+CP-1.1,all,"EXIT: A browser on the LAN plays one direct-play and one remux file from a scanned library, through the WASM core; licence, ABI and size CI gates are live.",,Core lead,todo,product/01-roadmap.md
+CP-1.1,server,"Workspace, CI with licence scan and SBOM, DB layer, API skeleton, generated clients",SRV-010; SRV-011; SRV-012; SRV-020; SRV-021,Server lead,todo,backlog/00-index.md
+CP-1.1,server,Scanner shows items during first scan; playback session API with shared decision crate; HLS packager,SRV-044; SRV-060; SRV-074,Server lead,todo,backlog/00-index.md
+CP-1.1,core,"View-state for GP screens, navigation, i18n and flags crates",CORE-098; CORE-102; CORE-104; CORE-103,Core lead,todo,engineering/core/01-app-core.md
+CP-1.1,core,"Capability schema with display, audio output, engines and provenance; reason-code catalogue v1",CORE-040; CORE-107; CORE-116,Core lead,todo,engineering/core/02-playback-core.md
+CP-1.1,core,Binding conformance suite and ABI-diff gate in CI,CORE-100; CORE-101; CORE-014,Core lead,todo,engineering/core/01-app-core.md
+CP-1.1,core,XCFramework and AAR built in CI,CORE-010; CORE-011,Core lead,todo,backlog/00-index.md
+CP-1.1,web,Web loads the WASM core in a worker with IndexedDB storage,WEB-015; CORE-118,Web lead,todo,engineering/surfaces/web.md
+CP-1.1,design-system,Figma variables import; core components started,DS-015; DS-016,DS lead,todo,backlog/00-index.md
+CP-1.1,design-system,GP-1…GP-10 TV wireframes in all states,DS-156,Design lead,todo,experience/01-golden-path-tv.md
+CP-1.1,program,Whole-system threat model reviewed,PGM-030; SRV-006,Program lead,todo,backlog/program.md
+CP-1.2,all,ENTRY: CP-1.1 passed; setup wizard and player designs approved.,,Web lead,todo,product/01-roadmap.md
+CP-1.2,all,EXIT: GP-1…GP-10 scripts pass on web in Chrome at the levels in the parity matrix; install to first play ≤ 10 min on a packaged server; moderated test round 1 done.,,Web lead,todo,product/01-roadmap.md
+CP-1.2,web,Surface-neutral golden-path runner passes GP-1…GP-10 on web (Chrome),CORE-131,QA lead,todo,engineering/core/06-conformance-and-quality.md
+CP-1.2,web,"Passkeys, session cookies, server serves web app over HTTPS",SRV-031; WEB-105; SRV-228,Web lead,todo,engineering/surfaces/web.md
+CP-1.2,web,"Browser watch experience, player and admin console (wizard, users, invites)",WEB-071; WEB-073; WEB-074,Web lead,todo,engineering/surfaces/web.md
+CP-1.2,server,"Invite backend; folder, container and CGNAT detectors",SRV-243; SRV-231; SRV-229; SRV-232,Server lead,todo,experience/05-roles-and-server-journeys.md
+CP-1.2,core,Notice level 0–3 on every decision; EX-1…EX-8 golden tests,CORE-136; CORE-135,Core lead,todo,experience/00-experience-plan.md
+CP-1.2,design-system,"Setup wizard, sessions, invites and remote-access designs",SRV-141; SRV-142; SRV-143; SRV-144; SRV-147,Design lead,todo,backlog/00-index.md
+CP-1.2,program,Moderated usability test round 1 (≥ 5 people) incl. setup tests,PGM-032; PGM-043,Design lead,todo,backlog/program.md
+CP-1.3,all,ENTRY: CP-1.2 passed; signed server installers exist for all four install targets.,,Program lead,todo,product/01-roadmap.md
+CP-1.3,all,EXIT: At least 3 alpha households (assumption) watch in a browser at home and remotely for 14 days with no P0 bug open; remote-access verdict ≤ 20 s; demo server built.,,Program lead,todo,product/01-roadmap.md
+CP-1.3,server,"Docker (cosign), Windows (Authenticode), macOS (notarized), Linux packages; winget/apt/dnf",SRV-190; SRV-191; SRV-192; SRV-193; SRV-197; SRV-241; SRV-240,Server lead,todo,engineering/surfaces/server-targets.md
+CP-1.3,server,Supported Synology Container Manager compose path with self-tests,SRV-238,Server lead,todo,experience/05-roles-and-server-journeys.md
+CP-1.3,server,"Port mapping, DNS name + certificate, reachability verdict, TLS off-LAN",SRV-120; SRV-121; SRV-123; SRV-180,Server lead,todo,engineering/core/04-identity-pairing-networking.md
+CP-1.3,server,Setup offers secure home connections with a plain explanation,SRV-228; WEB-107,Server lead,todo,engineering/core/04-identity-pairing-networking.md
+CP-1.3,server,Public demo server built with licensed media only,SRV-236,Server lead,todo,engineering/surfaces/server-targets.md
+CP-1.3,cloud,"Cloud infra, status page, DNS-01 helper, dynamic DNS, offline-cloud CI",CLD-010; CLD-012; CLD-020; CLD-021; CLD-070,Cloud lead,todo,backlog/00-index.md
+CP-1.3,tizen,Samsung Seller Office account and Partner Seller request filed,TVW-099,Program lead,todo,engineering/surfaces/tizen.md
+CP-1.3,webos;tizen,Shared TV build target transpiles for Chromium 76,TVW-005,Web lead,todo,engineering/surfaces/webos.md
+CP-1.3,tvos;android-tv,tvOS and Android TV skeletons sign in to the alpha server,APL-013; APL-014; AND-014; AND-016,Apple lead + Android lead,todo,engineering/surfaces/tvos.md
+CP-1.3,program,Cross-platform playback test matrix published,PGM-022,QA lead,todo,backlog/program.md
+CP-2.1,all,ENTRY: Core v1 bindings pass conformance on Swift and Kotlin.,,Apple lead + Android lead,todo,product/01-roadmap.md
+CP-2.1,all,"EXIT: tvOS, Android TV and Fire OS builds sign in to the alpha server from internal tracks; demo server live and monitored; nightly lab runs green.",,Apple lead + Android lead,todo,product/01-roadmap.md
+CP-2.1,tvos,TestFlight groups with automated uploads,APL-119,Apple lead,todo,engineering/surfaces/tvos.md
+CP-2.1,android-tv,Play internal/closed tracks; 32/64-bit and 16 KB CI check,AND-118; AND-135,Android lead,todo,engineering/surfaces/android-tv.md
+CP-2.1,fire-os,amazon variant in CI with libre-dependency check; Live App Testing set up,AND-151; AND-119,Android lead,todo,engineering/surfaces/fire-os.md
+CP-2.1,server,"Demo server live, monitored on the status page, one reviewer account per store",SRV-236; CLD-012,Server lead,todo,engineering/surfaces/server-targets.md
+CP-2.1,server,Signed short-lived media URLs and web-safe variants,SRV-223; SRV-224,Server lead,todo,engineering/core/02-playback-core.md
+CP-2.1,core,Engine-agnostic player state machine and model tables,CORE-110; CORE-108,Core lead,todo,engineering/core/02-playback-core.md
+CP-2.1,tizen,Samsung author/distributor certificates with lab DUIDs,TVW-100,Web lead,todo,engineering/surfaces/tizen.md
+CP-2.1,webos,LG Seller Lounge company account; dev-mode auto-extend in the lab,TVW-095; TVW-093; TVW-006,Web lead,todo,engineering/surfaces/webos.md
+CP-2.1,linux,Flathub from-source build dry run; app ID reserved on our domain,DSK-093; DSK-094,Desktop lead,todo,engineering/surfaces/linux.md
+CP-2.1,cast-receiver,Cast application ID registered and receiver hosting set up; TLS spike,WEB-098; WEB-099,Web lead,todo,engineering/surfaces/cast-receiver.md
+CP-2.2,all,ENTRY: Engines and output services feature-complete on the reference TV devices.,,QA lead,todo,product/01-roadmap.md
+CP-2.2,all,"EXIT: Dolby Vision, HDR10, frame-rate match and passthrough pass the device test matrix on Apple TV 4K, Shield, Google TV Streamer and Fire TV 4K Max; decision golden table 100% match; human check sheet signed.",,QA lead,todo,product/01-roadmap.md
+CP-2.2,tvos,Winning Stage-2 engine and Atmos route pass the lab matrix,APL-055; APL-133; CORE-113,Apple lead,todo,engineering/surfaces/tvos.md
+CP-2.2,android-tv;fire-os,"HDR/DV paths, passthrough/decode and audio-sink probe pass the lab matrix",AND-060; AND-061; AND-136,Android lead,todo,engineering/surfaces/android-tv.md
+CP-2.2,core,Decision golden table 100% match on client and server; engine choice and fallback,CORE-046; SRV-203; CORE-109; CORE-111; CORE-112,Core lead,todo,engineering/core/02-playback-core.md
+CP-2.2,server,DV profile 7→8.1 on the server,SRV-E09 (epic),Server lead,todo,backlog/00-index.md
+CP-2.2,program,Human check sheet signed; lab budget runner live,CORE-132; CORE-133,QA lead,todo,engineering/core/06-conformance-and-quality.md
+CP-2.3,all,ENTRY: CP-2.2 passed; store betas configured; demo server live.,,Program lead,todo,product/01-roadmap.md
+CP-2.3,all,"EXIT: GP-1…GP-10 acceptance passes on tvos, android-tv and fire-os lowest lab devices; core/06 budgets met; parity columns signed; external beta approved by Apple, Google and Amazon.",,Program lead,todo,product/01-roadmap.md
+CP-2.3,tvos,External TestFlight approved; Top Shelf; purgeable cache; VoiceOver script,APL-097; APL-134; APL-113; APL-121,Apple lead,todo,engineering/surfaces/tvos.md
+CP-2.3,android-tv,Closed-track beta; Engage/Watch Next; local-network permission; TalkBack script,AND-100; AND-134; AND-110,Android lead,todo,engineering/surfaces/android-tv.md
+CP-2.3,fire-os,Live App Testing beta; CAMERA permission removed,AND-119; AND-150,Android lead,todo,engineering/surfaces/fire-os.md
+CP-2.3,ios;android-mobile,Phone pairing approver (QR scan) ships with the TV beta,APL-034; AND-034; WEB-039,Apple lead + Android lead,todo,engineering/surfaces/ios.md
+CP-2.3,tvos;android-tv;fire-os,GP-1…GP-10 acceptance on the three TV surfaces; golden-path walk test,CORE-131; PGM-042,QA lead,todo,engineering/core/06-conformance-and-quality.md
+CP-2.3,program,"Parity columns signed for tvos, android-tv, fire-os",PGM-041,Program lead,todo,engineering/parity-matrix.md
+CP-2.3,vega-os,Vega dev-mode alpha on lab sticks (only if TVW-108 passed),TVW-108,Web lead,todo,engineering/surfaces/vega-os.md
+CP-2.3,design-system,"TV IA, focus states and key maps designed",TVW-010; TVW-011,Design lead,todo,backlog/00-index.md
+CP-3.1,all,ENTRY: TV beta shipped; mobile designs approved.,,Apple lead + Android lead,todo,product/01-roadmap.md
+CP-3.1,all,"EXIT: iPhone, iPad and Android phone/tablet builds pass GP-1…GP-6 scripts on internal tracks; local-network permission flows pass on both OSes.",,Apple lead + Android lead,todo,product/01-roadmap.md
+CP-3.1,ios,iPhone internal build; local-network pre-prompt and denied recovery,APL-125; APL-140; APL-139,Apple lead,todo,engineering/surfaces/ios.md
+CP-3.1,ipados,"iPad size classes, snapshot tests and keyboard focus groups",APL-023; APL-144; APL-145,Apple lead,todo,engineering/surfaces/ipados.md
+CP-3.1,android-mobile,Adaptive layouts and size-class/foldable tests at target API 37,AND-128; AND-142,Android lead,todo,engineering/surfaces/android-mobile.md
+CP-3.1,core,"Download queue, rendition requests; remote-control and take-over protocol",CORE-071; CORE-074; CORE-124,Core lead,todo,engineering/core/04-identity-pairing-networking.md
+CP-3.2,all,"ENTRY: Download, cast and AirPlay features complete.",,QA lead,todo,product/01-roadmap.md
+CP-3.2,all,"EXIT: Airplane-mode suite (CORE-076) passes on iPhone, Pixel and the low-end phone; cast, AirPlay and take-over resume within 3 s on LAN.",,QA lead,todo,product/01-roadmap.md
+CP-3.2,ios,"Background downloads, rules, quality, offline play, progress sync",APL-079; APL-080; APL-081; APL-082; APL-083,Apple lead,todo,engineering/surfaces/ios.md
+CP-3.2,android-mobile,"WorkManager downloads, rules, quality, offline play, two-device sync test",AND-082; AND-083; AND-084; AND-086; AND-087,Android lead,todo,engineering/surfaces/android-mobile.md
+CP-3.2,server,"Download jobs, storage-aware transcodes, resumable downloads, plain reasons",SRV-160; SRV-161; SRV-162; SRV-163,Server lead,todo,backlog/00-index.md
+CP-3.2,core,Airplane-mode test suite passes on the three phones,CORE-076,QA lead,todo,engineering/core/03-data-sync-offline.md
+CP-3.2,cast-receiver,Custom Web Receiver with capability report and progress; scoped token; CORS,WEB-100; WEB-101; WEB-102; SRV-226; SRV-227,Web lead,todo,engineering/surfaces/cast-receiver.md
+CP-3.2,airplay,"AirPlay with receiver profile, image-subtitle burn-in for receivers",APL-092; APL-153; SRV-225,Apple lead,todo,engineering/surfaces/airplay.md
+CP-3.2,ios;android-mobile,Cast senders on iPhone and Android,APL-093; AND-096,Apple lead + Android lead,todo,engineering/surfaces/cast-receiver.md
+CP-3.2,android-tv,Cast Connect receiver in the TV app,AND-137,Android lead,todo,engineering/surfaces/android-tv.md
+CP-3.2,car-audio,CarPlay and Android Auto in music mode; car browse profile; DHU tests,APL-090; AND-094; CORE-106; AND-148,Apple lead + Android lead,todo,engineering/surfaces/car-audio.md
+CP-3.3,all,ENTRY: CP-3.2 passed; public beta programme ready (PGM-033).,,Program lead,todo,product/01-roadmap.md
+CP-3.3,all,"EXIT: Public beta live on every shipped platform with a feedback path; GP acceptance passes on ios, ipados, android-mobile; WCAG 2.2 AA audit of web passed.",,Program lead,todo,product/01-roadmap.md
+CP-3.3,program,Public beta channels live on every shipped platform with a feedback path,PGM-033,Program lead,todo,backlog/program.md
+CP-3.3,ios;ipados,Public TestFlight link; account-deletion path; XCUITest flows,APL-142; APL-116,Apple lead,todo,engineering/surfaces/ios.md
+CP-3.3,android-mobile,Open/closed beta; foreground-service declarations; Compose UI tests,AND-122; AND-115,Android lead,todo,engineering/surfaces/android-mobile.md
+CP-3.3,ios;ipados;android-mobile,"GP-1…GP-10 acceptance on iPhone 11-class, iPad, low-end Android phone",CORE-131; PGM-041,QA lead,todo,engineering/core/06-conformance-and-quality.md
+CP-3.3,web,WCAG 2.2 AA audit passed; PWA manifest and versioned app shell,WEB-095; WEB-108; WEB-109,Web lead,todo,engineering/surfaces/web.md
+CP-3.3,server,Server public beta on stable/beta channels; Synology developer application filed,SRV-196; SRV-239,Server lead,todo,engineering/surfaces/server-targets.md
+CP-3.3,program,Tier 3 trigger review recorded,PGM-039,Program lead,todo,engineering/surfaces/tier-3-platforms.md
+CP-3.4,all,ENTRY: TVW-108 passed at CP-0.3 and Sean chose Phase 3 (DR-27); LAN TLS is GA.,,Web lead,todo,product/01-roadmap.md
+CP-3.4,all,EXIT: GP acceptance passes on Fire TV Stick 4K (3rd gen) with app memory < 400 MiB; pairing ≤ 90 s; build accepted on the shared Amazon listing for testing.,,Web lead,todo,product/01-roadmap.md
+CP-3.4,vega-os,"RN host shell, Vega player adapter, probes, Fire OS↔Vega parity check",TVW-110; TVW-032; TVW-033; TVW-111,Web lead,todo,engineering/surfaces/vega-os.md
+CP-3.4,vega-os,Phone-assisted discovery; Vega packaging,TVW-112; TVW-042,Web lead,todo,engineering/surfaces/vega-os.md
+CP-4.1,all,ENTRY: Overlay path chosen at CP-0.3 (or Qt fallback re-planned).,,Desktop lead,todo,product/01-roadmap.md
+CP-4.1,all,"EXIT: Windows: HDR10 output, refresh switching and WASAPI passthrough pass; macOS: EDR and AVFoundation passthrough pass; Linux: SDR, refresh and HDMI passthrough pass; DSK-071 sheet signed.",,Desktop lead,todo,product/01-roadmap.md
+CP-4.1,windows,"HDR switching, DV tone-map note, refresh match, WASAPI passthrough, display restore",DSK-025; DSK-026; DSK-027; DSK-041; DSK-043; DSK-089,Desktop lead,todo,engineering/surfaces/windows.md
+CP-4.1,macos,"EDR output, HDMI passthrough spike, mpv OpenGL+EDR engine, HDR/SDR window moves",APL-104; APL-149; APL-150; APL-151,Apple lead,todo,engineering/surfaces/macos.md
+CP-4.1,linux,PipeWire/ALSA HDMI passthrough; HDR window spike (D-1b),DSK-042; DSK-092,Desktop lead,todo,engineering/surfaces/linux.md
+CP-4.1,core,Core exposed to Tauri in-process with the shared message protocol,CORE-013,Core lead,todo,engineering/core/01-app-core.md
+CP-4.1,program,"HDR, refresh and passthrough lab checklist signed",DSK-071,QA lead,todo,engineering/core/06-conformance-and-quality.md
+CP-4.2,all,ENTRY: CP-4.1 passed; signing certificates in CI.,,Desktop lead + Apple lead,todo,product/01-roadmap.md
+CP-4.2,all,"EXIT: Signed betas ship for windows, macos and linux; GP acceptance passes in windowed and HTPC modes on windows and macos and on linux except HDR rows; TV-web packages install from CI.",,Desktop lead + Apple lead,todo,product/01-roadmap.md
+CP-4.2,windows,"Signed MSI x64+ARM64, updater channels, winget, HTPC mode, caption styles",DSK-086; DSK-060; DSK-063; DSK-087; DSK-054; DSK-090,Desktop lead,todo,engineering/surfaces/windows.md
+CP-4.2,macos,TestFlight + notarized DMG with Sparkle; server launchd package; same CI on both builds,APL-107; SRV-237; APL-152,Apple lead,todo,engineering/surfaces/macos.md
+CP-4.2,linux,"Flatpak manifest, AppImage/deb/rpm, distro matrix",DSK-061; DSK-062; DSK-072,Desktop lead,todo,engineering/surfaces/linux.md
+CP-4.2,windows;macos;linux,GP acceptance windowed + HTPC (Linux minus HDR rows); screen-reader pass,CORE-131; DSK-073; DSK-074,QA lead,todo,engineering/core/06-conformance-and-quality.md
+CP-4.2,webos;tizen;vega-os,"webOS .ipk, Tizen .wgt and Vega packages install from CI",TVW-040; TVW-041; TVW-042,Web lead,todo,engineering/surfaces/webos.md
+CP-4.2,webos,Optional LG Developer Mode alpha with trusted testers (DR-31),TVW-030,Web lead,todo,engineering/surfaces/webos.md
+CP-4.2,server,"Scheduled backup, restore with path remap, recovery kit",SRV-170; SRV-171; SRV-172,Server lead,todo,experience/05-roles-and-server-journeys.md
+CP-5.1,all,"ENTRY: TV-web screens, adapters and probes complete; Samsung Partner Seller outcome known.",,Web lead,todo,product/01-roadmap.md
+CP-5.1,all,EXIT: GP acceptance passes on every LG and Samsung lab set; warm home ≤ 2.5 s on 2021 sets; pairing ≤ 90 s; importers pass dry-run on three real libraries.,,Web lead,todo,product/01-roadmap.md
+CP-5.1,webos;tizen,"Left rail, home/library/details/search, pairing, OSD, key tables, voice guide",TVW-012; TVW-013; TVW-015; TVW-016; TVW-017; TVW-019,Web lead,todo,engineering/surfaces/webos.md
+CP-5.1,webos,"webOS adapter, probes, DTS spike, low-RAM mode, Back behaviour",TVW-030; TVW-033; TVW-092; TVW-098; TVW-097,Web lead,todo,engineering/surfaces/webos.md
+CP-5.1,tizen,"AVPlay adapter, caption layer, suspend/resume, on-screen Return/Exit if required",TVW-031; TVW-103; TVW-105; TVW-104,Web lead,todo,engineering/surfaces/tizen.md
+CP-5.1,webos;tizen,"Per-model override table, JASSUB/burn-in subtitles, playback matrix tests",TVW-034; TVW-036; TVW-037,Web lead,todo,engineering/surfaces/tizen.md
+CP-5.1,webos;tizen;vega-os,Phone-assisted discovery; 90 s pairing pass bar,TVW-112; TVW-113,Web lead,todo,experience/03-surface-variances.md
+CP-5.1,webos;tizen,GP acceptance on every LG and Samsung lab set,CORE-131,QA lead,todo,engineering/core/06-conformance-and-quality.md
+CP-5.1,server,Plex and Jellyfin importers with dry-run preview,SRV-173; SRV-174; SRV-176,Server lead,todo,experience/05-roles-and-server-journeys.md
+CP-5.1,tizen,Partner Seller outcome recorded; US-only fallback decided if refused (DR-30),TVW-099,Program lead,todo,engineering/surfaces/tizen.md
+CP-5.2,all,ENTRY: Feature freeze; ABI freeze (CORE-094).,,Program lead,todo,product/01-roadmap.md
+CP-5.2,all,EXIT: Security audit and pen test high findings fixed; every Tier 1 surface passes GP acceptance and its parity column is signed; budgets green; all store submissions filed with demo-server notes.,,Program lead,todo,product/01-roadmap.md
+CP-5.2,program,Third-party security audit and pen test; high findings fixed,PGM-031; SRV-183,Program lead,todo,backlog/program.md
+CP-5.2,program,"Privacy policy, charter final, launch plan",PGM-014; PGM-004; PGM-034; CLD-005,Program lead,todo,backlog/program.md
+CP-5.2,core,Interface freeze for 1.0 and migration guide,CORE-094,Core lead,todo,engineering/core/01-app-core.md
+CP-5.2,program,Every Tier 1 parity column signed; human check sheets for every Tier 1 RC,PGM-041; CORE-132,QA lead,todo,engineering/parity-matrix.md
+CP-5.2,tvos;ios;ipados;macos,"Privacy manifest, review notes with demo server, LGPL materials, screenshots",APL-120; APL-121; APL-122; APL-123,Apple lead,todo,engineering/surfaces/tvos.md
+CP-5.2,android-tv;android-mobile;fire-os,"TV quality review, Data Safety + Amazon privacy, LGPL materials, assets, account-deletion statement",AND-120; AND-121; AND-123; AND-125; AND-145,Android lead,todo,engineering/surfaces/android-tv.md
+CP-5.2,webos;tizen;vega-os,"LG, Samsung and Vega submissions with store assets and LG UX scenario doc",TVW-043; TVW-044; TVW-045; TVW-046; TVW-096,Web lead,todo,engineering/surfaces/webos.md
+CP-5.2,windows;linux,Microsoft Store Win32 listing; Flathub PR; LGPL notices,DSK-088; DSK-065; DSK-067,Desktop lead,todo,engineering/surfaces/windows.md
+CP-5.2,server,Server docs site; Synology and Unraid packages submitted,SRV-204; SRV-194,Server lead,todo,engineering/surfaces/server-targets.md
+CP-5.2,design-system,Final name and logo applied in every stack,DS-008,DS lead,todo,backlog/00-index.md
+CP-5.3,all,ENTRY: CP-5.2 passed; every Tier 1 store approval received.,,Sean (go/no-go) + Program lead,todo,product/01-roadmap.md
+CP-5.3,all,"EXIT: Every Tier 1 surface is live in its store; charter, privacy policy, docs site and migration guides are public; launch plan executed.",,Sean (go/no-go) + Program lead,todo,product/01-roadmap.md
+CP-5.3,tvos;ios;ipados;macos,Live on the App Store (universal purchase); Mac notarized download live,APL-121; APL-107,Apple lead,todo,engineering/surfaces/tvos.md
+CP-5.3,android-tv;android-mobile,Live on Google Play with TV Tier 2 'TV Optimized' approval,AND-120,Android lead,todo,engineering/surfaces/android-tv.md
+CP-5.3,fire-os,Live on the Amazon Appstore listing that will also carry Vega,AND-119,Android lead,todo,engineering/surfaces/fire-os.md
+CP-5.3,webos;tizen,Live on LG Content Store and Samsung (US at minimum),TVW-043; TVW-044,Web lead,todo,engineering/surfaces/tizen.md
+CP-5.3,windows,"Signed MSI download, winget and Microsoft Store listing live",DSK-088; DSK-087,Desktop lead,todo,engineering/surfaces/windows.md
+CP-5.3,web,"Web 1.0 GP acceptance in Chrome, Edge, Firefox and Safari; ships with the server",CORE-131,Web lead,todo,engineering/surfaces/web.md
+CP-5.3,server,"Server 1.0 on Docker, Windows, macOS, Linux, winget, apt/dnf",SRV-E19 (epic),Server lead,todo,engineering/surfaces/server-targets.md
+CP-5.3,program,Launch plan executed; charter and migration guides public,PGM-034; PGM-004,Program lead,todo,backlog/program.md
+CP-5.4,all,ENTRY: 1.0 shipped.,,Program lead,todo,product/01-roadmap.md
+CP-5.4,all,EXIT: Every Tier 2 surface is live or has a dated plan Sean accepted; Vega Tier 1 promotion reviewed; NAS packages listed.,,Program lead,todo,product/01-roadmap.md
+CP-5.4,linux,Flathub listing live (stable only); AppImage/deb/rpm repos,DSK-065; DSK-062,Desktop lead,todo,engineering/surfaces/linux.md
+CP-5.4,vega-os,"Vega on the shared listing, or a dated plan; Tier 1 promotion reviewed (DR-26)",TVW-045; PGM-037,Web lead,todo,engineering/surfaces/vega-os.md
+CP-5.4,android-mobile,libre build published and registered; ChromeOS deviations documented,AND-124; AND-143,Android lead,todo,engineering/surfaces/android-mobile.md
+CP-5.4,server,Synology Package Center and Unraid Community Apps listings,SRV-194; SRV-239,Server lead,todo,engineering/surfaces/server-targets.md
+CP-5.4,cloud,Fallback certificate provider and renewal retries,CLD-022,Cloud lead,todo,backlog/00-index.md
+CP-6.1,all,ENTRY: 1.0 stable for 60 days (assumption).,,Program lead,todo,product/01-roadmap.md
+CP-6.1,all,EXIT: Per-epic exit tests pass for each item shipped in the wave.,,Program lead,todo,product/01-roadmap.md
+CP-6.1,program,Standalone music app (merged APL-129 / AND-132 epic),APL-129; AND-132,Program lead,todo,plans/00-program-plan.md
+CP-6.1,linux,Linux HDR via mpv-owned window if the spike passed,DSK-029; DSK-092,Desktop lead,todo,engineering/surfaces/linux.md
+CP-6.1,windows,MSIX package (optional Store-managed updates),DSK-066,Desktop lead,todo,engineering/surfaces/windows.md
+CP-6.1,server,QNAP and TrueNAS packages; Emby importer,SRV-195; SRV-175,Server lead,todo,engineering/surfaces/server-targets.md
+CP-6.1,server,Sandboxed plugins with signing and docs (if not in 1.0),SRV-130; SRV-131; SRV-132; SRV-134,Server lead,todo,backlog/00-index.md
+CP-6.2,all,ENTRY: 1.x retention and support data reviewed.,,Sean,todo,product/01-roadmap.md
+CP-6.2,all,EXIT: 2.0 scope chosen from Phase 6 epics with per-epic exit tests.,,Sean,todo,product/01-roadmap.md
+CP-6.2,server,"Federation, watch-together coordinator, stats dashboard, smart collections",SRV-210; SRV-211; SRV-155; SRV-212,Server lead,todo,backlog/00-index.md
+CP-6.2,tvos;ios,Watch together with SharePlay,APL-126; APL-127,Apple lead,todo,backlog/00-index.md
+CP-7.1,all,ENTRY: A Tier 3 trigger in surfaces/tier-3-platforms fires.,,Sean,todo,product/01-roadmap.md
+CP-7.1,all,EXIT: Business case accepted or declined in writing; accepted items get their own checkpoints.,,Sean,todo,product/01-roadmap.md
+CP-7.1,program,"Live TV/DVR, library channels, Roku, Xbox, visionOS, low-end TV renderer by business case",SRV-214; SRV-213; DSK-096; APL-128; TVW-090,Sean,todo,engineering/surfaces/tier-3-platforms.md
+CP-2.3,tvos,Golden-path acceptance GP-1 Server ready passes at expected level F,CORE-131; APL-116; APL-113,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,tvos,Golden-path acceptance GP-2 Pair / sign in passes at expected level F,CORE-131; APL-116; APL-113,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,tvos,Golden-path acceptance GP-3 Who's watching passes at expected level F,CORE-131; APL-116; APL-113,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,tvos,Golden-path acceptance GP-4 Home passes at expected level F,CORE-131; APL-116; APL-113,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,tvos,Golden-path acceptance GP-5 Find passes at expected level F,CORE-131; APL-116; APL-113,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,tvos,Golden-path acceptance GP-6 Detail passes at expected level F,CORE-131; APL-116; APL-113,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,tvos,Golden-path acceptance GP-7 Start playback passes at expected level F,CORE-131; APL-116; APL-113,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,tvos,Golden-path acceptance GP-8 Watching passes at expected level F,CORE-131; APL-116; APL-113,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,tvos,Golden-path acceptance GP-9 Finish passes at expected level F,CORE-131; APL-116; APL-113,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,tvos,Golden-path acceptance GP-10 Continue elsewhere passes at expected level F,CORE-131; APL-116; APL-113,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,android-tv,Golden-path acceptance GP-1 Server ready passes at expected level F,CORE-131; AND-114; AND-110,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,android-tv,Golden-path acceptance GP-2 Pair / sign in passes at expected level F,CORE-131; AND-114; AND-110,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,android-tv,Golden-path acceptance GP-3 Who's watching passes at expected level F,CORE-131; AND-114; AND-110,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,android-tv,Golden-path acceptance GP-4 Home passes at expected level F,CORE-131; AND-114; AND-110,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,android-tv,Golden-path acceptance GP-5 Find passes at expected level F,CORE-131; AND-114; AND-110,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,android-tv,Golden-path acceptance GP-6 Detail passes at expected level F,CORE-131; AND-114; AND-110,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,android-tv,Golden-path acceptance GP-7 Start playback passes at expected level F,CORE-131; AND-114; AND-110,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,android-tv,Golden-path acceptance GP-8 Watching passes at expected level F,CORE-131; AND-114; AND-110,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,android-tv,Golden-path acceptance GP-9 Finish passes at expected level F,CORE-131; AND-114; AND-110,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,android-tv,Golden-path acceptance GP-10 Continue elsewhere passes at expected level F,CORE-131; AND-114; AND-110,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,fire-os,Golden-path acceptance GP-1 Server ready passes at expected level F,CORE-131; AND-114,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,fire-os,Golden-path acceptance GP-2 Pair / sign in passes at expected level F,CORE-131; AND-114,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,fire-os,Golden-path acceptance GP-3 Who's watching passes at expected level F,CORE-131; AND-114,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,fire-os,Golden-path acceptance GP-4 Home passes at expected level F,CORE-131; AND-114,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,fire-os,Golden-path acceptance GP-5 Find passes at expected level F,CORE-131; AND-114,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,fire-os,Golden-path acceptance GP-6 Detail passes at expected level F,CORE-131; AND-114,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,fire-os,Golden-path acceptance GP-7 Start playback passes at expected level F,CORE-131; AND-114,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,fire-os,Golden-path acceptance GP-8 Watching passes at expected level F,CORE-131; AND-114,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,fire-os,Golden-path acceptance GP-9 Finish passes at expected level F,CORE-131; AND-114,QA lead,todo,engineering/parity-matrix.md
+CP-2.3,fire-os,Golden-path acceptance GP-10 Continue elsewhere passes at expected level F,CORE-131; AND-114,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ios,Golden-path acceptance GP-1 Server ready passes at expected level A·r03,CORE-131; APL-116,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ios,Golden-path acceptance GP-2 Pair / sign in passes at expected level A·r04,CORE-131; APL-116,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ios,Golden-path acceptance GP-3 Who's watching passes at expected level A·r02,CORE-131; APL-116,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ios,Golden-path acceptance GP-4 Home passes at expected level A·r01,CORE-131; APL-116,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ios,Golden-path acceptance GP-5 Find passes at expected level A·r01,CORE-131; APL-116,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ios,Golden-path acceptance GP-6 Detail passes at expected level A·r01,CORE-131; APL-116,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ios,Golden-path acceptance GP-7 Start playback passes at expected level F,CORE-131; APL-116,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ios,Golden-path acceptance GP-8 Watching passes at expected level A·r01,CORE-131; APL-116,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ios,Golden-path acceptance GP-9 Finish passes at expected level F,CORE-131; APL-116,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ios,Golden-path acceptance GP-10 Continue elsewhere passes at expected level F,CORE-131; APL-116,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ipados,Golden-path acceptance GP-1 Server ready passes at expected level A·r03,CORE-131; APL-144,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ipados,Golden-path acceptance GP-2 Pair / sign in passes at expected level A·r04,CORE-131; APL-144,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ipados,Golden-path acceptance GP-3 Who's watching passes at expected level A·r02,CORE-131; APL-144,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ipados,Golden-path acceptance GP-4 Home passes at expected level A·r01,CORE-131; APL-144,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ipados,Golden-path acceptance GP-5 Find passes at expected level A·r01,CORE-131; APL-144,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ipados,Golden-path acceptance GP-6 Detail passes at expected level A·r01,CORE-131; APL-144,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ipados,Golden-path acceptance GP-7 Start playback passes at expected level F,CORE-131; APL-144,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ipados,Golden-path acceptance GP-8 Watching passes at expected level A·r01,CORE-131; APL-144,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ipados,Golden-path acceptance GP-9 Finish passes at expected level F,CORE-131; APL-144,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,ipados,Golden-path acceptance GP-10 Continue elsewhere passes at expected level F,CORE-131; APL-144,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,android-mobile,Golden-path acceptance GP-1 Server ready passes at expected level A·r03,CORE-131; AND-115; AND-142,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,android-mobile,Golden-path acceptance GP-2 Pair / sign in passes at expected level A·r04,CORE-131; AND-115; AND-142,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,android-mobile,Golden-path acceptance GP-3 Who's watching passes at expected level A·r02,CORE-131; AND-115; AND-142,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,android-mobile,Golden-path acceptance GP-4 Home passes at expected level A·r01,CORE-131; AND-115; AND-142,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,android-mobile,Golden-path acceptance GP-5 Find passes at expected level A·r01,CORE-131; AND-115; AND-142,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,android-mobile,Golden-path acceptance GP-6 Detail passes at expected level A·r01,CORE-131; AND-115; AND-142,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,android-mobile,Golden-path acceptance GP-7 Start playback passes at expected level F,CORE-131; AND-115; AND-142,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,android-mobile,Golden-path acceptance GP-8 Watching passes at expected level A·r01,CORE-131; AND-115; AND-142,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,android-mobile,Golden-path acceptance GP-9 Finish passes at expected level F,CORE-131; AND-115; AND-142,QA lead,todo,engineering/parity-matrix.md
+CP-3.3,android-mobile,Golden-path acceptance GP-10 Continue elsewhere passes at expected level F,CORE-131; AND-115; AND-142,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,macos,Golden-path acceptance GP-1 Server ready passes at expected level A·r03,CORE-131; APL-152,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,macos,Golden-path acceptance GP-2 Pair / sign in passes at expected level A·r04,CORE-131; APL-152,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,macos,Golden-path acceptance GP-3 Who's watching passes at expected level A·r02,CORE-131; APL-152,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,macos,Golden-path acceptance GP-4 Home passes at expected level A·r01,CORE-131; APL-152,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,macos,Golden-path acceptance GP-5 Find passes at expected level A·r01,CORE-131; APL-152,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,macos,Golden-path acceptance GP-6 Detail passes at expected level A·r01,CORE-131; APL-152,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,macos,Golden-path acceptance GP-7 Start playback passes at expected level F,CORE-131; APL-152,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,macos,Golden-path acceptance GP-8 Watching passes at expected level A·r01,CORE-131; APL-152,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,macos,Golden-path acceptance GP-9 Finish passes at expected level F,CORE-131; APL-152,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,macos,Golden-path acceptance GP-10 Continue elsewhere passes at expected level F,CORE-131; APL-152,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,windows,Golden-path acceptance GP-1 Server ready passes at expected level F,CORE-131; DSK-073,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,windows,Golden-path acceptance GP-2 Pair / sign in passes at expected level A·r04,CORE-131; DSK-073,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,windows,Golden-path acceptance GP-3 Who's watching passes at expected level A·r02,CORE-131; DSK-073,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,windows,Golden-path acceptance GP-4 Home passes at expected level A·r01,CORE-131; DSK-073,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,windows,Golden-path acceptance GP-5 Find passes at expected level A·r01,CORE-131; DSK-073,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,windows,Golden-path acceptance GP-6 Detail passes at expected level A·r01,CORE-131; DSK-073,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,windows,Golden-path acceptance GP-7 Start playback passes at expected level F,CORE-131; DSK-073,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,windows,Golden-path acceptance GP-8 Watching passes at expected level A·r01,CORE-131; DSK-073,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,windows,Golden-path acceptance GP-9 Finish passes at expected level F,CORE-131; DSK-073,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,windows,Golden-path acceptance GP-10 Continue elsewhere passes at expected level F,CORE-131; DSK-073,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,webos,Golden-path acceptance GP-1 Server ready passes at expected level A·r06,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,webos,Golden-path acceptance GP-2 Pair / sign in passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,webos,Golden-path acceptance GP-3 Who's watching passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,webos,Golden-path acceptance GP-4 Home passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,webos,Golden-path acceptance GP-5 Find passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,webos,Golden-path acceptance GP-6 Detail passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,webos,Golden-path acceptance GP-7 Start playback passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,webos,Golden-path acceptance GP-8 Watching passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,webos,Golden-path acceptance GP-9 Finish passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,webos,Golden-path acceptance GP-10 Continue elsewhere passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,tizen,Golden-path acceptance GP-1 Server ready passes at expected level A·r06,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,tizen,Golden-path acceptance GP-2 Pair / sign in passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,tizen,Golden-path acceptance GP-3 Who's watching passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,tizen,Golden-path acceptance GP-4 Home passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,tizen,Golden-path acceptance GP-5 Find passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,tizen,Golden-path acceptance GP-6 Detail passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,tizen,Golden-path acceptance GP-7 Start playback passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,tizen,Golden-path acceptance GP-8 Watching passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,tizen,Golden-path acceptance GP-9 Finish passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-5.1,tizen,Golden-path acceptance GP-10 Continue elsewhere passes at expected level F,CORE-131; TVW-037,QA lead,todo,engineering/parity-matrix.md
+CP-1.2,web,Golden-path acceptance GP-1 Server ready passes at expected level A·r05,CORE-131; WEB-091,QA lead,todo,engineering/parity-matrix.md
+CP-1.2,web,Golden-path acceptance GP-2 Pair / sign in passes at expected level A·r04,CORE-131; WEB-091,QA lead,todo,engineering/parity-matrix.md
+CP-1.2,web,Golden-path acceptance GP-3 Who's watching passes at expected level A·r02,CORE-131; WEB-091,QA lead,todo,engineering/parity-matrix.md
+CP-1.2,web,Golden-path acceptance GP-4 Home passes at expected level A·r01,CORE-131; WEB-091,QA lead,todo,engineering/parity-matrix.md
+CP-1.2,web,Golden-path acceptance GP-5 Find passes at expected level A·r01,CORE-131; WEB-091,QA lead,todo,engineering/parity-matrix.md
+CP-1.2,web,Golden-path acceptance GP-6 Detail passes at expected level A·r01,CORE-131; WEB-091,QA lead,todo,engineering/parity-matrix.md
+CP-1.2,web,Golden-path acceptance GP-7 Start playback passes at expected level R·r08,CORE-131; WEB-091,QA lead,todo,engineering/parity-matrix.md
+CP-1.2,web,Golden-path acceptance GP-8 Watching passes at expected level A·r01,CORE-131; WEB-091,QA lead,todo,engineering/parity-matrix.md
+CP-1.2,web,Golden-path acceptance GP-9 Finish passes at expected level F,CORE-131; WEB-091,QA lead,todo,engineering/parity-matrix.md
+CP-1.2,web,Golden-path acceptance GP-10 Continue elsewhere passes at expected level F,CORE-131; WEB-091,QA lead,todo,engineering/parity-matrix.md
+CP-3.4,vega-os,Golden-path acceptance GP-1 Server ready passes at expected level A·r07,CORE-131; TVW-111,QA lead,todo,engineering/parity-matrix.md
+CP-3.4,vega-os,Golden-path acceptance GP-2 Pair / sign in passes at expected level F,CORE-131; TVW-111,QA lead,todo,engineering/parity-matrix.md
+CP-3.4,vega-os,Golden-path acceptance GP-3 Who's watching passes at expected level F,CORE-131; TVW-111,QA lead,todo,engineering/parity-matrix.md
+CP-3.4,vega-os,Golden-path acceptance GP-4 Home passes at expected level F,CORE-131; TVW-111,QA lead,todo,engineering/parity-matrix.md
+CP-3.4,vega-os,Golden-path acceptance GP-5 Find passes at expected level F,CORE-131; TVW-111,QA lead,todo,engineering/parity-matrix.md
+CP-3.4,vega-os,Golden-path acceptance GP-6 Detail passes at expected level F,CORE-131; TVW-111,QA lead,todo,engineering/parity-matrix.md
+CP-3.4,vega-os,Golden-path acceptance GP-7 Start playback passes at expected level F,CORE-131; TVW-111,QA lead,todo,engineering/parity-matrix.md
+CP-3.4,vega-os,Golden-path acceptance GP-8 Watching passes at expected level F,CORE-131; TVW-111,QA lead,todo,engineering/parity-matrix.md
+CP-3.4,vega-os,Golden-path acceptance GP-9 Finish passes at expected level F,CORE-131; TVW-111,QA lead,todo,engineering/parity-matrix.md
+CP-3.4,vega-os,Golden-path acceptance GP-10 Continue elsewhere passes at expected level F,CORE-131; TVW-111,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,linux,Golden-path acceptance GP-1 Server ready passes at expected level F,CORE-131; DSK-073; DSK-072,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,linux,Golden-path acceptance GP-2 Pair / sign in passes at expected level A·r04,CORE-131; DSK-073; DSK-072,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,linux,Golden-path acceptance GP-3 Who's watching passes at expected level A·r02,CORE-131; DSK-073; DSK-072,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,linux,Golden-path acceptance GP-4 Home passes at expected level A·r01,CORE-131; DSK-073; DSK-072,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,linux,Golden-path acceptance GP-5 Find passes at expected level A·r01,CORE-131; DSK-073; DSK-072,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,linux,Golden-path acceptance GP-6 Detail passes at expected level A·r01,CORE-131; DSK-073; DSK-072,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,linux,Golden-path acceptance GP-7 Start playback passes at expected level F,CORE-131; DSK-073; DSK-072,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,linux,Golden-path acceptance GP-8 Watching passes at expected level A·r01,CORE-131; DSK-073; DSK-072,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,linux,Golden-path acceptance GP-9 Finish passes at expected level F,CORE-131; DSK-073; DSK-072,QA lead,todo,engineering/parity-matrix.md
+CP-4.2,linux,Golden-path acceptance GP-10 Continue elsewhere passes at expected level F,CORE-131; DSK-073; DSK-072,QA lead,todo,engineering/parity-matrix.md
+CP-3.2,cast-receiver,Golden-path acceptance GP-7 Start playback passes at expected level A·r10,CORE-131; WEB-101,QA lead,todo,engineering/parity-matrix.md
+CP-3.2,cast-receiver,Golden-path acceptance GP-8 Watching passes at expected level A·r10,CORE-131; WEB-101,QA lead,todo,engineering/parity-matrix.md
+CP-3.2,cast-receiver,Golden-path acceptance GP-9 Finish passes at expected level A·r10,CORE-131; WEB-101,QA lead,todo,engineering/parity-matrix.md
+CP-3.2,cast-receiver,Golden-path acceptance GP-10 Continue elsewhere passes at expected level A·r10,CORE-131; WEB-101,QA lead,todo,engineering/parity-matrix.md
+CP-3.2,airplay,Golden-path acceptance GP-7 Start playback passes at expected level A·r10,CORE-131; APL-153,QA lead,todo,engineering/parity-matrix.md
+CP-3.2,airplay,Golden-path acceptance GP-8 Watching passes at expected level A·r10,CORE-131; APL-153,QA lead,todo,engineering/parity-matrix.md
+CP-3.2,airplay,Golden-path acceptance GP-9 Finish passes at expected level A·r10,CORE-131; APL-153,QA lead,todo,engineering/parity-matrix.md
+CP-3.2,airplay,Golden-path acceptance GP-10 Continue elsewhere passes at expected level A·r10,CORE-131; APL-153,QA lead,todo,engineering/parity-matrix.md
+CP-3.2,car-audio,Golden-path acceptance GP-4 Home passes at expected level A·r16,CORE-131; AND-148,QA lead,todo,engineering/parity-matrix.md
+CP-3.2,car-audio,Golden-path acceptance GP-5 Find passes at expected level A·r16,CORE-131; AND-148,QA lead,todo,engineering/parity-matrix.md
+CP-3.2,car-audio,Golden-path acceptance GP-7 Start playback passes at expected level A·r16,CORE-131; AND-148,QA lead,todo,engineering/parity-matrix.md
+CP-3.2,car-audio,Golden-path acceptance GP-8 Watching passes at expected level A·r16,CORE-131; AND-148,QA lead,todo,engineering/parity-matrix.md
+CP-3.2,car-audio,Golden-path acceptance GP-9 Finish passes at expected level A·r16,CORE-131; AND-148,QA lead,todo,engineering/parity-matrix.md
+CP-3.2,car-audio,Golden-path acceptance GP-10 Continue elsewhere passes at expected level F,CORE-131; AND-148,QA lead,todo,engineering/parity-matrix.md
+CP-0.1,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): Organisation account with D-U-N-S; Account Holder named",APL-006,Apple lead,todo,engineering/surfaces/tvos.md
+CP-0.2,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): Bundle, extension and entitlement plan; one universal-purchase record",APL-009; APL-010,Apple lead,todo,engineering/surfaces/tvos.md
+CP-3.2,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): CarPlay audio entitlement granted (only if music mode ships)",APL-089,Apple lead,todo,engineering/surfaces/tvos.md
+CP-3.1,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): Purpose strings read clearly: local network, camera (QR), Bonjour list",APL-125; APL-139,Apple lead,todo,engineering/surfaces/tvos.md
+CP-2.3,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): Guideline 4.2: first launch shows discovery, the demo server and a 'set up a server' explainer — never a bare address field",APL-121,Apple lead,todo,engineering/surfaces/tvos.md
+CP-2.3,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): Guideline 2.1: review notes carry demo-server address and a per-store reviewer account",APL-121; SRV-236,Apple lead,todo,engineering/surfaces/tvos.md
+CP-5.2,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): Guidelines 5.2.x: no copyrighted posters in screenshots or on the demo server; no ripping/indexer copy",APL-123; SRV-236,Apple lead,todo,engineering/surfaces/tvos.md
+CP-2.3,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): Guideline 2.5.2: server-sent layouts are data, never code",CORE-098,Apple lead,todo,engineering/surfaces/tvos.md
+CP-3.3,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): Guideline 5.1.1: privacy policy link; in-app delete path for accounts the app creates",APL-142; PGM-014,Apple lead,todo,engineering/surfaces/tvos.md
+CP-5.2,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): Privacy manifest and nutrition labels ('Data Not Collected' except opt-in diagnostics)",APL-120,Apple lead,todo,engineering/surfaces/tvos.md
+CP-5.2,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): LGPL: FFmpeg/MPVKit as dynamic frameworks we sign; relinking materials published; licence screen",APL-021; APL-122; PGM-010,Apple lead,todo,engineering/surfaces/tvos.md
+CP-5.2,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): Age rating via Apple's questionnaire; not listed in Kids category",APL-120,Apple lead,todo,engineering/surfaces/tvos.md
+CP-5.2,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): Screenshots and previews per device class",APL-123,Apple lead,todo,engineering/surfaces/tvos.md
+CP-5.2,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): Current minimum Xcode/SDK met (raised every spring)",APL-018,Apple lead,todo,engineering/surfaces/tvos.md
+CP-5.2,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): iPad build marked compatible with Apple Vision Pro",APL-148,Apple lead,todo,engineering/surfaces/tvos.md
+CP-2.1,tvos;ios;ipados;macos,Store readiness (TestFlight (all Apple betas)): Internal groups (≤ 100) with automated uploads,APL-119,Apple lead,todo,research/surfaces/apple.md
+CP-2.3,tvos;ios;ipados;macos,"Store readiness (TestFlight (all Apple betas)): External groups (≤ 10,000): first build of each version passes beta review with demo-server notes",APL-119; APL-121,Apple lead,todo,research/surfaces/apple.md
+CP-3.3,tvos;ios;ipados;macos,Store readiness (TestFlight (all Apple betas)): Public invite link for the public beta programme,PGM-033,Apple lead,todo,research/surfaces/apple.md
+CP-2.3,tvos;ios;ipados;macos,Store readiness (TestFlight (all Apple betas)): Build-expiry calendar: no tester build older than 90 days,APL-119,Apple lead,todo,research/surfaces/apple.md
+CP-4.2,macos,"Store readiness (Mac direct download (notarized)): Developer ID signing, hardened runtime, notarization with notarytool; every bundled dylib signed",APL-107,Apple lead,todo,engineering/surfaces/macos.md
+CP-4.2,macos,Store readiness (Mac direct download (notarized)): Sparkle updates with signed appcasts; beta channel,APL-107,Apple lead,todo,engineering/surfaces/macos.md
+CP-4.2,macos,Store readiness (Mac direct download (notarized)): Same CI suite on App Store and direct builds,APL-152,Apple lead,todo,engineering/surfaces/macos.md
+CP-4.2,macos,Store readiness (Mac direct download (notarized)): Server for Mac as a separate notarized pkg with a launchd daemon,SRV-237,Apple lead,todo,engineering/surfaces/macos.md
+CP-0.1,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Organisation account (avoids the 12-tester × 14-day rule)",AND-006,Android lead,todo,engineering/surfaces/android-tv.md
+CP-2.1,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): One listing for phone + TV; App Bundle; Play App Signing; TV form factor opted in",AND-010,Android lead,todo,engineering/surfaces/android-tv.md
+CP-2.1,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Internal, closed and open tracks with automated uploads",AND-118,Android lead,todo,engineering/surfaces/android-tv.md
+CP-2.1,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): armeabi-v7a + arm64-v8a, 16 KB aligned for TV",AND-009; AND-135,Android lead,todo,engineering/surfaces/android-tv.md
+CP-2.3,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): TV-G5: working reviewer login on the demo server",SRV-236,Android lead,todo,engineering/surfaces/android-tv.md
+CP-2.3,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): TV-G4/LB/BN/ML/MT/WB: unaltered TV screenshot, 320×180 banner, LEANBACK launcher, touchscreen not required, never opens a browser",AND-125,Android lead,todo,engineering/surfaces/android-tv.md
+CP-5.2,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): TV quality 'Tier 2 TV Optimized' plus TV-FR, TV-AO, TV-AX items",AND-120,Android lead,todo,engineering/surfaces/android-tv.md
+CP-2.3,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Engage access or Watch Next fallback for Continue Watching",AND-133; AND-100,Android lead,todo,engineering/surfaces/android-tv.md
+CP-3.3,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Data Safety form; foreground-service type declarations",AND-121; AND-122,Android lead,todo,engineering/surfaces/android-tv.md
+CP-5.2,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Account-deletion statement and link (accounts live on the user's server)",AND-145,Android lead,todo,engineering/surfaces/android-tv.md
+CP-3.1,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Target API 37 for phones by Aug 2027; local-network permission handled",AND-134,Android lead,todo,engineering/surfaces/android-tv.md
+CP-0.1,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Developer verification: standard and libre keys registered",AND-012; AND-141,Android lead,todo,engineering/surfaces/android-tv.md
+CP-5.2,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): LGPL relinking materials published",AND-123,Android lead,todo,engineering/surfaces/android-tv.md
+CP-3.2,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Android Auto form factor opted in (if music mode ships)",AND-094,Android lead,todo,engineering/surfaces/android-tv.md
+CP-5.2,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Store copy never mentions torrents, IPTV lists or 'free movies'",AND-125,Android lead,todo,engineering/surfaces/android-tv.md
+CP-0.1,fire-os,Store readiness (Amazon Appstore — Fire OS): Amazon developer account,AND-007,Android lead,todo,engineering/surfaces/fire-os.md
+CP-0.2,fire-os,Store readiness (Amazon Appstore — Fire OS): Package name fixed so the Vega binary can share the listing,AND-010,Android lead,todo,engineering/surfaces/fire-os.md
+CP-2.1,fire-os,"Store readiness (Amazon Appstore — Fire OS): amazon variant: no Play Services, libre-dependency check, no CAMERA permission",AND-151; AND-150,Android lead,todo,engineering/surfaces/fire-os.md
+CP-2.3,fire-os,"Store readiness (Amazon Appstore — Fire OS): Fire TV test criteria: D-pad UI, landscape, scales to 480p, ≤ 4 GB installed, tested on a physical device",AND-114,Android lead,todo,engineering/surfaces/fire-os.md
+CP-2.3,fire-os,Store readiness (Amazon Appstore — Fire OS): Live App Testing beta,AND-119,Android lead,todo,engineering/surfaces/fire-os.md
+CP-5.2,fire-os,Store readiness (Amazon Appstore — Fire OS): Amazon privacy and data-collection declaration,AND-121,Android lead,todo,engineering/surfaces/fire-os.md
+CP-5.2,fire-os,Store readiness (Amazon Appstore — Fire OS): Demo-server credentials in submission notes; clean listing copy (piracy crackdown),SRV-236; AND-125,Android lead,todo,engineering/surfaces/fire-os.md
+CP-0.2,vega-os,Store readiness (Amazon Appstore — Vega OS (shared listing)): Same listing and package name as Fire OS,AND-010; TVW-045,Web lead,todo,engineering/surfaces/vega-os.md
+CP-0.3,vega-os,Store readiness (Amazon Appstore — Vega OS (shared listing)): Manifest: launcher category; static HTTP allow-list; LAN TLS behaviour proven,TVW-109,Web lead,todo,engineering/surfaces/vega-os.md
+CP-4.2,vega-os,Store readiness (Amazon Appstore — Vega OS (shared listing)): Vega packaging installs in developer mode from CI,TVW-042,Web lead,todo,engineering/surfaces/vega-os.md
+CP-3.4,vega-os,"Store readiness (Amazon Appstore — Vega OS (shared listing)): Amazon KPIs treated as hard budgets: memory < 400 MiB, cold TTFF < 1.5 s, first frame < 2.5 s",TVW-108; TVW-111,Web lead,todo,engineering/surfaces/vega-os.md
+CP-3.4,vega-os,Store readiness (Amazon Appstore — Vega OS (shared listing)): Confirm whether Live App Testing covers Vega builds (verify),AND-119,Web lead,todo,engineering/surfaces/vega-os.md
+CP-5.2,vega-os,"Store readiness (Amazon Appstore — Vega OS (shared listing)): Submission alongside the Fire OS listing, with demo-server notes",TVW-045; SRV-236,Web lead,todo,engineering/surfaces/vega-os.md
+CP-2.1,webos,Store readiness (LG Content Store (webOS)): LG Seller Lounge account as the company; app name reserved,TVW-095,Web lead,todo,engineering/surfaces/webos.md
+CP-2.1,webos,Store readiness (LG Content Store (webOS)): Developer Mode lab with scripted session auto-extend and expiry alert,TVW-093; TVW-006,Web lead,todo,engineering/surfaces/webos.md
+CP-4.2,webos,Store readiness (LG Content Store (webOS)): `.ipk` packaging and appinfo from CI,TVW-040,Web lead,todo,engineering/surfaces/webos.md
+CP-5.2,webos,Store readiness (LG Content Store (webOS)): UX scenario document and current self-checklist,TVW-096,Web lead,todo,engineering/surfaces/webos.md
+CP-5.2,webos,Store readiness (LG Content Store (webOS)): Store assets and listing copy ('your own media server'; no 'play any URL'),TVW-046,Web lead,todo,engineering/surfaces/webos.md
+CP-5.2,webos,Store readiness (LG Content Store (webOS)): All countries requested at first submission; demo-server reviewer account in notes,TVW-043; SRV-236,Web lead,todo,engineering/surfaces/webos.md
+CP-5.3,webos,Store readiness (LG Content Store (webOS)): Release cadence: batched (proposal: monthly) because every update is re-reviewed,TVW-043,Web lead,todo,engineering/surfaces/webos.md
+CP-1.3,tizen,Store readiness (Samsung Seller Office (Tizen)): Seller Office account as the company; Partner Seller requested (needs entity + name),TVW-099; PGM-002,Web lead,todo,engineering/surfaces/tizen.md
+CP-2.1,tizen,Store readiness (Samsung Seller Office (Tizen)): Author and distributor certificates with every lab TV's DUID,TVW-100,Web lead,todo,engineering/surfaces/tizen.md
+CP-4.2,tizen,Store readiness (Samsung Seller Office (Tizen)): `.wgt` packaging with certificates from CI,TVW-041,Web lead,todo,engineering/surfaces/tizen.md
+CP-5.1,tizen,Store readiness (Samsung Seller Office (Tizen)): On-screen Return/Exit if Samsung's checklist requires (Tizen build only),TVW-104,Web lead,todo,engineering/surfaces/tizen.md
+CP-5.2,tizen,"Store readiness (Samsung Seller Office (Tizen)): Assets: icons ≤ 300 KB PNG, screenshots 1280×720 or 1920×1080 ≤ 500 KB, PPTX UI description",TVW-046,Web lead,todo,engineering/surfaces/tizen.md
+CP-5.2,tizen,Store readiness (Samsung Seller Office (Tizen)): Test info with demo-server credentials; TV model groups chosen,TVW-044; SRV-236,Web lead,todo,engineering/surfaces/tizen.md
+CP-5.1,tizen,Store readiness (Samsung Seller Office (Tizen)): Countries: US as Public Seller; others only with Partner Seller (DR-30),TVW-099,Web lead,todo,engineering/surfaces/tizen.md
+CP-5.2,tizen,Store readiness (Samsung Seller Office (Tizen)): No 'play any URL / M3U' feature on TV,TVW-046,Web lead,todo,engineering/surfaces/tizen.md
+CP-3.3,windows,Store readiness (Microsoft Store (Win32 listing)): Code signing method chosen for the legal entity (Azure Artifact Signing or OV on HSM),DSK-086,Desktop lead,todo,engineering/surfaces/windows.md
+CP-4.2,windows,"Store readiness (Microsoft Store (Win32 listing)): MSI signed by a trusted CA, x64 + ARM64, silent install",DSK-060; DSK-086,Desktop lead,todo,engineering/surfaces/windows.md
+CP-5.2,windows,Store readiness (Microsoft Store (Win32 listing)): Store listing with the Win32 MSI; our updater keeps working,DSK-088,Desktop lead,todo,engineering/surfaces/windows.md
+CP-5.2,windows,Store readiness (Microsoft Store (Win32 listing)): IARC age rating; demo-server notes for reviewers,DSK-088; SRV-236,Desktop lead,todo,engineering/surfaces/windows.md
+CP-6.1,windows,Store readiness (Microsoft Store (Win32 listing)): MSIX (Store-managed updates) only if wanted later,DSK-066,Desktop lead,todo,engineering/surfaces/windows.md
+CP-1.3,windows;server,"Store readiness (winget): Server manifest PR to microsoft/winget-pkgs (stable versioned URL, silent switch)",SRV-240,Desktop lead,todo,engineering/surfaces/windows.md
+CP-4.2,windows;server,Store readiness (winget): Desktop app manifest,DSK-087,Desktop lead,todo,engineering/surfaces/windows.md
+CP-2.1,linux,"Store readiness (Flathub): App ID on a domain we control, verified for the badge",DSK-094,Desktop lead,todo,engineering/surfaces/linux.md
+CP-2.1,linux,"Store readiness (Flathub): From-source, offline build dry run (Tauri, libmpv, FFmpeg, vendored crates and npm)",DSK-093,Desktop lead,todo,engineering/surfaces/linux.md
+CP-4.2,linux,Store readiness (Flathub): Flatpak manifest: minimal permissions; justify any --device=all for passthrough,DSK-061,Desktop lead,todo,engineering/surfaces/linux.md
+CP-4.2,linux,"Store readiness (Flathub): AppStream metainfo, full English UI, Freedesktop 25.08+ runtime, VA driver extensions",DSK-061,Desktop lead,todo,engineering/surfaces/linux.md
+CP-5.2,linux,Store readiness (Flathub): PR on the new-pr branch with demo-server notes (stable releases only),DSK-065; SRV-236,Desktop lead,todo,engineering/surfaces/linux.md
+CP-5.4,linux,Store readiness (Flathub): Listed,DSK-065,Desktop lead,todo,engineering/surfaces/linux.md
+CP-5.4,linux,"Store readiness (Snap Store (optional, low priority)): Decide whether to publish a strict-confinement Snap (automatic review)",DSK-062,Desktop lead,todo,research/surfaces/desktop-console-web-server.md
+CP-1.3,linux;server,"Store readiness (Own repositories (AppImage, apt, dnf)): Server deb/rpm and apt/dnf repos with GPG-signed metadata",SRV-193; SRV-240,Desktop lead,todo,engineering/surfaces/linux.md
+CP-4.2,linux;server,"Store readiness (Own repositories (AppImage, apt, dnf)): Desktop AppImage (self-updating), deb and rpm",DSK-062; DSK-064,Desktop lead,todo,engineering/surfaces/linux.md
+CP-1.3,server,"Store readiness (Containers (GHCR / Docker Hub)): amd64 + arm64 images, host-networking docs, cosign signatures",SRV-190; SRV-241,Server lead,todo,engineering/surfaces/server-targets.md
+CP-1.2,server,"Store readiness (Containers (GHCR / Docker Hub)): Docker-on-Mac, bridge-networking and GPU-visibility detectors in the wizard",SRV-229,Server lead,todo,engineering/surfaces/server-targets.md
+CP-1.3,server,"Store readiness (NAS stores (Synology, QNAP, Unraid, TrueNAS)): Synology: supported Container Manager compose path",SRV-238,Server lead,todo,engineering/surfaces/server-targets.md
+CP-3.3,server,"Store readiness (NAS stores (Synology, QNAP, Unraid, TrueNAS)): Synology: developer application filed; DSM 7 unprivileged SPK, os_min_ver ≥ 7.0-40000, LGPL FFmpeg",SRV-239,Server lead,todo,engineering/surfaces/server-targets.md
+CP-5.2,server,"Store readiness (NAS stores (Synology, QNAP, Unraid, TrueNAS)): Synology Package Center and Unraid Community Apps submitted",SRV-194,Server lead,todo,engineering/surfaces/server-targets.md
+CP-5.4,server,"Store readiness (NAS stores (Synology, QNAP, Unraid, TrueNAS)): Unraid: OSI licence on the template repo, valid XML template, ca_profile.xml (needed whatever DR-01 says)",SRV-194; PGM-001,Server lead,todo,engineering/surfaces/server-targets.md
+CP-5.4,server,"Store readiness (NAS stores (Synology, QNAP, Unraid, TrueNAS)): Synology and Unraid listed",SRV-194,Server lead,todo,engineering/surfaces/server-targets.md
+CP-6.1,server,"Store readiness (NAS stores (Synology, QNAP, Unraid, TrueNAS)): QNAP (QDK signing, tested platforms only, ask before opening a port) and TrueNAS (community train PR)",SRV-195,Server lead,todo,engineering/surfaces/server-targets.md
+CP-2.1,cast-receiver,Store readiness (Google Cast Developer Console): Registration ($5) and application ID; receiver hosted at a fixed HTTPS URL; lab serials registered,WEB-098,Web lead,todo,engineering/surfaces/cast-receiver.md
+CP-2.1,cast-receiver,"Store readiness (Google Cast Developer Console): Cast media over our TLS, self-signed and plain HTTP tested",WEB-099,Web lead,todo,engineering/surfaces/cast-receiver.md
+CP-5.2,cast-receiver,Store readiness (Google Cast Developer Console): Versioned sender ↔ receiver message contract; Cast design checklist review,WEB-100; WEB-102,Web lead,todo,engineering/surfaces/cast-receiver.md

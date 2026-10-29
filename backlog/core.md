@@ -129,3 +129,84 @@ Keep the core trustworthy as it grows.
 | CORE-092 | Binding smoke-test apps (Swift, Kotlin) per release | test | P0 | 1 | S | CORE-010, CORE-011 | A2 | Every core release runs smoke suites on both bindings. |
 | CORE-093 | Developer guide for UI teams consuming the core | docs | P0 | 1 | S | CORE-006 | — | A new app developer can call the core in under a day. |
 | CORE-094 | Interface freeze for 1.0 and migration guide | docs | P0 | 5 | S | CORE-015 | — | 1.0 interface tagged; breaking-change policy published. |
+
+### CORE-E11 — Planning set v2 (2026-10-29): runtime, bindings and shared crates
+Goal: one headless core drives every screen through one generated binding surface.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| CORE-095 | Spike: headless runtime loop drives one screen on SwiftUI, Compose and Solid | spike | P0 | 0 | M | CORE-002 | A2, E1, engineering/core/01-app-core.md | Home view-state from a fake server renders on tvOS, Android TV and browser from one `update` implementation; result recorded. |
+| CORE-096 | Define `bindings/api` single interface crate with generators for UniFFI, WASM and Tauri | infra | P0 | 0 | M | CORE-005 | A2, E2, engineering/core/01-app-core.md | Swift, Kotlin and TS types generate from one crate in CI; no hand-written binding files exist. |
+| CORE-097 | Spike: full and `tv-lite` WASM core on webOS 6, Tizen 6 and Vega stick | spike | P0 | 0 | M | CORE-004, CORE-095 | A2, D5, engineering/core/01-app-core.md | `tv-lite` loads in ≤ 400 ms cold and stays ≤ 24 MB on lab sets, or the TS-port fallback is recorded. |
+| CORE-098 | `screens` crate: view-state models for GP-1…GP-10 screens | feature | P0 | 1 | L | CORE-095, CORE-063 | J4, D6, engineering/core/01-app-core.md | Every golden-path screen has a view-state, fake and golden snapshot reviewed by design. |
+| CORE-099 | Measure core size and heap per surface build | test | P0 | 1 | S | CORE-096 | engineering/core/01-app-core.md | Table in core/01 §9 filled with measured values; CI tracks them per target. |
+| CORE-100 | Binding conformance suite across Swift, Kotlin, WASM and Tauri | test | P0 | 1 | M | CORE-096, CORE-092 | A2, engineering/core/01-app-core.md | One scripted scenario yields identical view-state snapshots on every binding in CI. |
+| CORE-101 | CI ABI-diff gate on `bindings/api` | infra | P0 | 1 | S | CORE-096 | E14, engineering/core/01-app-core.md | A breaking change without a MAJOR `core-abi` bump fails the build. |
+| CORE-102 | `nav` crate: routes, back semantics and deep-link parser | feature | P0 | 1 | M | CORE-098 | J4, J13, engineering/core/01-app-core.md | Every deep link from Top Shelf, Engage, App Links and webOS launch params resolves to the same route in tests. |
+| CORE-103 | `flags` crate with surface declarations and server-feature negotiation | feature | P0 | 1 | S | SRV-024 | A12, engineering/core/01-app-core.md | A feature disabled by surface, server or owner disappears from view-state on every surface; no cloud call made. |
+| CORE-104 | `i18n` crate: Fluent source → core formatting + generated platform string files | infra | P0 | 1 | M | — | D4, engineering/core/01-app-core.md | One `.ftl` change updates Swift, Kotlin and TS strings in CI; reason strings format identically on all bindings. |
+| CORE-105 | `media-browse` feed for launchers, widgets and car | feature | P1 | 2 | M | CORE-062 | J4, J8, engineering/core/01-app-core.md | Top Shelf, Engage/Watch Next, Fire TV rows and CarPlay read one feed; golden test covers order and limits (Engage max 5). |
+| CORE-106 | Car browse profile on the media-browse feed (depth, paging, short titles) | feature | P1 | 3 | S | CORE-105, APL-131, AND-090 | J8, D16, engineering/surfaces/car-audio.md | CarPlay and Android Auto trees are ≤ 2 levels, first page served from local DB in ≤ 1 s. |
+
+### CORE-E12 — Planning set v2 (2026-10-29): player, capabilities and session timeline
+Goal: pick the right engine and output for each file, recover from failures, and explain every stall.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| CORE-107 | Extend capability schema with display, audio output, engines and provenance | feature | P0 | 1 | M | CORE-040 | D1, D2, D3, engineering/core/02-playback-core.md | Schema carries tri-state facts with source and the `CastReceiver` / `AirPlayReceiver` device classes with their fixed limits; Apple, Android, browser, TV-web and receiver probes fill it in the golden fixtures. |
+| CORE-108 | Model tables and precedence rules (user > table > probe; table wins on TV web) | feature | P0 | 2 | M | CORE-107, TVW-034, AND-064 | D1, engineering/core/02-playback-core.md | Table rows for every lab device; precedence unit-tested; conflicting override warns once. |
+| CORE-109 | Engine rules table and per-file engine choice | feature | P0 | 2 | M | CORE-042, CORE-107 | D1, J5, engineering/core/02-playback-core.md | Golden tests pick the expected engine for each reference file on each surface family. |
+| CORE-110 | `player` crate: engine-agnostic state machine and OSD view-state | feature | P0 | 2 | L | CORE-060, CORE-098 | J4, J9, engineering/core/02-playback-core.md | All invariants in core/02 §8.1 pass in `sim/` with fake engine and display. |
+| CORE-111 | Engine fallback in the player state machine | feature | P0 | 2 | S | CORE-109, CORE-110 | D4, engineering/core/02-playback-core.md | Forced engine failure resumes on the next engine within 3 s at the same position with `ENGINE.FALLBACK`. |
+| CORE-112 | Display request and restore invariant with fake `DisplayCaps` | test | P0 | 2 | S | CORE-110 | D3, engineering/core/02-playback-core.md | Every exit path (stop, error, background, crash recovery) restores the menu mode in tests. |
+| CORE-113 | Apple audio route rules (MAT via AVFoundation; TrueHD options A/B/C) | feature | P0 | 2 | S | APL-001, APL-011 | D3, engineering/core/02-playback-core.md | Decision picks the AVFoundation-capable engine for E-AC-3 Atmos; option B/C hidden unless enabled by flag. |
+| CORE-114 | Shared session timeline schema (client + server) | feature | P0 | 1 | M | CORE-061, SRV-150 | J12, E15, engineering/core/02-playback-core.md | Client and server events merge by correlation ID in the admin view for a scripted session. |
+| CORE-115 | Stall cause classifier with evidence | feature | P1 | 2 | M | CORE-114, SRV-151 | J12, D4, engineering/core/02-playback-core.md | Scripted stalls in `sim/` (network, transcode, relay, disk, decoder) are labelled correctly ≥ 90% of runs. |
+| CORE-116 | Reason-code catalogue v1 with draft copy keys | docs | P0 | 1 | S | CORE-043 | D4, engineering/core/02-playback-core.md | Every code in core/02 §3.3 has a key, severity and owner; CORE-047 picks up copy. |
+
+### CORE-E13 — Planning set v2 (2026-10-29): storage, identity and networking
+Goal: the core survives purgeable storage and WASM hosts, and handles permissions, TLS modes and server states the same way everywhere.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| CORE-117 | tvOS purgeable-cache mode with persisted event journal | feature | P0 | 2 | M | CORE-030, CORE-033 | D8, E12, engineering/core/03-data-sync-offline.md | After a forced Caches purge, pending events push and home rebuilds within the tvOS home budget. |
+| CORE-118 | KV store backend over IndexedDB for WASM builds | feature | P0 | 1 | M | CORE-030 | D8, engineering/core/03-data-sync-offline.md | All store repositories pass the same test suite on SQLite and KV backends. |
+| CORE-119 | Cross-backend sync convergence scenario | test | P0 | 1 | S | CORE-118, CORE-003 | A5, engineering/core/03-data-sync-offline.md | Identical event scripts give identical playstate on SQLite and KV backends. |
+| CORE-120 | Idempotent, compacted offline queue with size warning | feature | P0 | 1 | S | CORE-033 | D8, engineering/core/03-data-sync-offline.md | Retried pushes never double-apply; 10 progress events on one item push as one; warning at 80% cap. |
+| CORE-121 | Machine-readable data inventory feeding store privacy forms | docs | P0 | 3 | S | CORE-085 | A12, D17, engineering/core/03-data-sync-offline.md | Inventory generates Apple privacy manifest entries and Play data-safety answers. |
+| CORE-122 | Local-network permission hooks in `NetworkAccess` (iOS, macOS, Android API 37) | feature | P0 | 2 | S | CORE-025 | J3, D10, engineering/core/04-identity-pairing-networking.md | Discovery explains and requests permission on each platform; denial falls back to QR/directory with a plain message. |
+| CORE-123 | TLS mode detection and "what won't work" messages | feature | P0 | 1 | S | SRV-121 | E9, D11, engineering/core/04-identity-pairing-networking.md | Core reports TLS mode per server; admin and member copy lists affected surfaces when option A is off. |
+| CORE-124 | Remote-control and take-over protocol in `remote` crate | feature | P0 | 3 | M | SRV-023, CORE-110 | J13, engineering/core/04-identity-pairing-networking.md | Phone drives TV focus in < 100 ms on LAN; take-over resumes in ≤ 3 s with one Continue Watching position. |
+| CORE-125 | OS-user → profile mapping via `Lifecycle` (tvOS, Google TV) | feature | P1 | 2 | S | SRV-030, CORE-062 | J4, J10, engineering/core/04-identity-pairing-networking.md, experience/01-golden-path-tv.md | Switching the OS user (tvOS, Google TV) switches profile silently; when the signal is missing, the last profile and the avatar flow still work. |
+| CORE-126 | Server-state model for clients (the §S12 states) | feature | P0 | 2 | M | CORE-025, CORE-027 | S12, D10, experience/05-roles-and-server-journeys.md | Every client renders each §S12 state from one core enum with shared strings. |
+
+### CORE-E14 — Planning set v2 (2026-10-29): adapter contract and conformance
+Goal: surface adapters and golden paths are tested the same way on every surface.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| CORE-127 | Publish adapter contract v0 for surface teams | docs | P0 | 0 | S | CORE-006 | A2, engineering/core/05-surface-adapter-contract.md | Generated Swift/Kotlin/TS interfaces published with this document; surface plans reference them. |
+| CORE-128 | Adapter contract test suites for all 16 interfaces | test | P0 | 1 | L | CORE-096 | A2, engineering/core/05-surface-adapter-contract.md | Each interface has a suite and a fake; a reference implementation passes on one Apple, one Android and one web build. |
+| CORE-129 | `TelemetrySink` local-only default with opt-in routing to user's server | feature | P0 | 2 | S | CORE-082 | A12, D17, engineering/core/05-surface-adapter-contract.md | With no opt-in, no network request carries telemetry (verified by proxy test); opt-in routes to the user's server. |
+| CORE-130 | Adapter `capabilities()` dump in support bundle | feature | P1 | 2 | S | CORE-083 | J12, engineering/core/05-surface-adapter-contract.md | Support bundle lists every adapter's capabilities and the caps report for the session. |
+| CORE-131 | Surface-neutral golden-path script runner with per-surface drivers | test | P0 | 1 | L | CORE-098 | J3, J4, J13, engineering/core/06-conformance-and-quality.md | GP-1…GP-10 scripts run on web in Phase 1 and on tvOS and Android TV in Phase 2 from one script set. |
+| CORE-132 | Per-release human check sheet for picture, sound and accessibility | test | P0 | 2 | S | PGM-020 | D2, D3, engineering/core/06-conformance-and-quality.md | Signed checklist exists for each Tier 1 surface release candidate. |
+| CORE-133 | Lab performance budget runner with 10% regression gate | test | P0 | 2 | M | PGM-020 | D5, engineering/core/06-conformance-and-quality.md | Budgets in core/06 §5 measured nightly on lowest lab device; regression > 10% fails the release job. |
+| CORE-134 | Reference media manifests with ground-truth facts | test | P0 | 1 | M | PGM-021 | D2, engineering/core/06-conformance-and-quality.md | Every reference file has a manifest; `mediainfo` accuracy test reads them. |
+| CORE-135 | Experience invariants EX-1 … EX-8 as golden tests in the core | test | P0 | 1 | M | CORE-062, CORE-136 | D6, D8, experience/00-experience-plan.md | Golden tests fail if any surface build changes row order, destinations, strings or notice levels. |
+
+### CORE-E15 — Planning set v2 (2026-10-29): experience behaviours
+Goal: the core owns the shared behaviours the experience set asks for, so every surface gets them for free.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| CORE-136 | Return a notice level (0–3) and reason with every playback decision | feature | P0 | 1 | M | CORE-040 | J5, D4, experience/01-golden-path-tv.md | Every decision in the reference-library test carries a level and a plain-language reason key. |
+| CORE-137 | "Ask who's watching on launch" rule per device | feature | P1 | 2 | S | CORE-125 | J4, experience/01-golden-path-tv.md | Default on for 3+ profiles, off otherwise; overridable per device. |
+| CORE-138 | Device "shared" flag that turns on the profile picker on phones, tablets and computers | feature | P1 | 3 | S | CORE-137 | J4, J10, experience/03-surface-variances.md | Picker and child locks behave as on TV when the flag is on; off by default on phones. |
+| CORE-139 | "Hide mature artwork on this TV" device setting | feature | P2 | 2 | S | SRV-036 | J10, R6, experience/01-golden-path-tv.md | Items above the chosen rating show a title card on Home and rows. |
+| CORE-140 | Move the current session to another profile | feature | P2 | 2 | S | CORE-125 | J4, experience/01-golden-path-tv.md | Progress after the switch saves to the new profile; earlier progress stays. |
+| CORE-141 | "Play on" target resolver: take-over, AirPlay or Cast | feature | P1 | 3 | M | CORE-065, APL-092, AND-096 | J13, X4, experience/04-journeys-by-surface.md | Lab matrix picks the right mechanism in 100% of combinations; label shown. |
+| CORE-142 | Shared limitation strings for the stream panel | feature | P0 | 2 | S | WEB-056 | J5, D4, experience/04-journeys-by-surface.md | Every per-surface limitation in §4 J5 has one core string used on all surfaces. |
+| CORE-143 | Download rules per device + profile with "copy rule" offer | feature | P0 | 3 | S | CORE-070 | J7, X5, experience/04-journeys-by-surface.md | Tablet offers, never auto-applies, a rule set on the phone. |
+| CORE-144 | "Progress not yet synced from [device]" indicator | feature | P2 | 3 | S | CORE-033, SRV-160 | D8, X5, experience/04-journeys-by-surface.md | Indicator appears when a device holds a download but has sent no events for 24 h. |
+| CORE-145 | Profile switch from phone to TV ("Put the TV on…") | feature | P2 | 3 | S | SRV-023 | X6, J10, experience/04-journeys-by-surface.md | Parent switches the TV to a child profile from the phone in ≤ 2 s on LAN. |

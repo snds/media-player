@@ -189,3 +189,18 @@ Priorities: `P0` must for its phase · `P1` should · `P2` could · `P3` later. 
 | DS-153 | Add Roku SceneGraph token output | infra | P3 | 7 | M | DS-016 | — | Tokens build to a SceneGraph theme file. |
 | DS-154 | Evaluate Lightning renderer for very low-end TVs | spike | P3 | 7 | M | DS-138 | — | Spike reports frame rate and a11y trade-offs on a low-end set. |
 | DS-155 | Add right-to-left layout support across stacks | feature | P1 | 5 | M | DS-080, DS-082, DS-077 | — | Core and media components mirror correctly in an RTL locale on all three stacks. |
+
+### DS-E15 — Planning set v2 (2026-10-29): experience designs and checks
+Goal: design every golden-path step and surface variance, and check them each release.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| DS-156 | Wireframes for GP-1 … GP-10 on TV in all states | design | P0 | 1 | L | DS-022 | J3, J4, J9, experience/01-golden-path-tv.md | Every step has loading, cached, empty, error, offline and child states, reviewed on a real TV at 3 m. |
+| DS-157 | Subtitle style panel with live preview, one step from the player | design | P0 | 1 | M | DS-104 | J9, P10, experience/01-golden-path-tv.md | Style changes preview on the paused frame and persist per profile. |
+| DS-158 | Up next, "Still watching?" and end-of-series cards | design | P1 | 1 | S | DS-105 | J4, experience/01-golden-path-tv.md | Countdown, cancel and end states designed with reduced-motion variants. |
+| DS-159 | Design: TV server-state screens (§S12) | design | P0 | 2 | M | TVW-010, AND-023, APL-022 | S12, experience/05-roles-and-server-journeys.md | All states approved with one action each and no error codes. |
+| DS-160 | Pointer-mode spec for LG Magic Remote (hover = focus, hand-back to arrows) | design | P1 | 2 | S | DS-090 | D5, experience/03-surface-variances.md | Spec covers hover, wheel, drag-to-scrub and the hand-back rule; reviewed on a 2021 LG set. |
+| DS-161 | Design: phone remote screen with keyboard relay | design | P1 | 2 | M | DS-109 | X1, J14, experience/04-journeys-by-surface.md | Remote screen approved incl. different-network and TV-suspended states. |
+| DS-162 | Design: "Play on" list and mechanism labels | design | P1 | 2 | S | DS-109 | X4, experience/04-journeys-by-surface.md | One list design for iOS, Android, web; labels approved. |
+| DS-163 | Turn the per-screen checklist into a design-review template | docs | P1 | 1 | S | DS-156 | D5, P10, experience/00-experience-plan.md | Every design review attaches the completed checklist for each surface class. |
+| DS-164 | Parity audit of the variance matrix per release | test | P1 | 2 | S | DS-156 | D5, D6, experience/03-surface-variances.md | Every A/R/N/A cell is checked on device; undocumented differences are filed as bugs. |

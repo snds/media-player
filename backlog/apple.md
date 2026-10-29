@@ -254,3 +254,50 @@ Goal: options for later, each with a business case.
 |---|---|---|---|---|---|---|---|---|
 | APL-128 | Explore Apple Vision Pro app (immersive theater) | spike | P3 | 7 | M | APL-055 | — | Prototype and business case written. |
 | APL-129 | Explore standalone music app sharing modules | spike | P2 | 6 | M | APL-086 | D16 | Module split plan and effort estimate. |
+
+### APL-E21 — Planning set v2 (2026-10-29): Apple TV
+Goal: direct-play MKV through AVPlayer and handle tvOS storage, users and lab gaps.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| APL-132 | Spike: in-process MKV → fMP4 remux into AVPlayer on tvOS | spike | P0 | 0 | M | APL-001 | J5, D1, D2, D3, engineering/surfaces/tvos.md, engineering/core/02-playback-core.md | Reference MKV (HEVC DV 8.1 + E-AC-3 JOC + PGS) plays with DV badge, MAT/Atmos at receiver, Match Content, seek ≤ 1 s; written pass/fail. |
+| APL-133 | Build RemuxAVPlayerEngine (if APL-132 passes) | feature | P0 | 2 | L | APL-132, APL-053 | D1, D2, D3, engineering/surfaces/tvos.md | MKV files from the reference library direct-play through AVPlayer without server remux; engine and reason logged. |
+| APL-134 | Treat tvOS core database and image cache as purgeable | feature | P0 | 2 | M | CORE-117, CORE-032 | D10, A4, engineering/surfaces/tvos.md | After a forced cache purge the app starts, rebuilds Home from server in ≤ 2.5 s on LAN, and loses no synced progress. |
+| APL-135 | Spike: AVPlayer media over self-signed LAN TLS vs A6 certificate | spike | P1 | 0 | S | SRV-180, SRV-121 | A6, engineering/surfaces/tvos.md | Written result for both cert types on tvOS and iOS, with the chosen default. |
+| APL-136 | Map tvOS users to profiles with user-management entitlement | feature | P1 | 2 | M | APL-038, CORE-125 | J10, GP-3, engineering/surfaces/tvos.md | When a mapped tvOS user is active, the profile picker is skipped and that user's keychain is used. |
+| APL-137 | Build APAC re-render path for TrueHD Atmos (if cleared) | feature | P2 | 5 | L | PGM-038, APL-059 | D3, engineering/surfaces/tvos.md | TrueHD Atmos test files reach the lab receiver as Atmos via MAT; stream panel names the path. |
+| APL-138 | Add Apple TV 4K 4th gen and HDR10+ TV to the lab | infra | P0 | 1 | S | APL-117 | engineering/surfaces/tvos.md | Devices on the lab network and in the automated playback run. |
+
+### APL-E22 — Planning set v2 (2026-10-29): iPhone and iPad
+Goal: discovery without the multicast entitlement, store-policy fixes, and iPad window and keyboard behaviour.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| APL-139 | Browse own Bonjour type with NSBonjourServices (no entitlement) | feature | P0 | 2 | S | APL-009 | J3, GP-1, engineering/surfaces/ios.md | Our servers appear in ≤ 3 s on iOS without the multicast entitlement; Info.plist lists every type used. |
+| APL-140 | Local-network denied recovery screen with manual address | design | P0 | 2 | S | APL-125 | D4, GP-1, engineering/surfaces/ios.md | With permission denied, the app explains the cause in one sentence and offers Settings, manual address and cloud directory. |
+| APL-141 | Evaluate BGContinuedProcessingTask for user-started downloads | spike | P1 | 3 | S | APL-079 | J7, D15, engineering/surfaces/ios.md | Written result: fit, limits and whether it replaces or complements background URLSession. |
+| APL-142 | In-app account deletion path for accounts the app creates | feature | P1 | 3 | S | SRV-030 | A4, engineering/surfaces/ios.md | Any account created from the app can be deleted from the app; App Review 5.1.1 checklist passes. |
+| APL-143 | Battery and thermal budget test for local and software-decoded playback | test | P1 | 3 | S | APL-115 | D1, engineering/surfaces/ios.md | Lab run records battery per hour for HEVC hardware and TrueHD software decode; CI flags > 10% regressions. |
+| APL-144 | Snapshot tests for iPad window sizes incl. free-form and 1/3 width | test | P0 | 3 | S | APL-031 | D6, engineering/surfaces/ipados.md | Every key screen has snapshots at 1/3, 1/2, 2/3, full and two free-form sizes; no clipped actions. |
+| APL-145 | Keyboard focus groups across sidebar, grid and player on iPad | feature | P1 | 3 | M | APL-028 | GP-4, GP-8, engineering/surfaces/ipados.md | Tab moves between areas, arrows within; Full Keyboard Access completes J4 without touch. |
+| APL-146 | Player on external display via second window scene | feature | P2 | 3 | M | APL-064 | J4, engineering/surfaces/ipados.md | Player renders on an external monitor while controls stay on the iPad; stream panel states external-display limits. |
+| APL-147 | Per-device family/child mode keeping the profile picker | feature | P1 | 3 | S | APL-038 | J10, GP-3, engineering/surfaces/ipados.md | A device set to family mode shows the picker on launch and requires the PIN to leave a child profile. |
+| APL-148 | Ship and verify the iPad build on Apple Vision Pro ("Designed for iPad") | infra | P2 | 3 | S | APL-013, APL-055 | APL-128, engineering/surfaces/ipados.md, engineering/surfaces/tier-3-platforms.md | App installs and plays on visionOS as a "Designed for iPad" app; golden path completes on Vision Pro; known gaps logged. |
+
+### APL-E23 — Planning set v2 (2026-10-29): Mac
+Goal: HDR, passthrough and two distribution flavours work on the Mac.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| APL-149 | Spike: AC-3/E-AC-3 passthrough over HDMI on Apple silicon | spike | P2 | 4 | S | APL-061 | D3, engineering/surfaces/macos.md | Written result on M1 and M3 Mac mini to the lab receiver; passthrough either confirmed or dropped. |
+| APL-150 | MPVEngine on macOS via OpenGL render API with PQ + EDR layer | feature | P1 | 4 | M | APL-005 | D2, D-3, engineering/surfaces/macos.md | HDR10 file shows EDR highlights through MPVEngine on an XDR display; no private APIs. |
+| APL-151 | Re-probe and re-render when a window moves between HDR and SDR screens | feature | P1 | 4 | S | APL-104 | D2, engineering/surfaces/macos.md | Moving the player window between screens keeps playback and switches EDR/tone-map within 500 ms. |
+| APL-152 | Run the same CI suite on App Store and direct Mac builds | test | P0 | 4 | S | APL-107 | engineering/surfaces/macos.md | Both flavours build and pass all tests on every merge. |
+
+### APL-E24 — Planning set v2 (2026-10-29): AirPlay and admin actions
+Goal: AirPlay re-decides for the receiver, and owners act on alerts from the notification.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| APL-153 | Receiver capability profile and re-decision on AirPlay route change | feature | P1 | 3 | S | APL-092, CORE-040 | J13, engineering/surfaces/airplay.md | Picking an AirPlay route triggers a new core decision for the receiver; stream note shown on the phone. |
+| APL-154 | Admin quick actions from push (approve device, apply fix) | feature | P1 | 3 | M | CLD-050, SRV-152 | J3, J12, experience/05-roles-and-server-journeys.md | Approve and one-tap fix complete from the notification without opening the console. |
