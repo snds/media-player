@@ -196,4 +196,4 @@ Memory plan (assumption, to be measured in `TVW-108`): RN host + WebView engine 
 | 4 | Packaging ([TVW-042](../../backlog/web.md)) | Installs in developer mode from CI |
 | 5 | Host shell, adapter, submission ([TVW-045](../../backlog/web.md)) | **Golden-path acceptance** on the Stick 4K 3rd gen; approved on the shared listing |
 
-Open question for Sean: research recommends **moving Vega earlier than Phase 5**, because every new Amazon stick ships Vega. If `TVW-108` passes in Phase 0, a Vega beta could ship with the Phase 2 TV apps through the same Amazon listing (proposal, not a change).
+**Decided 2026-11-03 (DR-27):** developer alpha at CP-2.3 and a conditional beta at CP-3.4 (Phase 3) if `TVW-108` passes; otherwise the Phase 5 row above stands.

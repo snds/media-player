@@ -1,17 +1,17 @@
 checkpoint_id,surface,item,ticket_ids,owner_role,status,doc_link
 CP-0.1,all,ENTRY: Sean approves this planning set as the basis for Phase 0.,,Program lead,todo,product/01-roadmap.md
-CP-0.1,all,EXIT: Decision log exists; every developer account and entitlement request is filed; lab ordered; clean-room note signed by every engineer.,,Program lead,todo,product/01-roadmap.md
+CP-0.1,all,EXIT: Decision log exists; DR-48 device list decided by Sean; clean-room note signed by every engineer.,,Program lead,todo,product/01-roadmap.md
 CP-0.1,program,"Decision log created with A1–A13, E1–E16, D-1…D-3 and the register in product/00 §12",PGM-035,Program lead,todo,product/00-product-plan.md
 CP-0.1,program,Every engineer signs the clean-room rule,PGM-013,Program lead,todo,backlog/program.md
-CP-0.1,program,Device lab ordered to the core/06 §4 list,PGM-020; PGM-040,QA lead,todo,engineering/core/06-conformance-and-quality.md
+CP-0.1,program,"DR-48 decided: priced device list approved or trimmed by Sean, then ordered",PGM-020; PGM-040,QA lead,todo,engineering/core/06-conformance-and-quality.md
 CP-0.1,program,Reference media library started with manifests,PGM-021; CORE-134,QA lead,todo,engineering/core/06-conformance-and-quality.md
-CP-0.1,tvos;ios;ipados;macos,Apple Developer Program organisation enrolment (D-U-N-S) filed,APL-006,Apple lead,todo,engineering/surfaces/tvos.md
-CP-0.1,ios;car-audio,CarPlay audio entitlement requested by the Account Holder (moved from Phase 2),APL-089,Apple lead,todo,engineering/surfaces/car-audio.md
-CP-0.1,android-tv;android-mobile,Google Play organisation account opened,AND-006,Android lead,todo,engineering/surfaces/android-tv.md
-CP-0.1,fire-os,Amazon developer account opened,AND-007,Android lead,todo,engineering/surfaces/fire-os.md
-CP-0.1,android-tv,Google Engage SDK access applied for; outcome recorded,AND-133,Android lead,todo,engineering/surfaces/android-tv.md
-CP-0.1,android-mobile,Standard and libre signing keys registered for developer verification,AND-012; AND-141,Android lead,todo,engineering/surfaces/android-mobile.md
-CP-0.1,vega-os,"Vega lab devices bought (Stick 4K 3rd gen, 4K Select, Stick HD)",TVW-106,Web lead,todo,engineering/surfaces/vega-os.md
+CP-1.2,tvos;ios;ipados;macos,Apple Developer Program organisation enrolment (D-U-N-S) filed,APL-006,Apple lead,todo,engineering/surfaces/tvos.md
+CP-1.2,ios;car-audio,CarPlay audio entitlement requested by the Account Holder (moved from Phase 2),APL-089,Apple lead,todo,engineering/surfaces/car-audio.md
+CP-1.2,android-tv;android-mobile,Google Play organisation account opened,AND-006,Android lead,todo,engineering/surfaces/android-tv.md
+CP-1.2,fire-os,Amazon developer account opened,AND-007,Android lead,todo,engineering/surfaces/fire-os.md
+CP-1.2,android-tv,Google Engage SDK access applied for; outcome recorded,AND-133,Android lead,todo,engineering/surfaces/android-tv.md
+CP-1.2,android-mobile,Standard and libre signing keys registered for developer verification,AND-012; AND-141,Android lead,todo,engineering/surfaces/android-mobile.md
+CP-0.1,vega-os,"Vega lab devices bought if DR-48 approves (Stick 4K 3rd gen, 4K Select, Stick HD)",TVW-106,Web lead,todo,engineering/surfaces/vega-os.md
 CP-0.1,design-system,Competitor UI audit and design-system principles v1,DS-001; DS-002,DS lead,todo,backlog/00-index.md
 CP-0.2,all,ENTRY: Options papers for each decision are written (one page each).,,Sean,todo,product/01-roadmap.md
 CP-0.2,all,"EXIT: PGM-001, PGM-005, PGM-003 decided and recorded; tier table adopted; OS floors closed; name shortlist in trademark search.",,Sean,todo,product/01-roadmap.md
@@ -351,7 +351,7 @@ CP-3.2,car-audio,Golden-path acceptance GP-7 Start playback passes at expected l
 CP-3.2,car-audio,Golden-path acceptance GP-8 Watching passes at expected level A·r16,CORE-131; AND-148,QA lead,todo,engineering/parity-matrix.md
 CP-3.2,car-audio,Golden-path acceptance GP-9 Finish passes at expected level A·r16,CORE-131; AND-148,QA lead,todo,engineering/parity-matrix.md
 CP-3.2,car-audio,Golden-path acceptance GP-10 Continue elsewhere passes at expected level F,CORE-131; AND-148,QA lead,todo,engineering/parity-matrix.md
-CP-0.1,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): Organisation account with D-U-N-S; Account Holder named",APL-006,Apple lead,todo,engineering/surfaces/tvos.md
+CP-1.2,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): Organisation account with D-U-N-S; Account Holder named",APL-006,Apple lead,todo,engineering/surfaces/tvos.md
 CP-0.2,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): Bundle, extension and entitlement plan; one universal-purchase record",APL-009; APL-010,Apple lead,todo,engineering/surfaces/tvos.md
 CP-3.2,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): CarPlay audio entitlement granted (only if music mode ships)",APL-089,Apple lead,todo,engineering/surfaces/tvos.md
 CP-3.1,tvos;ios;ipados;macos,"Store readiness (App Store (iOS, iPadOS, tvOS, macOS)): Purpose strings read clearly: local network, camera (QR), Bonjour list",APL-125; APL-139,Apple lead,todo,engineering/surfaces/tvos.md
@@ -374,7 +374,7 @@ CP-4.2,macos,"Store readiness (Mac direct download (notarized)): Developer ID si
 CP-4.2,macos,Store readiness (Mac direct download (notarized)): Sparkle updates with signed appcasts; beta channel,APL-107,Apple lead,todo,engineering/surfaces/macos.md
 CP-4.2,macos,Store readiness (Mac direct download (notarized)): Same CI suite on App Store and direct builds,APL-152,Apple lead,todo,engineering/surfaces/macos.md
 CP-4.2,macos,Store readiness (Mac direct download (notarized)): Server for Mac as a separate notarized pkg with a launchd daemon,SRV-237,Apple lead,todo,engineering/surfaces/macos.md
-CP-0.1,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Organisation account (avoids the 12-tester × 14-day rule)",AND-006,Android lead,todo,engineering/surfaces/android-tv.md
+CP-1.2,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Organisation account (avoids the 12-tester × 14-day rule)",AND-006,Android lead,todo,engineering/surfaces/android-tv.md
 CP-2.1,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): One listing for phone + TV; App Bundle; Play App Signing; TV form factor opted in",AND-010,Android lead,todo,engineering/surfaces/android-tv.md
 CP-2.1,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Internal, closed and open tracks with automated uploads",AND-118,Android lead,todo,engineering/surfaces/android-tv.md
 CP-2.1,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): armeabi-v7a + arm64-v8a, 16 KB aligned for TV",AND-009; AND-135,Android lead,todo,engineering/surfaces/android-tv.md
@@ -385,11 +385,11 @@ CP-2.3,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets,
 CP-3.3,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Data Safety form; foreground-service type declarations",AND-121; AND-122,Android lead,todo,engineering/surfaces/android-tv.md
 CP-5.2,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Account-deletion statement and link (accounts live on the user's server)",AND-145,Android lead,todo,engineering/surfaces/android-tv.md
 CP-3.1,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Target API 37 for phones by Aug 2027; local-network permission handled",AND-134,Android lead,todo,engineering/surfaces/android-tv.md
-CP-0.1,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Developer verification: standard and libre keys registered",AND-012; AND-141,Android lead,todo,engineering/surfaces/android-tv.md
+CP-1.2,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Developer verification: standard and libre keys registered",AND-012; AND-141,Android lead,todo,engineering/surfaces/android-tv.md
 CP-5.2,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): LGPL relinking materials published",AND-123,Android lead,todo,engineering/surfaces/android-tv.md
 CP-3.2,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Android Auto form factor opted in (if music mode ships)",AND-094,Android lead,todo,engineering/surfaces/android-tv.md
 CP-5.2,android-tv;android-mobile,"Store readiness (Google Play (phones, tablets, Android TV, Google TV)): Store copy never mentions torrents, IPTV lists or 'free movies'",AND-125,Android lead,todo,engineering/surfaces/android-tv.md
-CP-0.1,fire-os,Store readiness (Amazon Appstore — Fire OS): Amazon developer account,AND-007,Android lead,todo,engineering/surfaces/fire-os.md
+CP-1.2,fire-os,Store readiness (Amazon Appstore — Fire OS): Amazon developer account,AND-007,Android lead,todo,engineering/surfaces/fire-os.md
 CP-0.2,fire-os,Store readiness (Amazon Appstore — Fire OS): Package name fixed so the Vega binary can share the listing,AND-010,Android lead,todo,engineering/surfaces/fire-os.md
 CP-2.1,fire-os,"Store readiness (Amazon Appstore — Fire OS): amazon variant: no Play Services, libre-dependency check, no CAMERA permission",AND-151; AND-150,Android lead,todo,engineering/surfaces/fire-os.md
 CP-2.3,fire-os,"Store readiness (Amazon Appstore — Fire OS): Fire TV test criteria: D-pad UI, landscape, scales to 480p, ≤ 4 GB installed, tested on a physical device",AND-114,Android lead,todo,engineering/surfaces/fire-os.md
@@ -444,3 +444,4 @@ CP-6.1,server,"Store readiness (NAS stores (Synology, QNAP, Unraid, TrueNAS)): Q
 CP-2.1,cast-receiver,Store readiness (Google Cast Developer Console): Registration ($5) and application ID; receiver hosted at a fixed HTTPS URL; lab serials registered,WEB-098,Web lead,todo,engineering/surfaces/cast-receiver.md
 CP-2.1,cast-receiver,"Store readiness (Google Cast Developer Console): Cast media over our TLS, self-signed and plain HTTP tested",WEB-099,Web lead,todo,engineering/surfaces/cast-receiver.md
 CP-5.2,cast-receiver,Store readiness (Google Cast Developer Console): Versioned sender ↔ receiver message contract; Cast design checklist review,WEB-100; WEB-102,Web lead,todo,engineering/surfaces/cast-receiver.md
+CP-0.1,program,DR-47 and DR-49 opened in the decision log,PGM-048; PGM-050,Program lead,todo,product/00-product-plan.md

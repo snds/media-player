@@ -6,7 +6,7 @@ _Parent: [00-product-plan.md](00-product-plan.md). Phase numbers are the program
 ## 1. The answer first
 
 - **Eight phases, 22 checkpoints.** Phases 0–7 keep the program plan's numbers and exit tests. Each phase now ends in one or more **checkpoints (gates)** with an ID, a month window, an owner, entry criteria and measurable exit criteria.
-- **Months are counted from the start of Phase 0 (M0).** Sean sets M0 (DR-45). If M0 is early November 2026 (assumption), 1.0 lands around **July 2028**.
+- **Months are counted from the start of Phase 0 (M0).** Sean set **M0 = 9 November 2026** (DR-45, decided 2026-11-03). With the full team of ~19–23, 1.0 lands around **July 2028**. **Every date after CP-0.3 is provisional until staffing is known (DR-47).**
 - **1.0 = CP-5.3 at M20**, inside the program plan's 18–22 month window.
 - **Launch order:** browser alpha (M7) → TV betas (M10) → phone betas (M13) → desktop betas (M15) → LG/Samsung betas (M17) → 1.0 (M20) → Tier 2 complete (≈M23).
 - **Critical path to 1.0:** Phase 0 spikes → core v0 in WASM → server MVP → TV playback gate → … → **TV-web playback and the LG/Samsung store reviews**, which have no service-level promise. Samsung's Partner Seller approval runs in parallel from M7 and is the single longest external wait (§8).
@@ -40,7 +40,7 @@ Phase 5                                 ███████▲███▲█�
 Phase 6                                                ██████▲ (CP-6.1 M24–26)
 ```
 
-**Indicative calendar** if M0 = 2 Nov 2026 (assumption): CP-0.3 ≈ early Jan 2027 · CP-1.3 ≈ Jun 2027 · CP-2.3 ≈ Sep 2027 · CP-3.3 ≈ Dec 2027 · CP-4.2 ≈ Feb 2028 · CP-5.1 ≈ Apr 2028 · CP-5.3 ≈ Jul 2028.
+**Indicative calendar**, M0 = 9 Nov 2026, assuming the full team (provisional, DR-47): CP-0.3 ≈ early Jan 2027 · CP-1.3 ≈ Jun 2027 · CP-2.3 ≈ Sep 2027 · CP-3.3 ≈ Dec 2027 · CP-4.2 ≈ Feb 2028 · CP-5.1 ≈ Apr 2028 · CP-5.3 ≈ Jul 2028.
 
 **Team load.** Phases 1–3 overlap as plans/00 intends: server and TV teams start together once Phase 0 passes. Design runs one phase ahead of engineering for each app family ([plans/00 §6](../plans/00-program-plan.md#6-design-plan-whole-product)).
 
@@ -54,8 +54,8 @@ Phase 6                                                ██████▲ (CP
 | Samsung Partner Seller request in Phase 1–2, not Phase 5 | [tizen.md §3, §13](../engineering/surfaces/tizen.md) | **Accepted.** Filed at CP-1.3; certificates at CP-2.1. | CP-1.3, CP-2.1, outcome at CP-5.1 |
 | Code signing from the first public beta, not deferred | [windows.md §3](../engineering/surfaces/windows.md); [server-targets.md §3.1](../engineering/surfaces/server-targets.md); [engineering/00 C9](../engineering/00-engineering-plan.md#9-changes-to-existing-plans) | **Accepted and tightened.** Server installers signed from the household alpha (CP-1.3) because households download them. Desktop apps signed from their public beta (CP-4.2). | CP-1.3, CP-4.2 |
 | Demo server in Phase 1 vs Phase 2 | [engineering/00 §11](../engineering/00-engineering-plan.md#11-proposed-tickets-program-level-imported-to-backlog-2026-10-29-ids-are-final) (Phase 1); [server-targets.md §13](../engineering/surfaces/server-targets.md) (Phase 2) | **Both.** Built by CP-1.3; live, monitored, with per-store reviewer accounts by CP-2.1. | [SRV-236](../backlog/server.md) |
-| CarPlay entitlement in Phase 0 | [car-audio.md §3](../engineering/surfaces/car-audio.md) | **Accepted.** | CP-0.1 |
-| Apply for Google Engage in Phase 0 | [engineering/00 §10 Q6](../engineering/00-engineering-plan.md#10-open-questions-for-sean); [android-tv.md §13](../engineering/surfaces/android-tv.md) | **Accepted.** | CP-0.1 ([AND-133](../backlog/android.md)) |
+| CarPlay entitlement in Phase 0 | [car-audio.md §3](../engineering/surfaces/car-audio.md) | **Moved:** needs the Apple organisation account. | CP-1.2 |
+| Apply for Google Engage in Phase 0 | [engineering/00 §10 Q6](../engineering/00-engineering-plan.md#10-open-questions-for-sean); [android-tv.md §13](../engineering/surfaces/android-tv.md) | **Moved:** needs the Play account. | CP-1.2 ([AND-133](../backlog/android.md)) |
 | LG beta in Phase 3–4 via Developer Mode | [webos.md §13](../engineering/surfaces/webos.md) | **Accepted as optional** (DR-31). | CP-4.2 |
 | Phone pairing approver ships with the TV beta | [ios.md §13](../engineering/surfaces/ios.md); [android-mobile.md §13](../engineering/surfaces/android-mobile.md) | **Accepted.** | CP-2.3 |
 | Synology compose path in Phase 1 | [experience/05 §4](../experience/05-roles-and-server-journeys.md#4-changes-to-existing-plans) | **Accepted.** | CP-1.3 ([SRV-238](../backlog/server.md)) |
@@ -75,12 +75,10 @@ Each checkpoint lists: window, owner, entry criteria, exit criteria (measurable)
 ### CP-0.1 — Start-up
 
 - **Window:** M0–M0.5 · **Owner:** Program lead
-- **Entry:** Sean approves this planning set as the basis for Phase 0; M0 is set (DR-45).
+- **Entry:** Sean approves this planning set as the basis for Phase 0. M0 is 9 Nov 2026 (DR-45).
 - **Exit (measurable):**
   - Decision log exists with every DR row in [00 §12](00-product-plan.md#12-decision-register) ([PGM-035](../backlog/program.md)).
-  - Apple organisation enrolment, Google Play organisation account and Amazon developer account are filed ([APL-006](../backlog/apple.md), [AND-006](../backlog/android.md), [AND-007](../backlog/android.md)).
-  - CarPlay entitlement ([APL-089](../backlog/apple.md)) and Engage access ([AND-133](../backlog/android.md)) requested, with reference numbers recorded.
-  - Device lab ordered to [core/06 §4](../engineering/core/06-conformance-and-quality.md#4-device-lab-replaces-plans00-7-list) ([PGM-020](../backlog/program.md#pgm-e03--device-lab-and-reference-media), [PGM-040](../backlog/program.md)), including Vega sticks ([TVW-106](../backlog/web.md)).
+  - A priced device list is in front of Sean and DR-48 is decided. Starting does not depend on the answer: until then, spikes use the devices on hand.
   - 100% of engineers have signed the clean-room note ([PGM-013](../backlog/program.md#pgm-e02--legal-and-licensing)).
 - **Depends on:** nothing.
 
@@ -112,7 +110,7 @@ Each checkpoint lists: window, owner, entry criteria, exit criteria (measurable)
 | Design on TVs | [DS-004](../backlog/design-system.md), [DS-011](../backlog/design-system.md), [DS-050](../backlog/design-system.md) | Type scale legible at 3 m; token modes work | Adjust scale/tooling |
 
   Also: token pipeline emits CSS, Swift and Kotlin ([DS-E02](../backlog/design-system.md)); adapter contract v0 published ([CORE-127](../backlog/core.md)); parity matrix v0 agreed.
-- **Depends on:** CP-0.1 lab and accounts.
+- **Depends on:** the devices approved in DR-48. A spike that lacks its device reports "not run", not "pass". On-device Apple spikes use an individual developer account until the organisation account exists (assumption).
 
 ### Phase 1 — Server and web alpha (M2–M7)
 
@@ -129,6 +127,8 @@ Each checkpoint lists: window, owner, entry criteria, exit criteria (measurable)
 - **Window:** M5.5 · **Owner:** Web lead
 - **Entry:** CP-1.1 passed; setup wizard and player designs approved ([SRV-141](../backlog/server.md)–[SRV-147](../backlog/server.md)).
 - **Exit (measurable):**
+  - Within a week of the legal entity existing (DR-03, target M5): Apple organisation enrolment with D-U-N-S, Google Play organisation account and Amazon developer account are filed ([APL-006](../backlog/apple.md), [AND-006](../backlog/android.md), [AND-007](../backlog/android.md)).
+  - CarPlay entitlement ([APL-089](../backlog/apple.md)) and Engage access ([AND-133](../backlog/android.md)) requested, with reference numbers recorded.
   - GP-1…GP-10 scripts pass on `web` in Chrome at its parity levels (GP-7 `R·r08`) ([CORE-131](../backlog/core.md)).
   - Install → first play ≤ 10 min on a packaged server, 5 of 5 moderated runs ([PGM-032](../backlog/program.md#pgm-e04--security-and-launch), [PGM-043](../backlog/program.md)).
   - Every degraded play shows a notice level and reason ([CORE-136](../backlog/core.md)); EX-1…EX-8 golden tests green ([CORE-135](../backlog/core.md)).
@@ -283,9 +283,9 @@ Dates come from the research files; each is (verify) until re-checked at the che
 | Since 1 Aug 2026 | Google TV requires 64-bit + 32-bit with 16 KB pages for TV apps ([google-amazon.md §3.2](../research/surfaces/google-amazon.md)) | CI gate [AND-135](../backlog/android.md) | CP-2.1 |
 | ~Apr 2027 | Apple raises minimum Xcode/SDK (Xcode 27 SDK) ([tvos.md §3](../engineering/surfaces/tvos.md)) | Toolchain bump before TV beta | CP-2.1 |
 | Aug 2027 | Android phones target API 37 ([google-amazon.md short answer 4](../research/surfaces/google-amazon.md)) | Local-network permission work ([AND-134](../backlog/android.md)) before mobile beta | CP-3.1 |
-| 2027 (global) | Android developer verification for sideloading ([google-amazon.md §1.7](../research/surfaces/google-amazon.md)) | Register libre key early ([AND-141](../backlog/android.md)) | CP-0.1 |
+| 2027 (global) | Android developer verification for sideloading ([google-amazon.md §1.7](../research/surfaces/google-amazon.md)) | Register libre key once the Play account exists ([AND-141](../backlog/android.md)) | CP-1.2 |
 | Oct 2027 | Windows 10 extended support ends ([desktop-console-web-server.md §1.1](../research/surfaces/desktop-console-web-server.md)) | Desktop app Windows 11 only (DR-44) | CP-3.3 |
-| H2 2027 | Google TV Watch Next loses support; Engage is the path ([google-amazon.md §3.4](../research/surfaces/google-amazon.md)) | Engage application at CP-0.1; launcher rows `Reduced` without it | CP-2.3 |
+| H2 2027 | Google TV Watch Next loses support; Engage is the path ([google-amazon.md §3.4](../research/surfaces/google-amazon.md)) | Engage application at CP-1.2; launcher rows `Reduced` without it | CP-2.3 |
 | Every spring | Apple SDK minimum rises | Yearly toolchain ticket ([SRV-222](../backlog/server.md) pattern) | Each spring |
 
 ---

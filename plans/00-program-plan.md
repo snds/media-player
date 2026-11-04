@@ -75,6 +75,8 @@ These are settled for planning. Each one points to its full reasoning.
 
 ### Open decisions for Sean
 
+_Decided 2026-11-03: Q1 is open core. Funding, start date, tiers and Vega timing are also settled. See [product/00 §12.0](../product/00-product-plan.md#120-decision-log)._
+
 These change scope or licensing. They are tickets in [backlog/00-index.md](../backlog/00-index.md) under "Decisions".
 
 1. **Business model**: open source, open core, or proprietary? (Changes GPL/LGPL options, metadata licences, community strategy.) Options are in [major-players §4](../research/competitive/major-players.md).
@@ -99,7 +101,7 @@ Phases follow two rules. Prove the hardest playback paths first. Then ship where
 | **7** | **Later** | Live TV/DVR, Roku, Xbox, Vision Pro. | Business case per item. | — |
 
 Phases 1–3 overlap: server and TV teams start together once Phase 0 passes.
-**Realistic path to a public 1.0: about 18–22 months** with the team below.
+**Realistic path to a public 1.0: about 18–22 months** with the team below. Staffing is not settled (product/00 DR-47), so treat this as the full-team case.
 
 ## 5. Team shape (for planning, not hiring advice)
 

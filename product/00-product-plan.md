@@ -321,7 +321,7 @@ The business model ([PGM-001](../backlog/program.md#pgm-e01--decisions-that-shap
 | Metadata licences ([SRV-059](../backlog/server.md)) | TMDB commercial licence needed before any paid launch | same, earlier | Before any revenue |
 | Team sustainability | Donations alone repeat Jellyfin's burnout | Pressure toward ads/paywalls repeats Plex | — |
 
-**Recommendation (DR-01, DR-02).** Open core: the server, shared core and protocol under an OSI licence chosen by counsel; first-party apps free at 1.0; funding from a **household supporter licence** (one price per household, funds new conveniences only) plus **at-cost optional relay** — options 2 and 3 in [major-players §4](../research/competitive/major-players.md#sustainable-model-options-for-us-options-not-a-decision). Nothing is sold inside store apps at 1.0, which keeps `Entitlements` out of the critical path. Guardrails from the same section become charter text: no ads in the owner's library, no account for local use, no telemetry without opt-in, no retroactive paywalls.
+**Decided 2026-11-03 (§12.0); the wording below is the recommendation Sean accepted.** Open core: the server, shared core and protocol under an OSI licence chosen by counsel; first-party apps free at 1.0; funding from a **household supporter licence** (one price per household, funds new conveniences only) plus **at-cost optional relay** — options 2 and 3 in [major-players §4](../research/competitive/major-players.md#sustainable-model-options-for-us-options-not-a-decision). Nothing is sold inside store apps at 1.0, which keeps `Entitlements` out of the critical path. Guardrails from the same section become charter text: no ads in the owner's library, no account for local use, no telemetry without opt-in, no retroactive paywalls.
 
 ---
 
@@ -334,7 +334,7 @@ The business model ([PGM-001](../backlog/program.md#pgm-e01--decisions-that-shap
 | K-3 | WASM `tv-lite` core too heavy on 2021 TVs | Medium | TV web slow or late | TypeScript decision fallback ([CORE-048](../backlog/core.md)); raise TV floor ([TVW-004](../backlog/web.md)) | CP-0.3 |
 | K-4 | Samsung Partner Seller refused or slow | Medium | Samsung US-only at 1.0 | File in Phase 1 ([TVW-099](../backlog/web.md)); DR-30 | CP-1.3 → CP-5.1 |
 | K-5 | Store rejection: "minimum functionality", piracy cues, no reviewer server | Medium | 1–4 weeks per rejection | Public demo server ([SRV-236](../backlog/server.md)); discovery-first first launch; clean copy ([tvos.md §3](../engineering/surfaces/tvos.md)) | CP-2.3, CP-5.2 |
-| K-6 | Google Engage not granted; Watch Next loses support H2 2027 | Medium | No Google TV home-row presence | Apply in Phase 0 ([AND-133](../backlog/android.md)); in-app Continue Watching is the guaranteed path | CP-0.1 → CP-2.3 |
+| K-6 | Google Engage not granted; Watch Next loses support H2 2027 | Medium | No Google TV home-row presence | Apply as soon as the Play account exists, CP-1.2 ([AND-133](../backlog/android.md)); in-app Continue Watching is the guaranteed path | CP-0.1 → CP-2.3 |
 | K-7 | Vega: 1 GB RAM, unproven linking | Medium | Fire TV reach shrinks over time | Spikes at CP-0.3; RN fallback ([TVW-091](../backlog/web.md)); Tier 2 | CP-0.3, CP-3.4 |
 | K-8 | Business model or name decided late | Medium | Blocks licences, Partner Seller, stores, brand | CP-0.2 hard date; §9 | CP-0.2 |
 | K-9 | TV web ships last although TV is the golden surface | High (by design) | Late discovery of LG/Samsung issues | Phase 0 TV spikes; lab from Phase 2 ([TVW-006](../backlog/web.md)); optional LG dev-mode alpha at CP-4.2 | CP-4.2 |
@@ -356,7 +356,7 @@ None of these files is edited by this plan. Each row is a recommendation to the 
 | P1 | [plans/00 §2](../plans/00-program-plan.md#2-the-apps-we-will-build), [engineering/00 §5](../engineering/00-engineering-plan.md#5-surfaces-tiers-and-ui-tech-families), [experience/00](../experience/00-experience-plan.md#surface-tiers) | Adopt the tier table in §6.3. | Resolves the three-way conflict. |
 | P2 | [plans/00 §4](../plans/00-program-plan.md#4-phases) | Keep phases 0–7. Add the checkpoints in [01-roadmap.md](01-roadmap.md) as the gate list, with month windows. | Phases had exit tests but no dated gates. |
 | P3 | plans/00 §4 Phase 5 "Fire TV Vega OS packages" | Vega becomes a **conditional Phase 3 beta** (CP-3.4) if the Vega spikes pass; otherwise Phase 5. | E11; every new Amazon stick ships Vega. |
-| P4 | [APL-089](../backlog/apple.md) (Phase 2) | Request the CarPlay entitlement in Phase 0 (CP-0.1). | [car-audio.md §3](../engineering/surfaces/car-audio.md). |
+| P4 | [APL-089](../backlog/apple.md) (Phase 2) | Request the CarPlay entitlement as soon as the Apple organisation account exists (CP-1.2). | [car-audio.md §3](../engineering/surfaces/car-audio.md). |
 | P5 | Tizen Partner Seller (plans/03 Phase 5) | File in Phase 1 (CP-1.3); certificates in Phase 2 ([TVW-099](../backlog/web.md), [TVW-100](../backlog/web.md)). | Approval can take months ([tizen.md §3](../engineering/surfaces/tizen.md)). |
 | P6 | Signing (plans/01 §5.17 "deferred", plans/04 §6) | Server installers signed from the **household alpha** (CP-1.3); desktop apps signed from the **desktop public beta** (CP-4.2). | Alpha households download installers; SmartScreen and Gatekeeper punish unsigned builds ([windows.md §3](../engineering/surfaces/windows.md), [server-targets.md §3.1](../engineering/surfaces/server-targets.md)). |
 | P7 | Demo server: Phase 1 ([engineering/00 §11](../engineering/00-engineering-plan.md#11-proposed-tickets-program-level-imported-to-backlog-2026-10-29-ids-are-final)) vs Phase 2 ([server-targets.md §13](../engineering/surfaces/server-targets.md)) | **Built** by CP-1.3 (Phase 1); **live and monitored** by CP-2.1, before the first external beta review. | Both docs are right about different moments. |
@@ -372,12 +372,22 @@ None of these files is edited by this plan. Each row is a recommendation to the 
 
 **How to read it.** One row per decision. "Decide by" names the checkpoint (and month) after which the decision starts to cost time. "Raised by" names the document. Items marked **Sean** need his call; others are defaults that stand unless he objects. Status of every row: **open** unless marked "adopted here".
 
+### 12.0 Decision log
+
+| Date | ID | Decided by Sean | Consequence |
+|---|---|---|---|
+| 2026-11-03 | DR-45 | **M0 = Mon 9 Nov 2026.** Every date after CP-0.3 is provisional until staffing is known (DR-47). | Device lab and company accounts are separate approvals, not part of starting. |
+| 2026-11-03 | DR-01 | **Open core.** Server, shared core and protocol open source; first-party apps closed source and free at 1.0. Counsel picks the licence (PGM-010). | Charter, cloud scope and licence work can proceed. |
+| 2026-11-03 | DR-02 | **Household supporter licence + optional relay at cost.** Nothing sold inside store apps at 1.0. | Money to build the product is still open (DR-47). What the licence unlocks must respect Apple 3.1.1 (DR-49). |
+| 2026-11-03 | DR-26 | **Tier table in §6.3 confirmed**, with a review at CP-0.3. | Windows and macOS stay Tier 1 unless the review changes it. |
+| 2026-11-03 | DR-27 | **Vega in Phase 3 if TVW-108 passes:** developer alpha at CP-2.3, conditional beta at CP-3.4; otherwise Phase 5. | Depends on LAN TLS (DR via E9). AND-010 must pick an app ID that fits both Fire OS and Vega. |
+
 ### 12.1 Sean's original five (plans/00 §3)
 
 | ID | Decision | Options | Recommendation | Raised by | Decide by |
 |---|---|---|---|---|---|
-| DR-01 | **Business model** ([PGM-001](../backlog/program.md#pgm-e01--decisions-that-shape-scope)) **Sean** | Open source · open core · proprietary | Open core (§9) | [plans/00 §3 Q1](../plans/00-program-plan.md#open-decisions-for-sean) | CP-0.2 (M1.5) |
-| DR-02 | **Funding model** ([PGM-005](../backlog/program.md#pgm-e01--decisions-that-shape-scope)) **Sean** | Six options in [major-players §4](../research/competitive/major-players.md#sustainable-model-options-for-us-options-not-a-decision) | Household supporter licence + at-cost relay; nothing sold in-app at 1.0 | [backlog/00](../backlog/00-index.md#1-decisions-for-sean) | CP-0.2 (M1.5) |
+| DR-01 | **Business model** ([PGM-001](../backlog/program.md#pgm-e01--decisions-that-shape-scope)) **Sean** | Open source · open core · proprietary | Open core (§9) | [plans/00 §3 Q1](../plans/00-program-plan.md#open-decisions-for-sean) | **Decided 2026-11-03** (§12.0) |
+| DR-02 | **Funding model** ([PGM-005](../backlog/program.md#pgm-e01--decisions-that-shape-scope)) **Sean** | Six options in [major-players §4](../research/competitive/major-players.md#sustainable-model-options-for-us-options-not-a-decision) | Household supporter licence + at-cost relay; nothing sold in-app at 1.0 | [backlog/00](../backlog/00-index.md#1-decisions-for-sean) | **Decided 2026-11-03** (§12.0) |
 | DR-03 | **Product name and brand** ([PGM-002](../backlog/program.md#pgm-e01--decisions-that-shape-scope), [DS-005](../backlog/design-system.md)) **Sean** | Shortlist from [DS-E01](../backlog/design-system.md#ds-e01--brand-and-visual-direction-pick-a-look-we-can-build-on-before-the-product-has-a-name) | Shortlist at CP-0.2; trademark cleared and legal entity formed by M5 so the Samsung request can be filed at CP-1.3 | plans/00 §3 Q2 | CP-0.2 shortlist; CP-1.3 final |
 | DR-04 | **Dolby route for TrueHD Atmos on Apple TV** ([APL-011](../backlog/apple.md), [PGM-012](../backlog/program.md#pgm-e02--legal-and-licensing), [PGM-038](../backlog/program.md)); also E8 **Sean** | A: decode to 7.1 PCM · B: Dolby MAT licence · C: APAC re-render | A at 1.0; fund counsel for B and C now | plans/00 Q3; [engineering/00 §10 Q4](../engineering/00-engineering-plan.md#10-open-questions-for-sean) | CP-2.2 (M9) |
 | DR-05 | **TMDB/TVDB commercial licence** ([SRV-059](../backlog/server.md)) **Sean** | Non-commercial now, commercial before revenue · commercial now · alternative sources | Decide route at CP-0.2; sign before any paid feature | plans/00 Q4 | CP-0.2 route; before revenue |
@@ -418,16 +428,16 @@ All are recorded by [PGM-035](../backlog/program.md). Options are "adopt" versus
 
 | ID | Decision | Options | Recommendation | Raised by | Decide by |
 |---|---|---|---|---|---|
-| DR-26 | **Surface tiers** (final table §6.3); includes Vega Tier 1 promotion **Sean (confirm)** | As §6.1 sources | **Adopted here**: Windows + macOS Tier 1; Linux + Vega Tier 2; Vega promotion review at CP-5.4 | [engineering/00 §10 Q5](../engineering/00-engineering-plan.md#10-open-questions-for-sean); [exp/00 Q4](../experience/00-experience-plan.md#open-questions-for-sean); [PGM-036](../backlog/program.md) | CP-0.2 (M1.5) |
-| DR-27 | **Vega phase** ([PGM-037](../backlog/program.md)) **Sean** | Phase 2 with TV apps · Phase 3 · Phase 5 | Phase 3 (CP-3.4) if spikes pass; dev-mode alpha at CP-2.3 | [vega-os.md §13](../engineering/surfaces/vega-os.md) | CP-0.3 (M2) |
-| DR-28 | **Google Engage application** ([AND-133](../backlog/android.md)) **Sean** | Apply now · wait | Apply now; Watch Next fallback | [engineering/00 §10 Q6](../engineering/00-engineering-plan.md#10-open-questions-for-sean); [exp/00 Q5](../experience/00-experience-plan.md#open-questions-for-sean) | CP-0.1 (M0.5) |
-| DR-29 | **CarPlay entitlement timing** ([APL-089](../backlog/apple.md)) | Phase 2 · Phase 0 | Phase 0 | [car-audio.md §3](../engineering/surfaces/car-audio.md) | CP-0.1 |
+| DR-26 | **Surface tiers** (final table §6.3); includes Vega Tier 1 promotion **Sean (confirm)** | As §6.1 sources | **Adopted here**: Windows + macOS Tier 1; Linux + Vega Tier 2; Vega promotion review at CP-5.4 | [engineering/00 §10 Q5](../engineering/00-engineering-plan.md#10-open-questions-for-sean); [exp/00 Q4](../experience/00-experience-plan.md#open-questions-for-sean); [PGM-036](../backlog/program.md) | **Decided 2026-11-03** (§12.0) |
+| DR-27 | **Vega phase** ([PGM-037](../backlog/program.md)) **Sean** | Phase 2 with TV apps · Phase 3 · Phase 5 | Phase 3 (CP-3.4) if spikes pass; dev-mode alpha at CP-2.3 | [vega-os.md §13](../engineering/surfaces/vega-os.md) | **Decided 2026-11-03** (§12.0) |
+| DR-28 | **Google Engage application** ([AND-133](../backlog/android.md)) **Sean** | Apply now · wait | Apply now; Watch Next fallback | [engineering/00 §10 Q6](../engineering/00-engineering-plan.md#10-open-questions-for-sean); [exp/00 Q5](../experience/00-experience-plan.md#open-questions-for-sean) | CP-1.2 (M5.5; needs the Play account) |
+| DR-29 | **CarPlay entitlement timing** ([APL-089](../backlog/apple.md)) | Phase 2 · Phase 0 | Phase 0 | [car-audio.md §3](../engineering/surfaces/car-audio.md) | CP-1.2 (M5.5; needs the Apple account) |
 | DR-30 | **Samsung if Partner Seller is refused** ([TVW-099](../backlog/web.md)) **Sean** | US-only Samsung at 1.0 · hold Samsung until approval | US-only at 1.0; keep applying | [tizen.md §13](../engineering/surfaces/tizen.md) | CP-5.1 (M17) |
 | DR-31 | **LG early beta** via Developer Mode testers | Phase 5 only · Phase 3–4 alpha | Trusted-tester alpha at CP-4.2 if TV-web spikes passed | [webos.md §13](../engineering/surfaces/webos.md) | CP-3.3 (M13) |
 | DR-32 | **Windows code-signing method** ([DSK-086](../backlog/desktop.md)) | Azure Artifact Signing (US/Canada individuals; companies need history) · OV certificate on HSM | Depends on legal entity's country; choose when DR-03 forms the entity | [windows.md §3](../engineering/surfaces/windows.md) | CP-3.3 (M13) |
 | DR-33 | **Samsung on-screen Return/Exit** ([TVW-104](../backlog/web.md)) **Sean** | Accept if checklist requires · refuse | Accept, Tizen build only | [exp/00 Q3](../experience/00-experience-plan.md#open-questions-for-sean) | CP-5.1 (M17) |
 | DR-44 | **Windows 10 for the desktop app** | Support Windows 10 22H2 · Windows 11 only | Windows 11 only for the app (beta lands after Oct 2027); server keeps Windows 10 until Oct 2027 | This plan (P11) | CP-3.3 (M13) |
-| DR-45 | **Phase 0 start date (M0)** **Sean** | — | Set M0 explicitly; every month window in the roadmap is relative to it | This plan | CP-0.1 |
+| DR-45 | **Phase 0 start date (M0)** **Sean** | — | Set M0 explicitly; every month window in the roadmap is relative to it | This plan | **Decided 2026-11-03** (§12.0) |
 
 ### 12.5 Experience and server-journey questions
 
@@ -444,16 +454,19 @@ All are recorded by [PGM-035](../backlog/program.md). Options are "adopt" versus
 | DR-42 | **QNAP: ask before opening a router port** | Ask, default peer-to-peer · auto | Ask, default peer-to-peer | exp/05 Q5 | CP-6.1 (QNAP package) |
 | DR-43 | **Raspberry Pi** ([SRV-242](../backlog/server.md)) | Official "direct play tier" · community only | Official direct-play tier with clear copy | exp/05 Q6 | CP-5.2 (M18.5) |
 | DR-46 | **Retention measurement under A12** **Sean** | Beta cohorts only · plus aggregate DNS-renewal counts · plus opt-in counters in apps | Beta cohorts + aggregate DNS-renewal counts; publish what we count | This plan (§8.5) | CP-3.3 (M13) |
+| DR-47 | **Staffing and money to build** ([PGM-048](../backlog/program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking)) **Sean** | Full team (~19–23) · small team with a cut surface list · solo/agent-led at a slower pace | Name who does the work before the CP-0.3 tier review; re-date the roadmap from the answer. Rough check: 20 people ≈ $3M a year ≈ 75,000 households at $40 a year (assumption, not a forecast). | This plan (2026-11-03) | CP-0.3 (M2) |
+| DR-48 | **Device lab purchase** ([PGM-049](../backlog/program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking)) **Sean** | Full list · only the devices the spikes need · none yet | Buy only what the Phase 0 spikes need, once a priced list is in front of Sean | This plan (2026-11-03) | CP-0.1 (M0.5) |
+| DR-49 | **What the supporter licence unlocks** ([PGM-050](../backlog/program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking)) **Sean** | Paid features live on the server · also offer in-app purchase · apps unlock nothing | Paid features live on the server and the apps unlock nothing at 1.0. Apple 3.1.1 bars licence keys from unlocking app features, and 3.1.3(b) requires web-bought features to also be sold in-app. Counsel confirms. | This plan (2026-11-03) | CP-0.2 (M1.5) |
 
 ### 12.6 Decisions by deadline
 
 | Checkpoint | Decisions that must be closed |
 |---|---|
-| CP-0.1 (M0.5) | DR-28, DR-29, DR-45 |
-| CP-0.2 (M1.5) | DR-01, DR-02, DR-03 (shortlist), DR-05 (route), DR-06, DR-19, DR-26 |
-| CP-0.3 (M2) | DR-07, DR-08, DR-09, DR-10, DR-11, DR-12, DR-20, DR-27 |
+| CP-0.1 (M0.5) | DR-45 (decided), DR-48 |
+| CP-0.2 (M1.5) | DR-01, DR-02, DR-26 (all decided), DR-03 (shortlist), DR-05 (route), DR-06, DR-19, DR-49 |
+| CP-0.3 (M2) | DR-07, DR-08, DR-09, DR-10, DR-11, DR-12, DR-20, DR-27 (decided), DR-47 |
 | CP-1.1 (M4) | DR-13, DR-14, DR-16, DR-23, DR-25, DR-41 |
-| CP-1.2 (M5.5) | DR-18, DR-24, DR-35, DR-36, DR-40 |
+| CP-1.2 (M5.5) | DR-28, DR-29, DR-18, DR-24, DR-35, DR-36, DR-40 |
 | CP-1.3 (M7) | DR-03 (final), DR-22 |
 | CP-2.1 (M7.5) | DR-15, DR-21 |
 | CP-2.2 (M9) | DR-04 / DR-17 |

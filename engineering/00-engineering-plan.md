@@ -228,7 +228,7 @@ None of these files are edited by this set. Each change is a recommendation for 
 
 ## 10. Open questions for Sean
 
-1. **Vega timing (E11).** Ship Vega in Phase 3 with mobile, instead of Phase 5? Every new Amazon stick runs Vega, so Fire TV reach shrinks on the Android build over three years ([google-amazon.md cross-surface 1](../research/surfaces/google-amazon.md)).
+1. **Vega timing (E11). Decided 2026-11-03: Phase 3 if the spike passes (product/00 DR-27).** Original question: ship Vega in Phase 3 with mobile, instead of Phase 5? Every new Amazon stick runs Vega, so Fire TV reach shrinks on the Android build over three years ([google-amazon.md cross-surface 1](../research/surfaces/google-amazon.md)).
 2. **TLS by default (E9) vs "cloud never required" (A4).** The DNS helper stays optional, but Vega, Cast and modern browsers work poorly without a real certificate on the LAN. Is "works fully with the helper, works partly without it, and we say exactly what breaks" acceptable?
 3. **Linux v1 SDR-only (D-1a).** Acceptable for 1.0, with HDR as a follow-up spike? The alternative is a GPL Linux build, which depends on PGM-001.
 4. **Atmos on Apple (E8).** Approve counsel time for the Dolby MAT licence and the APAC route before Phase 2 ends (APL-011, PGM-012).

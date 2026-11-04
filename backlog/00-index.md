@@ -1,6 +1,6 @@
 # Backlog index
 
-_Answer first:_ **1006 tickets in 149 epics, across 9 backlog files.** Start with the **Phase 0 critical path** below: 9 program decisions and 37 spikes. Their results decide whether the plans hold.
+_Answer first:_ **1009 tickets in 149 epics, across 9 backlog files.** Start with the **Phase 0 critical path** below: 12 program decisions and 37 spikes. Their results decide whether the plans hold.
 Everything is also in [tickets.csv](tickets.csv) for import into GitHub Issues, Linear or Jira. Regenerate it with `python3 -I tools/backlog_to_csv.py` (add `--check` to validate only).
 
 Ticket format, priorities and sizes: [program plan §8](../plans/00-program-plan.md#8-backlog-structure). Phases: [program plan §4](../plans/00-program-plan.md#4-phases).
@@ -10,7 +10,7 @@ Ticket format, priorities and sizes: [program plan §8](../plans/00-program-plan
 
 | Backlog | Plan | Tickets | P0 | P1 | P2 | P3 |
 |---|---|---|---|---|---|---|
-| [program.md](program.md) (`PGM`) | [00-program-plan](../plans/00-program-plan.md) | 32 | 26 | 5 | 1 | 0 |
+| [program.md](program.md) (`PGM`) | [00-program-plan](../plans/00-program-plan.md) | 35 | 29 | 5 | 1 | 0 |
 | [server.md](server.md) (`SRV`) | [01-server](../plans/01-server.md) | 173 | 119 | 40 | 12 | 2 |
 | [core.md](core.md) (`CORE`) | [02-shared-core](../plans/02-shared-core.md) | 118 | 92 | 20 | 6 | 0 |
 | [web.md](web.md) (`WEB`, `TVW`) | [03-web-and-tv-web](../plans/03-web-and-tv-web.md) | 135 | 99 | 24 | 7 | 5 |
@@ -19,9 +19,9 @@ Ticket format, priorities and sizes: [program plan §8](../plans/00-program-plan
 | [android.md](android.md) (`AND`) | [06-android](../plans/06-android.md) | 154 | 98 | 43 | 10 | 3 |
 | [design-system.md](design-system.md) (`DS`) | [07-design-system](../plans/07-design-system.md) | 126 | 94 | 25 | 5 | 2 |
 | [cloud.md](cloud.md) (`CLD`) | [08-cloud-services](../plans/08-cloud-services.md) | 41 | 25 | 11 | 4 | 1 |
-| **Total** | | **1006** | **688** | **231** | **66** | **21** |
+| **Total** | | **1009** | **691** | **231** | **66** | **21** |
 
-By type: 536 feature · 123 infra · 99 test · 92 design · 60 spike · 53 docs · 43 decision. By size: 443 S · 465 M · 92 L · 6 XL (the XL ones must be split before work starts).
+By type: 536 feature · 123 infra · 99 test · 92 design · 60 spike · 53 docs · 46 decision. By size: 445 S · 466 M · 92 L · 6 XL (the XL ones must be split before work starts).
 
 ## Phase 0 critical path (do these first)
 
@@ -54,7 +54,9 @@ Each spike has pass/fail rules in its plan. A failed gate changes the plan, not 
 | **Design on real TVs** | DS-004, DS-011, DS-050 | Adjust type scale, token tooling, palette rules |
 
 ### 3. Foundations that start at the same time
-Device lab and reference media ([PGM-E03](program.md#pgm-e03--device-lab-and-reference-media)), clean-room note (PGM-013), counsel review of LGPL in stores (PGM-010), developer accounts (APL-006, AND-006, AND-007), token pipeline ([DS-E02](design-system.md)).
+_Developer accounts (APL-006, AND-006, AND-007) moved to Phase 1, once the legal entity exists (DR-03). The device lab needs Sean's approval first (DR-48)._
+
+Device lab and reference media ([PGM-E03](program.md#pgm-e03--device-lab-and-reference-media)), clean-room note (PGM-013), counsel review of LGPL in stores (PGM-010), token pipeline ([DS-E02](design-system.md)).
 
 ## Known overlaps to merge on import
 - DS-154 and TVW-090 both evaluate the Lightning renderer for low-end TVs. Keep TVW-090; link DS-154 to it.
@@ -99,7 +101,7 @@ Device lab and reference media ([PGM-E03](program.md#pgm-e03--device-lab-and-ref
 | [AND-E22 Planning set v2: phone, tablet and car](android.md#and-e22--planning-set-v2-2026-10-29-phone-tablet-and-car) | Android | 9 | 2 | 5 | 0 | 2 |
 | [PGM-E05 Planning set v2: decisions and tiers](program.md#pgm-e05--planning-set-v2-2026-10-29-decisions-and-tiers) | Program | 5 | 3 | 1 | 1 | 0 |
 | [PGM-E06 Planning set v2: lab, parity and walk tests](program.md#pgm-e06--planning-set-v2-2026-10-29-lab-parity-and-walk-tests) | Program | 4 | 4 | 0 | 0 | 0 |
-| [PGM-E07 Planning set v2: product tracking](program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking) | Program | 4 | 3 | 1 | 0 | 0 |
+| [PGM-E07 Planning set v2: product tracking](program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking) | Program | 7 | 6 | 1 | 0 | 0 |
 
 ### Starts in Phase 1
 

@@ -14,7 +14,7 @@ Goal: prove the hardest Apple playback paths and settle Apple-specific decisions
 | APL-003 | Spike: Rust core via UniFFI in SwiftUI on iOS, tvOS, macOS | spike | P0 | 0 | M | CORE UniFFI spike | A2 | Async calls and callback streams work on all three; adds ≤ 8 MB; no main-thread stall > 16 ms. |
 | APL-004 | Spike: libass overlay synced to AVPlayer and native pipeline | spike | P0 | 0 | M | APL-001 | D7 | Reference anime ASS file matches mpv reference frames; no dropped frames on Apple TV 4K. |
 | APL-005 | Spike: MPVKit LGPL build on tvOS and iOS | spike | P1 | 0 | M | — | D1, A8 | VC-1 and MPEG-2 play; App Store validation passes with dynamic frameworks. |
-| APL-006 | Enrol Apple Developer Program as an organization | decision | P0 | 0 | S | Program decision: legal entity | — | Org account active with D-U-N-S; owner and admin roles assigned. |
+| APL-006 | Enrol Apple Developer Program as an organization | decision | P0 | 1 | S | Program decision: legal entity | — | Org account active with D-U-N-S; owner and admin roles assigned. |
 | APL-007 | Decide minimum OS versions (iOS, iPadOS, tvOS, macOS) | decision | P0 | 0 | S | — | — | Written decision with device-share data; recorded in plan. |
 | APL-008 | Decide whether to support Apple TV HD (A8 chip) | decision | P1 | 0 | S | APL-007 | D5 | Decision with performance test of a prototype rail screen. |
 | APL-009 | Write bundle ID, extension and entitlement plan | docs | P0 | 0 | S | — | — | Document lists IDs, extensions, entitlements, App Groups; reviewed. |

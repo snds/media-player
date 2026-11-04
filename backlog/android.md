@@ -15,8 +15,8 @@ Goal: prove Android playback on real devices and settle store, key and SDK decis
 | AND-003 | Spike: Rust core via UniFFI in Compose mobile + TV apps | spike | P0 | 0 | M | CORE UniFFI spike | A2 | Flow callbacks work; adds ≤ 8 MB per ABI; runs on armeabi-v7a. |
 | AND-004 | Spike: Compose for TV home performance on the cheap reference device | spike | P0 | 0 | M | — | D5 | 8 rails × 40 posters: focus ≤ 100 ms, no dropped frames on CCwGTV HD. |
 | AND-005 | Spike: libass overlay during tunneled HDR playback | spike | P0 | 0 | M | AND-001 | D7 | Styled subtitles visible and synced in tunneled HDR on two devices, or a documented fallback. |
-| AND-006 | Open Google Play developer account (organization) | decision | P0 | 0 | S | Program decision: legal entity | — | Org account verified; owner and admin roles set. |
-| AND-007 | Open Amazon Appstore developer account | decision | P0 | 0 | S | AND-006 | — | Account active; Live App Testing available. |
+| AND-006 | Open Google Play developer account (organization) | decision | P0 | 1 | S | Program decision: legal entity | — | Org account verified; owner and admin roles set. |
+| AND-007 | Open Amazon Appstore developer account | decision | P0 | 1 | S | AND-006 | — | Account active; Live App Testing available. |
 | AND-008 | Decide minimum SDK for mobile and TV | decision | P0 | 0 | S | — | — | Decision with device-share data (proposal: TV API 26, mobile API 28). |
 | AND-009 | Decide 32-bit (armeabi-v7a) support for TV sticks | decision | P0 | 0 | S | AND-003 | D5 | Decision with list of affected reference devices. |
 | AND-010 | Decide application IDs and Play listing structure | decision | P0 | 0 | S | — | — | IDs and one-vs-two listings recorded in plan. |
@@ -262,7 +262,7 @@ Goal: Google TV home, local-network rules, Cast Connect and audio probing are re
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| AND-133 | Apply for Engage SDK access and record the outcome | decision | P0 | 0 | S | AND-006 | GP-10, D6, engineering/surfaces/android-tv.md, engineering/00-engineering-plan.md | Application sent to Google; written outcome and fallback plan (Watch Next until H2 2027) recorded. |
+| AND-133 | Apply for Engage SDK access and record the outcome | decision | P0 | 1 | S | AND-006 | GP-10, D6, engineering/surfaces/android-tv.md, engineering/00-engineering-plan.md | Application sent to Google; written outcome and fallback plan (Watch Next until H2 2027) recorded. |
 | AND-134 | Local-network permission (API 37): NSD picker first, runtime permission on demand | feature | P0 | 2 | M | AND-033, CORE-122, CORE-025 | J3, GP-1, A6, D10, engineering/surfaces/android-tv.md, experience/03-surface-variances.md | At target API 37, servers are found via the picker without the permission; automatic discovery asks with an explanation; denial shows a recovery screen; works on TV and phone. |
 | AND-135 | CI check: 32/64-bit ABIs and 16 KB alignment for every native library | infra | P0 | 1 | S | AND-016, AND-112 | engineering/surfaces/android-tv.md | Build fails if any `.so` lacks either ABI or is not 16 KB aligned. |
 | AND-136 | Audio sink probe via getDirectProfilesForAttributes with pre-33 fallback | feature | P0 | 2 | S | AND-058 | D3, engineering/surfaces/android-tv.md | Probe lists sink encodings on API 33+ and via HDMI broadcast below; re-probes on route change; result in diagnostics. |
@@ -276,7 +276,7 @@ Goal: signing, large screens, downloads and store policy are ready for the phone
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| AND-141 | Register standard and libre signing keys with Android developer verification | infra | P0 | 0 | S | AND-012 | engineering/surfaces/android-mobile.md | Both packages registered; keys in the hardware-backed store; recovery procedure written. |
+| AND-141 | Register standard and libre signing keys with Android developer verification | infra | P0 | 1 | S | AND-012 | engineering/surfaces/android-mobile.md | Both packages registered; keys in the hardware-backed store; recovery procedure written. |
 | AND-142 | Size-class and foldable-posture test suite at target API 37 | test | P0 | 3 | M | AND-128 | D6, engineering/surfaces/android-mobile.md | Screenshot tests at compact/medium/expanded/large widths and tabletop posture; no locked orientation at > 600 dp. |
 | AND-143 | ChromeOS discovery test with manual-address fallback | test | P1 | 3 | S | AND-134 | GP-1, engineering/surfaces/android-mobile.md | On x86_64 and arm64 Chromebooks, discovery result recorded; manual address and cloud directory always reachable. |
 | AND-144 | Evaluate user-initiated data transfer jobs for downloads | spike | P1 | 3 | S | AND-082 | J7, D15, engineering/surfaces/android-mobile.md | Written result vs dataSync foreground service on Android 14–17, with the chosen design. |
