@@ -62,7 +62,7 @@ The dev team is Sean and Claude, so the team that read this material also writes
 | Program plan (start here for decisions and phases) | `plans/00-program-plan.md` |
 | Design and engineering plan per app | `plans/01-server.md` … `plans/08-cloud-services.md` |
 | Surface & store research (every device, OS and store) | `research/surfaces/*.md` |
-| **Product plan, roadmap, checkpoints, checklists** (start here for tracking) | `product/00-product-plan.md`, `product/01-roadmap.md`, `product/02-checklist-map.md`, `product/checkpoints.csv` |
+| **Product plan, roadmap, checkpoints, checklists** (start here for tracking) | `product/00-product-plan.md`, `product/01-roadmap.md`, `product/02-checklist-map.md`, `product/checkpoints.csv`, `product/03-device-lab-pricing.md` |
 | **Engineering plan** (core + per-surface plans, parity matrix) | `engineering/00-engineering-plan.md`, `engineering/core/`, `engineering/surfaces/`, `engineering/parity-matrix.md` |
 | **Experience plan** (TV-first golden path, context of use, variances, journeys, roles and server setup) | `experience/00-experience-plan.md` … `experience/05-roles-and-server-journeys.md` |
 | Prioritized backlog (1017 tickets) | `backlog/00-index.md`, `backlog/tickets.csv` |
