@@ -1,0 +1,60 @@
+##### ios simulator
+=== index.m3u8
+unrecognised property keyunrecognised property keyunrecognised property keystatus: readyToPlay, reached 6.0 s
+first frame: 782 ms
+frame: 1280x720, format x420, transfer ITU_R_709_2, primaries ITU_R_709_2
+presentationSize: (1280.0, 720.0)
+track vide: avc1
+track soun: aac 
+=== index.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 101 ms
+frame: 1280x720, format x420, transfer ITU_R_709_2, primaries ITU_R_709_2
+presentationSize: (1280.0, 720.0)
+track vide: hvc1
+track soun: aac 
+=== index.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 48 ms
+frame: 1280x720, format x420, transfer ITU_R_709_2, primaries ITU_R_709_2
+presentationSize: (1280.0, 720.0)
+track vide: hvc1
+track soun: aac 
+=== index.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 148 ms
+frame: 1280x720, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (1280.0, 720.0)
+track vide: hvc1
+track soun: aac 
+PROBE-DONE
+##### tvos simulator
+=== index.m3u8
+unrecognised property keyunrecognised property keyunrecognised property keystatus: readyToPlay, reached 6.0 s
+first frame: 512 ms
+frame: 1280x720, format x420, transfer ITU_R_709_2, primaries ITU_R_709_2
+presentationSize: (1280.0, 720.0)
+track vide: avc1
+track soun: aac 
+=== index.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 46 ms
+frame: 1280x720, format x420, transfer ITU_R_709_2, primaries ITU_R_709_2
+presentationSize: (1280.0, 720.0)
+track vide: hvc1
+track soun: aac 
+=== index.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 46 ms
+frame: 1280x720, format x420, transfer ITU_R_709_2, primaries ITU_R_709_2
+presentationSize: (1280.0, 720.0)
+track vide: hvc1
+track soun: aac 
+=== index.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 140 ms
+frame: 1280x720, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (1280.0, 720.0)
+track vide: hvc1
+track soun: aac 
+PROBE-DONE

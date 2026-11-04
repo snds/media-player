@@ -1,0 +1,37 @@
+Success
+--------- beginning of main
+=== http://10.0.2.2:8765/master.m3u8
+track video/hevc codecs=hvc1.2.4.L153.B0 3840x2160 ch=-1 color=null selected=true support=false
+track audio/eac3 codecs=ec-3 -1x-1 ch=6 color=null selected=false support=false
+track application/id3 codecs=null -1x-1 ch=-1 color=null selected=true support=true
+track application/id3 codecs=null -1x-1 ch=-1 color=null selected=false support=true
+video size 0x0
+error ERROR_CODE_DECODING_FAILED: Decoder failed: c2.goldfish.hevc.decoder
+=== http://10.0.2.2:8765/video/index.m3u8
+track video/hevc codecs=hvc1.2.4.L150.90 3840x2160 ch=-1 color=BT2020/Limited range/ST2084 PQ/10/10 selected=true support=false
+track application/id3 codecs=null -1x-1 ch=-1 color=null selected=true support=true
+video size 0x0
+error ERROR_CODE_DECODING_FAILED: Decoder failed: c2.goldfish.hevc.decoder
+=== http://10.0.2.2:8765/eac3/index.m3u8
+track audio/eac3 codecs=null -1x-1 ch=6 color=null selected=false support=false
+track application/id3 codecs=null -1x-1 ch=-1 color=null selected=false support=true
+position 14047 ms, state 3, dropped null, decoder null
+=== http://10.0.2.2:8765/truehd/index.m3u8
+track audio/true-hd codecs=null -1x-1 ch=2 color=null selected=false support=false
+track application/id3 codecs=null -1x-1 ch=-1 color=null selected=false support=true
+position 14046 ms, state 3, dropped null, decoder null
+=== http://10.0.2.2:8765/truehd.m3u8
+track video/hevc codecs=hvc1.2.4.L150.90 3840x2160 ch=-1 color=BT2020/Limited range/ST2084 PQ/10/10 selected=true support=false
+track audio/true-hd codecs=null -1x-1 ch=2 color=null selected=false support=false
+track application/id3 codecs=null -1x-1 ch=-1 color=null selected=true support=true
+track application/id3 codecs=null -1x-1 ch=-1 color=null selected=false support=true
+video size 0x0
+error ERROR_CODE_DECODING_FAILED: Decoder failed: c2.goldfish.hevc.decoder
+=== http://10.0.2.2:8765/c4/index.m3u8
+track video/hevc codecs=hvc1.2.4.L93.90 1280x720 ch=-1 color=BT2020/Limited range/ST2084 PQ/10/10 selected=true support=false
+track audio/mp4a-latm codecs=mp4a.40.2 -1x-1 ch=1 color=null selected=true support=true
+track application/id3 codecs=null -1x-1 ch=-1 color=null selected=true support=true
+video size 0x0
+error ERROR_CODE_DECODING_FAILED: Decoder failed: c2.goldfish.hevc.decoder
+PROBE-DONE
+head: illegal line count -- 0

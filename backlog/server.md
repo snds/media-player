@@ -128,7 +128,7 @@ Goal: DV plays as DV on every DV-capable device we support.
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
 | SRV-080 | DV RPU parsing and profile detection at scan | feature | P0 | 1 | M | SRV-041 | D2 | Profiles 5/7/8 detected correctly on fixture set. |
-| SRV-081 | On-the-fly P7 → 8.1 during remux | feature | P0 | 2 | L | SRV-005, SRV-074 | D2 | P7 files play as DV on Fire TV, Shield and Apple TV. |
+| SRV-081 | On-the-fly P7 → 8.1 during remux | feature | P0 | 2 | L | SRV-005, SRV-074, SRV-249 | D2 | P7 files play as DV on Fire TV, Shield and Apple TV. |
 | SRV-082 | Optional library pre-conversion job (originals untouched) | feature | P2 | 6 | M | SRV-081 | D2 | Admin can pre-convert a library; originals byte-identical after. |
 
 ### SRV-E10 — Sync log
@@ -325,3 +325,15 @@ Goal: invites, restarts, sleep and wake behave the way a household expects.
 | SRV-244 | Planned-restart notice to active sessions; update waits for idle | feature | P1 | 4 | S | SRV-022, SRV-196 | S8, experience/05-roles-and-server-journeys.md | Players show the notice ≥ 60 s before restart and resume after. |
 | SRV-245 | Wake-on-LAN registration and client "Wake" action | feature | P2 | 3 | S | SRV-039 | S12, experience/05-roles-and-server-journeys.md | Sleeping server woken from a TV in lab test. |
 | SRV-246 | Quiet hours / let disks sleep for background jobs | feature | P2 | 5 | S | SRV-015 | engineering/surfaces/server-targets.md | With quiet hours on, no background job wakes the disks in the window. |
+
+### SRV-E26 — Spike findings (2026-11-03): media pipeline
+Goal: carry the SRV-001, SRV-002 and SRV-003 findings into the real server.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| SRV-247 | HLS playlist generator always writes RESOLUTION, FRAME-RATE, VIDEO-RANGE and CODECS | feature | P0 | 1 | S | SRV-002 | spikes/server-media/RESULT.md | Generated playlists play on Apple TV and Android TV; a test fails if an attribute is missing. |
+| SRV-248 | Long-lived probe helper in place of one ffprobe process per file | feature | P1 | 1 | M | SRV-001 | spikes/server-media/RESULT.md | Measured faster than one process per file on the same fixture; a crash on a bad file restarts the helper and loses no other work. |
+| SRV-249 | Live P7 conversion inside the remux: rewrite the RPU per frame and the DV config, keeping timestamps | feature | P0 | 2 | M | SRV-005 | spikes/server-media/RESULT.md | A P7 MKV plays as HLS with correct timestamps and a dvvC box, with no temp file; a test fails if either is missing. |
+| SRV-250 | Compare FEL conversion with mapping removed and mapping kept, on real samples | feature | P1 | 2 | S | SRV-003, PGM-021 | spikes/server-media/RESULT.md | Each sample compared on a real display; the chosen mode and why are recorded in the SRV-005 decision. |
+| SRV-251 | Label DV 8.1 streams as hvc1 with dvvC and SUPPLEMENTAL-CODECS by default | feature | P0 | 2 | S | SRV-247 | spikes/server-media/RESULT.md | Apple TV and Android TV play the stream as DV; a device without DV plays the same stream as HDR10. |
+

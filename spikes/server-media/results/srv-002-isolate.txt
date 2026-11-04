@@ -1,0 +1,52 @@
+##### ios simulator
+unrecognised property key=== index.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 439 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+track vide: hvc1
+=== t720-aac.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+error: The operation couldn’t be completed. (CoreMediaErrorDomain error -12927.) | CoreMediaErrorDomain -12927
+=== t4k-aac.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+error: The operation couldn’t be completed. (CoreMediaErrorDomain error -12927.) | CoreMediaErrorDomain -12927
+=== t720-ec3.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+error: The operation couldn’t be completed. (CoreMediaErrorDomain error -12927.) | CoreMediaErrorDomain -12927
+PROBE-DONE
+##### tvos simulator
+unrecognised property key=== index.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 273 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+track vide: hvc1
+=== t720-aac.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+error: The operation couldn’t be completed. (CoreMediaErrorDomain error -12927.) | CoreMediaErrorDomain -12927
+=== t4k-aac.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+error: The operation couldn’t be completed. (CoreMediaErrorDomain error -12927.) | CoreMediaErrorDomain -12927
+=== t720-ec3.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+error: The operation couldn’t be completed. (CoreMediaErrorDomain error -12927.) | CoreMediaErrorDomain -12927
+PROBE-DONE

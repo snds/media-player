@@ -382,6 +382,7 @@ None of these files is edited by this plan. Each row is a recommendation to the 
 | 2026-11-03 | DR-26 | **Tier table in §6.3 confirmed**, with a review at CP-0.3. | Windows and macOS stay Tier 1 unless the review changes it. |
 | 2026-11-03 | DR-27 | **Vega in Phase 3 if TVW-108 passes:** developer alpha at CP-2.3, conditional beta at CP-3.4; otherwise Phase 5. | Depends on LAN TLS (DR via E9). AND-010 must pick an app ID that fits both Fire OS and Vega. |
 | 2026-11-03 | DR-47 | **The dev team is Sean and Claude.** | The ~19–23 team and the July 2028 date no longer apply. Sean does anything needing a person, a legal identity or physical hands. Tier table review at CP-0.3 now has to fit this team. |
+| 2026-11-04 | DR-51 | **Allow `dovi_tool` (MIT) and `mkvmerge` (GPL-2.0) as test-only tools.** | They're separate programs that make and check test streams, and nothing links or ships them. Whether we ship conversion code is still [SRV-005](../backlog/server.md). SRV-003 still needs real samples (PGM-021). |
 
 ### 12.1 Sean's original five (plans/00 §3)
 
@@ -459,6 +460,7 @@ All are recorded by [PGM-035](../backlog/program.md). Options are "adopt" versus
 | DR-48 | **Device lab purchase** ([PGM-049](../backlog/program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking)) **Sean** | Full list · only the devices the spikes need · none yet | Buy only what the Phase 0 spikes need, once a priced list is in front of Sean | This plan (2026-11-03) | CP-0.1 (M0.5) |
 | DR-49 | **What the supporter licence unlocks** ([PGM-050](../backlog/program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking)) **Sean** | Paid features live on the server · also offer in-app purchase · apps unlock nothing | Paid features live on the server and the apps unlock nothing at 1.0. Apple 3.1.1 bars licence keys from unlocking app features, and 3.1.3(b) requires web-bought features to also be sold in-app. Counsel confirms. | This plan (2026-11-03) | CP-0.2 (M1.5) |
 | DR-50 | **Clean-room separation with a two-member team** ([PGM-013](../backlog/program.md#pgm-e02--legal-and-licensing)) **Sean** | Coding sessions never open decompiled output, GPL source or raw teardown reports, and work from our plans · no separation · counsel-designed separation | First option now, and ask counsel whether it is enough. The same team did the decompile, so separate people are not possible. | This plan (2026-11-03) | Before the first line of product code |
+| DR-51 | **Dolby Vision test tools** ([SRV-003](../backlog/server.md), [SRV-005](../backlog/server.md)) **Sean** | Allow `dovi_tool` (MIT) and `mkvmerge` (GPL-2.0) as test-only tools · hold until real samples exist · write our own | **Decided 2026-11-04: allow both, test-only.** They make synthetic streams only, so SRV-003 still needs real samples (PGM-021). Whether we ship `dovi_tool` is SRV-005 | This plan (2026-11-03) | Before SRV-003 |
 
 ### 12.6 Decisions by deadline
 

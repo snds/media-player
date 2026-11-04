@@ -1,0 +1,82 @@
+--- 1. known answer: upstream's real FEL and MEL RPU samples against upstream's expected output
+fel input: profile 7, "el_type":"FEL"
+fel mode 2 output: profile 8, 164 bytes
+mel input: profile 7, "el_type":"MEL"
+mel mode 2 output: profile 8, 142 bytes
+MEL mode 2: byte-identical to upstream's expected file
+FEL chain (mode 1 then 2): byte-identical to upstream's expected file
+FEL direct mode 2: differs from the chain, by design (upstream docs: removes luma and chroma mapping for FEL)
+fel_orig.bin [('Polynomial', 9), ('MMR', 2), ('MMR', 2)]
+fel_81.bin [('Polynomial', 2), ('Polynomial', 2), ('Polynomial', 2)]
+fel_chain.bin [('Polynomial', 9), ('MMR', 2), ('MMR', 2)]
+--- 2. build dual-layer P7 streams: 4K base layer + 1080p enhancement layer, 1439 frames
+Rewriting file with interleaved RPU NALs..
+Rewriting file with interleaved EL NALUs..
+Rewriting file with interleaved RPU NALs..
+Rewriting file with interleaved EL NALUs..
+bl.hevc: 150.2 MB
+  base layer slices 1439, RPU 0, enhancement 0
+  base slices sha256 164e5c3e5d487722
+  RPU sha256 e3b0c44298fc1c14
+fel_p7.hevc: 176.5 MB
+  base layer slices 1439, RPU 1439, enhancement 2998
+  base slices sha256 164e5c3e5d487722
+  RPU sha256 d80a8a47f45e082f
+mel_p7.hevc: 176.2 MB
+  base layer slices 1439, RPU 1439, enhancement 2998
+  base slices sha256 164e5c3e5d487722
+  RPU sha256 c456650cdd4b53de
+--- 3. carry P7 in MKV, as real files do, and read it back with the LGPL FFmpeg
+mkvmerge exit=0
+codec_name=hevc
+dv_profile=7
+el_present_flag=1
+dv_bl_signal_compatibility_id=6
+fel_back.hevc: 176.6 MB
+  base layer slices 1439, RPU 1439, enhancement 2998
+  base slices sha256 164e5c3e5d487722
+  RPU sha256 d80a8a47f45e082f
+--- 4. convert to 8.1, dropping the enhancement layer
+fel: 0.10 s, 1830 MB/s, 624 x real time on a 176 MB file
+Reordering metadata... Done.
+fel: output profile 8
+fel: every frame RPU equals the known-answer output: True
+mel: 0.10 s, 1836 MB/s, 626 x real time on a 176 MB file
+Reordering metadata... Done.
+mel: output profile 8
+mel: every frame RPU equals the known-answer output: True
+bl.hevc: 150.2 MB
+  base layer slices 1439, RPU 0, enhancement 0
+  base slices sha256 164e5c3e5d487722
+  RPU sha256 e3b0c44298fc1c14
+fel_81.hevc: 150.5 MB
+  base layer slices 1439, RPU 1439, enhancement 0
+  base slices sha256 164e5c3e5d487722
+  RPU sha256 02795931b5fb1d9b
+mel_81.hevc: 150.5 MB
+  base layer slices 1439, RPU 1439, enhancement 0
+  base slices sha256 164e5c3e5d487722
+  RPU sha256 1537550743f6ad00
+--- 5. feed the conversion into the same HLS remux
+mkvmerge exit=0
+dv_profile=8
+dv_level=6
+el_present_flag=0
+dv_bl_signal_compatibility_id=1
+hls exit=0
+init boxes: dvvC hvc1 hvcC 
+--- 6. can it run live? MKV to dovi_tool to HLS as one pipeline, no temp files (what SRV-081 needs). Named pipe, because the sandbox refuses /dev/stdout
+./scripts/srv-003-convert.sh:76: nice(5) failed: operation not permitted
+[hls @ 0xc2e80c280] Timestamps are unset in a packet for stream 0. This is deprecated and will stop working in the future. Fix your code to set the timestamps properly
+[mp4 @ 0xc2e80c500] Timestamps are unset in a packet for stream 0. This is deprecated and will stop working in the future. Fix your code to set the timestamps properly
+[mp4 @ 0xc2e80c500] pts has no value
+    Last message repeated 1438 times
+hls exit=0
+live pipeline: 0.37 s, segments 1
+init boxes: hvc1 hvcC 
+duration=0.001000
+live_back.hevc: 150.6 MB
+  base layer slices 1439, RPU 1439, enhancement 0
+  base slices sha256 164e5c3e5d487722
+  RPU sha256 02795931b5fb1d9b
+--- bitstream filters in the LGPL build that touch DV: dovi_rpu dovi_split dv_error_marker 

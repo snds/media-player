@@ -1,0 +1,47 @@
+--- source: HDR10 base layer + generated 8.1 metadata, muxed by mkvmerge
+frames: 1439
+Done.
+Rewriting file with interleaved RPU NALs..
+mkvmerge exit=0
+codec_name=hevc
+profile=Main 10
+pix_fmt=yuv420p10le
+color_transfer=smpte2084
+dv_profile=8
+dv_level=6
+rpu_present_flag=1
+el_present_flag=0
+bl_present_flag=1
+dv_bl_signal_compatibility_id=1
+codec string: dvh1.08.06
+--- remux with the LGPL FFmpeg, two ways of labelling the video
+[hls @ 0xa20c18280] Stream HEVC is not hvc1, you should use tag:v hvc1 to set it.
+dvh1 exit=0
+dvh1 remux: 0.12 s, segments 10
+dvh1 init boxes: dvh1 dvvC hvcC 
+hvc1 exit=0
+hvc1 remux: 0.12 s, segments 10
+hvc1 init boxes: dvvC hvc1 hvcC 
+--- does the DV metadata survive? compare the source with what comes back out of the HLS
+dv81.hevc: 150.5 MB
+  base layer slices 1439, RPU 1439, enhancement 0
+  base slices sha256 164e5c3e5d487722
+  RPU sha256 4ec3923ae9b042e1
+back-dvh1.hevc: 150.6 MB
+  base layer slices 1439, RPU 1439, enhancement 0
+  base slices sha256 164e5c3e5d487722
+  RPU sha256 4ec3923ae9b042e1
+back-hvc1.hevc: 150.6 MB
+  base layer slices 1439, RPU 1439, enhancement 0
+  base slices sha256 164e5c3e5d487722
+  RPU sha256 4ec3923ae9b042e1
+Reordering metadata... Done.
+RPU file identical to the generated one
+  "dovi_profile": 8,
+--- playlists
+#EXTM3U
+#EXT-X-VERSION:7
+#EXT-X-INDEPENDENT-SEGMENTS
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="ec3",NAME="English 5.1",LANGUAGE="en",DEFAULT=YES,AUTOSELECT=YES,CHANNELS="6",URI="../eac3/index.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=30000000,CODECS="hvc1.2.4.L153.B0,ec-3",SUPPLEMENTAL-CODECS="dvh1.08.06/db1p",RESOLUTION=3840x2160,FRAME-RATE=23.976,VIDEO-RANGE=PQ,AUDIO="ec3"
+hvc1/index.m3u8

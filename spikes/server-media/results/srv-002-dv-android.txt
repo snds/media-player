@@ -1,0 +1,28 @@
+Success
+--------- beginning of main
+=== http://10.0.2.2:8765/dv/hvc1-full.m3u8
+track video/dolby-vision codecs=dvh1.08.06 3840x2160 ch=-1 color=BT2020/Limited range/ST2084 PQ/NA/NA selected=true support=false
+track audio/eac3 codecs=ec-3 -1x-1 ch=6 color=null selected=false support=false
+track application/id3 codecs=null -1x-1 ch=-1 color=null selected=true support=true
+track application/id3 codecs=null -1x-1 ch=-1 color=null selected=false support=true
+video size 0x0
+error ERROR_CODE_DECODING_FAILED: Decoder failed: c2.goldfish.hevc.decoder
+=== http://10.0.2.2:8765/dv/dvh1-full.m3u8
+track video/dolby-vision codecs=dvh1.08.06 3840x2160 ch=-1 color=BT2020/Full range/ST2084 PQ/NA/NA selected=true support=false
+track audio/eac3 codecs=ec-3 -1x-1 ch=6 color=null selected=false support=false
+track application/id3 codecs=null -1x-1 ch=-1 color=null selected=true support=true
+track application/id3 codecs=null -1x-1 ch=-1 color=null selected=false support=true
+video size 0x0
+error ERROR_CODE_DECODING_FAILED: Decoder failed: c2.goldfish.hevc.decoder
+=== http://10.0.2.2:8765/dv/hvc1/index.m3u8
+track video/dolby-vision codecs=dvhe.08.06 3840x2160 ch=-1 color=BT2020/Limited range/ST2084 PQ/10/10 selected=true support=false
+track application/id3 codecs=null -1x-1 ch=-1 color=null selected=true support=true
+video size 0x0
+error ERROR_CODE_DECODING_FAILED: Decoder failed: c2.goldfish.hevc.decoder
+=== http://10.0.2.2:8765/p7/index.m3u8
+track video/dolby-vision codecs=dvhe.08.06 3840x2160 ch=-1 color=BT2020/Limited range/ST2084 PQ/10/10 selected=true support=false
+track application/id3 codecs=null -1x-1 ch=-1 color=null selected=true support=true
+video size 0x0
+error ERROR_CODE_DECODING_FAILED: Decoder failed: c2.goldfish.hevc.decoder
+PROBE-DONE
+head: illegal line count -- 0

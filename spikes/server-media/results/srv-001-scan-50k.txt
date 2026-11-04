@@ -1,0 +1,44 @@
+fixture: 50000 files + 25 broken in build/library
+ffprobe version 9.0.2 Copyright (c) 2007-2026 the FFmpeg developers
+--- first scan (background QoS: efficiency cores, 4 workers)
+walk: 50025 media files, 50025 to probe, 20.9s
+  500/50025 after 85s
+  1000/50025 after 158s
+  1500/50025 after 257s
+  2000/50025 after 341s
+  2500/50025 after 462s
+  3500/50025 after 533s
+  6000/50025 after 599s
+  8500/50025 after 668s
+  11000/50025 after 736s
+  13500/50025 after 806s
+  15500/50025 after 873s
+  17500/50025 after 941s
+  19500/50025 after 1008s
+  21500/50025 after 1074s
+  23500/50025 after 1139s
+  25500/50025 after 1203s
+  27500/50025 after 1268s
+  29500/50025 after 1339s
+  32000/50025 after 1410s
+  34500/50025 after 1481s
+  37000/50025 after 1550s
+  39500/50025 after 1623s
+  41500/50025 after 1684s
+  43500/50025 after 1746s
+  45500/50025 after 1810s
+  48000/50025 after 1884s
+scan: 50025 probed, 25 errors, 1943.8s total, 26 files/s, 4 workers
+home during scan: 7989 runs, p50 0.2 ms, p95 0.6 ms
+seed: 46716 user_state rows across 3 users
+--- home queries, background QoS
+home: 1000 runs, 80 rows per run, p50 26.40 ms, p95 30.24 ms, p99 32.15 ms
+db: 50025 items, 50025 files, 100000 streams, 25 errors
+db size: 21 MB
+--- rescan with nothing changed
+walk: 50025 media files, 0 to probe, 3.1s
+scan: 0 probed, 0 errors, 3.1s total, 0 files/s, 4 workers
+home during scan: 0 runs, p50 0.0 ms, p95 0.0 ms
+--- query plans
+QUERY PLAN
+`--SEARCH i USING COVERING INDEX items_kind_added (kind=?)

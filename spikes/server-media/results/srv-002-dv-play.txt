@@ -1,0 +1,220 @@
+##### macOS
+=== hvc1-video.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 206 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+HDR playback eligible: true
+variant: range AVVideoRangePQ, codecs ["hvc1"]
+track vide: hvc1, atoms ["dvvC", "hvcC"]
+=== dvh1-video.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 46 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+HDR playback eligible: true
+variant: range AVVideoRangePQ, codecs ["dvh1"]
+track vide: dvh1, atoms ["dvvC", "hvcC"]
+=== hvc1-full.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 46 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+HDR playback eligible: true
+variant: range AVVideoRangePQ, codecs ["hvc1"]
+track vide: hvc1, atoms ["dvvC", "hvcC"]
+track soun: ec-3, atoms ["btrt"]
+=== dvh1-full.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 46 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+HDR playback eligible: true
+variant: range AVVideoRangePQ, codecs ["dvh1"]
+track vide: dvh1, atoms ["dvvC", "hvcC"]
+track soun: ec-3, atoms ["btrt"]
+=== control-video.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 42 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+HDR playback eligible: true
+variant: range AVVideoRangePQ, codecs ["hvc1"]
+track vide: hvc1, atoms ["hvcC"]
+=== index.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 45 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+HDR playback eligible: true
+track vide: hvc1, atoms ["dvvC", "hvcC"]
+=== index.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 52 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+HDR playback eligible: true
+track vide: dvh1, atoms ["dvvC", "hvcC"]
+=== index.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 46 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+HDR playback eligible: true
+track vide: hvc1, atoms ["hvcC"]
+=== index.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 43 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+HDR playback eligible: true
+track vide: hvc1, atoms ["dvvC", "hvcC"]
+PROBE-DONE
+sdk: /Applications/Xcode_26.1.1.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.1.sdk
+##### ios simulator
+=== hvc1-video.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+HDR playback eligible: false
+error: Cannot open | AVFoundationErrorDomain -11868
+PROBE-DONE
+=== dvh1-video.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+HDR playback eligible: false
+error: Cannot Open | AVFoundationErrorDomain -11848
+PROBE-DONE
+=== hvc1-full.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+HDR playback eligible: false
+error: Cannot open | AVFoundationErrorDomain -11868
+PROBE-DONE
+=== dvh1-full.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+HDR playback eligible: false
+error: Cannot Open | AVFoundationErrorDomain -11848
+PROBE-DONE
+=== control-video.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+HDR playback eligible: false
+error: Cannot open | AVFoundationErrorDomain -11868
+PROBE-DONE
+=== index.m3u8
+unrecognised property keystatus: readyToPlay, reached 6.0 s
+first frame: 86 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+HDR playback eligible: false
+track vide: hvc1, atoms ["dvvC", "hvcC"]
+PROBE-DONE
+=== index.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+HDR playback eligible: false
+error: Cannot Decode | AVFoundationErrorDomain -11833
+PROBE-DONE
+=== index.m3u8
+unrecognised property keystatus: readyToPlay, reached 6.0 s
+first frame: 85 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+HDR playback eligible: false
+track vide: hvc1, atoms ["hvcC"]
+PROBE-DONE
+=== index.m3u8
+unrecognised property keystatus: readyToPlay, reached 6.0 s
+first frame: 108 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+HDR playback eligible: false
+track vide: hvc1, atoms ["dvvC", "hvcC"]
+PROBE-DONE
+sdk: /Applications/Xcode_26.1.1.app/Contents/Developer/Platforms/AppleTVSimulator.platform/Developer/SDKs/AppleTVSimulator26.1.sdk
+##### tvos simulator
+=== hvc1-video.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+HDR playback eligible: false
+error: Cannot open | AVFoundationErrorDomain -11868
+PROBE-DONE
+=== dvh1-video.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+HDR playback eligible: false
+error: Cannot Open | AVFoundationErrorDomain -11848
+PROBE-DONE
+=== hvc1-full.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+HDR playback eligible: false
+error: Cannot open | AVFoundationErrorDomain -11868
+PROBE-DONE
+=== dvh1-full.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+HDR playback eligible: false
+error: Cannot Open | AVFoundationErrorDomain -11848
+PROBE-DONE
+=== control-video.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+HDR playback eligible: false
+error: Cannot open | AVFoundationErrorDomain -11868
+PROBE-DONE
+=== index.m3u8
+unrecognised property keystatus: readyToPlay, reached 6.0 s
+first frame: 113 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+HDR playback eligible: false
+track vide: hvc1, atoms ["dvvC", "hvcC"]
+PROBE-DONE
+=== index.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+HDR playback eligible: false
+error: Cannot Decode | AVFoundationErrorDomain -11833
+PROBE-DONE
+=== index.m3u8
+unrecognised property keystatus: readyToPlay, reached 6.0 s
+first frame: 104 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+HDR playback eligible: false
+track vide: hvc1, atoms ["hvcC"]
+PROBE-DONE
+=== index.m3u8
+unrecognised property keystatus: readyToPlay, reached 6.0 s
+first frame: 103 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+HDR playback eligible: false
+track vide: hvc1, atoms ["dvvC", "hvcC"]
+PROBE-DONE

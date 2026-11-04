@@ -1,0 +1,29 @@
+--- source (synthetic, 60 s, 4K HEVC 10-bit PQ + TrueHD 5.1)
+146M
+stream|codec_name=hevc|profile=Main 10|pix_fmt=yuv420p10le|color_transfer=unknown|color_primaries=unknown
+stream|codec_name=truehd|profile=unknown|channels=6
+--- remux video: copy into fMP4 HLS (LGPL ffmpeg)
+video remux: 0.19 s for 60 s of 4K video
+--- audio A: convert TrueHD to E-AC-3 (LGPL encoder), for Apple and browsers
+audio convert: 0.48 s
+--- audio B: copy TrueHD into fMP4, for passthrough clients
+truehd exit=0
+--- inspect output
+[video] segments: 10, size: 143M
+program|stream|codec_name=hevc|profile=Main 10|codec_tag_string=hvc1|pix_fmt=yuv420p10le|color_transfer=smpte2084|color_primaries=bt2020
+
+stream|codec_name=hevc|profile=Main 10|codec_tag_string=hvc1|pix_fmt=yuv420p10le|color_transfer=smpte2084|color_primaries=bt2020
+59.917000
+[eac3] segments: 10, size: 4.6M
+program|stream|codec_name=eac3|profile=unknown|codec_tag_string=ec-3|channels=6|side_datum/audio_service_type:side_data_type=Audio Service Type
+
+stream|codec_name=eac3|profile=unknown|codec_tag_string=ec-3|channels=6|side_datum/audio_service_type:side_data_type=Audio Service Type
+60.000000
+[truehd] segments: 10, size: 3.3M
+program|stream|codec_name=truehd|profile=unknown|codec_tag_string=mlpa|channels=6
+
+stream|codec_name=truehd|profile=unknown|codec_tag_string=mlpa|channels=6
+60.000000
+hvcC HDR SEI kept in samples: 190896 bytes first frame
+   1 #EXTINF:5.863000,
+   9 #EXTINF:6.006000,

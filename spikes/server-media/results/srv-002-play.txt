@@ -1,0 +1,45 @@
+##### macOS
+=== master.m3u8
+status: readyToPlay, reached 6.0 s
+first frame: 1842 ms
+frame: 3840x2160, format x420, transfer SMPTE_ST_2084_PQ, primaries ITU_R_2020
+presentationSize: (3840.0, 2160.0)
+track vide: hvc1
+track soun: ec-3
+=== truehd.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+error: Cannot Open | AVFoundationErrorDomain -11848
+PROBE-DONE
+clang: warning: using sysroot for 'MacOSX' but targeting 'iPhone' [-Wincompatible-sysroot]
+##### ios simulator
+=== master.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+error: Cannot open | AVFoundationErrorDomain -11868
+=== truehd.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+error: Cannot Open | AVFoundationErrorDomain -11848
+PROBE-DONE
+clang: warning: using sysroot for 'MacOSX' but targeting 'AppleTV' [-Wincompatible-sysroot]
+##### tvos simulator
+=== master.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+error: Cannot open | AVFoundationErrorDomain -11868
+=== truehd.m3u8
+status: failed, reached 0.0 s
+first frame: never
+frame: none, format none, transfer none, primaries none
+presentationSize: (0.0, 0.0)
+error: Cannot Open | AVFoundationErrorDomain -11848
+PROBE-DONE

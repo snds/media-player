@@ -1,0 +1,14 @@
+--- FFmpeg's own dovi_split: drop the enhancement layer, keep timestamps (LGPL build, no dovi_tool)
+exit=0, segments 10
+init boxes: dvcC hvc1 hvcC 
+dv_profile=7
+el_present_flag=0
+dv_bl_signal_compatibility_id=6
+duration=59.917000
+split_back.hevc: 150.9 MB
+  base layer slices 1439, RPU 1439, enhancement 0
+  base slices sha256 164e5c3e5d487722
+  RPU sha256 d80a8a47f45e082f
+Reordering metadata... Done.
+  "dovi_profile": 7,
+  "el_type": "FEL",
