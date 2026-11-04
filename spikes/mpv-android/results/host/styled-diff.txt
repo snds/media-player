@@ -1,0 +1,3 @@
+changed_pixels=12155 pure_red=2765 pure_green=7624
+bbox=x509-775,y298-434
+red_rows=305-427 rightmost_red_x_top=757 rightmost_red_x_bottom=530

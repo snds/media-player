@@ -1,0 +1,8 @@
+source sample (FEL): profile 7, EL type FEL, curves [('Polynomial', 9), ('MMR', 2), ('MMR', 2)]
+convert -m 2: profile 8, EL type None, curves [('Polynomial', 2), ('Polynomial', 2), ('Polynomial', 2)]
+convert -m 5: profile 8, EL type None, curves [('Polynomial', 9), ('MMR', 2), ('MMR', 2)]
+editor mode 1 then mode 2 (upstream's chain): profile 8, EL type None, curves [('Polynomial', 9), ('MMR', 2), ('MMR', 2)]
+editor mode 5: profile 7, EL type FEL, curves [('Polynomial', 9), ('MMR', 2), ('MMR', 2)]
+chain equals upstream's fel_to_81.bin: True
+convert -m 5 equals the chain on all 48 frames: True
+editor mode 5 changed the input: False

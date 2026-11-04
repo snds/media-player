@@ -1,0 +1,46 @@
+building list of symbols the SDK exports...
+  471 tbd files, 530674 exported symbols
+reading words used in the SDK's public headers...
+  191740 distinct words
+Libass                     262592 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,Libass ok
+Libavcodec                9437944 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,Libavcodec ok
+Libavdevice                 51608 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,Libavdevice ok
+Libavfilter              17116936 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,Libavfilter ok
+Libavutil                  865920 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,Libavutil ok
+Libbluray                  354592 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,Libbluray ok
+Libdav1d                   665400 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,Libdav1d ok
+Libdovi                   1840352 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,Libdovi ok
+Libfreetype                727016 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,Libfreetype ok
+Libfribidi                 168440 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,Libfribidi ok
+Libharfbuzz               1404312 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,Libharfbuzz ok
+Libmpv                    1873096 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,Libmpv ok
+Libswresample              127880 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,Libswresample ok
+Libuavs3d                  581216 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,Libuavs3d ok
+Libuchardet                227552 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,Libuchardet ok
+Libunibreak                183536 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,Libunibreak ok
+gmp                        859432 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,gmp ok
+gnutls                    3018960 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,gnutls ok
+hogweed                    358768 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,hogweed ok
+lcms2                      416928 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,lcms2 ok
+nettle                     501208 arm64  TVOS  minos=15.0 dynamic=yes bundle_items=Info.plist,nettle ok
+
+== link paths and imported symbols ==
+links to private frameworks: none
+no bitcode: yes
+mention PrivateFrameworks or simulator paths in strings: none
+import dlopen or dlsym (could look up anything at run time; not proof of private use): ['MpvSpiketvOS', 'Libavcodec', 'Libavfilter', 'Libavutil', 'Libbluray', 'Libdovi', 'Libmpv']
+imported symbols not exported by the SDK: none
+Objective-C selector names not found as a word in any public SDK header (includes each library's own methods; MoltenVK's own *MVK names left out):
+  Libavfilter: 4: observerWithBlock: observerWithBlock:forObject:atKeyPath: startObservingObject:atKeyPath: stopObserving
+  Libmpv: 3: ao handleRestartNotification: initWithAO:
+
+failed checks: none
+app size bytes, uncompressed: 41131713
+frameworks size bytes, uncompressed: 41060503
+zip whole app bytes:  14874183
+zip frameworks only bytes:  14858897
+main executable bytes: 70376
+  "DTPlatformName" => "appletvos"
+  "MinimumOSVersion" => "15.0"
+  "UIDeviceFamily" => [
+frameworks after strip -x, bytes: 35936648

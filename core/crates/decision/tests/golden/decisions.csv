@@ -1,0 +1,1009 @@
+media,facts,device,device_label,status,engine,delivery,step,video,audio,subs,picture,atmos,reasons,alternatives
+V-H264-8,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+V-H264-8,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-H264-8,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+V-H264-8,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-H264-8,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-H264-8,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-H264-8,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-H264-8,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-H264-8,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-H264-8,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-H264-8,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-H264-8,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-H264-8,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-H264-8,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-H264-8,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-H264-8,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+V-H264-10,ffprobe,apple-tv-4k,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+V-H264-10,ffprobe,airplay-apple-tv,documented,Ready,avplayer,transcode,7,transcode,none,off,Sdr,false,VIDEO.LIMITS_EXCEEDED CONTAINER.UNSUPPORTED,LowerQuality
+V-H264-10,ffprobe,iphone-app,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+V-H264-10,ffprobe,safari-iphone,documented,Ready,native-hls,transcode,7,transcode,none,off,Sdr,false,VIDEO.LIMITS_EXCEEDED CONTAINER.UNSUPPORTED,LowerQuality
+V-H264-10,ffprobe,shield,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-H264-10,ffprobe,google-tv-streamer,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-H264-10,ffprobe,fire-tv-4k-max,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-H264-10,ffprobe,vega-fire-tv,documented,Ready,vega-url,transcode,7,transcode,none,off,Sdr,false,VIDEO.LIMITS_EXCEEDED,OtherEngine LowerQuality
+V-H264-10,ffprobe,chromecast-gtv,documented,Ready,cast,transcode,7,transcode,none,off,Sdr,false,VIDEO.LIMITS_EXCEEDED CONTAINER.UNSUPPORTED,LowerQuality
+V-H264-10,ffprobe,android-phone,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-H264-10,ffprobe,lg-c-2023,documented,Ready,html5,transcode,7,transcode,none,off,Sdr,false,VIDEO.LIMITS_EXCEEDED,LowerQuality
+V-H264-10,ffprobe,samsung-2025,documented,Ready,avplay,transcode,7,transcode,none,off,Sdr,false,VIDEO.LIMITS_EXCEEDED,OtherEngine LowerQuality
+V-H264-10,ffprobe,chrome-windows,documented,Ready,mse,transcode,7,transcode,none,off,Sdr,false,VIDEO.LIMITS_EXCEEDED CONTAINER.UNSUPPORTED,LowerQuality
+V-H264-10,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-H264-10,ffprobe,sdr-android-stick,assumed,Ready,media3,transcode,7,transcode,none,off,Sdr,false,VIDEO.LIMITS_EXCEEDED,LowerQuality
+V-H264-10,ffprobe,unknown-everything,assumed,Ready,unknown-player,transcode,7,transcode,none,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED VIDEO.LIMITS_EXCEEDED,LowerQuality
+V-HEVC-MAIN,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+V-HEVC-MAIN,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-HEVC-MAIN,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+V-HEVC-MAIN,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-HEVC-MAIN,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-HEVC-MAIN,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-HEVC-MAIN,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-HEVC-MAIN,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-HEVC-MAIN,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-HEVC-MAIN,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-HEVC-MAIN,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-HEVC-MAIN,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-HEVC-MAIN,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-HEVC-MAIN,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-HEVC-MAIN,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-HEVC-MAIN,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+V-HEVC-MAIN10,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+V-HEVC-MAIN10,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-HEVC-MAIN10,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+V-HEVC-MAIN10,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-HEVC-MAIN10,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-HEVC-MAIN10,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-HEVC-MAIN10,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-HEVC-MAIN10,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-HEVC-MAIN10,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-HEVC-MAIN10,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-HEVC-MAIN10,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-HEVC-MAIN10,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-HEVC-MAIN10,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-HEVC-MAIN10,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-HEVC-MAIN10,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-HEVC-MAIN10,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+V-AV1-8,ffprobe,apple-tv-4k,documented,Ready,avplayer,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,OtherEngine OtherEngine LowerQuality
+V-AV1-8,ffprobe,airplay-apple-tv,documented,Ready,avplayer,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,LowerQuality
+V-AV1-8,ffprobe,iphone-app,documented,Ready,avplayer,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,OtherEngine OtherEngine LowerQuality
+V-AV1-8,ffprobe,safari-iphone,documented,Ready,native-hls,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,LowerQuality
+V-AV1-8,ffprobe,shield,documented,Ready,media3,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED,OtherEngine LowerQuality
+V-AV1-8,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-AV1-8,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-AV1-8,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-AV1-8,ffprobe,chromecast-gtv,documented,Ready,cast,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,LowerQuality
+V-AV1-8,ffprobe,android-phone,documented,Ready,media3,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED,OtherEngine LowerQuality
+V-AV1-8,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-AV1-8,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-AV1-8,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-AV1-8,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-AV1-8,ffprobe,sdr-android-stick,assumed,Ready,media3,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED,LowerQuality
+V-AV1-8,ffprobe,unknown-everything,assumed,Ready,unknown-player,transcode,7,transcode,none,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED VIDEO.CODEC_UNSUPPORTED,LowerQuality
+V-AV1-10,ffprobe,apple-tv-4k,documented,Ready,avplayer,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,OtherEngine OtherEngine LowerQuality
+V-AV1-10,ffprobe,airplay-apple-tv,documented,Ready,avplayer,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,LowerQuality
+V-AV1-10,ffprobe,iphone-app,documented,Ready,avplayer,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,OtherEngine OtherEngine LowerQuality
+V-AV1-10,ffprobe,safari-iphone,documented,Ready,native-hls,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,LowerQuality
+V-AV1-10,ffprobe,shield,documented,Ready,media3,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED,OtherEngine LowerQuality
+V-AV1-10,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-AV1-10,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-AV1-10,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-AV1-10,ffprobe,chromecast-gtv,documented,Ready,cast,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,LowerQuality
+V-AV1-10,ffprobe,android-phone,documented,Ready,media3,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED,OtherEngine LowerQuality
+V-AV1-10,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-AV1-10,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-AV1-10,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-AV1-10,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-AV1-10,ffprobe,sdr-android-stick,assumed,Ready,media3,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED,LowerQuality
+V-AV1-10,ffprobe,unknown-everything,assumed,Ready,unknown-player,transcode,7,transcode,none,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED VIDEO.CODEC_UNSUPPORTED,LowerQuality
+V-VP9-P0,ffprobe,apple-tv-4k,documented,Ready,avplayer,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,OtherEngine OtherEngine ConvertOnServer
+V-VP9-P0,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-VP9-P0,ffprobe,iphone-app,documented,Ready,avplayer,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,OtherEngine OtherEngine ConvertOnServer
+V-VP9-P0,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-VP9-P0,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-VP9-P0,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-VP9-P0,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-VP9-P0,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-VP9-P0,ffprobe,chromecast-gtv,documented,Ready,cast,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-VP9-P0,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-VP9-P0,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-VP9-P0,ffprobe,samsung-2025,documented,Ready,html5,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-VP9-P0,ffprobe,chrome-windows,documented,Ready,mse,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-VP9-P0,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-VP9-P0,ffprobe,sdr-android-stick,assumed,Ready,media3,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,LowerQuality
+V-VP9-P0,ffprobe,unknown-everything,assumed,Ready,unknown-player,transcode,7,transcode,none,off,Sdr,false,CAPS.ASSUMED VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,LowerQuality
+V-VP9-P2,ffprobe,apple-tv-4k,documented,Ready,avplayer,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,OtherEngine OtherEngine ConvertOnServer
+V-VP9-P2,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-VP9-P2,ffprobe,iphone-app,documented,Ready,avplayer,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,OtherEngine OtherEngine ConvertOnServer
+V-VP9-P2,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+V-VP9-P2,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-VP9-P2,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-VP9-P2,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-VP9-P2,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-VP9-P2,ffprobe,chromecast-gtv,documented,Ready,cast,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-VP9-P2,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-VP9-P2,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-VP9-P2,ffprobe,samsung-2025,documented,Ready,html5,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-VP9-P2,ffprobe,chrome-windows,documented,Ready,mse,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-VP9-P2,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-VP9-P2,ffprobe,sdr-android-stick,assumed,Ready,media3,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,LowerQuality
+V-VP9-P2,ffprobe,unknown-everything,assumed,Ready,unknown-player,transcode,7,transcode,none,off,Sdr,false,CAPS.ASSUMED VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,LowerQuality
+V-MPEG2,ffprobe,apple-tv-4k,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+V-MPEG2,ffprobe,airplay-apple-tv,documented,Ready,avplayer,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,LowerQuality
+V-MPEG2,ffprobe,iphone-app,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+V-MPEG2,ffprobe,safari-iphone,documented,Ready,native-hls,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,LowerQuality
+V-MPEG2,ffprobe,shield,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-MPEG2,ffprobe,google-tv-streamer,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-MPEG2,ffprobe,fire-tv-4k-max,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-MPEG2,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-MPEG2,ffprobe,chromecast-gtv,documented,Ready,cast,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED,LowerQuality
+V-MPEG2,ffprobe,android-phone,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+V-MPEG2,ffprobe,lg-c-2023,documented,Ready,html5,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED,LowerQuality
+V-MPEG2,ffprobe,samsung-2025,documented,Ready,avplay,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED,OtherEngine LowerQuality
+V-MPEG2,ffprobe,chrome-windows,documented,Ready,mse,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,LowerQuality
+V-MPEG2,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+V-MPEG2,ffprobe,sdr-android-stick,assumed,Ready,media3,transcode,7,transcode,none,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED,LowerQuality
+V-MPEG2,ffprobe,unknown-everything,assumed,Ready,unknown-player,transcode,7,transcode,none,off,Sdr,false,CAPS.ASSUMED VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,LowerQuality
+H-HDR10,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,none,off,Hdr10,false,DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+H-HDR10,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,Hdr10,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+H-HDR10,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,none,off,Hdr10,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+H-HDR10,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,none,off,Hdr10,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+H-HDR10,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,Hdr10,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HDR10,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Hdr10,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HDR10,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Hdr10,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HDR10,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Hdr10,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HDR10,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,none,off,Hdr10,false,CAPS.ASSUMED CONTAINER.UNSUPPORTED,ConvertOnServer
+H-HDR10,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Hdr10,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HDR10,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Hdr10,false,DIRECT.PLAY,ConvertOnServer
+H-HDR10,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Hdr10,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HDR10,ffprobe,chrome-windows,documented,Ready,mse,transcode,7,tone-map-Sdr,none,off,Sdr,false,DISPLAY.HDR_NOT_ACCEPTED CONTAINER.UNSUPPORTED,LowerQuality
+H-HDR10,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,client-tone-map-Sdr,none,off,Sdr,false,DISPLAY.HDR_NOT_ACCEPTED DIRECT.PLAY,ConvertOnServer
+H-HDR10,ffprobe,sdr-android-stick,assumed,Ready,media3,transcode,7,tone-map-Sdr,none,off,Sdr,false,DISPLAY.HDR_NOT_ACCEPTED,LowerQuality
+H-HDR10,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Hdr10,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+H-HLG,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,none,off,Hlg,false,DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+H-HLG,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,Hlg,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+H-HLG,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,none,off,Hlg,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+H-HLG,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,none,off,Hlg,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+H-HLG,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,Hlg,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HLG,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Hlg,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HLG,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Hlg,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HLG,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Hlg,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HLG,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,none,off,Hlg,false,CAPS.ASSUMED CONTAINER.UNSUPPORTED,ConvertOnServer
+H-HLG,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Hlg,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HLG,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Hlg,false,DIRECT.PLAY,ConvertOnServer
+H-HLG,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Hlg,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HLG,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,none,off,HlgAsSdr,false,DISPLAY.HDR_NOT_ACCEPTED CONTAINER.UNSUPPORTED,ConvertOnServer
+H-HLG,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,HlgAsSdr,false,DISPLAY.HDR_NOT_ACCEPTED DIRECT.PLAY,ConvertOnServer
+H-HLG,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,none,off,HlgAsSdr,false,DISPLAY.HDR_NOT_ACCEPTED DIRECT.PLAY,ConvertOnServer
+H-HLG,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Hlg,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+H-HDR10P,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,none,off,Hdr10,false,HDR10PLUS.STATIC_FALLBACK DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+H-HDR10P,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,Hdr10,false,HDR10PLUS.STATIC_FALLBACK CONTAINER.UNSUPPORTED,ConvertOnServer
+H-HDR10P,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,none,off,Hdr10,false,HDR10PLUS.STATIC_FALLBACK DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+H-HDR10P,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,none,off,Hdr10,false,HDR10PLUS.STATIC_FALLBACK CONTAINER.UNSUPPORTED,ConvertOnServer
+H-HDR10P,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,Hdr10,false,HDR10PLUS.STATIC_FALLBACK DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HDR10P,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Hdr10,false,HDR10PLUS.STATIC_FALLBACK DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HDR10P,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Hdr10,false,HDR10PLUS.STATIC_FALLBACK DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HDR10P,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Hdr10Plus,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HDR10P,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,none,off,Hdr10,false,CAPS.ASSUMED HDR10PLUS.STATIC_FALLBACK CONTAINER.UNSUPPORTED,ConvertOnServer
+H-HDR10P,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Hdr10,false,HDR10PLUS.STATIC_FALLBACK DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HDR10P,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Hdr10,false,HDR10PLUS.STATIC_FALLBACK DIRECT.PLAY,ConvertOnServer
+H-HDR10P,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Hdr10Plus,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+H-HDR10P,ffprobe,chrome-windows,documented,Ready,mse,transcode,7,tone-map-Sdr,none,off,Sdr,false,DISPLAY.HDR_NOT_ACCEPTED CONTAINER.UNSUPPORTED,LowerQuality
+H-HDR10P,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,client-tone-map-Sdr,none,off,Sdr,false,DISPLAY.HDR_NOT_ACCEPTED DIRECT.PLAY,ConvertOnServer
+H-HDR10P,ffprobe,sdr-android-stick,assumed,Ready,media3,transcode,7,tone-map-Sdr,none,off,Sdr,false,DISPLAY.HDR_NOT_ACCEPTED,LowerQuality
+H-HDR10P,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Hdr10,false,CAPS.ASSUMED HDR10PLUS.STATIC_FALLBACK CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+DV-P5,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+DV-P5,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,DolbyVision,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+DV-P5,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+DV-P5,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,none,off,DolbyVision,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+DV-P5,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P5,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P5,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P5,ffprobe,vega-fire-tv,documented,Ready,vega-url,transcode,7,tone-map-Hdr10,none,off,Hdr10,false,DV.P5_TONEMAPPED,OtherEngine LowerQuality
+DV-P5,ffprobe,chromecast-gtv,documented,Ready,cast,transcode,7,tone-map-Sdr,none,off,Sdr,false,DV.P5_TONEMAPPED CAPS.ASSUMED CONTAINER.UNSUPPORTED,LowerQuality
+DV-P5,ffprobe,android-phone,documented,Ready,media3,transcode,7,tone-map-Hdr10,none,off,Hdr10,false,DV.P5_TONEMAPPED,OtherEngine LowerQuality
+DV-P5,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,ConvertOnServer
+DV-P5,ffprobe,samsung-2025,documented,Ready,avplay,transcode,7,tone-map-Hdr10,none,off,Hdr10,false,DV.P5_TONEMAPPED,OtherEngine LowerQuality
+DV-P5,ffprobe,chrome-windows,documented,Ready,mse,transcode,7,tone-map-Sdr,none,off,Sdr,false,DV.P5_TONEMAPPED CONTAINER.UNSUPPORTED,LowerQuality
+DV-P5,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,client-tone-map-Sdr,none,off,Sdr,false,DV.P5_TONEMAPPED DIRECT.PLAY,ConvertOnServer
+DV-P5,ffprobe,sdr-android-stick,assumed,Ready,media3,transcode,7,tone-map-Sdr,none,off,Sdr,false,DV.P5_TONEMAPPED,LowerQuality
+DV-P5,ffprobe,unknown-everything,assumed,Ready,unknown-player,transcode,7,tone-map-Sdr,none,off,Sdr,false,DV.P5_TONEMAPPED CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED,LowerQuality
+DV-P5-MP4,ffprobe,apple-tv-4k,documented,Ready,avplayer,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+DV-P5-MP4,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,DolbyVision,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+DV-P5-MP4,ffprobe,iphone-app,documented,Ready,avplayer,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+DV-P5-MP4,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,none,off,DolbyVision,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+DV-P5-MP4,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P5-MP4,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P5-MP4,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P5-MP4,ffprobe,vega-fire-tv,documented,Ready,vega-url,transcode,7,tone-map-Hdr10,none,off,Hdr10,false,DV.P5_TONEMAPPED,OtherEngine LowerQuality
+DV-P5-MP4,ffprobe,chromecast-gtv,documented,Ready,cast,transcode,7,tone-map-Sdr,none,off,Sdr,false,DV.P5_TONEMAPPED CAPS.ASSUMED,LowerQuality
+DV-P5-MP4,ffprobe,android-phone,documented,Ready,media3,transcode,7,tone-map-Hdr10,none,off,Hdr10,false,DV.P5_TONEMAPPED,OtherEngine LowerQuality
+DV-P5-MP4,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,ConvertOnServer
+DV-P5-MP4,ffprobe,samsung-2025,documented,Ready,avplay,transcode,7,tone-map-Hdr10,none,off,Hdr10,false,DV.P5_TONEMAPPED,OtherEngine LowerQuality
+DV-P5-MP4,ffprobe,chrome-windows,documented,Ready,mse,transcode,7,tone-map-Sdr,none,off,Sdr,false,DV.P5_TONEMAPPED,LowerQuality
+DV-P5-MP4,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,client-tone-map-Sdr,none,off,Sdr,false,DV.P5_TONEMAPPED DIRECT.PLAY,ConvertOnServer
+DV-P5-MP4,ffprobe,sdr-android-stick,assumed,Ready,media3,transcode,7,tone-map-Sdr,none,off,Sdr,false,DV.P5_TONEMAPPED,LowerQuality
+DV-P5-MP4,ffprobe,unknown-everything,assumed,Ready,unknown-player,transcode,7,tone-map-Sdr,none,off,Sdr,false,DV.P5_TONEMAPPED CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED,LowerQuality
+DV-P81,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+DV-P81,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,DolbyVision,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+DV-P81,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+DV-P81,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,none,off,DolbyVision,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+DV-P81,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P81,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P81,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P81,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P81,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER CAPS.ASSUMED CONTAINER.UNSUPPORTED,ConvertOnServer
+DV-P81,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P81,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,ConvertOnServer
+DV-P81,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P81,ffprobe,chrome-windows,documented,Ready,mse,transcode,7,tone-map-Sdr,none,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED CONTAINER.UNSUPPORTED,LowerQuality
+DV-P81,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,client-tone-map-Sdr,none,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED DIRECT.PLAY,ConvertOnServer
+DV-P81,ffprobe,sdr-android-stick,assumed,Ready,media3,transcode,7,tone-map-Sdr,none,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED,LowerQuality
+DV-P81,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+DV-P81-MP4,ffprobe,apple-tv-4k,documented,Ready,avplayer,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+DV-P81-MP4,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,DolbyVision,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+DV-P81-MP4,ffprobe,iphone-app,documented,Ready,avplayer,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+DV-P81-MP4,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,none,off,DolbyVision,false,CONTAINER.UNSUPPORTED,PlayBaseLayer ConvertOnServer
+DV-P81-MP4,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P81-MP4,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P81-MP4,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P81-MP4,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P81-MP4,ffprobe,chromecast-gtv,documented,Ready,cast,direct-play,1,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+DV-P81-MP4,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P81-MP4,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,ConvertOnServer
+DV-P81-MP4,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P81-MP4,ffprobe,chrome-windows,documented,Ready,mse,transcode,7,tone-map-Sdr,none,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED,LowerQuality
+DV-P81-MP4,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,client-tone-map-Sdr,none,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED DIRECT.PLAY,ConvertOnServer
+DV-P81-MP4,ffprobe,sdr-android-stick,assumed,Ready,media3,transcode,7,tone-map-Sdr,none,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED,LowerQuality
+DV-P81-MP4,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+DV-P84,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+DV-P84,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,DolbyVision,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+DV-P84,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+DV-P84,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,none,off,DolbyVision,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+DV-P84,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P84,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P84,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P84,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Hlg,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P84,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,none,off,Hlg,false,CAPS.ASSUMED CONTAINER.UNSUPPORTED,ConvertOnServer
+DV-P84,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Hlg,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P84,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,DolbyVision,false,DIRECT.PLAY,ConvertOnServer
+DV-P84,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Hlg,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P84,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,none,off,HlgAsSdr,false,DISPLAY.HDR_NOT_ACCEPTED CONTAINER.UNSUPPORTED,ConvertOnServer
+DV-P84,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,HlgAsSdr,false,DISPLAY.HDR_NOT_ACCEPTED DIRECT.PLAY,ConvertOnServer
+DV-P84,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,none,off,HlgAsSdr,false,DISPLAY.HDR_NOT_ACCEPTED DIRECT.PLAY,ConvertOnServer
+DV-P84,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Hlg,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+DV-P7-FEL-PLUMB,ffprobe,apple-tv-4k,documented,Ready,avplayer,remux,4,dv-rewrite-8.1,none,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.ENHANCEMENT_LAYER_UNKNOWN CONTAINER.UNSUPPORTED,OtherEngine OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-FEL-PLUMB,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,4,dv-rewrite-8.1,none,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.ENHANCEMENT_LAYER_UNKNOWN CONTAINER.UNSUPPORTED,PlayBaseLayer ConvertOnServer
+DV-P7-FEL-PLUMB,ffprobe,iphone-app,documented,Ready,avplayer,remux,4,dv-rewrite-8.1,none,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.ENHANCEMENT_LAYER_UNKNOWN CONTAINER.UNSUPPORTED,OtherEngine OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-FEL-PLUMB,ffprobe,safari-iphone,documented,Ready,native-hls,remux,4,dv-rewrite-8.1,none,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.ENHANCEMENT_LAYER_UNKNOWN CONTAINER.UNSUPPORTED,PlayBaseLayer ConvertOnServer
+DV-P7-FEL-PLUMB,ffprobe,shield,documented,Ready,media3,remux,4,dv-rewrite-8.1,none,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.ENHANCEMENT_LAYER_UNKNOWN,OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-FEL-PLUMB,ffprobe,google-tv-streamer,documented,Ready,media3,remux,4,dv-rewrite-8.1,none,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.ENHANCEMENT_LAYER_UNKNOWN,OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-FEL-PLUMB,ffprobe,fire-tv-4k-max,documented,Ready,media3,remux,4,dv-rewrite-8.1,none,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.ENHANCEMENT_LAYER_UNKNOWN,OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-FEL-PLUMB,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P7-FEL-PLUMB,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER CAPS.ASSUMED CONTAINER.UNSUPPORTED,ConvertOnServer
+DV-P7-FEL-PLUMB,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P7-FEL-PLUMB,ffprobe,lg-c-2023,documented,Ready,html5,remux,4,dv-rewrite-8.1,none,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.ENHANCEMENT_LAYER_UNKNOWN,PlayBaseLayer ConvertOnServer
+DV-P7-FEL-PLUMB,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P7-FEL-PLUMB,ffprobe,chrome-windows,documented,Ready,mse,transcode,7,tone-map-Sdr,none,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED CONTAINER.UNSUPPORTED,LowerQuality
+DV-P7-FEL-PLUMB,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,client-tone-map-Sdr,none,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED DIRECT.PLAY,ConvertOnServer
+DV-P7-FEL-PLUMB,ffprobe,sdr-android-stick,assumed,Ready,media3,transcode,7,tone-map-Sdr,none,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED,LowerQuality
+DV-P7-FEL-PLUMB,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+DV-P7-MEL-PLUMB,ffprobe,apple-tv-4k,documented,Ready,avplayer,remux,4,dv-rewrite-8.1,none,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.ENHANCEMENT_LAYER_UNKNOWN CONTAINER.UNSUPPORTED,OtherEngine OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-MEL-PLUMB,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,4,dv-rewrite-8.1,none,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.ENHANCEMENT_LAYER_UNKNOWN CONTAINER.UNSUPPORTED,PlayBaseLayer ConvertOnServer
+DV-P7-MEL-PLUMB,ffprobe,iphone-app,documented,Ready,avplayer,remux,4,dv-rewrite-8.1,none,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.ENHANCEMENT_LAYER_UNKNOWN CONTAINER.UNSUPPORTED,OtherEngine OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-MEL-PLUMB,ffprobe,safari-iphone,documented,Ready,native-hls,remux,4,dv-rewrite-8.1,none,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.ENHANCEMENT_LAYER_UNKNOWN CONTAINER.UNSUPPORTED,PlayBaseLayer ConvertOnServer
+DV-P7-MEL-PLUMB,ffprobe,shield,documented,Ready,media3,remux,4,dv-rewrite-8.1,none,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.ENHANCEMENT_LAYER_UNKNOWN,OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-MEL-PLUMB,ffprobe,google-tv-streamer,documented,Ready,media3,remux,4,dv-rewrite-8.1,none,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.ENHANCEMENT_LAYER_UNKNOWN,OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-MEL-PLUMB,ffprobe,fire-tv-4k-max,documented,Ready,media3,remux,4,dv-rewrite-8.1,none,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.ENHANCEMENT_LAYER_UNKNOWN,OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-MEL-PLUMB,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P7-MEL-PLUMB,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER CAPS.ASSUMED CONTAINER.UNSUPPORTED,ConvertOnServer
+DV-P7-MEL-PLUMB,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P7-MEL-PLUMB,ffprobe,lg-c-2023,documented,Ready,html5,remux,4,dv-rewrite-8.1,none,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.ENHANCEMENT_LAYER_UNKNOWN,PlayBaseLayer ConvertOnServer
+DV-P7-MEL-PLUMB,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER DIRECT.PLAY,OtherEngine ConvertOnServer
+DV-P7-MEL-PLUMB,ffprobe,chrome-windows,documented,Ready,mse,transcode,7,tone-map-Sdr,none,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED CONTAINER.UNSUPPORTED,LowerQuality
+DV-P7-MEL-PLUMB,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,client-tone-map-Sdr,none,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED DIRECT.PLAY,ConvertOnServer
+DV-P7-MEL-PLUMB,ffprobe,sdr-android-stick,assumed,Ready,media3,transcode,7,tone-map-Sdr,none,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED,LowerQuality
+DV-P7-MEL-PLUMB,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+A-AAC,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+A-AAC,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-AAC,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-AAC,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-AAC,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-AAC,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-AAC,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-AAC,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-AAC,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-AAC,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-AAC,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-AAC,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-AAC,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-AAC,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-AAC,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-AAC,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,copy,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-AC3,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+A-AC3,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-AC3,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-AC3,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-AC3,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,passthrough:Ac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-AC3,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,passthrough:Ac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-AC3,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,passthrough:Ac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-AC3,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-AC3,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,passthrough:Ac3,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-AC3,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-AC3,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-AC3,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-AC3,ffprobe,chrome-windows,documented,Ready,mse,remux,5,copy,transcode:Aac,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-AC3,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,passthrough:Ac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-AC3,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,passthrough:Ac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-AC3,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,copy,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-EAC3,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+A-EAC3,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-EAC3,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-EAC3,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-EAC3,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,passthrough:Eac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-EAC3,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,passthrough:Eac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-EAC3,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,passthrough:Eac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-EAC3,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-EAC3,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,passthrough:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-EAC3,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-EAC3,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-EAC3,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-EAC3,ffprobe,chrome-windows,documented,Ready,mse,remux,5,copy,transcode:Aac,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-EAC3,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,passthrough:Eac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-EAC3,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-EAC3,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,copy,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-TRUEHD,ffprobe,apple-tv-4k,documented,Ready,native-pipeline,direct-play,2,copy,pcm:6,off,Sdr,false,AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-TRUEHD,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-TRUEHD,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,2,copy,pcm:2,off,Sdr,false,AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-TRUEHD,ffprobe,safari-iphone,documented,Ready,native-hls,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-TRUEHD,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,passthrough:TrueHd,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-TRUEHD,ffprobe,google-tv-streamer,documented,Ready,mpv,direct-play,2,copy,pcm:6,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-TRUEHD,ffprobe,fire-tv-4k-max,documented,Ready,mpv,direct-play,2,copy,pcm:6,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-TRUEHD,ffprobe,vega-fire-tv,documented,Ready,vega-url,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,OtherEngine ConvertOnServer
+A-TRUEHD,ffprobe,chromecast-gtv,documented,Ready,cast,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-TRUEHD,ffprobe,android-phone,documented,Ready,mpv,direct-play,2,copy,pcm:2,off,Sdr,false,AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-TRUEHD,ffprobe,lg-c-2023,documented,Ready,html5,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-TRUEHD,ffprobe,samsung-2025,documented,Ready,avplay,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,OtherEngine ConvertOnServer
+A-TRUEHD,ffprobe,chrome-windows,documented,Ready,mse,remux,5,copy,transcode:Aac,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-TRUEHD,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,passthrough:TrueHd,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-TRUEHD,ffprobe,sdr-android-stick,assumed,Ready,media3,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-TRUEHD,ffprobe,unknown-everything,assumed,Ready,unknown-player,remux,5,copy,transcode:Ac3,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-DTS,ffprobe,apple-tv-4k,documented,Ready,native-pipeline,direct-play,2,copy,pcm:6,off,Sdr,false,AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-DTS,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-DTS,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,2,copy,pcm:2,off,Sdr,false,AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-DTS,ffprobe,safari-iphone,documented,Ready,native-hls,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-DTS,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,passthrough:Dts,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-DTS,ffprobe,google-tv-streamer,documented,Ready,mpv,direct-play,2,copy,pcm:6,off,Sdr,false,AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-DTS,ffprobe,fire-tv-4k-max,documented,Ready,mpv,direct-play,2,copy,pcm:6,off,Sdr,false,AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-DTS,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,2,copy,pcm:6,off,Sdr,false,AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-DTS,ffprobe,chromecast-gtv,documented,Ready,cast,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-DTS,ffprobe,android-phone,documented,Ready,mpv,direct-play,2,copy,pcm:2,off,Sdr,false,AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-DTS,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,2,copy,pcm:6,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED CAPS.ASSUMED AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-DTS,ffprobe,samsung-2025,documented,Ready,avplay,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,OtherEngine ConvertOnServer
+A-DTS,ffprobe,chrome-windows,documented,Ready,mse,remux,5,copy,transcode:Aac,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-DTS,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,passthrough:Dts,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-DTS,ffprobe,sdr-android-stick,assumed,Ready,media3,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-DTS,ffprobe,unknown-everything,assumed,Ready,unknown-player,remux,5,copy,transcode:Ac3,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-FLAC,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+A-FLAC,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-FLAC,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-FLAC,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-FLAC,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-FLAC,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-FLAC,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-FLAC,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-FLAC,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-FLAC,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-FLAC,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-FLAC,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-FLAC,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-FLAC,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-FLAC,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-FLAC,ffprobe,unknown-everything,assumed,Ready,unknown-player,remux,5,copy,transcode:Ac3,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-OPUS,ffprobe,apple-tv-4k,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-OPUS,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-OPUS,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-OPUS,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-OPUS,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-OPUS,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-OPUS,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-OPUS,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-OPUS,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-OPUS,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-OPUS,ffprobe,lg-c-2023,documented,Ready,html5,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-OPUS,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-OPUS,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-OPUS,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-OPUS,ffprobe,sdr-android-stick,assumed,Ready,media3,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-OPUS,ffprobe,unknown-everything,assumed,Ready,unknown-player,remux,5,copy,transcode:Ac3,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-MP3,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+A-MP3,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-MP3,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-MP3,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-MP3,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-MP3,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-MP3,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-MP3,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-MP3,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-MP3,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-MP3,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-MP3,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-MP3,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-MP3,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-MP3,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-MP3,ffprobe,unknown-everything,assumed,Ready,unknown-player,remux,5,copy,transcode:Ac3,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-PCM,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+A-PCM,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-PCM,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-PCM,ffprobe,safari-iphone,documented,Ready,native-hls,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-PCM,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-PCM,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-PCM,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-PCM,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-PCM,ffprobe,chromecast-gtv,documented,Ready,cast,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-PCM,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-PCM,ffprobe,lg-c-2023,documented,Ready,html5,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-PCM,ffprobe,samsung-2025,documented,Ready,avplay,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,OtherEngine ConvertOnServer
+A-PCM,ffprobe,chrome-windows,documented,Ready,mse,remux,5,copy,transcode:Aac,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-PCM,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-PCM,ffprobe,sdr-android-stick,assumed,Ready,media3,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-PCM,ffprobe,unknown-everything,assumed,Ready,unknown-player,remux,5,copy,transcode:Ac3,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-ALAC,ffprobe,apple-tv-4k,documented,Ready,avplayer,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+A-ALAC,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-ALAC,ffprobe,iphone-app,documented,Ready,avplayer,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-ALAC,ffprobe,safari-iphone,documented,Ready,native-hls,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-ALAC,ffprobe,shield,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-ALAC,ffprobe,google-tv-streamer,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-ALAC,ffprobe,fire-tv-4k-max,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-ALAC,ffprobe,vega-fire-tv,documented,Ready,vega-url,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,OtherEngine ConvertOnServer
+A-ALAC,ffprobe,chromecast-gtv,documented,Ready,cast,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-ALAC,ffprobe,android-phone,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-ALAC,ffprobe,lg-c-2023,documented,Ready,html5,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-ALAC,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-ALAC,ffprobe,chrome-windows,documented,Ready,mse,remux,5,copy,transcode:Aac,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-ALAC,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-ALAC,ffprobe,sdr-android-stick,assumed,Ready,media3,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-ALAC,ffprobe,unknown-everything,assumed,Ready,unknown-player,remux,5,copy,transcode:Ac3,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+S-SRT,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+S-SRT,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,6,copy,copy,webvtt,Sdr,false,CONTAINER.UNSUPPORTED SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-SRT,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+S-SRT,ffprobe,safari-iphone,documented,Ready,native-hls,remux,6,copy,copy,webvtt,Sdr,false,CONTAINER.UNSUPPORTED SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-SRT,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-SRT,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-SRT,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-SRT,ffprobe,vega-fire-tv,documented,Ready,vega-url,remux,6,copy,copy,webvtt,Sdr,false,SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff OtherEngine ConvertOnServer
+S-SRT,ffprobe,chromecast-gtv,documented,Ready,cast,remux,6,copy,copy,webvtt,Sdr,false,CONTAINER.UNSUPPORTED SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-SRT,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-SRT,ffprobe,lg-c-2023,documented,Ready,html5,remux,6,copy,copy,webvtt,Sdr,false,SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-SRT,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-SRT,ffprobe,chrome-windows,documented,Ready,mse,remux,6,copy,copy,webvtt,Sdr,false,CONTAINER.UNSUPPORTED SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-SRT,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-SRT,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-SRT,ffprobe,unknown-everything,assumed,Ready,unknown-player,remux,6,copy,copy,webvtt,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED SUBS.CONVERTED_WEBVTT CAPS.ASSUMED,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-VTT,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+S-VTT,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,copy,client,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+S-VTT,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+S-VTT,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,copy,client,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+S-VTT,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-VTT,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-VTT,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-VTT,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-VTT,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,copy,client,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+S-VTT,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-VTT,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-VTT,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-VTT,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,copy,client,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+S-VTT,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-VTT,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-VTT,ffprobe,unknown-everything,assumed,Ready,unknown-player,remux,6,copy,copy,webvtt,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED SUBS.CONVERTED_WEBVTT CAPS.ASSUMED,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-ASS,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+S-ASS,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,6,copy,copy,webvtt,Sdr,false,CONTAINER.UNSUPPORTED SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-ASS,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+S-ASS,ffprobe,safari-iphone,documented,Ready,native-hls,remux,6,copy,copy,webvtt,Sdr,false,CONTAINER.UNSUPPORTED SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-ASS,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-ASS,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-ASS,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-ASS,ffprobe,vega-fire-tv,documented,Ready,vega-url,remux,6,copy,copy,webvtt,Sdr,false,SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff OtherEngine ConvertOnServer
+S-ASS,ffprobe,chromecast-gtv,documented,Ready,cast,remux,6,copy,copy,webvtt,Sdr,false,CONTAINER.UNSUPPORTED SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-ASS,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-ASS,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-ASS,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-ASS,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,copy,client,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+S-ASS,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-ASS,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-ASS,ffprobe,unknown-everything,assumed,Ready,unknown-player,remux,6,copy,copy,webvtt,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED SUBS.CONVERTED_WEBVTT CAPS.ASSUMED,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-PGS,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+S-PGS,ffprobe,airplay-apple-tv,documented,Ready,avplayer,transcode,8,transcode,copy,burn-in,Sdr,false,CONTAINER.UNSUPPORTED SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff LowerQuality
+S-PGS,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+S-PGS,ffprobe,safari-iphone,documented,Ready,native-hls,transcode,8,transcode,copy,burn-in,Sdr,false,CONTAINER.UNSUPPORTED SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff LowerQuality
+S-PGS,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-PGS,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-PGS,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-PGS,ffprobe,vega-fire-tv,documented,Ready,vega-url,transcode,8,transcode,copy,burn-in,Sdr,false,SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff OtherEngine LowerQuality
+S-PGS,ffprobe,chromecast-gtv,documented,Ready,cast,transcode,8,transcode,copy,burn-in,Sdr,false,CONTAINER.UNSUPPORTED SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff LowerQuality
+S-PGS,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-PGS,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-PGS,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-PGS,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,copy,client,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+S-PGS,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-PGS,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-PGS,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,copy,client,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-VOBSUB,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+S-VOBSUB,ffprobe,airplay-apple-tv,documented,Ready,avplayer,transcode,8,transcode,copy,burn-in,Sdr,false,CONTAINER.UNSUPPORTED SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff LowerQuality
+S-VOBSUB,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+S-VOBSUB,ffprobe,safari-iphone,documented,Ready,native-hls,transcode,8,transcode,copy,burn-in,Sdr,false,CONTAINER.UNSUPPORTED SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff LowerQuality
+S-VOBSUB,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-VOBSUB,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-VOBSUB,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-VOBSUB,ffprobe,vega-fire-tv,documented,Ready,vega-url,transcode,8,transcode,copy,burn-in,Sdr,false,SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff OtherEngine LowerQuality
+S-VOBSUB,ffprobe,chromecast-gtv,documented,Ready,cast,transcode,8,transcode,copy,burn-in,Sdr,false,CONTAINER.UNSUPPORTED SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff LowerQuality
+S-VOBSUB,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-VOBSUB,ffprobe,lg-c-2023,documented,Ready,html5,transcode,8,transcode,copy,burn-in,Sdr,false,SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff LowerQuality
+S-VOBSUB,ffprobe,samsung-2025,documented,Ready,avplay,transcode,8,transcode,copy,burn-in,Sdr,false,SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff OtherEngine LowerQuality
+S-VOBSUB,ffprobe,chrome-windows,documented,Ready,mse,transcode,8,transcode,copy,burn-in,Sdr,false,CONTAINER.UNSUPPORTED SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff LowerQuality
+S-VOBSUB,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-VOBSUB,ffprobe,sdr-android-stick,assumed,Ready,media3,transcode,8,transcode,copy,burn-in,Sdr,false,SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff LowerQuality
+S-VOBSUB,ffprobe,unknown-everything,assumed,Ready,unknown-player,transcode,8,transcode,copy,burn-in,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff LowerQuality
+S-DVB,ffprobe,apple-tv-4k,documented,Ready,native-pipeline,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+S-DVB,ffprobe,airplay-apple-tv,documented,Ready,avplayer,transcode,8,transcode,copy,burn-in,Sdr,false,CONTAINER.UNSUPPORTED SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff LowerQuality
+S-DVB,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+S-DVB,ffprobe,safari-iphone,documented,Ready,native-hls,transcode,8,transcode,copy,burn-in,Sdr,false,CONTAINER.UNSUPPORTED SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff LowerQuality
+S-DVB,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-DVB,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-DVB,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-DVB,ffprobe,vega-fire-tv,documented,Ready,vega-url,transcode,8,transcode,copy,burn-in,Sdr,false,SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff OtherEngine LowerQuality
+S-DVB,ffprobe,chromecast-gtv,documented,Ready,cast,transcode,8,transcode,copy,burn-in,Sdr,false,SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff LowerQuality
+S-DVB,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-DVB,ffprobe,lg-c-2023,documented,Ready,html5,transcode,8,transcode,copy,burn-in,Sdr,false,SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff LowerQuality
+S-DVB,ffprobe,samsung-2025,documented,Ready,avplay,transcode,8,transcode,copy,burn-in,Sdr,false,SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff OtherEngine LowerQuality
+S-DVB,ffprobe,chrome-windows,documented,Ready,mse,transcode,8,transcode,copy,burn-in,Sdr,false,CONTAINER.UNSUPPORTED SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff LowerQuality
+S-DVB,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-DVB,ffprobe,sdr-android-stick,assumed,Ready,media3,transcode,8,transcode,copy,burn-in,Sdr,false,SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff LowerQuality
+S-DVB,ffprobe,unknown-everything,assumed,Ready,unknown-player,transcode,8,transcode,copy,burn-in,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CONTAINER.UNSUPPORTED CAPS.ASSUMED SUBS.BURN_IN_REQUIRED,ConvertAudioOnly TurnSubtitlesOff LowerQuality
+S-MOVTEXT,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+S-MOVTEXT,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,6,copy,copy,webvtt,Sdr,false,CONTAINER.UNSUPPORTED SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-MOVTEXT,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+S-MOVTEXT,ffprobe,safari-iphone,documented,Ready,native-hls,remux,6,copy,copy,webvtt,Sdr,false,SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-MOVTEXT,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-MOVTEXT,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-MOVTEXT,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-MOVTEXT,ffprobe,vega-fire-tv,documented,Ready,vega-url,remux,6,copy,copy,webvtt,Sdr,false,SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff OtherEngine ConvertOnServer
+S-MOVTEXT,ffprobe,chromecast-gtv,documented,Ready,cast,remux,6,copy,copy,webvtt,Sdr,false,SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-MOVTEXT,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-MOVTEXT,ffprobe,lg-c-2023,documented,Ready,html5,remux,6,copy,copy,webvtt,Sdr,false,SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-MOVTEXT,ffprobe,samsung-2025,documented,Ready,avplay,remux,6,copy,copy,webvtt,Sdr,false,SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff OtherEngine ConvertOnServer
+S-MOVTEXT,ffprobe,chrome-windows,documented,Ready,mse,remux,6,copy,copy,webvtt,Sdr,false,SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-MOVTEXT,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-MOVTEXT,ffprobe,sdr-android-stick,assumed,Ready,media3,remux,6,copy,copy,webvtt,Sdr,false,SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-MOVTEXT,ffprobe,unknown-everything,assumed,Ready,unknown-player,remux,6,copy,copy,webvtt,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED SUBS.CONVERTED_WEBVTT CAPS.ASSUMED,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-FORCED,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+S-FORCED,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,6,copy,copy,webvtt,Sdr,false,CONTAINER.UNSUPPORTED SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-FORCED,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+S-FORCED,ffprobe,safari-iphone,documented,Ready,native-hls,remux,6,copy,copy,webvtt,Sdr,false,CONTAINER.UNSUPPORTED SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-FORCED,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-FORCED,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-FORCED,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-FORCED,ffprobe,vega-fire-tv,documented,Ready,vega-url,remux,6,copy,copy,webvtt,Sdr,false,SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff OtherEngine ConvertOnServer
+S-FORCED,ffprobe,chromecast-gtv,documented,Ready,cast,remux,6,copy,copy,webvtt,Sdr,false,CONTAINER.UNSUPPORTED SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-FORCED,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-FORCED,ffprobe,lg-c-2023,documented,Ready,html5,remux,6,copy,copy,webvtt,Sdr,false,SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-FORCED,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-FORCED,ffprobe,chrome-windows,documented,Ready,mse,remux,6,copy,copy,webvtt,Sdr,false,CONTAINER.UNSUPPORTED SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-FORCED,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-FORCED,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-FORCED,ffprobe,unknown-everything,assumed,Ready,unknown-player,remux,6,copy,copy,webvtt,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED SUBS.CONVERTED_WEBVTT CAPS.ASSUMED,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-SDH,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+S-SDH,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,6,copy,copy,webvtt,Sdr,false,CONTAINER.UNSUPPORTED SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-SDH,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+S-SDH,ffprobe,safari-iphone,documented,Ready,native-hls,remux,6,copy,copy,webvtt,Sdr,false,CONTAINER.UNSUPPORTED SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-SDH,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-SDH,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-SDH,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-SDH,ffprobe,vega-fire-tv,documented,Ready,vega-url,remux,6,copy,copy,webvtt,Sdr,false,SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff OtherEngine ConvertOnServer
+S-SDH,ffprobe,chromecast-gtv,documented,Ready,cast,remux,6,copy,copy,webvtt,Sdr,false,CONTAINER.UNSUPPORTED SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-SDH,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-SDH,ffprobe,lg-c-2023,documented,Ready,html5,remux,6,copy,copy,webvtt,Sdr,false,SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-SDH,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+S-SDH,ffprobe,chrome-windows,documented,Ready,mse,remux,6,copy,copy,webvtt,Sdr,false,CONTAINER.UNSUPPORTED SUBS.CONVERTED_WEBVTT,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+S-SDH,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-SDH,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,client,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+S-SDH,ffprobe,unknown-everything,assumed,Ready,unknown-player,remux,6,copy,copy,webvtt,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED SUBS.CONVERTED_WEBVTT CAPS.ASSUMED,ConvertAudioOnly TurnSubtitlesOff ConvertOnServer
+C-MKV,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+C-MKV,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-MKV,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+C-MKV,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-MKV,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-MKV,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-MKV,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-MKV,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-MKV,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-MKV,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-MKV,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-MKV,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-MKV,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-MKV,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-MKV,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-MKV,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,copy,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-MP4,ffprobe,apple-tv-4k,documented,Ready,avplayer,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+C-MP4,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-MP4,ffprobe,iphone-app,documented,Ready,avplayer,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+C-MP4,ffprobe,safari-iphone,documented,Ready,native-hls,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-MP4,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-MP4,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-MP4,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-MP4,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-MP4,ffprobe,chromecast-gtv,documented,Ready,cast,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-MP4,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-MP4,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-MP4,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-MP4,ffprobe,chrome-windows,documented,Ready,mse,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-MP4,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-MP4,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-MP4,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,copy,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-TS,ffprobe,apple-tv-4k,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+C-TS,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-TS,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+C-TS,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-TS,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,passthrough:Ac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-TS,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,passthrough:Ac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-TS,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,passthrough:Ac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-TS,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-TS,ffprobe,chromecast-gtv,documented,Ready,cast,direct-play,1,copy,passthrough:Ac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-TS,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-TS,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-TS,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-TS,ffprobe,chrome-windows,documented,Ready,mse,remux,5,copy,transcode:Aac,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+C-TS,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,passthrough:Ac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-TS,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,passthrough:Ac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-TS,ffprobe,unknown-everything,assumed,Ready,unknown-player,remux,3,copy,copy,off,Sdr,false,CAPS.ASSUMED CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-FPS-23976,ffprobe,apple-tv-4k,documented,Ready,avplayer,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+C-FPS-23976,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+C-FPS-23976,ffprobe,iphone-app,documented,Ready,avplayer,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+C-FPS-23976,ffprobe,safari-iphone,documented,Ready,native-hls,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-23976,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-23976,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-23976,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-23976,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-23976,ffprobe,chromecast-gtv,documented,Ready,cast,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-23976,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-23976,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-23976,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-23976,ffprobe,chrome-windows,documented,Ready,mse,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-23976,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-23976,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-23976,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+C-FPS-24,ffprobe,apple-tv-4k,documented,Ready,avplayer,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+C-FPS-24,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+C-FPS-24,ffprobe,iphone-app,documented,Ready,avplayer,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+C-FPS-24,ffprobe,safari-iphone,documented,Ready,native-hls,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-24,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-24,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-24,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-24,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-24,ffprobe,chromecast-gtv,documented,Ready,cast,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-24,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-24,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-24,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-24,ffprobe,chrome-windows,documented,Ready,mse,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-24,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-24,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY RATE.MISMATCH_DISPLAY_FIXED,ConvertOnServer
+C-FPS-24,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+C-FPS-25,ffprobe,apple-tv-4k,documented,Ready,avplayer,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+C-FPS-25,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+C-FPS-25,ffprobe,iphone-app,documented,Ready,avplayer,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+C-FPS-25,ffprobe,safari-iphone,documented,Ready,native-hls,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-25,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-25,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-25,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-25,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-25,ffprobe,chromecast-gtv,documented,Ready,cast,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-25,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-25,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-25,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-25,ffprobe,chrome-windows,documented,Ready,mse,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-25,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-25,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-25,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+C-FPS-2997,ffprobe,apple-tv-4k,documented,Ready,avplayer,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+C-FPS-2997,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+C-FPS-2997,ffprobe,iphone-app,documented,Ready,avplayer,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+C-FPS-2997,ffprobe,safari-iphone,documented,Ready,native-hls,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-2997,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-2997,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-2997,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-2997,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-2997,ffprobe,chromecast-gtv,documented,Ready,cast,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-2997,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-2997,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-2997,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-2997,ffprobe,chrome-windows,documented,Ready,mse,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-2997,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-2997,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY RATE.MISMATCH_DISPLAY_FIXED,ConvertOnServer
+C-FPS-2997,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+C-FPS-50,ffprobe,apple-tv-4k,documented,Ready,avplayer,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+C-FPS-50,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+C-FPS-50,ffprobe,iphone-app,documented,Ready,avplayer,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+C-FPS-50,ffprobe,safari-iphone,documented,Ready,native-hls,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-50,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-50,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-50,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-50,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-50,ffprobe,chromecast-gtv,documented,Ready,cast,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-50,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-50,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-50,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-50,ffprobe,chrome-windows,documented,Ready,mse,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-50,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-50,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-50,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+C-FPS-5994,ffprobe,apple-tv-4k,documented,Ready,avplayer,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+C-FPS-5994,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+C-FPS-5994,ffprobe,iphone-app,documented,Ready,avplayer,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+C-FPS-5994,ffprobe,safari-iphone,documented,Ready,native-hls,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-5994,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-5994,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-5994,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-5994,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-5994,ffprobe,chromecast-gtv,documented,Ready,cast,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-5994,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-5994,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-5994,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-FPS-5994,ffprobe,chrome-windows,documented,Ready,mse,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-5994,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-FPS-5994,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY RATE.MISMATCH_DISPLAY_FIXED,ConvertOnServer
+C-FPS-5994,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+C-VFR,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine OtherEngine ConvertOnServer
+C-VFR,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+C-VFR,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+C-VFR,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+C-VFR,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-VFR,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-VFR,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-VFR,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-VFR,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+C-VFR,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-VFR,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-VFR,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-VFR,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+C-VFR,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-VFR,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY RATE.MISMATCH_DISPLAY_FIXED,ConvertOnServer
+C-VFR,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,none,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertOnServer
+C-TRUNCATED,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+C-TRUNCATED,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-TRUNCATED,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+C-TRUNCATED,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-TRUNCATED,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-TRUNCATED,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-TRUNCATED,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-TRUNCATED,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-TRUNCATED,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-TRUNCATED,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-TRUNCATED,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-TRUNCATED,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-TRUNCATED,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-TRUNCATED,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-TRUNCATED,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-TRUNCATED,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,copy,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-NO-CUES,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+C-NO-CUES,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-NO-CUES,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+C-NO-CUES,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-NO-CUES,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-NO-CUES,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-NO-CUES,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-NO-CUES,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-NO-CUES,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-NO-CUES,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-NO-CUES,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-NO-CUES,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-NO-CUES,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-NO-CUES,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-NO-CUES,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-NO-CUES,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,copy,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-HIGH-BITRATE,ffprobe,apple-tv-4k,documented,Ready,native-pipeline,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+C-HIGH-BITRATE,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+C-HIGH-BITRATE,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine OtherEngine ConvertOnServer
+C-HIGH-BITRATE,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+C-HIGH-BITRATE,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-HIGH-BITRATE,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-HIGH-BITRATE,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-HIGH-BITRATE,ffprobe,vega-fire-tv,documented,Ready,vega-url,transcode,7,transcode,none,off,Sdr,false,VIDEO.LIMITS_EXCEEDED,OtherEngine LowerQuality
+C-HIGH-BITRATE,ffprobe,chromecast-gtv,documented,Ready,cast,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-HIGH-BITRATE,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-HIGH-BITRATE,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-HIGH-BITRATE,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,OtherEngine ConvertOnServer
+C-HIGH-BITRATE,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,none,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertOnServer
+C-HIGH-BITRATE,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-HIGH-BITRATE,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,none,off,Sdr,false,DIRECT.PLAY,ConvertOnServer
+C-HIGH-BITRATE,ffprobe,unknown-everything,assumed,Ready,unknown-player,remux,3,copy,none,off,Sdr,false,CAPS.ASSUMED CONTAINER.UNSUPPORTED,ConvertOnServer
+C-VER-4K,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+C-VER-4K,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-VER-4K,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+C-VER-4K,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-VER-4K,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-VER-4K,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-VER-4K,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-VER-4K,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-VER-4K,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-VER-4K,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-VER-4K,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-VER-4K,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-VER-4K,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-VER-4K,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-VER-4K,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-VER-4K,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,copy,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-VER-1080,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+C-VER-1080,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-VER-1080,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+C-VER-1080,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-VER-1080,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-VER-1080,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-VER-1080,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-VER-1080,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-VER-1080,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-VER-1080,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-VER-1080,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-VER-1080,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-VER-1080,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-VER-1080,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-VER-1080,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-VER-1080,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,copy,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-PART-1,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+C-PART-1,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-PART-1,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+C-PART-1,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-PART-1,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-PART-1,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-PART-1,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-PART-1,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-PART-1,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-PART-1,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-PART-1,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-PART-1,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-PART-1,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-PART-1,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-PART-1,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-PART-1,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,copy,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-PART-2,ffprobe,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+C-PART-2,ffprobe,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-PART-2,ffprobe,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+C-PART-2,ffprobe,safari-iphone,documented,Ready,native-hls,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-PART-2,ffprobe,shield,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-PART-2,ffprobe,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-PART-2,ffprobe,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-PART-2,ffprobe,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-PART-2,ffprobe,chromecast-gtv,documented,Ready,cast,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-PART-2,ffprobe,android-phone,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-PART-2,ffprobe,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-PART-2,ffprobe,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+C-PART-2,ffprobe,chrome-windows,documented,Ready,mse,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+C-PART-2,ffprobe,windows-mpv,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-PART-2,ffprobe,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+C-PART-2,ffprobe,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,copy,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+V-VC1,written,apple-tv-4k,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+V-VC1,written,airplay-apple-tv,documented,Ready,avplayer,transcode,7,transcode,copy,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,ConvertAudioOnly LowerQuality
+V-VC1,written,iphone-app,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+V-VC1,written,safari-iphone,documented,Ready,native-hls,transcode,7,transcode,copy,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,ConvertAudioOnly LowerQuality
+V-VC1,written,shield,documented,Ready,mpv,direct-play,1,copy,passthrough:Ac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+V-VC1,written,google-tv-streamer,documented,Ready,mpv,direct-play,1,copy,passthrough:Ac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+V-VC1,written,fire-tv-4k-max,documented,Ready,mpv,direct-play,1,copy,passthrough:Ac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+V-VC1,written,vega-fire-tv,documented,Ready,vega-url,transcode,7,transcode,copy,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED,ConvertAudioOnly OtherEngine LowerQuality
+V-VC1,written,chromecast-gtv,documented,Ready,cast,transcode,7,transcode,passthrough:Ac3,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,ConvertAudioOnly LowerQuality
+V-VC1,written,android-phone,documented,Ready,mpv,direct-play,1,copy,copy,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+V-VC1,written,lg-c-2023,documented,Ready,html5,transcode,7,transcode,copy,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED,ConvertAudioOnly LowerQuality
+V-VC1,written,samsung-2025,documented,Ready,avplay,transcode,7,transcode,copy,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED,ConvertAudioOnly OtherEngine LowerQuality
+V-VC1,written,chrome-windows,documented,Ready,mse,transcode,7,transcode,transcode:Aac,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,LowerQuality
+V-VC1,written,windows-mpv,documented,Ready,mpv,direct-play,1,copy,passthrough:Ac3,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+V-VC1,written,sdr-android-stick,assumed,Ready,media3,transcode,7,transcode,passthrough:Ac3,off,Sdr,false,VIDEO.CODEC_UNSUPPORTED RATE.MISMATCH_DISPLAY_FIXED,ConvertAudioOnly LowerQuality
+V-VC1,written,unknown-everything,assumed,Ready,unknown-player,transcode,7,transcode,copy,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED VIDEO.CODEC_UNSUPPORTED,ConvertAudioOnly LowerQuality
+DV-P10,written,apple-tv-4k,documented,Ready,avplayer,transcode,7,transcode,copy,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,ConvertAudioOnly OtherEngine OtherEngine LowerQuality
+DV-P10,written,airplay-apple-tv,documented,Ready,avplayer,transcode,7,transcode,copy,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,ConvertAudioOnly LowerQuality
+DV-P10,written,iphone-app,documented,Ready,avplayer,transcode,7,transcode,copy,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,ConvertAudioOnly OtherEngine OtherEngine LowerQuality
+DV-P10,written,safari-iphone,documented,Ready,native-hls,transcode,7,transcode,copy,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,ConvertAudioOnly LowerQuality
+DV-P10,written,shield,documented,Ready,media3,transcode,7,transcode,copy,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER VIDEO.CODEC_UNSUPPORTED,ConvertAudioOnly OtherEngine LowerQuality
+DV-P10,written,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,copy,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+DV-P10,written,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,copy,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+DV-P10,written,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+DV-P10,written,chromecast-gtv,documented,Ready,cast,transcode,7,tone-map-Sdr,copy,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER CAPS.ASSUMED VIDEO.CODEC_UNSUPPORTED CONTAINER.UNSUPPORTED,ConvertAudioOnly LowerQuality
+DV-P10,written,android-phone,documented,Ready,media3,transcode,7,transcode,copy,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER VIDEO.CODEC_UNSUPPORTED,ConvertAudioOnly OtherEngine LowerQuality
+DV-P10,written,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+DV-P10,written,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+DV-P10,written,chrome-windows,documented,Ready,mse,transcode,7,tone-map-Sdr,copy,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED CONTAINER.UNSUPPORTED,ConvertAudioOnly LowerQuality
+DV-P10,written,windows-mpv,documented,Ready,mpv,direct-play,1,client-tone-map-Sdr,copy,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+DV-P10,written,sdr-android-stick,assumed,Ready,media3,transcode,7,tone-map-Sdr,copy,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED VIDEO.CODEC_UNSUPPORTED RATE.MISMATCH_DISPLAY_FIXED,ConvertAudioOnly LowerQuality
+DV-P10,written,unknown-everything,assumed,Ready,unknown-player,transcode,7,tone-map-Sdr,copy,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED VIDEO.CODEC_UNSUPPORTED CAPS.ASSUMED,ConvertAudioOnly LowerQuality
+DV-P7-FEL-REAL,written,apple-tv-4k,documented,Ready,avplayer,remux,5,dv-rewrite-8.1,transcode:Eac3,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.FEL_DROPPED CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,OtherEngine OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-FEL-REAL,written,airplay-apple-tv,documented,Ready,avplayer,remux,5,dv-rewrite-8.1,transcode:Eac3,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.FEL_DROPPED CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,PlayBaseLayer ConvertOnServer
+DV-P7-FEL-REAL,written,iphone-app,documented,Ready,avplayer,remux,5,dv-rewrite-8.1,transcode:Eac3,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.FEL_DROPPED CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,OtherEngine OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-FEL-REAL,written,safari-iphone,documented,Ready,native-hls,remux,5,dv-rewrite-8.1,transcode:Eac3,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.FEL_DROPPED CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,PlayBaseLayer ConvertOnServer
+DV-P7-FEL-REAL,written,shield,documented,Ready,media3,remux,5,dv-rewrite-8.1,transcode:Eac3,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.FEL_DROPPED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-FEL-REAL,written,google-tv-streamer,documented,Ready,media3,remux,5,dv-rewrite-8.1,transcode:Eac3,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.FEL_DROPPED AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-FEL-REAL,written,fire-tv-4k-max,documented,Ready,media3,remux,5,dv-rewrite-8.1,transcode:Eac3,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.FEL_DROPPED AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-FEL-REAL,written,vega-fire-tv,documented,Ready,vega-url,remux,5,copy,transcode:Eac3,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,OtherEngine ConvertOnServer
+DV-P7-FEL-REAL,written,chromecast-gtv,documented,Ready,cast,remux,5,copy,transcode:Eac3,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER CAPS.ASSUMED CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,ConvertOnServer
+DV-P7-FEL-REAL,written,android-phone,documented,Ready,media3,remux,5,copy,transcode:Eac3,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,OtherEngine ConvertOnServer
+DV-P7-FEL-REAL,written,lg-c-2023,documented,Ready,html5,remux,5,dv-rewrite-8.1,transcode:Eac3,off,DolbyVision,false,DV.PROFILE7_CONVERTED DV.FEL_DROPPED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,PlayBaseLayer ConvertOnServer
+DV-P7-FEL-REAL,written,samsung-2025,documented,Ready,avplay,remux,5,copy,transcode:Eac3,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,OtherEngine ConvertOnServer
+DV-P7-FEL-REAL,written,chrome-windows,documented,Ready,mse,transcode,7,tone-map-Sdr,transcode:Aac,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,LowerQuality
+DV-P7-FEL-REAL,written,windows-mpv,documented,Ready,mpv,direct-play,1,client-tone-map-Sdr,passthrough:TrueHd,off,Sdr,true,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+DV-P7-FEL-REAL,written,sdr-android-stick,assumed,Ready,media3,transcode,7,tone-map-Sdr,transcode:Eac3,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST RATE.MISMATCH_DISPLAY_FIXED,LowerQuality
+DV-P7-FEL-REAL,written,unknown-everything,assumed,Ready,unknown-player,remux,5,copy,transcode:Ac3,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,ConvertOnServer
+DV-P7-MEL-REAL,written,apple-tv-4k,documented,Ready,avplayer,remux,5,dv-rewrite-8.1,transcode:Eac3,off,DolbyVision,false,DV.PROFILE7_CONVERTED CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,OtherEngine OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-MEL-REAL,written,airplay-apple-tv,documented,Ready,avplayer,remux,5,dv-rewrite-8.1,transcode:Eac3,off,DolbyVision,false,DV.PROFILE7_CONVERTED CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,PlayBaseLayer ConvertOnServer
+DV-P7-MEL-REAL,written,iphone-app,documented,Ready,avplayer,remux,5,dv-rewrite-8.1,transcode:Eac3,off,DolbyVision,false,DV.PROFILE7_CONVERTED CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,OtherEngine OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-MEL-REAL,written,safari-iphone,documented,Ready,native-hls,remux,5,dv-rewrite-8.1,transcode:Eac3,off,DolbyVision,false,DV.PROFILE7_CONVERTED CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,PlayBaseLayer ConvertOnServer
+DV-P7-MEL-REAL,written,shield,documented,Ready,media3,remux,5,dv-rewrite-8.1,transcode:Eac3,off,DolbyVision,false,DV.PROFILE7_CONVERTED AUDIO.CODEC_UNSUPPORTED,OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-MEL-REAL,written,google-tv-streamer,documented,Ready,media3,remux,5,dv-rewrite-8.1,transcode:Eac3,off,DolbyVision,false,DV.PROFILE7_CONVERTED AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.CODEC_UNSUPPORTED,OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-MEL-REAL,written,fire-tv-4k-max,documented,Ready,media3,remux,5,dv-rewrite-8.1,transcode:Eac3,off,DolbyVision,false,DV.PROFILE7_CONVERTED AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.CODEC_UNSUPPORTED,OtherEngine PlayBaseLayer ConvertOnServer
+DV-P7-MEL-REAL,written,vega-fire-tv,documented,Ready,vega-url,remux,5,copy,transcode:Eac3,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER AUDIO.CODEC_UNSUPPORTED,OtherEngine ConvertOnServer
+DV-P7-MEL-REAL,written,chromecast-gtv,documented,Ready,cast,remux,5,copy,transcode:Eac3,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER CAPS.ASSUMED CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+DV-P7-MEL-REAL,written,android-phone,documented,Ready,media3,remux,5,copy,transcode:Eac3,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER AUDIO.CODEC_UNSUPPORTED,OtherEngine ConvertOnServer
+DV-P7-MEL-REAL,written,lg-c-2023,documented,Ready,html5,remux,5,dv-rewrite-8.1,transcode:Eac3,off,DolbyVision,false,DV.PROFILE7_CONVERTED AUDIO.CODEC_UNSUPPORTED,PlayBaseLayer ConvertOnServer
+DV-P7-MEL-REAL,written,samsung-2025,documented,Ready,avplay,remux,5,copy,transcode:Eac3,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER AUDIO.CODEC_UNSUPPORTED,OtherEngine ConvertOnServer
+DV-P7-MEL-REAL,written,chrome-windows,documented,Ready,mse,transcode,7,tone-map-Sdr,transcode:Aac,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,LowerQuality
+DV-P7-MEL-REAL,written,windows-mpv,documented,Ready,mpv,direct-play,1,client-tone-map-Sdr,passthrough:TrueHd,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+DV-P7-MEL-REAL,written,sdr-android-stick,assumed,Ready,media3,transcode,7,tone-map-Sdr,transcode:Eac3,off,Sdr,false,DV.NOT_SUPPORTED_BASE_LAYER DISPLAY.HDR_NOT_ACCEPTED AUDIO.CODEC_UNSUPPORTED RATE.MISMATCH_DISPLAY_FIXED,LowerQuality
+DV-P7-MEL-REAL,written,unknown-everything,assumed,Ready,unknown-player,remux,5,copy,transcode:Ac3,off,Hdr10,false,DV.NOT_SUPPORTED_BASE_LAYER CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-EAC3-JOC,written,apple-tv-4k,documented,Ready,inproc-remux,direct-play,1,copy,copy,off,Sdr,true,AUDIO.ATMOS_VIA_MAT DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine OtherEngine ConvertOnServer
+A-EAC3-JOC,written,airplay-apple-tv,documented,Ready,avplayer,remux,3,copy,copy,off,Sdr,true,CONTAINER.UNSUPPORTED AUDIO.ATMOS_VIA_MAT,ConvertAudioOnly ConvertOnServer
+A-EAC3-JOC,written,iphone-app,documented,Ready,native-pipeline,direct-play,1,copy,copy,off,Sdr,true,DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-EAC3-JOC,written,safari-iphone,documented,Ready,native-hls,remux,3,copy,copy,off,Sdr,true,CONTAINER.UNSUPPORTED,ConvertAudioOnly ConvertOnServer
+A-EAC3-JOC,written,shield,documented,Ready,media3,direct-play,1,copy,passthrough:Eac3Joc,off,Sdr,true,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-EAC3-JOC,written,google-tv-streamer,documented,Ready,media3,direct-play,1,copy,passthrough:Eac3Joc,off,Sdr,true,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-EAC3-JOC,written,fire-tv-4k-max,documented,Ready,media3,direct-play,1,copy,passthrough:Eac3Joc,off,Sdr,true,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-EAC3-JOC,written,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,copy,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.ATMOS_LOST DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-EAC3-JOC,written,chromecast-gtv,documented,Ready,cast,remux,3,copy,copy,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.ATMOS_LOST,ConvertAudioOnly ConvertOnServer
+A-EAC3-JOC,written,android-phone,documented,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,AUDIO.ATMOS_LOST DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-EAC3-JOC,written,lg-c-2023,documented,Ready,html5,direct-play,1,copy,copy,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.ATMOS_LOST DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-EAC3-JOC,written,samsung-2025,documented,Ready,avplay,direct-play,1,copy,copy,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.ATMOS_LOST DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-EAC3-JOC,written,chrome-windows,documented,Ready,mse,remux,5,copy,transcode:Aac,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,ConvertOnServer
+A-EAC3-JOC,written,windows-mpv,documented,Ready,mpv,direct-play,1,copy,passthrough:Eac3Joc,off,Sdr,true,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-EAC3-JOC,written,sdr-android-stick,assumed,Ready,media3,direct-play,1,copy,copy,off,Sdr,false,AUDIO.ATMOS_LOST DIRECT.PLAY RATE.MISMATCH_DISPLAY_FIXED,ConvertAudioOnly ConvertOnServer
+A-EAC3-JOC,written,unknown-everything,assumed,Ready,unknown-player,direct-play,1,copy,copy,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED CAPS.ASSUMED AUDIO.ATMOS_LOST DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-TRUEHD-ATMOS,written,apple-tv-4k,documented,Ready,native-pipeline,direct-play,2,copy,pcm:8,off,Sdr,false,AUDIO.ATMOS_LOST AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-TRUEHD-ATMOS,written,airplay-apple-tv,documented,Ready,avplayer,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,ConvertOnServer
+A-TRUEHD-ATMOS,written,iphone-app,documented,Ready,native-pipeline,direct-play,2,copy,pcm:2,off,Sdr,false,AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-TRUEHD-ATMOS,written,safari-iphone,documented,Ready,native-hls,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,ConvertOnServer
+A-TRUEHD-ATMOS,written,shield,documented,Ready,media3,direct-play,1,copy,passthrough:TrueHd,off,Sdr,true,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-TRUEHD-ATMOS,written,google-tv-streamer,documented,Ready,mpv,direct-play,2,copy,pcm:8,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.ATMOS_LOST AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-TRUEHD-ATMOS,written,fire-tv-4k-max,documented,Ready,mpv,direct-play,2,copy,pcm:8,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.ATMOS_LOST AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-TRUEHD-ATMOS,written,vega-fire-tv,documented,Ready,vega-url,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,OtherEngine ConvertOnServer
+A-TRUEHD-ATMOS,written,chromecast-gtv,documented,Ready,cast,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,ConvertOnServer
+A-TRUEHD-ATMOS,written,android-phone,documented,Ready,mpv,direct-play,2,copy,pcm:2,off,Sdr,false,AUDIO.ATMOS_LOST AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-TRUEHD-ATMOS,written,lg-c-2023,documented,Ready,html5,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,ConvertOnServer
+A-TRUEHD-ATMOS,written,samsung-2025,documented,Ready,avplay,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,OtherEngine ConvertOnServer
+A-TRUEHD-ATMOS,written,chrome-windows,documented,Ready,mse,remux,5,copy,transcode:Aac,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,ConvertOnServer
+A-TRUEHD-ATMOS,written,windows-mpv,documented,Ready,mpv,direct-play,1,copy,passthrough:TrueHd,off,Sdr,true,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-TRUEHD-ATMOS,written,sdr-android-stick,assumed,Ready,media3,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST RATE.MISMATCH_DISPLAY_FIXED,ConvertOnServer
+A-TRUEHD-ATMOS,written,unknown-everything,assumed,Ready,unknown-player,remux,5,copy,transcode:Ac3,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.CODEC_UNSUPPORTED AUDIO.ATMOS_LOST,ConvertOnServer
+A-DTSHD-MA,written,apple-tv-4k,documented,Ready,native-pipeline,direct-play,2,copy,pcm:8,off,Sdr,false,AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-DTSHD-MA,written,airplay-apple-tv,documented,Ready,avplayer,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-DTSHD-MA,written,iphone-app,documented,Ready,native-pipeline,direct-play,2,copy,pcm:2,off,Sdr,false,AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-DTSHD-MA,written,safari-iphone,documented,Ready,native-hls,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-DTSHD-MA,written,shield,documented,Ready,media3,direct-play,1,copy,passthrough:DtsHdMa,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-DTSHD-MA,written,google-tv-streamer,documented,Ready,mpv,direct-play,2,copy,pcm:8,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-DTSHD-MA,written,fire-tv-4k-max,documented,Ready,mpv,direct-play,2,copy,pcm:8,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-DTSHD-MA,written,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,passthrough:DtsHdMa,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-DTSHD-MA,written,chromecast-gtv,documented,Ready,cast,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-DTSHD-MA,written,android-phone,documented,Ready,mpv,direct-play,2,copy,pcm:2,off,Sdr,false,AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-DTSHD-MA,written,lg-c-2023,documented,Ready,html5,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-DTSHD-MA,written,samsung-2025,documented,Ready,avplay,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED,OtherEngine ConvertOnServer
+A-DTSHD-MA,written,chrome-windows,documented,Ready,mse,remux,5,copy,transcode:Aac,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-DTSHD-MA,written,windows-mpv,documented,Ready,mpv,direct-play,1,copy,passthrough:DtsHdMa,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-DTSHD-MA,written,sdr-android-stick,assumed,Ready,media3,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED RATE.MISMATCH_DISPLAY_FIXED,ConvertOnServer
+A-DTSHD-MA,written,unknown-everything,assumed,Ready,unknown-player,remux,5,copy,transcode:Ac3,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED AUDIO.CODEC_UNSUPPORTED,ConvertOnServer
+A-DTSX,written,apple-tv-4k,documented,Ready,native-pipeline,direct-play,2,copy,pcm:8,off,Sdr,false,AUDIO.OBJECTS_LOST AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-DTSX,written,airplay-apple-tv,documented,Ready,avplayer,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED AUDIO.OBJECTS_LOST,ConvertOnServer
+A-DTSX,written,iphone-app,documented,Ready,native-pipeline,direct-play,2,copy,pcm:2,off,Sdr,false,AUDIO.OBJECTS_LOST AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine OtherEngine ConvertOnServer
+A-DTSX,written,safari-iphone,documented,Ready,native-hls,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED AUDIO.OBJECTS_LOST,ConvertOnServer
+A-DTSX,written,shield,documented,Ready,media3,direct-play,1,copy,passthrough:DtsHdMa,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-DTSX,written,google-tv-streamer,documented,Ready,mpv,direct-play,2,copy,pcm:8,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.OBJECTS_LOST AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-DTSX,written,fire-tv-4k-max,documented,Ready,mpv,direct-play,2,copy,pcm:8,off,Sdr,false,AUDIO.PASSTHROUGH_UNKNOWN CAPS.ASSUMED AUDIO.OBJECTS_LOST AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-DTSX,written,vega-fire-tv,documented,Ready,vega-url,direct-play,1,copy,passthrough:DtsHdMa,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-DTSX,written,chromecast-gtv,documented,Ready,cast,remux,5,copy,transcode:Eac3,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED AUDIO.OBJECTS_LOST,ConvertOnServer
+A-DTSX,written,android-phone,documented,Ready,mpv,direct-play,2,copy,pcm:2,off,Sdr,false,AUDIO.OBJECTS_LOST AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE DIRECT.PLAY,ConvertAudioOnly OtherEngine ConvertOnServer
+A-DTSX,written,lg-c-2023,documented,Ready,html5,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED AUDIO.OBJECTS_LOST,ConvertOnServer
+A-DTSX,written,samsung-2025,documented,Ready,avplay,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED AUDIO.OBJECTS_LOST,OtherEngine ConvertOnServer
+A-DTSX,written,chrome-windows,documented,Ready,mse,remux,5,copy,transcode:Aac,off,Sdr,false,CONTAINER.UNSUPPORTED AUDIO.CODEC_UNSUPPORTED AUDIO.OBJECTS_LOST,ConvertOnServer
+A-DTSX,written,windows-mpv,documented,Ready,mpv,direct-play,1,copy,passthrough:DtsHdMa,off,Sdr,false,DIRECT.PLAY,ConvertAudioOnly ConvertOnServer
+A-DTSX,written,sdr-android-stick,assumed,Ready,media3,remux,5,copy,transcode:Eac3,off,Sdr,false,AUDIO.CODEC_UNSUPPORTED AUDIO.OBJECTS_LOST RATE.MISMATCH_DISPLAY_FIXED,ConvertOnServer
+A-DTSX,written,unknown-everything,assumed,Ready,unknown-player,remux,5,copy,transcode:Ac3,off,Sdr,false,CAPS.ASSUMED CAPS.ASSUMED AUDIO.CODEC_UNSUPPORTED AUDIO.OBJECTS_LOST,ConvertOnServer

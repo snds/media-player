@@ -1,0 +1,95 @@
+{
+ "count": 50,
+ "flags": {
+  "no-colour": {
+   "all": 2,
+   "older": 1,
+   "modern": 1
+  },
+  "muddy-low-chroma": {
+   "all": 17,
+   "older": 5,
+   "modern": 12
+  },
+  "muddy-brown": {
+   "all": 6,
+   "older": 3,
+   "modern": 3
+  },
+  "garish-high-chroma": {
+   "all": 6,
+   "older": 3,
+   "modern": 3
+  },
+  "small-detail": {
+   "all": 5,
+   "older": 1,
+   "modern": 4
+  },
+  "raw-seed-fails-3-to-1": {
+   "all": 17,
+   "older": 4,
+   "modern": 13
+  }
+ },
+ "chroma": {
+  "older": {
+   "min": 6,
+   "median": 35,
+   "max": 90
+  },
+  "modern": {
+   "min": 5,
+   "median": 25,
+   "max": 105
+  }
+ },
+ "contrast": {
+  "rawOnRaised": {
+   "min": 1.03,
+   "median": 4.34,
+   "max": 15.27
+  },
+  "rawBestText": {
+   "min": 4.6,
+   "median": 8.68,
+   "max": 20.35
+  },
+  "t80OnBase": {
+   "min": 11,
+   "median": 11.04,
+   "max": 11.08
+  },
+  "t80OnRaised": {
+   "min": 10,
+   "median": 10.04,
+   "max": 10.08
+  },
+  "t20OnT80": {
+   "min": 7.64,
+   "median": 7.72,
+   "max": 7.77
+  },
+  "t90OnT30": {
+   "min": 7.18,
+   "median": 7.24,
+   "max": 7.3
+  },
+  "whiteOverScrim72": {
+   "min": 6.81,
+   "median": 9.12,
+   "max": 15.25
+  },
+  "minScrimAlpha": {
+   "min": 0,
+   "median": 0.46,
+   "max": 0.6
+  }
+ },
+ "rawSeedBelow3": 17,
+ "rawSeedBelow45": 26,
+ "t80Below45OnRaised": 0,
+ "t80Below45OnBase": 0,
+ "t20onT80Below45": 0,
+ "whiteOverScrim72Below45": 0
+}

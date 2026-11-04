@@ -1,0 +1,104 @@
+t+       795s d1 writes #0 Rating(1) on 1 at Hlc { wall: 1800000506275, counter: 0 }
+t+      1515s d0 writes #1 Reset { seen: [] } on 2 at Hlc { wall: 1800001864401, counter: 0 }
+t+      1573s d0 writes #2 CwRemove on 1 at Hlc { wall: 1800001922401, counter: 0 }
+t+      1591s d2 writes #3 PlayCount on 1 at Hlc { wall: 1800001646444, counter: 0 }
+t+      1635s d2 writes #4 Progress { pos: 681 } on 0 at Hlc { wall: 1800001690444, counter: 0 }
+t+      1901s d2 writes #5 Progress { pos: 862 } on 0 at Hlc { wall: 1800001956444, counter: 0 }
+t+      1950s d2 writes #6 Watched(false) on 1 at Hlc { wall: 1800002005444, counter: 0 }
+t+      1974s d2 writes #7 Progress { pos: 3700 } on 0 at Hlc { wall: 1800002029444, counter: 0 }
+t+      2514s d1 cache purged
+t+      2549s d2 writes #8 Progress { pos: 3749 } on 0 at Hlc { wall: 1800002604444, counter: 0 }
+t+      2571s d2 writes #9 Playlist(Move { item: 2, after: None }) on 999 at Hlc { wall: 1800002626444, counter: 0 }
+t+      2608s d0 offline for 12876s
+t+      2649s d0 writes #10 Progress { pos: 549 } on 0 at Hlc { wall: 1800002998401, counter: 0 }
+t+      3189s d2 writes #11 Reset { seen: [] } on 2 at Hlc { wall: 1800003244444, counter: 0 }
+t+      3189s d2 writes #12 Progress { pos: 90 } on 2 at Hlc { wall: 1800003244444, counter: 1 }
+t+      3220s d0 writes #13 Progress { pos: 0 } on 1 at Hlc { wall: 1800003569401, counter: 0 }
+t+      3251s d0 writes #14 Progress { pos: 2735 } on 1 at Hlc { wall: 1800003600401, counter: 0 }
+t+      3851s d2 writes #15 Progress { pos: 3665 } on 2 at Hlc { wall: 1800003906444, counter: 0 }
+t+      4091s d0 writes #16 Progress { pos: 992 } on 0 at Hlc { wall: 1800004440401, counter: 0 }
+t+      4331s d2 writes #17 Progress { pos: 4336 } on 0 at Hlc { wall: 1800004386444, counter: 0 }
+t+      4336s d1 writes #18 Progress { pos: 401 } on 1 at Hlc { wall: 1800004047275, counter: 0 }
+t+      4456s d1 writes #19 Progress { pos: 683 } on 0 at Hlc { wall: 1800004167275, counter: 0 }
+t+      4464s d2 writes #20 Rating(3) on 2 at Hlc { wall: 1800004519444, counter: 0 }
+t+      4606s d1 writes #21 Progress { pos: 514 } on 2 at Hlc { wall: 1800004317275, counter: 0 }
+t+      5049s d2 writes #22 Progress { pos: 2176 } on 2 at Hlc { wall: 1800005104444, counter: 0 }
+t+      5056s d0 writes #23 Progress { pos: 535 } on 2 at Hlc { wall: 1800005405401, counter: 0 }
+t+      8703s d0 writes #24 Track(8) on 1 at Hlc { wall: 1800009052401, counter: 0 }
+t+      8964s d1 writes #25 Playlist(Move { item: 0, after: None }) on 999 at Hlc { wall: 1800008675275, counter: 0 }
+t+      9579s d0 writes #26 Watched(false) on 1 at Hlc { wall: 1800009928401, counter: 0 }
+t+      9597s d2 writes #27 Reset { seen: [] } on 1 at Hlc { wall: 1800009652444, counter: 0 }
+t+      9597s d2 writes #28 Progress { pos: 136 } on 1 at Hlc { wall: 1800009652444, counter: 1 }
+t+      9677s d1 writes #29 Progress { pos: 0 } on 1 at Hlc { wall: 1800009388275, counter: 0 }
+t+     96077s d2 writes #30 CwRemove on 0 at Hlc { wall: 1800096132444, counter: 0 }
+t+     96158s d1 writes #31 CwRemove on 0 at Hlc { wall: 1800095869275, counter: 0 }
+t+     96209s d1 writes #32 Playlist(Add { item: 3, after: Some(0) }) on 999 at Hlc { wall: 1800095920275, counter: 0 }
+t+     96213s d1 writes #33 PlayCount on 2 at Hlc { wall: 1800095924275, counter: 0 }
+t+    118419s d2 writes #34 Progress { pos: 0 } on 1 at Hlc { wall: 1800118474444, counter: 0 }
+t+    118420s d0 writes #35 Progress { pos: 2876 } on 1 at Hlc { wall: 1800118769401, counter: 0 }
+t+    118420s d1 writes #36 Progress { pos: 0 } on 2 at Hlc { wall: 1800118131275, counter: 0 }
+t+    378061s d2 writes #37 Progress { pos: 3130 } on 2 at Hlc { wall: 1800378116444, counter: 0 }
+t+    379326s d0 writes #38 Track(5) on 2 at Hlc { wall: 1800379675401, counter: 0 }
+t+    379746s d1 writes #39 Watched(true) on 2 at Hlc { wall: 1800379457275, counter: 0 }
+t+    379750s d0 writes #40 Progress { pos: 1076 } on 2 at Hlc { wall: 1800380099401, counter: 0 }
+t+    379764s d0 writes #41 Track(4) on 1 at Hlc { wall: 1800380113401, counter: 0 }
+t+    379785s d0 writes #42 Progress { pos: 3665 } on 1 at Hlc { wall: 1800380134401, counter: 0 }
+t+    401385s d1 writes #43 CwRemove on 2 at Hlc { wall: 1800401096275, counter: 0 }
+t+    401865s d2 writes #44 CwRemove on 2 at Hlc { wall: 1800401920444, counter: 0 }
+t+    402992s d2 writes #45 Progress { pos: 627 } on 1 at Hlc { wall: 1800403047444, counter: 0 }
+t+    662459s d2 writes #46 Progress { pos: 3953 } on 2 at Hlc { wall: 1800662514444, counter: 0 }
+t+    663059s d0 writes #47 Progress { pos: 1363 } on 2 at Hlc { wall: 1800663408401, counter: 0 }
+t+    663179s d1 writes #48 Rating(2) on 1 at Hlc { wall: 1800662890275, counter: 0 }
+t+    663207s d0 writes #49 Progress { pos: 1805 } on 0 at Hlc { wall: 1800663556401, counter: 0 }
+t+    663225s d1 writes #50 CwRemove on 1 at Hlc { wall: 1800662936275, counter: 0 }
+t+    663251s d0 writes #51 Progress { pos: 2106 } on 0 at Hlc { wall: 1800663600401, counter: 0 }
+t+    666888s d1 writes #52 Playlist(Remove { item: 2 }) on 999 at Hlc { wall: 1800666599275, counter: 0 }
+t+    667308s d2 writes #53 Progress { pos: 4765 } on 0 at Hlc { wall: 1800667363444, counter: 0 }
+t+    667334s d0 writes #54 Progress { pos: 1100 } on 2 at Hlc { wall: 1800667683401, counter: 0 }
+t+    667358s d0 writes #55 Watched(true) on 0 at Hlc { wall: 1800667707401, counter: 0 }
+t+    667377s d1 writes #56 Progress { pos: 4592 } on 0 at Hlc { wall: 1800667088275, counter: 0 }
+t+    667399s d2 writes #57 Progress { pos: 6678 } on 2 at Hlc { wall: 1800667454444, counter: 0 }
+t+    667399s d2 writes #58 Watched(true) on 2 at Hlc { wall: 1800667454444, counter: 1 }
+t+    668059s d0 writes #59 Progress { pos: 1499 } on 0 at Hlc { wall: 1800668408401, counter: 0 }
+t+    668779s d1 writes #60 PlayCount on 2 at Hlc { wall: 1800668490275, counter: 0 }
+t+    668825s d2 writes #61 Progress { pos: 7200 } on 2 at Hlc { wall: 1800668880444, counter: 0 }
+t+    668895s d2 offline for 2138928s
+t+    669735s d0 writes #62 Reset { seen: [(0, 42), (1, 18)] } on 1 at Hlc { wall: 1800670084401, counter: 0 }
+t+    669735s d0 writes #63 Progress { pos: 202 } on 1 at Hlc { wall: 1800670084401, counter: 1 }
+t+    670275s d1 writes #64 Progress { pos: 3655 } on 1 at Hlc { wall: 1800669986275, counter: 0 }
+t+    670291s d0 writes #65 PlayCount on 0 at Hlc { wall: 1800670640401, counter: 0 }
+t+    670376s d1 writes #66 Watched(false) on 2 at Hlc { wall: 1800670087275, counter: 0 }
+t+    670676s d2 writes #67 Progress { pos: 809 } on 1 at Hlc { wall: 1800670731444, counter: 0 }
+t+    670678s d1 writes #68 Track(6) on 2 at Hlc { wall: 1800670389275, counter: 0 }
+t+    670682s d2 writes #69 Progress { pos: 7200 } on 2 at Hlc { wall: 1800670737444, counter: 0 }
+t+    670720s d2 writes #70 Watched(false) on 0 at Hlc { wall: 1800670775444, counter: 0 }
+t+    671344s d2 writes #71 Progress { pos: 5386 } on 0 at Hlc { wall: 1800671399444, counter: 0 }
+t+    671347s d2 writes #72 Playlist(Move { item: 4, after: Some(1) }) on 999 at Hlc { wall: 1800671402444, counter: 0 }
+Outcome {
+    converged: true,
+    replay_ok: true,
+    shuffle_ok: true,
+    truth_ok: true,
+    plays_ok: true,
+    lost_items: 1,
+    lost_secs_max: 2846,
+    reset_items: 2,
+    resets_undone: 0,
+    cw_later_progress: 3,
+    cw_hidden: 0,
+    lww_inversions: 0,
+    lww_checked: 7,
+    unwatched_past_point: 1,
+    clock_violations: 0,
+    events: 73,
+    dup_deliveries: 11,
+    late_arrivals: 50,
+    restarts: 5,
+    purges: 1,
+    offline_periods: 2,
+    longest_offline_ms: 2138928610,
+    ties: 0,
+    max_frontier: 4,
+    max_hlc_lead_ms: 347401,
+    trace: [],
+}

@@ -1,0 +1,44 @@
+# Web monorepo: lint, typecheck, test and build. It builds only: no host is chosen, so nothing deploys yet.
+# Not yet run on GitHub: the repo hasn't been pushed with this file. See web/README.md.
+name: web
+
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', 'tokens/**', '.github/workflows/web.yml']
+  pull_request:
+    paths: ['web/**', 'tokens/**', '.github/workflows/web.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 25.6.1
+          cache: pnpm
+          cache-dependency-path: |
+            web/pnpm-lock.yaml
+            tokens/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Lint, including the ban on other UI frameworks (WEB-005)
+        run: pnpm lint
+      - run: pnpm typecheck
+      - name: Tests, including token drift and token flow (WEB-006)
+        run: pnpm test
+      - run: pnpm build

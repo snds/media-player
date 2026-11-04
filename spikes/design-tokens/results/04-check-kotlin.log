@@ -1,0 +1,14 @@
+using ui-graphics-android 1.12.1
+using ui-unit-android 1.12.1
+using animation-core-android 1.12.1
+using runtime-android 1.12.1
+using ui-geometry-android 1.12.1
+using ui-util-android 1.12.1
+using annotation-jvm 1.9.1
+using collection-jvm 1.5.0
+       6
+run exit 0
+      16 build/kotlin/dump.txt
+HANDHELD|DARK|FULL surface=ff1f1b18 scrim=b8141210 ring=2.0 scale=1.0 rail=24.0 enter=120 gap=12.0
+HANDHELD|DARK|REDUCED surface=ff1f1b18 scrim=b8141210 ring=2.0 scale=1.0 rail=0.0 enter=0 gap=12.0
+HANDHELD|LIGHT|FULL surface=fff0eae0 scrim=b8141210 ring=2.0 scale=1.0 rail=24.0 enter=120 gap=12.0

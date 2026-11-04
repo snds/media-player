@@ -1,0 +1,21 @@
+{
+  "size": {
+    "$type": "dimension",
+    "hit": {
+      "min": {
+        "$value": {
+          "value": 32,
+          "unit": "px"
+        }
+      }
+    },
+    "spacing": {
+      "card": {
+        "$value": {
+          "value": 16,
+          "unit": "px"
+        }
+      }
+    }
+  }
+}

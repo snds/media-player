@@ -1,0 +1,6 @@
+    Checking core-sim v0.0.1 (/Users/snds/Projects/media-player/core/sim)
+    Checking core-api v0.0.1 (/Users/snds/Projects/media-player/core/bindings/api)
+    Checking core-tauri v0.0.1 (/Users/snds/Projects/media-player/core/bindings/tauri)
+    Checking core-uniffi v0.0.1 (/Users/snds/Projects/media-player/core/bindings/uniffi)
+    Checking core-wasm v0.0.1 (/Users/snds/Projects/media-player/core/bindings/wasm)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.37s

@@ -204,3 +204,17 @@ Goal: design every golden-path step and surface variance, and check them each re
 | DS-162 | Design: "Play on" list and mechanism labels | design | P1 | 2 | S | DS-109 | X4, experience/04-journeys-by-surface.md | One list design for iOS, Android, web; labels approved. |
 | DS-163 | Turn the per-screen checklist into a design-review template | docs | P1 | 1 | S | DS-156 | D5, P10, experience/00-experience-plan.md | Every design review attaches the completed checklist for each surface class. |
 | DS-164 | Parity audit of the variance matrix per release | test | P1 | 2 | S | DS-156 | D5, D6, experience/03-surface-variances.md | Every A/R/N/A cell is checked on device; undocumented differences are filed as bugs. |
+
+### DS-E16 — Spike findings (2026-11-04): tokens and palette
+
+Goal: carry the DS-011 and DS-050 findings into the design system.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| DS-165 | Choose the token resolver: Style Dictionary or Terrazzo | decision | P0 | 0 | S | DS-011 | spikes/design-tokens/RESULT.md | Choice recorded; both need our pre-build and generators; unblocks DS-012. |
+| DS-166 | Own Swift and Kotlin token generators | infra | P0 | 1 | M | DS-165 | spikes/design-tokens/RESULT.md | Generators have unit tests for px, rem and time; DS-013 and DS-014 sizes re-estimated. |
+| DS-167 | Palette rules: chroma floor and cap, tone and fallback hue | feature | P1 | 1 | S | DS-050 | spikes/palette/RESULT.md | Rules tested on a larger real set; the salmon problem is gone or accepted; feeds DS-051. |
+| DS-168 | Decide focus ring width in high contrast on TV | design | P1 | 1 | S | DS-004 | tokens/docs/resolver-decision.md | Width set from a real TV test; the 8 px placeholder is gone. |
+| DS-169 | Decide how springs are stored in tokens | decision | P1 | 1 | S | DS-165 | plans/07-design-system.md | Springs have a recorded home, as DTCG has no spring type. |
+| DS-170 | Express tabular figures for the timecode role | feature | P1 | 1 | S | DS-012 | tokens/ | Timecode text uses tabular figures on every output. |
+| DS-171 | Ship font resources in `ds-tokens` | infra | P1 | 1 | S | DS-006, DS-014 | tokens/ | Named fonts load on Android; the generator's loud failure no longer fires. |

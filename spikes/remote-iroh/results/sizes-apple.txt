@@ -1,0 +1,18 @@
+aarch64-apple-ios-sim with-iroh 13404752 baseline-uniffi 707440 swift-only 51544 added-by-iroh 12697312 gzip-added 4160051
+aarch64-apple-tvos-sim with-iroh 13403872 baseline-uniffi 707344 swift-only 51496 added-by-iroh 12696528 gzip-added 4162303
+aarch64-apple-ios with-iroh 13340712 baseline-uniffi 717784 swift-only 67392 added-by-iroh 12622928 gzip-added 4070667
+aarch64-apple-tvos with-iroh 13357520 baseline-uniffi 717712 swift-only 67352 added-by-iroh 12639808 gzip-added 4071785
+Android .so, bytes:
+525536 build/libs/aarch64-linux-android/base/libremote_iroh.so
+9149256 build/libs/aarch64-linux-android/iroh/libremote_iroh.so
+7650864 build/libs/aarch64-linux-android/slim/libremote_iroh.so
+359056 build/libs/armv7-linux-androideabi/base/libremote_iroh.so
+6041888 build/libs/armv7-linux-androideabi/iroh/libremote_iroh.so
+5030408 build/libs/armv7-linux-androideabi/slim/libremote_iroh.so
+iOS device dylib, bytes:
+8290096 build/libs/aarch64-apple-ios/iroh/libremote_iroh.dylib
+6774040 build/libs/aarch64-apple-ios/slim/libremote_iroh.dylib
+APK with both ABIs, full iroh, JNA:
+19739817
+aarch64-apple-ios slim-no-portmap 11084456 added-by-iroh 10366672
+aarch64-apple-ios with-iroh 13341448 baseline-uniffi 717784 swift-only 67392 added-by-iroh 12623664 gzip-added 4071774

@@ -1,0 +1,65 @@
+== tvlite-default
+target_features section: "\u{8}+\u{f}mutable-globals+\u{13}nontrapping-fptoint+\u{b}bulk-memory+\u{8
+mvp                          INVALID: reference types support is not enabled
+M69 (Tizen 5.5)              INVALID: reference types support is not enabled
+M76 (Tizen 6.0)              INVALID: reference types support is not enabled
+M79 (webOS 6)                INVALID: reference types support is not enabled
+M85 (Tizen 6.5)              INVALID: reference types support is not enabled
+M87 (webOS 22)               INVALID: reference types support is not enabled
+M94 (Tizen 7, webOS 23)      INVALID: reference types support is not enabled
+M108+                        valid
+== tvlite-mvponly
+mvp                          INVALID: sign extension operations support is not enabled
+M69 (Tizen 5.5)              INVALID: sign extension operations support is not enabled
+M76 (Tizen 6.0)              valid
+M79 (webOS 6)                valid
+M85 (Tizen 6.5)              valid
+M87 (webOS 22)               valid
+M94 (Tizen 7, webOS 23)      valid
+M108+                        valid
+== tvlite-mvp
+mvp                          valid
+M69 (Tizen 5.5)              valid
+M76 (Tizen 6.0)              valid
+M79 (webOS 6)                valid
+M85 (Tizen 6.5)              valid
+M87 (webOS 22)               valid
+M94 (Tizen 7, webOS 23)      valid
+M108+                        valid
+== full-default
+target_features section: "\u{8}+\u{f}mutable-globals+\u{13}nontrapping-fptoint+\u{b}bulk-memory+\u{8
+mvp                          INVALID: reference types support is not enabled
+M69 (Tizen 5.5)              INVALID: reference types support is not enabled
+M76 (Tizen 6.0)              INVALID: reference types support is not enabled
+M79 (webOS 6)                INVALID: reference types support is not enabled
+M85 (Tizen 6.5)              INVALID: reference types support is not enabled
+M87 (webOS 22)               INVALID: reference types support is not enabled
+M94 (Tizen 7, webOS 23)      INVALID: reference types support is not enabled
+M108+                        valid
+== full-mvponly
+mvp                          INVALID: sign extension operations support is not enabled
+M69 (Tizen 5.5)              INVALID: sign extension operations support is not enabled
+M76 (Tizen 6.0)              valid
+M79 (webOS 6)                valid
+M85 (Tizen 6.5)              valid
+M87 (webOS 22)               valid
+M94 (Tizen 7, webOS 23)      valid
+M108+                        valid
+== decision-mvponly
+mvp                          INVALID: bulk memory support is not enabled
+M69 (Tizen 5.5)              INVALID: bulk memory support is not enabled
+M76 (Tizen 6.0)              valid
+M79 (webOS 6)                valid
+M85 (Tizen 6.5)              valid
+M87 (webOS 22)               valid
+M94 (Tizen 7, webOS 23)      valid
+M108+                        valid
+== v-noopt
+mvp                          INVALID: bulk memory support is not enabled
+M69 (Tizen 5.5)              INVALID: bulk memory support is not enabled
+M76 (Tizen 6.0)              valid
+M79 (webOS 6)                valid
+M85 (Tizen 6.5)              valid
+M87 (webOS 22)               valid
+M94 (Tizen 7, webOS 23)      valid
+M108+                        valid

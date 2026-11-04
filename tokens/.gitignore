@@ -1,0 +1,8 @@
+node_modules/
+.tool-build/
+swift/DSTokens/.build/
+swift/DSTokens/.swiftpm/
+kotlin/ds-tokens/build/
+kotlin/ds-tokens/.gradle/
+kotlin/ds-tokens/.kotlin/
+kotlin/ds-tokens/local.properties

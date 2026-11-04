@@ -1,0 +1,36 @@
+    Finished `release` profile [optimized] target(s) in 0.00s
+     Running unittests src/lib.rs (target/release/deps/core_sync-39caa2390ae26b0f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/release/deps/core_sync-eb3b717c56961787)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/convergence.rs (target/release/deps/convergence-4e99e35a65e88f31)
+
+running 11 tests
+test attacks_reproduce ... ok
+test same_seed_same_run ... ok
+test hlc_stays_ordered_under_random_clocks ... ok
+test merge_is_order_free_and_repeat_free_on_handmade_events ... ok
+test acceptance_no_reset_converges_and_loses_nothing ... ok
+test acceptance_with_reset_converges ... ok
+test negative_controls_are_caught_by_the_oracles ... ok
+test finding_plan_reset_rule_loses_progress_at_10_min_skew ... ok
+test candidate_server_guard_helps_only_together_with_observed_reset ... ok
+test candidate_compactions_are_safe ... ok
+test candidate_observed_reset_loses_nothing_even_with_bad_clocks ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.93s
+
+   Doc-tests core_sync
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

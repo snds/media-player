@@ -1,0 +1,17 @@
+{
+ "codecs": {
+  "h264":"avc1.640020","h264-10bit":"avc1.6E0020","hevc":"hvc1.1.6.L93.B0","hevc-10bit":"hvc1.2.4.L93.B0","hevc-hdr10":"hvc1.2.4.L93.B0",
+  "vp9":"vp09.00.31.08","vp9-10bit":"vp09.02.31.10","av1":"av01.0.05M.08","av1-10bit":"av01.0.05M.10","vp8":"vp8","mpeg2":"mp4v.61","mpeg4asp":"mp4v.20.9",
+  "aac":"mp4a.40.2","aac51":"mp4a.40.2","mp3":"mp4a.6B","opus":"opus","flac":"flac","ac3":"ac-3","eac3":"ec-3","dts":"dtsc","truehd":"mlpa","vorbis":"vorbis"
+ },
+ "containers": {"mp4":"video/mp4","mkv":"video/x-matroska","webm":"video/webm","ts":"video/mp2t","avi":"video/x-msvideo"},
+ "files": [
+  ["a-h264-aac.mp4","h264","aac"],["a-h264-10bit-aac.mp4","h264-10bit","aac"],["a-hevc-aac.mp4","hevc","aac"],["a-hevc-10bit-aac.mp4","hevc-10bit","aac"],["a-hevc-hdr10-aac.mp4","hevc-hdr10","aac"],
+  ["a-vp9-aac.mp4","vp9","aac"],["a-vp9-10bit-aac.mp4","vp9-10bit","aac"],["a-av1-aac.mp4","av1","aac"],["a-av1-10bit-aac.mp4","av1-10bit","aac"],["a-mpeg2-aac.mp4","mpeg2","aac"],["a-mpeg4asp-aac.mp4","mpeg4asp","aac"],
+  ["b-h264-mp3.mp4","h264","mp3"],["b-h264-opus.mp4","h264","opus"],["b-h264-flac.mp4","h264","flac"],["b-h264-ac3.mp4","h264","ac3"],["b-h264-eac3.mp4","h264","eac3"],["b-h264-aac51.mp4","h264","aac51"],
+  ["c-h264-aac.mkv","h264","aac"],["c-h264-ac3.mkv","h264","ac3"],["c-h264-dts.mkv","h264","dts"],["c-h264-flac.mkv","h264","flac"],["c-hevc-10bit-eac3.mkv","hevc-10bit","eac3"],["c-hevc-10bit-truehd.mkv","hevc-10bit","truehd"],["c-vp9-opus.mkv","vp9","opus"],["c-av1-opus.mkv","av1","opus"],
+  ["d-vp8-vorbis.webm","vp8","vorbis"],["d-vp9-opus.webm","vp9","opus"],["d-vp9-10bit-opus.webm","vp9-10bit","opus"],["d-av1-opus.webm","av1","opus"],
+  ["e-h264-aac.ts","h264","aac"],["e-mpeg2-ac3.ts","mpeg2","ac3"],["e-mpeg4asp-mp3.avi","mpeg4asp","mp3"],
+  ["f-h264-aac.fmp4.mp4","h264","aac"],["f-hevc-10bit-aac.fmp4.mp4","hevc-10bit","aac"],["f-hevc-hdr10-aac.fmp4.mp4","hevc-hdr10","aac"],["f-vp9-aac.fmp4.mp4","vp9","aac"],["f-av1-aac.fmp4.mp4","av1","aac"],["f-av1-10bit-aac.fmp4.mp4","av1-10bit","aac"]
+ ]
+}

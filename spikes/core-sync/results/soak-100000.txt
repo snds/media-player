@@ -1,0 +1,14 @@
+runs per config: 100000. Seeds 0..100000. 3 devices plus server.
+config                   diverged  replay! shuffle!   truth! lost-runs max-lost   undone   cw-hid  lww-wrong   causal!
+a1-plan-no-reset                0        0        0        0         0        0        0     2388      0.78%         0
+a2-plan-with-reset              0        0        0        0      5305     7200     5085     2398      0.78%         0
+f1-observed-reset               0        0        0        0         0        0    60482     2394      0.77%         0
+
+Columns: diverged = runs where a device differs from the server. replay! = naive replay differs. shuffle! = another arrival order differs. truth! = differs from a replay of every event ever written (shows what compaction dropped). lost-runs = runs with an item below progress truly made after every reset. max-lost = largest loss in seconds of video. undone = items showing pre-reset position. cw-hid = items hidden from Continue Watching despite later progress. lww-wrong = last-writer fields not holding the truly last write. causal! = runs breaking the HLC guarantee.
+
+Coverage and first failing seeds:
+a1-plan-no-reset events=6784569 dup_deliveries=1543392 late_arrivals=4966716 restarts=750596 purges=149451 offline_periods=471588 longest_offline_days=29.7 cross_device_ties=99 max_frontier=7 healthy_hlc_lead_days=0.0 unwatched_past_90pct=5013 lost_items=0 reset_items=0 cw_items_with_later_progress=186900 lww_checked=670964 plays_bad=0 first_diverged=None first_lost=None secs=11.96 | Acceptance: plan rules, nobody presses Start over
+a2-plan-with-reset events=7096946 dup_deliveries=1607648 late_arrivals=5238395 restarts=750556 purges=149086 offline_periods=471750 longest_offline_days=29.7 cross_device_ties=86 max_frontier=7 healthy_hlc_lead_days=0.0 unwatched_past_90pct=1709 lost_items=5400 reset_items=228773 cw_items_with_later_progress=186192 lww_checked=669117 plays_bad=0 first_diverged=None first_lost=Some(24) secs=13.05 | Acceptance: plan rules, Start over used, ±10 min skew
+f1-observed-reset events=7098485 dup_deliveries=1608416 late_arrivals=5239607 restarts=750536 purges=149088 offline_periods=471791 longest_offline_days=29.7 cross_device_ties=86 max_frontier=7 healthy_hlc_lead_days=0.0 unwatched_past_90pct=2212 lost_items=0 reset_items=228774 cw_items_with_later_progress=186188 lww_checked=669217 plays_bad=0 first_diverged=None first_lost=None secs=13.36 | Candidate: reset clears only what its device had seen
+
+total wall time 13.4 s

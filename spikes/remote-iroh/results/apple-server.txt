@@ -1,0 +1,48 @@
+online in 3153 ms
+advertises relay https://usw1-1.relay.n0.iroh.link./
+advertises direct-lan 10.42.1.156:50830
+advertises direct-public-v4 (address hidden)
+net report: udp_v4=true udp_v6=false mapping_varies_v4=Some(false) mapping_varies_v6=None preferred_relay=Some("https://usw1-1.relay.n0.iroh.link./") has_global_v4=true has_global_v6=false captive=None
+SERVER-READY
+    526 ms  conn 38635520688 accepted, path direct-lan 10.42.1.156:64529
+   1573 ms  conn 38635520688 closed
+   2917 ms  conn 38635520688 accepted, path direct-lan 10.42.1.156:58446
+   3984 ms  conn 38635520688 closed
+   5314 ms  conn 38635520688 accepted, path direct-lan 10.42.1.156:60843
+   6371 ms  conn 38635520688 closed
+   7960 ms  conn 38635520720 accepted, path relay https://usw1-1.relay.n0.iroh.link./
+   7987 ms  conn 38635520720 selected direct-lan 10.42.1.156:61629
+   7993 ms  conn 38635520720 closed
+  10662 ms  conn 38635520688 accepted, path relay https://usw1-1.relay.n0.iroh.link./
+  10688 ms  conn 38635520688 selected direct-lan 10.42.1.156:60268
+  10721 ms  conn 38635520688 closed
+  12241 ms  conn 38635520688 accepted, path relay https://usw1-1.relay.n0.iroh.link./
+  12266 ms  conn 38635520688 selected direct-lan 10.42.1.156:50453
+  12300 ms  conn 38635520688 closed
+  14334 ms  conn 38635520688 accepted, path relay https://usw1-1.relay.n0.iroh.link./
+  16822 ms  conn 38635520688 closed
+  17412 ms  conn 38635520720 accepted, path relay https://usw1-1.relay.n0.iroh.link./
+  21020 ms  conn 38635520720 closed
+  21613 ms  conn 38635522192 accepted, path relay https://usw1-1.relay.n0.iroh.link./
+  25222 ms  conn 38635522192 closed
+  25642 ms  conn 38635520592 accepted, path direct-lan 10.42.1.156:49653
+  26670 ms  conn 38635520592 closed
+  27973 ms  conn 38635520720 accepted, path direct-lan 10.42.1.156:59423
+  29021 ms  conn 38635520720 closed
+  30341 ms  conn 38635522192 accepted, path direct-lan 10.42.1.156:56298
+  31382 ms  conn 38635522192 closed
+  32902 ms  conn 38635522192 accepted, path relay https://usw1-1.relay.n0.iroh.link./
+  32938 ms  conn 38635522192 selected direct-lan 10.42.1.156:49157
+  33055 ms  conn 38635522192 closed
+  35512 ms  conn 38635522192 accepted, path relay https://usw1-1.relay.n0.iroh.link./
+  35540 ms  conn 38635522192 selected direct-lan 10.42.1.156:52803
+  35573 ms  conn 38635522192 closed
+  37042 ms  conn 38635522192 accepted, path relay https://usw1-1.relay.n0.iroh.link./
+  37069 ms  conn 38635522192 selected direct-lan 10.42.1.156:59707
+  37096 ms  conn 38635522192 closed
+  38983 ms  conn 38635522192 accepted, path relay https://usw1-1.relay.n0.iroh.link./
+  41469 ms  conn 38635522192 closed
+  42086 ms  conn 38635520592 accepted, path relay https://usw1-1.relay.n0.iroh.link./
+  45720 ms  conn 38635520592 closed
+  46285 ms  conn 38635522192 accepted, path relay https://usw1-1.relay.n0.iroh.link./
+  49919 ms  conn 38635522192 closed

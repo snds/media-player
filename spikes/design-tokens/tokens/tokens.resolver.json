@@ -1,0 +1,87 @@
+{
+  "version": "2025.10",
+  "name": "media-player sample",
+  "sets": {
+    "base": {
+      "sources": [
+        {
+          "$ref": "reference.tokens.json"
+        },
+        {
+          "$ref": "system.tokens.json"
+        }
+      ]
+    }
+  },
+  "modifiers": {
+    "form": {
+      "default": "handheld",
+      "contexts": {
+        "handheld": [
+          {
+            "$ref": "form/handheld.tokens.json"
+          }
+        ],
+        "desktop": [
+          {
+            "$ref": "form/desktop.tokens.json"
+          }
+        ],
+        "tv": [
+          {
+            "$ref": "form/tv.tokens.json"
+          }
+        ]
+      }
+    },
+    "theme": {
+      "default": "dark",
+      "contexts": {
+        "dark": [
+          {
+            "$ref": "theme/dark.tokens.json"
+          }
+        ],
+        "light": [
+          {
+            "$ref": "theme/light.tokens.json"
+          }
+        ],
+        "high-contrast": [
+          {
+            "$ref": "theme/high-contrast.tokens.json"
+          }
+        ]
+      }
+    },
+    "motion": {
+      "default": "full",
+      "contexts": {
+        "full": [
+          {
+            "$ref": "motion/full.tokens.json"
+          }
+        ],
+        "reduced": [
+          {
+            "$ref": "motion/reduced.tokens.json"
+          }
+        ]
+      }
+    }
+  },
+  "resolutionOrder": [
+    {
+      "$ref": "#/sets/base"
+    },
+    {
+      "$ref": "#/modifiers/form"
+    },
+    {
+      "$ref": "#/modifiers/theme"
+    },
+    {
+      "$ref": "#/modifiers/motion"
+    }
+  ]
+}

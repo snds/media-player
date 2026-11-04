@@ -1,0 +1,29 @@
+{
+  "name": "@ds/tokens",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Design tokens: DTCG 2025.10 source and generated CSS, TypeScript, Swift and Kotlin. All values are placeholders.",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@9.15.9",
+  "exports": {
+    ".": "./generated/web/tokens.ts",
+    "./tokens.css": "./generated/web/tokens.css",
+    "./table.json": "./generated/table.json",
+    "./drift": "./lib/drift.mjs"
+  },
+  "scripts": {
+    "validate": "node scripts/validate.mjs",
+    "build": "node scripts/build.mjs",
+    "drift": "node scripts/drift.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "pnpm run validate && pnpm run drift && pnpm run test",
+    "check:swift": "zsh scripts/check-swift.sh",
+    "check:kotlin": "node scripts/check-kotlin.mjs"
+  },
+  "dependencies": {
+    "@terrazzo/parser": "2.10.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  }
+}

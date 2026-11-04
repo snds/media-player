@@ -246,3 +246,12 @@ Goal: answer the gating questions for Roku, VIDAA and Titan OS before committing
 | TVW-114 | Check Roku on-device-authentication rule against device-code pairing | spike | P3 | 6 | S | TVW-015 | smart-tv.md §3.7, engineering/surfaces/tier-3-platforms.md | Written answer (from Roku docs or partner support) on whether QR/code pairing passes certification. |
 | TVW-115 | VIDAA partner enquiry and engine/codec questionnaire | decision | P3 | 6 | S | PGM-002 | smart-tv.md §4, engineering/surfaces/tier-3-platforms.md | Enquiry sent; engine version and partner terms recorded. |
 | TVW-116 | Titan OS hosted TV build, key map and per-model table | feature | P3 | 6 | M | TVW-013, TVW-034 | smart-tv.md §6, engineering/surfaces/tier-3-platforms.md | Build passes DevView self-test on a 2025 Philips set; intake test passes. |
+
+### WEB-E9 — Spike findings (2026-11-04): browser reach
+
+Goal: finish WEB-003 and carry its finding into the player.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| WEB-112 | Run the direct-play matrix in real browsers | test | P0 | 0 | S | WEB-003 | spikes/browser-reach/RESULT.md | Chrome, Firefox, Safari and Edge on macOS and Windows have per-format results. |
+| WEB-113 | Check playback support before playing | feature | P0 | 1 | S | WEB-112 | spikes/browser-reach/RESULT.md | The player checks MediaCapabilities first and treats silently missing audio or video as a failure. |

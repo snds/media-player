@@ -1,0 +1,10 @@
+runs per config: 10000. Seeds 0..10000. 3 devices plus server.
+config                   diverged  replay! shuffle!   truth! lost-runs max-lost   undone   cw-hid  lww-wrong   causal!
+f8-frontier-observed          170        0        0      301         0        0     5958      212      0.72%         0
+
+Columns: diverged = runs where a device differs from the server. replay! = naive replay differs. shuffle! = another arrival order differs. truth! = differs from a replay of every event ever written (shows what compaction dropped). lost-runs = runs with an item below progress truly made after every reset. max-lost = largest loss in seconds of video. undone = items showing pre-reset position. cw-hid = items hidden from Continue Watching despite later progress. lww-wrong = last-writer fields not holding the truly last write. causal! = runs breaking the HLC guarantee.
+
+Coverage and first failing seeds:
+f8-frontier-observed events=706436 dup_deliveries=107590 late_arrivals=350673 restarts=75078 purges=15012 offline_periods=46892 longest_offline_days=29.7 cross_device_ties=5 max_frontier=6 healthy_hlc_lead_days=0.0 unwatched_past_90pct=226 lost_items=0 reset_items=22773 cw_items_with_later_progress=18728 lww_checked=66866 plays_bad=0 first_diverged=Some(142) first_lost=None secs=0.87 | f6 and f1 together
+
+total wall time 0.9 s

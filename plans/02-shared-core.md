@@ -114,6 +114,8 @@ Rules we commit to:
 
 ### 5.4 Sync engine
 
+_The one source for merge rules is now [core/docs/sync-rules.md](../core/docs/sync-rules.md)._
+
 - Each change is an **event**: `(entity, field, value, HLC timestamp, device id)`.
 - Per-field rules: progress = "max position unless explicitly reset"; watched flag = last writer wins; ratings = last writer wins; playlist order = operation log.
 - Offline queue persists in `store`. On reconnect, the core pushes, then pulls, then rebuilds affected view models.

@@ -1,0 +1,182 @@
+//! The HTTP API: an axum server that describes itself with OpenAPI 3.1 (SRV-020, SRV-024).
+//!
+//! The rules are in `engineering/api-style-guide.md`. WebSocket events and general rate limits come
+//! with SRV-022 and SRV-026.
+//!
+//! Sign-in is real (`mp-auth`), and each route declares what it needs. The config still only allows
+//! binding to this computer, and requests with a foreign `Host` are refused (threat model RA-6).
+//! Nothing grants access by source address (RA-7).
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::extract::DefaultBodyLimit;
+use mp_auth::Auth;
+use mp_config::ConfigHandle;
+use mp_db::Db;
+use mp_diagnostics::LogHandle;
+use mp_jobs::Queue;
+use mp_sync::SyncLog;
+use tokio::sync::Mutex;
+use utoipa::OpenApi;
+use utoipa::openapi::security::{Http, HttpAuthScheme, SecurityScheme};
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
+mod authn;
+mod extract;
+mod middleware;
+mod paging;
+pub mod problem;
+mod routes;
+
+pub use authn::SetupGate;
+
+/// The exact API spec version. Discovery reports it, and it is `info.version` in the document.
+pub const SPEC_VERSION: &str = "1.0.0-alpha.2";
+/// The name of the security scheme for access tokens.
+const TOKEN_SCHEME: &str = "access_token";
+/// Largest accepted JSON body. SRV-026 will make limits per route.
+const MAX_BODY_BYTES: usize = 1024 * 1024;
+
+/// Everything a request handler can reach.
+#[derive(Clone)]
+pub struct AppState {
+    /// The database.
+    pub db: Db,
+    /// Current settings.
+    pub config: ConfigHandle,
+    /// The job queue.
+    pub queue: Queue,
+    /// This server's stable ID.
+    pub server_id: String,
+    /// Sign-in, tokens and pairing.
+    pub auth: Auth,
+    /// The sync event log.
+    pub sync: SyncLog,
+    /// Whether the server has an owner yet.
+    pub setup: Arc<SetupGate>,
+    /// Lets an admin change take effect on logs. Absent in tests that don't need it.
+    pub log_handle: Option<LogHandle>,
+    /// Admin config writes run one at a time.
+    pub config_write: Arc<Mutex<()>>,
+    /// The OpenAPI document, rendered once.
+    pub openapi_json: Arc<String>,
+}
+
+#[derive(OpenApi)]
+#[openapi(
+    info(
+        title = "Media server API",
+        version = "1.0.0-alpha.2",
+        description = "HTTP API of the self-hosted media server. Routes outside the public list need an access token."
+    ),
+    tags(
+        (name = "discovery", description = "What anyone may ask before signing in"),
+        (name = "setup", description = "First-run owner creation"),
+        (name = "auth", description = "Signing in, tokens and sessions"),
+        (name = "devices", description = "Pairing and managing devices"),
+        (name = "users", description = "Accounts, profiles and what they can reach"),
+        (name = "sync", description = "Watch-state events between devices"),
+        (name = "admin", description = "Server settings and the audit log"),
+        (name = "libraries", description = "Libraries, folders, scans and scanned files"),
+        (name = "jobs", description = "Background work"),
+    ),
+    modifiers(&SecuritySchemes)
+)]
+struct ApiDoc;
+
+struct SecuritySchemes;
+
+impl utoipa::Modify for SecuritySchemes {
+    fn modify(&self, doc: &mut utoipa::openapi::OpenApi) {
+        doc.components.get_or_insert_default().add_security_scheme(
+            TOKEN_SCHEME,
+            SecurityScheme::Http(Http::new(HttpAuthScheme::Bearer)),
+        );
+        // The macro fills these from Cargo metadata. The licence is undecided (DR-01).
+        doc.info.license = None;
+        doc.info.contact = None;
+    }
+}
+
+fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
+    OpenApiRouter::with_openapi(ApiDoc::openapi())
+        .routes(routes!(routes::discovery::get_server_discovery))
+        .routes(routes!(routes::discovery::get_openapi_document))
+        .routes(routes!(routes::setup::get_setup_status))
+        .routes(routes!(routes::setup::create_owner))
+        .routes(routes!(routes::auth::sign_in_with_password))
+        .routes(routes!(routes::auth::refresh_tokens))
+        .routes(routes!(routes::auth::get_session))
+        .routes(routes!(routes::auth::sign_out))
+        .routes(routes!(routes::auth::confirm_password))
+        .routes(routes!(routes::auth::change_password))
+        .routes(routes!(routes::device_codes::start_device_code))
+        .routes(routes!(routes::device_codes::poll_device_code))
+        .routes(routes!(routes::device_codes::look_up_device_code))
+        .routes(routes!(routes::device_codes::approve_device_code))
+        .routes(routes!(routes::device_codes::deny_device_code))
+        .routes(routes!(routes::devices::list_devices))
+        .routes(routes!(routes::devices::revoke_device))
+        .routes(routes!(
+            routes::users::list_users,
+            routes::users::create_user
+        ))
+        .routes(routes!(routes::users::get_user, routes::users::update_user))
+        .routes(routes!(
+            routes::users::list_user_profiles,
+            routes::users::create_user_profile
+        ))
+        .routes(routes!(routes::users::set_profile_library_access))
+        .routes(routes!(
+            routes::sync::push_sync_events,
+            routes::sync::pull_sync_events
+        ))
+        .routes(routes!(routes::sync::create_sync_device_id))
+        .routes(routes!(routes::sync::start_sync_compaction))
+        .routes(routes!(routes::audit::list_audit_events))
+        .routes(routes!(
+            routes::config::get_config,
+            routes::config::update_config
+        ))
+        .routes(routes!(
+            routes::libraries::list_libraries,
+            routes::libraries::create_library
+        ))
+        .routes(routes!(routes::libraries::get_library))
+        .routes(routes!(routes::libraries::start_library_scan))
+        .routes(routes!(routes::libraries::list_library_files))
+        .routes(routes!(routes::jobs::get_job))
+        .split_for_parts()
+}
+
+/// The OpenAPI document this build serves.
+pub fn openapi_document() -> utoipa::openapi::OpenApi {
+    collected_routes().1
+}
+
+/// The document as pretty JSON, ending in a newline, as saved in `server/openapi/`.
+pub fn openapi_json() -> String {
+    let mut text = openapi_document()
+        .to_pretty_json()
+        .expect("the document serializes");
+    text.push('\n');
+    text
+}
+
+/// The whole application router.
+pub fn router(state: AppState) -> Router {
+    let (routes, _) = collected_routes();
+    routes
+        .fallback(problem::not_found)
+        .method_not_allowed_fallback(problem::method_not_allowed)
+        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            middleware::require_setup_done,
+        ))
+        .layer(axum::middleware::from_fn(middleware::require_known_host))
+        .layer(axum::middleware::from_fn(middleware::request_context))
+        .with_state(state)
+}

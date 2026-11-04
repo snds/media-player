@@ -1,0 +1,49 @@
+RENDER A status=Fresh profile=Sean banner=-
+RENDER A rail=continue|Continue Watching|3
+RENDER A card=dune|Dune|2021 · Film|#B5722D|75:38 min left|4K,Dolby Vision,Atmos|Resume|1|Dune, film, 2021, 38 minutes left, 1 of 3
+RENDER A card=severance|Severance|2022 · Series|#2D6FB5|24:38 min left|4K|Resume|1|Severance, series, 2022, 38 minutes left, 2 of 3
+RENDER A card=arrival|Arrival|2016 · Film|#5E6B73|25:86 min left|HDR10|Resume|1|Arrival, film, 2016, 86 minutes left, 3 of 3
+RENDER A rail=recent|Recently Added|4
+RENDER A card=blade|Blade Runner 2049|2017 · Film|#C2452D|-|4K,Dolby Vision|Play|0|Blade Runner 2049, film, 2017, 1 of 4
+RENDER A card=andor|Andor|2022 · Series|#3E7D5A|-|4K,Atmos|Play|0|Andor, series, 2022, 2 of 4
+RENDER A card=past|Past Lives|2023 · Film|#8A5FA8|-||Play|0|Past Lives, film, 2023, 3 of 4
+RENDER A card=nomad|Nomadland|2020 · Film|#C9A23B|-|HDR10|Play|0|Nomadland, film, 2020, 4 of 4
+RENDER B status=Fresh profile=Sean banner=-
+RENDER B rail=continue|Continue Watching|2
+RENDER B card=severance|Severance|2022 · Series|#2D6FB5|24:38 min left|4K|Resume|1|Severance, series, 2022, 38 minutes left, 1 of 2
+RENDER B card=arrival|Arrival|2016 · Film|#5E6B73|25:86 min left|HDR10|Resume|1|Arrival, film, 2016, 86 minutes left, 2 of 2
+RENDER B rail=recent|Recently Added|4
+RENDER B card=blade|Blade Runner 2049|2017 · Film|#C2452D|-|4K,Dolby Vision|Play|0|Blade Runner 2049, film, 2017, 1 of 4
+RENDER B card=andor|Andor|2022 · Series|#3E7D5A|-|4K,Atmos|Play|0|Andor, series, 2022, 2 of 4
+RENDER B card=past|Past Lives|2023 · Film|#8A5FA8|-||Play|0|Past Lives, film, 2023, 3 of 4
+RENDER B card=nomad|Nomadland|2020 · Film|#C9A23B|-|HDR10|Play|0|Nomadland, film, 2020, 4 of 4
+RENDER C status=Fresh profile=Sean banner=-
+RENDER C rail=continue|Continue Watching|3
+RENDER C card=dune|Dune|2021 · Film|#B5722D|75:38 min left|4K,Dolby Vision,Atmos|Resume|1|Dune, film, 2021, 38 minutes left, 1 of 3
+RENDER C card=severance|Severance|2022 · Series|#2D6FB5|24:38 min left|4K|Resume|1|Severance, series, 2022, 38 minutes left, 2 of 3
+RENDER C card=arrival|Arrival|2016 · Film|#5E6B73|25:86 min left|HDR10|Resume|1|Arrival, film, 2016, 86 minutes left, 3 of 3
+RENDER C rail=recent|Recently Added|4
+RENDER C card=blade|Blade Runner 2049|2017 · Film|#C2452D|-|4K,Dolby Vision|Play|0|Blade Runner 2049, film, 2017, 1 of 4
+RENDER C card=andor|Andor|2022 · Series|#3E7D5A|-|4K,Atmos|Play|0|Andor, series, 2022, 2 of 4
+RENDER C card=past|Past Lives|2023 · Film|#8A5FA8|-||Play|0|Past Lives, film, 2023, 3 of 4
+RENDER C card=nomad|Nomadland|2020 · Film|#C9A23B|-|HDR10|Play|0|Nomadland, film, 2020, 4 of 4
+RENDER D status=Fresh profile=Sean banner=Opening Blade Runner 2049
+RENDER D rail=continue|Continue Watching|3
+RENDER D card=dune|Dune|2021 · Film|#B5722D|75:38 min left|4K,Dolby Vision,Atmos|Resume|1|Dune, film, 2021, 38 minutes left, 1 of 3
+RENDER D card=severance|Severance|2022 · Series|#2D6FB5|24:38 min left|4K|Resume|1|Severance, series, 2022, 38 minutes left, 2 of 3
+RENDER D card=arrival|Arrival|2016 · Film|#5E6B73|25:86 min left|HDR10|Resume|1|Arrival, film, 2016, 86 minutes left, 3 of 3
+RENDER D rail=recent|Recently Added|4
+RENDER D card=blade|Blade Runner 2049|2017 · Film|#C2452D|-|4K,Dolby Vision|Play|0|Blade Runner 2049, film, 2017, 1 of 4
+RENDER D card=andor|Andor|2022 · Series|#3E7D5A|-|4K,Atmos|Play|0|Andor, series, 2022, 2 of 4
+RENDER D card=past|Past Lives|2023 · Film|#8A5FA8|-||Play|0|Past Lives, film, 2023, 3 of 4
+RENDER D card=nomad|Nomadland|2020 · Film|#C9A23B|-|HDR10|Play|0|Nomadland, film, 2020, 4 of 4
+RENDER Z status=Fresh profile=Sean banner=-
+RENDER Z rail=continue|Continue Watching|3
+RENDER Z card=dune|Dune|2021 · Film|#B5722D|75:38 min left|4K,Dolby Vision,Atmos|Resume|1|Dune, film, 2021, 38 minutes left, 1 of 3
+RENDER Z card=severance|Severance|2022 · Series|#2D6FB5|24:38 min left|4K|Resume|1|Severance, series, 2022, 38 minutes left, 2 of 3
+RENDER Z card=arrival|Arrival|2016 · Film|#5E6B73|25:86 min left|HDR10|Resume|1|Arrival, film, 2016, 86 minutes left, 3 of 3
+RENDER Z rail=recent|Recently Added|4
+RENDER Z card=blade|Blade Runner 2049|2017 · Film|#C2452D|-|4K,Dolby Vision|Play|0|Blade Runner 2049, film, 2017, 1 of 4
+RENDER Z card=andor|Andor|2022 · Series|#3E7D5A|-|4K,Atmos|Play|0|Andor, series, 2022, 2 of 4
+RENDER Z card=past|Past Lives|2023 · Film|#8A5FA8|-||Play|0|Past Lives, film, 2023, 3 of 4
+RENDER Z card=nomad|Nomadland|2020 · Film|#C9A23B|-|HDR10|Play|0|Nomadland, film, 2020, 4 of 4

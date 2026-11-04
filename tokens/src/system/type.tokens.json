@@ -1,0 +1,90 @@
+{
+  "$description": "PLACEHOLDER. Neutral stand-in values, not a design decision. Real values come from DS-003 to DS-006. See tokens/README.md.",
+  "type": {
+    "$type": "typography",
+    "display": {
+      "$value": {
+        "fontFamily": "{font.family.ui}",
+        "fontSize": "{size.type.display}",
+        "fontWeight": "{font.weight.bold}",
+        "lineHeight": "{font.lineHeight.tight}",
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
+    "title": {
+      "$value": {
+        "fontFamily": "{font.family.ui}",
+        "fontSize": "{size.type.title}",
+        "fontWeight": "{font.weight.bold}",
+        "lineHeight": "{font.lineHeight.tight}",
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
+    "headline": {
+      "$value": {
+        "fontFamily": "{font.family.ui}",
+        "fontSize": "{size.type.headline}",
+        "fontWeight": "{font.weight.medium}",
+        "lineHeight": "{font.lineHeight.tight}",
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
+    "body": {
+      "$value": {
+        "fontFamily": "{font.family.ui}",
+        "fontSize": "{size.type.body}",
+        "fontWeight": "{font.weight.regular}",
+        "lineHeight": "{font.lineHeight.normal}",
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
+    "label": {
+      "$value": {
+        "fontFamily": "{font.family.ui}",
+        "fontSize": "{size.type.label}",
+        "fontWeight": "{font.weight.medium}",
+        "lineHeight": "{font.lineHeight.normal}",
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
+    "caption": {
+      "$value": {
+        "fontFamily": "{font.family.ui}",
+        "fontSize": "{size.type.caption}",
+        "fontWeight": "{font.weight.regular}",
+        "lineHeight": "{font.lineHeight.normal}",
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
+    "timecode": {
+      "$value": {
+        "fontFamily": "{font.family.ui}",
+        "fontSize": "{size.type.timecode}",
+        "fontWeight": "{font.weight.regular}",
+        "lineHeight": "{font.lineHeight.normal}",
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    }
+  }
+}

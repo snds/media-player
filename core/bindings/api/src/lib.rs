@@ -1,0 +1,57 @@
+//! The ONE interface definition (CORE-096). Swift, Kotlin and TypeScript all come from
+//! this crate. Nobody writes or edits a binding file by hand.
+//!
+//! - [`types`]: everything that crosses the boundary. Each type carries the annotations
+//!   for every generator, through the `api_*` macros in this crate.
+//! - [`core_facade`]: the list of facade calls. Each transport expands this one list.
+//! - [`facade`]: what the calls do, in plain Rust with no binding code.
+//! - [`router`]: the JSON form of the calls, used by WebAssembly and Tauri.
+//! - [`meta`]: the same list as data, read by the TypeScript generator.
+
+#![cfg_attr(not(feature = "uniffi"), forbid(unsafe_code))]
+
+#[cfg(feature = "uniffi")]
+uniffi::setup_scaffolding!("core_api");
+
+#[macro_use]
+mod macros;
+pub mod facade;
+pub mod meta;
+pub mod router;
+pub mod types;
+
+pub use facade::{Core, TimeSource};
+pub use types::*;
+
+/// `core-abi` from core/01 section 8.2. MAJOR for a removal or rename, MINOR for an
+/// addition. A JavaScript host refuses to start if this differs from what it expects.
+pub const CORE_ABI: &str = "0.2";
+
+/// The facade: the whole public surface, listed once. See `meta` and the binding crates
+/// for what each transport makes of it.
+///
+/// `start` and `subscribe` are here in spirit but differ per host, so each transport
+/// spells them out: a host passes its own clock to `start`, and change events are a
+/// callback in Swift and Kotlin, a JavaScript function in WebAssembly, and an event in
+/// Tauri. `format` waits for the i18n crate and Sean's call on core/07 section 3.2.
+///
+/// Rule from the CORE-002 spike: no error field may be called `message`.
+#[macro_export]
+macro_rules! core_facade {
+    ($callback:ident) => {
+        $callback! {
+            plain {
+                /// Everything a surface can ask for. Never fails: problems show in view-state.
+                fn dispatch(action: Action) -> ();
+                /// Read one screen as immutable data.
+                fn snapshot(screen: ScreenId) -> ViewState;
+                /// The `core-abi` version of this build.
+                fn abi_version() -> String;
+            }
+            async_fallible {
+                /// The rare request that needs its own answer.
+                fn call(request: DirectCall) -> DirectReply;
+            }
+        }
+    };
+}

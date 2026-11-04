@@ -1,0 +1,120 @@
+label	build	mode	rate	flags	runs	failed	cold_total_p50	cold_total_max	core_only_p50	compile_p50	first_decide_p50	calib_p50	mem_start	mem_workload	error
+compat-m69	tvlite-default	worker	1	--single-process --disable-breakpad	1	1									AsyncCompile: Wasm decoding failed: invalid local type @+141
+compat-m69	tvlite-mvponly	worker	1	--single-process --disable-breakpad	1	1									AsyncCompile: Wasm decoding failed: unexpected section: Code @+2309
+compat-m69	tvlite-mvp	worker	1	--single-process --disable-breakpad	1	0	429.9	429.9	392.2	330.1	26.7	193.1	1245184	4325376	
+compat-m69	decision-mvp	worker	1	--single-process --disable-breakpad	1	0	106.6	106.6	59.6	15.7	29.8	196.1	1179648	1179648	
+compat-m69	full-default	worker	1	--single-process --disable-breakpad	1	1									AsyncCompile: Wasm decoding failed: invalid local type @+168
+compat-m76	tvlite-default	worker	1	--single-process --disable-breakpad	1	1									WebAssembly.compile(): invalid local type @+141
+compat-m76	tvlite-mvponly	worker	1	--single-process --disable-breakpad	1	0	192.7	192.7	177.4	154.4	10.8	189.8	1245184	4325376	
+compat-m76	tvlite-mvp	worker	1	--single-process --disable-breakpad	1	0	187.8	187.8	174.0	151.6	11.0	195.6	1245184	4325376	
+compat-m76	decision-mvp	worker	1	--single-process --disable-breakpad	1	0	35.2	35.2	24.7	9.1	11.0	193.7	1179648	1179648	
+compat-m76	full-default	worker	1	--single-process --disable-breakpad	1	1									WebAssembly.compile(): invalid local type @+168
+compat-m79	tvlite-default	worker	1	--single-process --disable-breakpad	1	1									WebAssembly.compile(): invalid local type @+141
+compat-m79	tvlite-mvponly	worker	1	--single-process --disable-breakpad	1	0	305.3	305.3	293.4	271.7	10.8	194.4	1245184	4325376	
+compat-m79	tvlite-mvp	worker	1	--single-process --disable-breakpad	1	0	292.7	292.7	281.3	259.9	10.4	185.4	1245184	4325376	
+compat-m79	decision-mvp	worker	1	--single-process --disable-breakpad	1	0	35.2	35.2	27.2	11.6	11.1	203.7	1179648	1179648	
+compat-m79	full-default	worker	1	--single-process --disable-breakpad	1	1									WebAssembly.compile(): invalid local type @+168
+compat-m85	tvlite-default	worker	1	--single-process --disable-breakpad	1	1									WebAssembly.compile(): invalid value type 'externref', enable with --experimenta
+compat-m85	tvlite-mvponly	worker	1	--single-process --disable-breakpad	1	0	71.9	71.9	41.4	13.4	10.7	195.6	1245184	4325376	
+compat-m85	tvlite-mvp	worker	1	--single-process --disable-breakpad	1	0	67.3	67.3	44.1	13.1	10.1	199.9	1245184	4325376	
+compat-m85	decision-mvp	worker	1	--single-process --disable-breakpad	1	0	36.6	36.6	27.8	4.6	10.6	183.9	1179648	1179648	
+compat-m85	full-default	worker	1	--single-process --disable-breakpad	1	1									WebAssembly.compile(): invalid value type 'externref', enable with --experimenta
+compat-m87	tvlite-default	worker	1	--single-process --disable-breakpad	1	1									WebAssembly.compile(): invalid value type 'externref', enable with --experimenta
+compat-m87	tvlite-mvponly	worker	1	--single-process --disable-breakpad	1	0	103.4	103.4	79.1	17.6	45.7	196.5	1245184	4325376	
+compat-m87	tvlite-mvp	worker	1	--single-process --disable-breakpad	1	0	115.1	115.1	86.2	30.1	32.1	208.9	1245184	4325376	
+compat-m87	decision-mvp	worker	1	--single-process --disable-breakpad	1	0	54.6	54.6	41.6	22.7	13.4	213.1	1179648	1179648	
+compat-m87	full-default	worker	1	--single-process --disable-breakpad	1	1									WebAssembly.compile(): invalid value type 'externref', enable with --experimenta
+compat-m94	tvlite-default	worker	1	--single-process --disable-breakpad	1	1									WebAssembly.compile(): invalid value type 'externref', enable with --experimenta
+compat-m94	tvlite-mvponly	worker	1	--single-process --disable-breakpad	1	0	73.6	73.6	51.4	13.4	16.9	189.0	1245184	4325376	
+compat-m94	tvlite-mvp	worker	1	--single-process --disable-breakpad	1	0	81.0	81.0	45.6	20.8	10.1	197.4	1245184	4325376	
+compat-m94	decision-mvp	worker	1	--single-process --disable-breakpad	1	0	38.8	38.8	28.1	12.5	11.3	192.2	1179648	1179648	
+compat-m94	full-default	worker	1	--single-process --disable-breakpad	1	1									WebAssembly.compile(): invalid value type 'externref', enable with --experimenta
+compat-m94arm	tvlite-default	worker	1	--single-process --disable-breakpad	1	1									WebAssembly.compile(): invalid value type 'externref', enable with --experimenta
+compat-m94arm	tvlite-mvponly	worker	1	--single-process --disable-breakpad	1	0	44.8	44.8	27.1	22.0	0.4	166.7	1245184	4325376	
+compat-m94arm	tvlite-mvp	worker	1	--single-process --disable-breakpad	1	0	47.3	47.3	40.6	33.9	0.3	157.9	1245184	4325376	
+compat-m94arm	decision-mvp	worker	1	--single-process --disable-breakpad	1	0	14.6	14.6	8.2	6.3	0.2	168.7	1179648	1179648	
+compat-m94arm	full-default	worker	1	--single-process --disable-breakpad	1	1									WebAssembly.compile(): invalid value type 'externref', enable with --experimenta
+dnoopt-m76	d-noopt	main	1	--single-process --disable-breakpad	5	0	38.2	41.4	25.6	9.2	12.3	196.1	1179648	1179648	
+dnoopt-m76	d-noopt	main	4	--single-process --disable-breakpad	5	0	220.0	238.3	106.3	33.5	55.0	982.3	1179648	1179648	
+dnoopt-m76	d-noopt	main	10	--single-process --disable-breakpad	5	0	683.5	765.1	325.2	82.7	154.2	2885.1	1179648	1179648	
+floor-m76	tvlite-mvponly	worker	1	--single-process --disable-breakpad	7	0	193.0	215.4	178.0	157.4	9.9	193.5	1245184	4325376	
+floor-m76	tvlite-mvponly	worker	4	--single-process --disable-breakpad	7	0	189.1	199.5	175.4	152.5	11.1	192.0	1245184	4325376	
+floor-m76	tvlite-mvponly	worker	10	--single-process --disable-breakpad	7	0	194.2	357.8	181.0	157.3	11.4	193.0	1245184	4325376	
+floor-m76	tvlite-mvponly	worker	20	--single-process --disable-breakpad	7	0	210.8	228.7	195.8	170.0	10.6	194.5	1245184	4325376	
+floor-m76	tvlite-mvponly	main	1	--single-process --disable-breakpad	7	0	175.4	184.7	161.2	142.2	10.8	189.7	1245184	4325376	
+floor-m76	tvlite-mvponly	main	4	--single-process --disable-breakpad	7	0	487.8	634.9	325.3	184.2	59.6	1073.8	1245184	4325376	
+floor-m76	tvlite-mvponly	main	10	--single-process --disable-breakpad	7	0	1323.8	2207.4	710.1	266.0	166.8	3162.4	1245184	4325376	
+floor-m76	tvlite-mvponly	main	20	--single-process --disable-breakpad	3	3									timeout
+floor-m79	tvlite-mvponly	worker	1	--single-process --disable-breakpad	7	0	303.9	321.0	292.5	268.3	11.6	200.5	1245184	4325376	
+floor-m79	tvlite-mvponly	worker	4	--single-process --disable-breakpad	7	1	298.9	384.1	288.2	266.8	11.2	194.9	1245184	4325376	no devtools
+floor-m79	tvlite-mvponly	worker	10	--single-process --disable-breakpad	7	0	298.2	319.0	288.1	264.8	10.2	194.8	1245184	4325376	
+floor-m79	tvlite-mvponly	worker	20	--single-process --disable-breakpad	7	2	300.0	300.4	289.6	263.9	12.3	193.4	1245184		timeout
+floor-m79	tvlite-mvponly	main	1	--single-process --disable-breakpad	7	0	310.2	316.3	298.7	276.7	10.7	196.3	1245184	4325376	
+floor-m79	tvlite-mvponly	main	4	--single-process --disable-breakpad	7	0	541.1	560.8	425.1	290.1	57.5	1008.1	1245184	4325376	
+floor-m79	tvlite-mvponly	main	10	--single-process --disable-breakpad	7	0	967.4	1067.2	629.3	299.4	140.7	2783.1	1245184	4325376	
+forms-m76	decision-mvponly	worker	1	--single-process --disable-breakpad	5	0	36.0	38.0	24.4	9.2	11.0	205.6	1179648	1179648	
+forms-m76	decision-mvponly	worker	10	--single-process --disable-breakpad	5	0	35.0	38.5	25.0	10.1	11.2	192.0	1179648	1179648	
+forms-m76	decision-mvponly	main	1	--single-process --disable-breakpad	5	0	36.2	37.6	25.0	10.6	11.3	202.6	1179648	1179648	
+forms-m76	decision-mvponly	main	10	--single-process --disable-breakpad	5	0	659.3	706.9	322.7	89.8	137.2	2966.1	1179648	1179648	
+forms-m76	tvlite-z	worker	1	--single-process --disable-breakpad	5	0	130.5	132.0	118.0	96.8	10.2	196.6	1245184	4325376	
+forms-m76	tvlite-z	worker	10	--single-process --disable-breakpad	5	0	127.9	136.3	116.0	96.0	10.2	205.2	1245184	4325376	
+forms-m76	tvlite-z	main	1	--single-process --disable-breakpad	5	0	131.2	137.8	117.9	95.9	10.1	201.7	1245184	4325376	
+forms-m76	tvlite-z	main	10	--single-process --disable-breakpad	5	0	914.4	960.2	507.9	166.8	150.2	2965.5	1245184	4325376	
+forms-m76	tvlite-m76	worker	1	--single-process --disable-breakpad	5	0	222.8	226.6	209.5	185.0	10.9	199.9	1245184	4325376	
+forms-m76	tvlite-m76	worker	10	--single-process --disable-breakpad	5	0	214.6	218.5	202.1	178.5	10.6	198.5	1245184	4325376	
+forms-m76	tvlite-m76	main	1	--single-process --disable-breakpad	5	0	215.5	231.1	200.6	177.7	10.7	200.4	1245184	4325376	
+forms-m76	tvlite-m76	main	10	--single-process --disable-breakpad	5	0	1069.5	1110.9	638.9	271.3	165.4	2999.5	1245184	4325376	
+forms-m76	tvlite-o3	worker	1	--single-process --disable-breakpad	5	0	68.3	71.3	53.3	15.3	16.5	201.6	1245184	4325376	
+forms-m76	tvlite-o3	worker	10	--single-process --disable-breakpad	5	0	74.2	107.8	56.5	15.3	18.4	201.3	1245184	4325376	
+forms-m76	tvlite-o3	main	1	--single-process --disable-breakpad	5	0	70.1	72.2	53.7	15.1	18.0	202.6	1245184	4325376	
+forms-m76	tvlite-o3	main	10	--single-process --disable-breakpad	5	0	965.8	1065.8	536.5	172.5	153.2	2891.9	1245184	4325376	
+forms-m76	full-mvponly	worker	1	--single-process --disable-breakpad	5	0	210.2	226.0	186.6	160.0	13.2	197.1	1769472	4849664	
+forms-m76	full-mvponly	worker	10	--single-process --disable-breakpad	5	0	212.3	257.0	189.5	161.6	12.7	197.8	1769472	4849664	
+forms-m76	full-mvponly	main	1	--single-process --disable-breakpad	5	0	213.8	227.3	188.5	161.8	12.5	208.7	1769472	4849664	
+forms-m76	full-mvponly	main	10	--single-process --disable-breakpad	5	0	1167.4	1294.5	567.8	257.1	136.5	2730.8	1769472	4849664	
+lib20k-m76	v-noopt	worker	1	--single-process --disable-breakpad	1	0	66.5	66.5	52.2	12.1	17.7	195.8	1245184	13303808	
+lib50k-m76	v-noopt	worker	1	--single-process --disable-breakpad	1	0	71.0	71.0	50.4	12.5	17.3	200.7	1245184	30605312	
+lib50k-m76	full-mvponly	worker	1	--single-process --disable-breakpad	1	0	226.9	226.9	198.8	168.8	13.4	201.3	1769472	31129600	
+modern	tvlite-default	worker	1	--single-process --disable-breakpad	3	0	13.2	15.5	8.9	0.8	2.0	36.0	1245184	4325376	
+modern	tvlite-mvponly	worker	1	--single-process --disable-breakpad	3	0	12.8	15.0	8.8	0.8	2.0	37.5	1245184	4325376	
+modern	full-default	worker	1	--single-process --disable-breakpad	3	0	15.9	17.0	10.0	1.6	2.0	35.5	1769472	4849664	
+modern	full-mvponly	worker	1	--single-process --disable-breakpad	3	0	15.5	15.5	9.9	1.7	2.0	35.5	1769472	4849664	
+noliftoff-m76	tvlite-mvponly	worker	1	--single-process --disable-breakpad --js-flags=--no-liftoff	3	0	186.3	188.2	172.4	151.7	10.2	191.8	1245184	4325376	
+noliftoff-m76	v-noopt	worker	1	--single-process --disable-breakpad --js-flags=--no-liftoff	3	0	68.9	73.7	54.3	12.6	17.2	200.0	1245184	4325376	
+noopt-m76	v-noopt	main	1	--single-process --disable-breakpad	5	0	69.5	70.0	51.9	11.5	17.2	200.8	1245184	4325376	
+noopt-m76	v-noopt	main	4	--single-process --disable-breakpad	5	0	291.9	314.0	181.9	42.8	59.5	1045.1	1245184	4325376	
+noopt-m76	v-noopt	main	10	--single-process --disable-breakpad	5	0	808.2	967.4	486.2	126.6	155.5	2795.5	1245184	4325376	
+noopt-m76	v-noopt	worker	1	--single-process --disable-breakpad	5	0	65.1	71.3	50.8	11.9	17.5	201.5	1245184	4325376	
+noopt-m79	v-noopt	main	1	--single-process --disable-breakpad	5	0	72.3	75.7	60.4	11.4	20.7	205.5	1245184	4325376	
+noopt-m79	v-noopt	main	4	--single-process --disable-breakpad	5	0	276.8	313.3	188.9	33.8	51.6	988.1	1245184	4325376	
+noopt-m79	v-noopt	main	10	--single-process --disable-breakpad	5	0	946.5	1148.8	580.4	183.1	158.1	2666.6	1245184	4325376	
+noopt-m79	v-noopt	worker	1	--single-process --disable-breakpad	5	1	72.8	75.8	60.3	11.1	19.9	192.7	1245184		no devtools
+noopt1-m76	v-noopt	main	1	--single-process --disable-breakpad --js-flags=--single-threaded	5	0	98.1	101.9	82.7	51.1	14.1	194.0	1245184	4325376	
+noopt1-m76	v-noopt	main	10	--single-process --disable-breakpad --js-flags=--single-threaded	5	0	878.3	1063.6	505.1	130.9	181.3	2782.7	1245184	4325376	
+noopt1-m79	v-noopt	main	1	--single-process --disable-breakpad --js-flags=--single-threaded	5	0	116.1	125.1	105.7	73.2	14.7	197.2	1245184	4325376	
+noopt1-m79	v-noopt	main	10	--single-process --disable-breakpad --js-flags=--single-threaded	5	0	1018.9	1119.2	683.3	104.9	257.5	2658.2	1245184	4325376	
+onecore-m76	tvlite-mvponly	main	1	--single-process --disable-breakpad --js-flags=--single-threaded	5	0	219.0	230.3	206.0	178.3	13.7	201.1	1245184	4325376	
+onecore-m76	tvlite-mvponly	main	4	--single-process --disable-breakpad --js-flags=--single-threaded	5	0	457.5	498.7	348.4	202.1	71.2	1029.3	1245184	4325376	
+onecore-m76	tvlite-mvponly	main	10	--single-process --disable-breakpad --js-flags=--single-threaded	5	0	1023.6	1077.4	694.7	277.6	178.9	2714.6	1245184	4325376	
+onecore-m76	decision-mvponly	main	1	--single-process --disable-breakpad --js-flags=--single-threaded	5	0	53.8	55.4	43.7	27.0	13.2	194.5	1179648	1179648	
+onecore-m76	decision-mvponly	main	4	--single-process --disable-breakpad --js-flags=--single-threaded	5	0	239.8	262.0	147.1	48.9	70.0	1001.3	1179648	1179648	
+onecore-m76	decision-mvponly	main	10	--single-process --disable-breakpad --js-flags=--single-threaded	5	0	553.2	727.6	298.2	81.8	135.6	2773.5	1179648	1179648	
+onecore-m79	tvlite-mvponly	main	1	--single-process --disable-breakpad --js-flags=--single-threaded	5	0	366.7	393.5	356.4	327.7	13.6	197.8	1245184	4325376	
+onecore-m79	tvlite-mvponly	main	4	--single-process --disable-breakpad --js-flags=--single-threaded	5	0	585.6	638.5	487.5	333.4	67.8	1023.9	1245184	4325376	
+onecore-m79	tvlite-mvponly	main	10	--single-process --disable-breakpad --js-flags=--single-threaded	5	0	1073.7	1161.2	776.4	370.4	182.9	2678.5	1245184	4325376	
+rosetta-m94a	tvlite-mvponly	worker	1	--single-process --disable-breakpad	7	0	41.7	43.5	19.0	16.9	0.2	170.9	1245184	4325376	
+rosetta-m94a	tvlite-mvponly	main	1	--single-process --disable-breakpad	7	0	41.2	45.2	22.1	18.8	0.3	171.1	1245184	4325376	
+rosetta-m94a1	tvlite-mvponly	main	1	--single-process --disable-breakpad --js-flags=--single-threaded	5	0	40.7	43.6	34.2	32.9	0.3	168.9	1245184	4325376	
+rosetta-m94x	tvlite-mvponly	worker	1	--single-process --disable-breakpad	7	0	67.5	78.2	50.1	14.2	11.1	202.1	1245184	4325376	
+rosetta-m94x	tvlite-mvponly	main	1	--single-process --disable-breakpad	7	0	65.6	69.5	48.7	14.7	10.4	194.9	1245184	4325376	
+rosetta-m94x1	tvlite-mvponly	main	1	--single-process --disable-breakpad --js-flags=--single-threaded	5	0	64.6	67.7	51.1	22.8	11.9	200.9	1245184	4325376	
+steady-m76	v-noopt	worker	1	--single-process --disable-breakpad	2	0	64.3	67.4	49.0	11.1	16.9	187.3	1245184	4325376	
+steady-m76	tvlite-mvponly	worker	1	--single-process --disable-breakpad	2	0	171.1	177.2	156.8	136.9	9.9	192.4	1245184	4325376	
+steady-m76	tvlite-o3	worker	1	--single-process --disable-breakpad	2	0	76.1	81.8	55.5	17.1	18.8	196.2	1245184	4325376	
+steady-m76	v-3none	worker	1	--single-process --disable-breakpad	2	0	73.8	75.0	57.6	12.5	20.1	194.7	1245184	4325376	
+variants-m76	v-noopt	worker	1	--single-process --disable-breakpad	3	0	67.5	68.5	52.9	13.0	18.0	205.9	1245184	4325376	
+variants-m76	v-sO3	worker	1	--single-process --disable-breakpad	3	0	159.3	178.7	147.1	127.4	9.9	174.3	1245184	4325376	
+variants-m76	v-3Os	worker	1	--single-process --disable-breakpad	3	0	72.5	73.9	56.1	16.6	17.1	203.8	1245184	4325376	
+variants-m76	v-3none	worker	1	--single-process --disable-breakpad	3	0	72.5	74.5	57.0	11.2	21.0	201.8	1245184	4325376	
+variants-m76	tvlite-mvponly	worker	1	--single-process --disable-breakpad	3	0	166.6	181.6	153.4	133.4	10.2	207.2	1245184	4325376	
+variants-m76	tvlite-o3	worker	1	--single-process --disable-breakpad	3	0	69.4	72.1	53.5	15.9	17.5	193.7	1245184	4325376	

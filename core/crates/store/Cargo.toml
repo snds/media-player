@@ -1,0 +1,23 @@
+[package]
+name = "core-store"
+description = "Local storage: SQLite with migrations, and the contract every backend must pass."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# The shared contract suite. Only tests turn this on. CORE-118's KV backend runs it too.
+contract = []
+
+[dependencies]
+core-sync.workspace = true
+# bundled: we compile SQLite ourselves, so every surface runs the same version.
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+core-store = { path = ".", features = ["contract"] }
+
+[lints]
+workspace = true

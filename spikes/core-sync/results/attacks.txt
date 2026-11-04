@@ -1,0 +1,40 @@
+A1 [Loses] reproduced=true Start over on a device one year ahead, later progress elsewhere
+    plan rule: devices agree=true, position 0 (3000 s lost). Observed-reset candidate: 3000
+A2 [Loses] reproduced=true Start over on a device 30 years behind
+    unsynced: reset silently ignored, position 3000. After seeing the progress: reset honoured, position 0
+A3 [Ambiguous] reproduced=true Start over racing unseen earlier progress, perfect clocks
+    plan rule wipes it: position 0. Observed-reset keeps it: position 3000. The plans do not say which is meant
+A4 [Loses] reproduced=true Mark unwatched from a future clock against a later mark watched
+    after sync watched=Some(false): the truly later write lost. A new write after syncing wins: Some(true)
+A5 [Loses] reproduced=true Continue Watching removal from a future clock against later progress
+    position kept (3000) but item hidden from Continue Watching=true. Next report after syncing brings it back=true
+A6 [Ambiguous] reproduced=true Mark unwatched against a later finish, within ±10 min skew
+    watched=Some(false) with position 6780 of 7200. LWW says unwatched. Tech-stack §4.12 says "played beats a stale in progress". The film also stays past the 90% point yet unwatched
+A7 [Ambiguous] reproduced=true Does Mark unwatched also reset progress?
+    the plans are silent. Field rules alone give watched=Some(false), position 7000: Play resumes 200 s from the end. If the server derives watched from the 90% rule, the flag flips back
+A8 [Ambiguous] reproduced=true Rewind, or Play again, with no explicit reset
+    rewind 3000 to 1200 and stop: other devices resume at 3000. Play again to 120 s: other devices resume at 7000. Only an explicit reset can move position back, and the plans do not list which actions send one
+A9 [Ambiguous] reproduced=true Two writes with the same HLC
+    no tie-break rule is written down. Without one, arrival order decides: (Some(1), Some(5)) (diverged). With device then id: (Some(5), Some(5)) (agree)
+A10 [Ambiguous] reproduced=true Idempotency key built from the event tuple, after a lost HLC
+    key (entity, field, HLC, device): the second event is dropped as a retry, positions 1000 or 2000 by arrival. A unique event id keeps both: 2000. core/03 §4.2 does not say how keys are made
+A11 [Ambiguous] reproduced=true 16-bit counter while the wall time is stuck ahead
+    one report every 10 s wraps a 16-bit counter after 65535 reports, about 7.6 days of playback, and newer events then sort as older. The plans give no bit layout; this spike uses 32 bits
+A12 [Loses] reproduced=true One event from a bad clock spreads to healthy devices
+    healthy device's HLC is 364 days ahead after one pull; the bad device stays 364 days ahead after its clock is fixed. A truly later rating from an unsynced device lost (final Some(3)). Nothing in the plans bounds or recovers this
+A13 [Loses] reproduced=true A corrupt event with the largest possible time
+    no panic, but the HLC can never advance again. Times stop increasing: true. Order falls back to device id for every later write
+A14 [Loses] reproduced=true Queue compaction to the latest, after a rewind
+    sends 1 event; others get 1200, this device keeps 3000: devices disagree and 1800 s is lost. Frontier compaction sends 2 and all get 3000. CORE-120's "10 updates push as one" holds only with no rewind or reset
+A15 [Ambiguous] reproduced=true Queue compaction to the largest position, across a reset
+    others get position 0, this device keeps 100: the 100 s made after the reset is lost
+A16 [Ambiguous] reproduced=true Server forgets a reset, then a long-offline device returns
+    server resurrects position 3000; a device that kept the reset shows 0: they never agree again. The plans give compaction no horizon or rule for keeping resets and tombstones
+A17 [Ambiguous] reproduced=true Pull cursor kept as an HLC time
+    an offline event older than the cursor is never pulled (false), so that device misses it forever. The cursor must be the server's arrival order; the plans say only "cursor"
+A18 [Ambiguous] reproduced=true The documents disagree: max position or last writer wins
+    plans/02 and core/03 (max position) give 3000. docs/tech-stack-evaluation §4.12 (last writer wins) gives 300, losing 2700 s
+A19 [Holds] reproduced=true 30 days offline with ±10 min skew
+    old progress survives (5000) and the newer rating wins (Some(4)). Devices agree=true
+
+19 attacks, 0 not reproduced

@@ -1,0 +1,55 @@
+{
+  "size": {
+    "$type": "dimension",
+    "hit": {
+      "min": {
+        "$value": {
+          "value": 96,
+          "unit": "px"
+        }
+      }
+    },
+    "spacing": {
+      "card": {
+        "$value": {
+          "value": 32,
+          "unit": "px"
+        }
+      }
+    },
+    "type": {
+      "body": {
+        "$value": {
+          "value": 1.75,
+          "unit": "rem"
+        }
+      }
+    }
+  },
+  "focus": {
+    "ring": {
+      "width": {
+        "$type": "dimension",
+        "$value": {
+          "value": 6,
+          "unit": "px"
+        }
+      }
+    },
+    "scale": {
+      "$type": "number",
+      "$value": 1.08
+    }
+  },
+  "motion": {
+    "rail": {
+      "distance": {
+        "$type": "dimension",
+        "$value": {
+          "value": 64,
+          "unit": "px"
+        }
+      }
+    }
+  }
+}

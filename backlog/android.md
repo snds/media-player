@@ -11,7 +11,7 @@ Goal: prove Android playback on real devices and settle store, key and SDK decis
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
 | AND-001 | Spike: Media3 matrix on Shield, Google TV Streamer, CCwGTV HD, Fire TV 4K Max | spike | P0 | 0 | L | AND-131 | D1, D2, D3 | Results table per device: DV, tunneling, passthrough, frame-rate switching; pass/fail report. |
-| AND-002 | Spike: libmpv LGPL fallback sharing one FFmpeg build with Media3 | spike | P0 | 0 | M | — | D1, A8 | VC-1, MPEG-2 and styled ASS play; one FFmpeg `.so` serves both engines. |
+| AND-002 | Spike: libmpv LGPL fallback sharing one FFmpeg build with Media3 | spike | P0 | 0 | M | PGM-021 | D1, A8, spikes/mpv-android/RESULT.md | VC-1, MPEG-2 and styled ASS play; one shared set of FFmpeg `.so` files serves both engines, with no second copy in Media3's JNI library. |
 | AND-003 | Spike: Rust core via UniFFI in Compose mobile + TV apps | spike | P0 | 0 | M | CORE UniFFI spike | A2 | Flow callbacks work; adds ≤ 8 MB per ABI; runs on armeabi-v7a. |
 | AND-004 | Spike: Compose for TV home performance on the cheap reference device | spike | P0 | 0 | M | — | D5 | 8 rails × 40 posters: focus ≤ 100 ms, no dropped frames on CCwGTV HD. |
 | AND-005 | Spike: libass overlay during tunneled HDR playback | spike | P0 | 0 | M | AND-001 | D7 | Styled subtitles visible and synced in tunneled HDR on two devices, or a documented fallback. |

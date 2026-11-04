@@ -50,7 +50,7 @@ Goal: secure sign-in that is easy on TVs, with roles R1–R8.
 |---|---|---|---|---|---|---|---|---|
 | SRV-030 | Users, profiles and roles R1–R8 data model | feature | P0 | 1 | M | SRV-012 | — | All eight roles creatable; permission matrix unit-tested. |
 | SRV-031 | Passkey (WebAuthn) registration and sign-in | feature | P0 | 1 | M | SRV-030 | A7 | Sign-in works in Safari, Chrome, Firefox with platform passkeys. |
-| SRV-032 | Password fallback with lockout and rate limits | feature | P0 | 1 | S | SRV-030 | A7 | 10 failed attempts lock for 15 min; owner notified. |
+| SRV-032 | Password fallback with lockout and rate limits (per account and address, TOK-10) | feature | P0 | 1 | S | SRV-030 | A7 | 10 failed attempts lock for 15 min; owner notified. |
 | SRV-033 | Device authorization grant (TV code + QR) | feature | P0 | 1 | M | SRV-030 | J3, A7 | TV paired in < 60 s by approving on phone. |
 | SRV-034 | OIDC sign-in (Authelia, Authentik, Keycloak, Google, Microsoft) | feature | P1 | 2 | M | SRV-030 | A7 | Tested against Authentik and Keycloak in CI. |
 | SRV-035 | Tokens: short-lived access, refresh, per-device revoke | feature | P0 | 1 | M | SRV-030 | — | Revoked device fails next request within 60 s. |
@@ -327,7 +327,7 @@ Goal: invites, restarts, sleep and wake behave the way a household expects.
 | SRV-246 | Quiet hours / let disks sleep for background jobs | feature | P2 | 5 | S | SRV-015 | engineering/surfaces/server-targets.md | With quiet hours on, no background job wakes the disks in the window. |
 
 ### SRV-E26 — Spike findings (2026-11-03): media pipeline
-Goal: carry the SRV-001, SRV-002 and SRV-003 findings into the real server.
+Goal: carry the SRV-001, SRV-002, SRV-003 and SRV-008 findings into the real server.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
@@ -336,4 +336,15 @@ Goal: carry the SRV-001, SRV-002 and SRV-003 findings into the real server.
 | SRV-249 | Live P7 conversion inside the remux: rewrite the RPU per frame and the DV config, keeping timestamps | feature | P0 | 2 | M | SRV-005 | spikes/server-media/RESULT.md | A P7 MKV plays as HLS with correct timestamps and a dvvC box, with no temp file; a test fails if either is missing. |
 | SRV-250 | Compare FEL conversion with mapping removed and mapping kept, on real samples | feature | P1 | 2 | S | SRV-003, PGM-021 | spikes/server-media/RESULT.md | Each sample compared on a real display; the chosen mode and why are recorded in the SRV-005 decision. |
 | SRV-251 | Label DV 8.1 streams as hvc1 with dvvC and SUPPLEMENTAL-CODECS by default | feature | P0 | 2 | S | SRV-247 | spikes/server-media/RESULT.md | Apple TV and Android TV play the stream as DV; a device without DV plays the same stream as HDR10. |
-
+| SRV-252 | Compaction keeps the newest reset and tombstone per item | feature | P0 | 1 | S | SRV-090, CORE-148 | spikes/core-sync/RESULT.md | Replay of a compacted log equals replay of all events; every reset still holding a cleared mark is kept. |
+| SRV-253 | Slim iroh client inside the size budget | feature | P0 | 1 | M | SRV-008 | spikes/remote-iroh/RESULT.md | iroh adds no more than the plans/02 per-architecture budget, or the budget is changed by decision; private Apple APIs are off. |
+| SRV-254 | Tune iroh path-loss timeout for playback | feature | P0 | 1 | S | SRV-008 | spikes/remote-iroh/RESULT.md | Playback data resumes within the chosen limit when a direct path silently dies; measured on real networks. |
+| SRV-255 | Get tvOS support into iroh's dependencies | feature | P1 | 1 | S | SRV-008 | spikes/remote-iroh/RESULT.md | The tvOS build needs no local patch, or the patch has a named owner and upgrade plan. |
+| SRV-256 | Choose how the server runs palette extraction | decision | P1 | 1 | S | DS-050 | spikes/palette/RESULT.md | material-colors crate tested against the DS-050 set, or a port of the needed part chosen. |
+| SRV-257 | Test emitted codec strings against real browser answers | test | P1 | 1 | S | WEB-112 | spikes/browser-reach/RESULT.md | Every codec string the server emits gets the expected answer per browser, including letter case. |
+| SRV-258 | TLS for Postgres connections | feature | P1 | 1 | S | SRV-012 | server/ | `sslmode=require` connects to a test Postgres. |
+| SRV-259 | Clean up finished job rows | feature | P1 | 1 | S | SRV-015 | server/ | The jobs table stays bounded over a long simulated run. |
+| SRV-260 | Support non-UTF-8 file names | feature | P1 | 1 | S | SRV-041 | server/ | A library with such names scans and plays; today they're counted and skipped. |
+| SRV-261 | Put test clips and ffprobe in CI | infra | P1 | 1 | S | SRV-011, PGM-021 | server/ | The real-probe test runs in CI instead of skipping. |
+| SRV-262 | Group IPv6 addresses by /64 in sign-in and rate limits | feature | P0 | 1 | S | SRV-032, SRV-026 | engineering/server-threat-model.md | One /64 shares one limit, in a test. |
+| SRV-263 | Move the scanner onto `core-mediainfo` and reuse the golden table | feature | P0 | 1 | M | CORE-041, SRV-041 | core/crates/mediainfo | Scanner uses the shared types; HDR10+ gets its second probe; server and client agree on every golden row. |

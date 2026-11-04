@@ -1,0 +1,1 @@
+jni compile rc=0, 1 lines with error (xcrun cache noise only if 1), 18 warnings

@@ -1,0 +1,118 @@
+Libass               tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=14.0 size=620120
+Libass               ios-arm64                      static   arm64          minos=14.0 size=289560
+Libass               tvos-arm64_arm64e              static   arm64 arm64e   minos=14.0 size=581192
+Libass               ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=14.0 size=620120
+Libavcodec           ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=15.0 size=20784704
+Libavcodec           tvos-arm64_arm64e              static   arm64 arm64e   minos=15.0 size=20633968
+Libavcodec           ios-arm64                      static   arm64          minos=15.0 size=10290176
+Libavcodec           tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=15.0 size=20784704
+Libavdevice          tvos-arm64_arm64e              static   arm64 arm64e   minos=15.0 size=28968
+Libavdevice          ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=15.0 size=27704
+Libavdevice          tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=15.0 size=27704
+Libavdevice          ios-arm64                      static   arm64          minos=15.0 size=14456
+Libavfilter          tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=15.0 size=2404512
+Libavfilter          ios-arm64                      static   arm64          minos=15.0 size=1203008
+Libavfilter          ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=15.0 size=2404504
+Libavfilter          tvos-arm64_arm64e              static   arm64 arm64e   minos=15.0 size=2412736
+Libavformat          ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=15.0 size=4757720
+Libavformat          tvos-arm64_arm64e              static   arm64 arm64e   minos=15.0 size=5054472
+Libavformat          ios-arm64                      static   arm64          minos=15.0 size=2518824
+Libavformat          tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=15.0 size=4757720
+Libavutil            tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=15.0 size=2209856
+Libavutil            ios-arm64                      static   arm64          minos=15.0 size=1159792
+Libavutil            tvos-arm64_arm64e              static   arm64 arm64e   minos=15.0 size=2331440
+Libavutil            ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=15.0 size=2210384
+Libbluray            ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=14.0 size=1014048
+Libbluray            tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=14.0 size=1014048
+Libbluray            ios-arm64                      static   arm64          minos=14.0 size=552464
+Libbluray            tvos-arm64_arm64e              static   arm64 arm64e   minos=14.0 size=1111448
+Libcrypto            ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=13.0,14.0 size=18457144
+Libcrypto            tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=13.0,14.0 size=18457232
+Libcrypto            ios-arm64                      static   arm64          minos=13.0 size=9130056
+Libcrypto            tvos-arm64_arm64e              static   arm64 arm64e   minos=14.0 size=17431112
+Libdav1d             ios-arm64                      static   arm64          minos=14.0 size=772568
+Libdav1d             ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=14.0 size=1681032
+Libdav1d             tvos-arm64_arm64e              static   arm64 arm64e   minos=14.0 size=1551488
+Libdav1d             tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=14.0 size=1681032
+Libdovi              ios-arm64                      static   arm64          minos=10.0 size=3013616
+Libdovi              tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=10.0,14.0 size=5943128
+Libdovi              tvos-arm64_arm64e              static   arm64 arm64e   minos=10.0 size=6000184
+Libdovi              ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=10.0,14.0 size=5962136
+Libfreetype          tvos-arm64_arm64e              static   arm64 arm64e   minos=14.0 size=1803512
+Libfreetype          ios-arm64                      static   arm64          minos=14.0 size=896848
+Libfreetype          ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=14.0 size=1891888
+Libfreetype          tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=14.0 size=1891888
+Libfribidi           ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=14.0 size=272528
+Libfribidi           ios-arm64                      static   arm64          minos=14.0 size=134112
+Libfribidi           tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=14.0 size=272528
+Libfribidi           tvos-arm64_arm64e              static   arm64 arm64e   minos=14.0 size=270176
+Libharfbuzz          ios-arm64                      static   arm64          minos=14.0 size=2126072
+Libharfbuzz          tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=14.0 size=4493168
+Libharfbuzz          ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=14.0 size=4493168
+Libharfbuzz          tvos-arm64_arm64e              static   arm64 arm64e   minos=14.0 size=4274736
+Libmpv               tvos-arm64_arm64e              static   arm64 arm64e   minos=15.0 size=6338656
+Libmpv               ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=15.0 size=6214928
+Libmpv               tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=15.0 size=6202480
+Libmpv               ios-arm64                      static   arm64          minos=15.0 size=3161080
+Libplacebo           ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=14.0 size=3413048
+Libplacebo           ios-arm64                      static   arm64          minos=14.0 size=1782416
+Libplacebo           tvos-arm64_arm64e              static   arm64 arm64e   minos=14.0 size=3417088
+Libplacebo           tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=14.0 size=3414288
+Libshaderc_combined  tvos-arm64_arm64e              static   arm64 arm64e   minos=14.0 size=33415632
+Libshaderc_combined  tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=14.0 size=34800984
+Libshaderc_combined  ios-arm64                      static   arm64          minos=14.0 size=16495400
+Libshaderc_combined  ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=14.0 size=34800984
+Libssl               ios-arm64                      static   arm64          minos=13.0 size=2016528
+Libssl               tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=13.0,14.0 size=3969448
+Libssl               ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=13.0,14.0 size=3969448
+Libssl               tvos-arm64_arm64e              static   arm64 arm64e   minos=14.0 size=4045672
+Libswresample        ios-arm64                      static   arm64          minos=15.0 size=139080
+Libswresample        tvos-arm64_arm64e              static   arm64 arm64e   minos=15.0 size=277032
+Libswresample        ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=15.0 size=279728
+Libswresample        tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=15.0 size=279728
+Libswscale           ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=15.0 size=3082424
+Libswscale           tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=15.0 size=3082432
+Libswscale           tvos-arm64_arm64e              static   arm64 arm64e   minos=15.0 size=2864792
+Libswscale           ios-arm64                      static   arm64          minos=15.0 size=1422480
+Libuavs3d            ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=15.0 size=1534888
+Libuavs3d            tvos-arm64_arm64e              static   arm64 arm64e   minos=15.0 size=1208712
+Libuavs3d            tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=15.0 size=1534888
+Libuavs3d            ios-arm64                      static   arm64          minos=15.0 size=602776
+Libuchardet          ios-arm64                      static   arm64          minos=14.0 size=280032
+Libuchardet          tvos-arm64_arm64e              static   arm64 arm64e   minos=14.0 size=562000
+Libuchardet          tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=14.0 size=555560
+Libuchardet          ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=14.0 size=555560
+Libunibreak          ios-arm64                      static   arm64          minos=14.0 size=141408
+Libunibreak          tvos-arm64_arm64e              static   arm64 arm64e   minos=14.0 size=283072
+Libunibreak          ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=14.0 size=280992
+Libunibreak          tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=14.0 size=280992
+MoltenVK             tvos-arm64_x86_64-simulator    static   arm64 x86_64   minos=15.0 size=15113008
+MoltenVK             ios-arm64                      static   arm64          minos=15.0 size=7129008
+MoltenVK             tvos-arm64_arm64e              static   arm64 arm64e   minos=15.0 size=14429792
+MoltenVK             ios-arm64_x86_64-simulator     static   arm64 x86_64   minos=15.0 size=15112784
+gmp                  ios-arm64                      static   arm64          minos=13.0 size=1241072
+gmp                  tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=13.0,14.0 size=2406656
+gmp                  ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=13.0,14.0 size=2406656
+gmp                  tvos-arm64_arm64e              static   arm64 arm64e   minos=14.0 size=2503328
+gnutls               tvos-arm64_arm64e              static   arm64 arm64e   minos=14.0 size=9191896
+gnutls               ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=13.0,14.0 size=8594888
+gnutls               ios-arm64                      static   arm64          minos=13.0 size=4587696
+gnutls               tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=13.0,14.0 size=8594904
+hogweed              tvos-arm64_arm64e              static   arm64 arm64e   minos=14.0 size=1849784
+hogweed              ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=13.0,14.0 size=1833320
+hogweed              ios-arm64                      static   arm64          minos=13.0 size=922688
+hogweed              tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=13.0,14.0 size=1835072
+lcms2                tvos-arm64_arm64e              static   arm64 arm64e   minos=14.0 size=1183280
+lcms2                tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=14.0 size=1232440
+lcms2                ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=14.0 size=1232440
+lcms2                ios-arm64                      static   arm64          minos=14.0 size=588304
+nettle               ios-arm64                      static   arm64          minos=13.0 size=1322504
+nettle               tvos-arm64_x86_64-simulator    static   x86_64 arm64   minos=13.0,14.0 size=2597936
+nettle               ios-arm64_x86_64-simulator     static   x86_64 arm64   minos=13.0,14.0 size=2594960
+nettle               tvos-arm64_arm64e              static   arm64 arm64e   minos=14.0 size=2653376
+
+FFMPEG CONFIG: --prefix=/Users/runner/work/MPVKit/MPVKit/dist/FFmpeg/ios/thin/arm64 --disable-armv5te --disable-armv6 --disable-armv6t2 --disable-bzlib --disable-gray --disable-iconv --disable-linux-perf --disable-shared --disable-small --disable-symver --disable-xlib --enable-cross-compile --enable-libxml2 --enable-optimizations --enable-pic --enable-runtime-cpudetect --enable-static --enable-thumb --enable-version3 --pkg-config-flags=--static --disable-doc --disable-htmlpages --disable-manpages --disable-podpages --disable-txtpages --enable-avcodec --enable-avformat --enable-avutil --enable-network --enable-swresample --enable-swscale --disable-devices --disable-outdevs --disable-indevs --disable-amf --disable-d3d11va --disable-d3d12va --disable-dxva2 --disable-vaapi --disable-vdpau --disable-muxers --enable-muxer=flac --enable-muxer=dash --enable-muxer=hevc --enable-muxer=m4v --enable-muxer=matroska --enable-muxer=mov --enable-muxer=mp4 --enable-muxer=mpegts --enable-muxer='webm*' --disable-encoders --enable-encoder=aac --enable-encoder=alac --enable-encoder=flac --enable-encoder='pcm*' --enable-encoder=movtext --enable-encoder=mpeg4 --enable-encoder=h264_videotoolbox --enable-encoder=hevc_videotoolbox --enable-encoder=prores --enable-encoder=prores_videotoolbox --enable-protocols --disable-demuxers --enable-demuxer=aac --enable-demuxer=ac3 --enable-demuxer=aiff --enable-demuxer=amr --enable-demuxer=ape --enable-demuxer=asf --enable-demuxer=ass --enable-demuxer=av1 --enable-demuxer=avi --enable-demuxer=caf --enable-demuxer=concat --enable-demuxer=dash --enable-demuxer=data --enable-demuxer=dv --enable-demuxer=eac3 --enable-demuxer=flac --enable-demuxer=flv --enable-demuxer=h264 --enable-demuxer=hevc --enable-demuxer=hls --enable-demuxer=live_flv --enable-demuxer=loas --enable-demuxer=m4v --enable-demuxer=matroska --enable-demuxer=mov --enable-demuxer=mp3 --enable-demuxer='mpeg*' --enable-demuxer=ogg --enable-demuxer=rm --enable-demuxer=rtsp --enable-demuxer=rtp --enable-demuxer=srt --enable-demuxer=webvtt --enable-demuxer=vc1 --enable-demuxer=wav --enable-demuxer=webm_dash_manifest --enable-bsfs --disable-decoders --enable-decoder=av1 --enable-decoder=dca --enable-decoder=dxv --enable-decoder=ffv1 --enable-decoder=ffvhuff --enable-decoder=flv --enable-decoder=h263 --enable-decoder=h263i --enable-decoder=h263p --enable-decoder=h264 --enable-decoder=hap --enable-decoder=hevc --enable-decoder=huffyuv --enable-decoder=indeo5 --enable-decoder=mjpeg --enable-decoder=mjpegb --enable-decoder='mpeg*' --enable-decoder=mts2 --enable-decoder=prores --enable-decoder=mpeg4 --enable-decoder=mpegvideo --enable-decoder=rv10 --enable-decoder=rv20 --enable-decoder=rv30 --enable-decoder=rv40 --enable-decoder=snow --enable-decoder=svq3 --enable-decoder=tscc --enable-decoder=txd --enable-decoder=wmv1 --enable-decoder=wmv2 --enable-decoder=wmv3 --enable-decoder=vc1 --enable-decoder=vp6 --enable-decoder=vp6a --enable-decoder=vp6f --enable-decoder=vp7 --enable-decoder=vp8 --enable-decoder=vp9 --enable-decoder='aac*' --enable-decoder='ac3*' --enable-decoder='adpcm*' --enable-decoder='alac*' --enable-decoder='amr*' --enable-decoder=ape --enable-decoder=cook --enable-decoder=dca --enable-decoder=dolby_e --enable-decoder='eac3*' --enable-decoder=flac --enable-decoder='mp1*' --enable-decoder='mp2*' --enable-decoder='mp3*' --enable-decoder=opus --enable-decoder='pcm*' --enable-decoder=sonic --enable-decoder=truehd --enable-decoder=tta --enable-decoder=vorbis --enable-decoder='wma*' --enable-decoder=ass --enable-decoder=ccaption --enable-decoder=dvbsub --enable-decoder=dvdsub --enable-decoder=mpl2 --enable-decoder=movtext --enable-decoder=pgssub --enable-decoder=srt --enable-decoder=ssa --enable-decoder=subrip --enable-decoder=xsub --enable-decoder=webvtt --disable-filters --enable-filter=aformat --enable-filter=amix --enable-filter=anull --enable-filter=aresample --enable-filter=areverse --enable-filter=asetrate --enable-filter=atempo --enable-filter=atrim --enable-filter=bwdif --enable-filter=delogo --enable-filter=equalizer --enable-filter=estdif --enable-filter=firequalizer --enable-filter=format --enable-filter=fps --enable-filter=hflip --enable-filter=hwdownload --enable-filter=hwmap --enable-filter=hwupload --enable-filter=idet --enable-filter=lenscorrection --enable-filter='lut*' --enable-filter=negate --enable-filter=null --enable-filter=overlay --enable-filter=palettegen --enable-filter=paletteuse --enable-filter=pan --enable-filter=rotate --enable-filter=scale --enable-filter=setpts --enable-filter=superequalizer --enable-filter=transpose --enable-filter=trim --enable-filter=vflip --enable-filter=volume --enable-filter=w3fdif --enable-filter=yadif --enable-filter=avgblur_vulkan --enable-filter=blend_vulkan --enable-filter=bwdif_vulkan --enable-filter=chromaber_vulkan --enable-filter=flip_vulkan --enable-filter=gblur_vulkan --enable-filter=hflip_vulkan --enable-filter=nlmeans_vulkan --enable-filter=overlay_vulkan --enable-filter=vflip_vulkan --enable-filter=xfade_vulkan --disable-debug --enable-stripping --enable-optimizations --disable-large-tests --ignore-tests=TESTS --arch=aarch64 --target-os=darwin --enable-neon --enable-asm --disable-programs --enable-gmp --enable-gnutls --enable-libfreetype --enable-libharfbuzz --enable-libfribidi --enable-libass --enable-filter=ass --enable-filter=subtitles --enable-vulkan --enable-libshaderc --enable-lcms2 --enable-libplacebo --enable-filter=libplacebo --enable-libdav1d --enable-decoder=libdav1d --enable-libuavs3d --enable-decoder=libuavs3d
+Libavcodec licence string: libavcodec license: LGPL version 3 or later
+Libavutil licence string: libavutil license: LGPL version 3 or later
+MPV CONFIG: -Dlibmpv=true -Dgl=enabled -Dplain-gl=enabled -Diconv=enabled -Duchardet=enabled -Dvulkan=enabled -Dmoltenvk=enabled -Djavascript=disabled -Dzimg=disabled -Djpeg=disabled -Dvapoursynth=disabled -Drubberband=disabled -Dgpl=false -Dlibbluray=enabled -Dcplayer=false -Dvideotoolbox-gl=disabled -Dvideotoolbox-pl=enabled -Dswift-build=disabled -Daudiounit=enabled -Davfoundation=enabled -Dcoreaudio=disabled -Dlua=disabled -Dios-gl=enabled --cross-file=/Users/runner/work/MPVKit/MPVKit/dist/libmpv/ios/scratch/arm64/crossFile.meson
+MPV CONFIG: Configuration: -Dlibmpv=true -Dgl=enabled -Dplain-gl=enabled -Diconv=enabled -Duchardet=enabled -Dvulkan=enabled -Dmoltenvk=enabled -Djavascript=disabled -Dzimg=disabled -Djpeg=disabled -Dvapoursynth=disabled -Drubberband=disabled -Dgpl=false -Dlibbluray=enabled -Dcplayer=false -Dvideotoolbox-gl=disabled -Dvideotoolbox-pl=enabled -Dswift-build=disabled -Daudiounit=enabled -Davfoundation=enabled -Dcoreaudio=disabled -Dlua=disabled -Dios-gl=enabled --cross-file=/Users/runner/work/MPVKit/MPVKit/dist/libmpv/ios/scratch/arm64/crossFile.meson

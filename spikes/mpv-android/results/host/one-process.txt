@@ -1,0 +1,22 @@
+jni=loaded mpv=loaded
+image build/host/libffmpegJNI.dylib
+image build/host/prefix/lib/libswresample.7.1.102.dylib
+image build/host/prefix/lib/libavcodec.63.1.102.dylib
+image build/host/prefix/lib/libavutil.61.1.102.dylib
+image build/host/prefix/lib/libmpv.2.dylib
+image build/host/prefix/lib/libavfilter.12.1.102.dylib
+image build/host/prefix/lib/libavformat.63.1.102.dylib
+image build/host/prefix/lib/libswscale.10.1.102.dylib
+images=8
+mpv_client_api_version=131077
+build/host/libffmpegJNI.dylib:
+	build/host/prefix/lib/libswresample.7.dylib (compatibility version 7.0.0, current version 7.1.102)
+	build/host/prefix/lib/libavcodec.63.dylib (compatibility version 63.0.0, current version 63.1.102)
+	build/host/prefix/lib/libavutil.61.dylib (compatibility version 61.0.0, current version 61.1.102)
+build/host/prefix/lib/libmpv.dylib:
+	build/host/prefix/lib/libavcodec.63.dylib (compatibility version 63.0.0, current version 63.1.102)
+	build/host/prefix/lib/libavfilter.12.dylib (compatibility version 12.0.0, current version 12.1.102)
+	build/host/prefix/lib/libavformat.63.dylib (compatibility version 63.0.0, current version 63.1.102)
+	build/host/prefix/lib/libavutil.61.dylib (compatibility version 61.0.0, current version 61.1.102)
+	build/host/prefix/lib/libswresample.7.dylib (compatibility version 7.0.0, current version 7.1.102)
+	build/host/prefix/lib/libswscale.10.dylib (compatibility version 10.0.0, current version 10.1.102)

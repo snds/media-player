@@ -1,0 +1,99 @@
+# The shared core. Runs on every pull request, whatever files it touches (CORE-001).
+name: core
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: core
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: test and clippy (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      # Reads core/rust-toolchain.toml, so the pin lives in one place.
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/target
+          key: ${{ runner.os }}-core-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Test
+        run: cargo test --workspace --locked
+
+  bindings:
+    # CORE-096: every language generates and compiles on every change, because a clash
+    # can break one language only (CORE-002 spike finding 3).
+    name: bindings (Swift, Kotlin, TypeScript, WebAssembly, Tauri)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/target
+            core/build-tools
+          key: ${{ runner.os }}-core-bindings-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
+      - name: Clippy for the WebAssembly build
+        run: cargo clippy -p core-wasm --target wasm32-unknown-unknown --locked -- -D warnings
+      - name: Generate every binding
+        run: ./scripts/generate-bindings.sh
+      - name: Compile and run the generated Swift
+        run: ./scripts/smoke/smoke-swift.sh | tee target/smoke-swift.txt
+      - name: Fetch Kotlin tools
+        run: ./scripts/fetch-kotlin-tools.sh
+      - name: Compile and run the generated Kotlin
+        run: ./scripts/smoke/smoke-kotlin.sh | grep -v JAVA_TOOL | tee target/smoke-kotlin.txt
+      - name: Type-check the generated TypeScript and run it on WebAssembly
+        run: ./scripts/smoke/smoke-ts.sh | tee target/smoke-ts.txt
+      - name: All three must print the same
+        run: diff target/smoke-swift.txt target/smoke-kotlin.txt && diff target/smoke-swift.txt target/smoke-ts.txt
+      - name: Tauri commands through Tauri's own test IPC
+        run: cargo test -p core-tauri --features host --locked
+
+  quality:
+    name: format and licences
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - name: Format
+        run: cargo fmt --all --check
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: core/Cargo.toml
+          arguments: --all-features
+          command: check licenses bans

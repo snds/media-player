@@ -1,0 +1,132 @@
+{
+  "version": "2025.10",
+  "name": "design tokens (placeholder values)",
+  "description": "PLACEHOLDER. Neutral stand-in values, not a design decision. Real values come from DS-003 to DS-006. See tokens/README.md.",
+  "sets": {
+    "reference": {
+      "sources": [
+        {
+          "$ref": "reference/color.tokens.json"
+        },
+        {
+          "$ref": "reference/size.tokens.json"
+        },
+        {
+          "$ref": "reference/font.tokens.json"
+        },
+        {
+          "$ref": "reference/motion.tokens.json"
+        }
+      ]
+    },
+    "system": {
+      "sources": [
+        {
+          "$ref": "system/color.tokens.json"
+        },
+        {
+          "$ref": "system/dynamic.tokens.json"
+        },
+        {
+          "$ref": "system/size.tokens.json"
+        },
+        {
+          "$ref": "system/type.tokens.json"
+        },
+        {
+          "$ref": "system/focus.tokens.json"
+        },
+        {
+          "$ref": "system/motion.tokens.json"
+        }
+      ]
+    },
+    "component": {
+      "sources": [
+        {
+          "$ref": "component/poster-card.tokens.json"
+        },
+        {
+          "$ref": "component/scrubber.tokens.json"
+        }
+      ]
+    }
+  },
+  "modifiers": {
+    "form": {
+      "default": "handheld",
+      "contexts": {
+        "handheld": [
+          {
+            "$ref": "modes/form/handheld.tokens.json"
+          }
+        ],
+        "desktop": [
+          {
+            "$ref": "modes/form/desktop.tokens.json"
+          }
+        ],
+        "tv": [
+          {
+            "$ref": "modes/form/tv.tokens.json"
+          }
+        ]
+      }
+    },
+    "theme": {
+      "default": "dark",
+      "contexts": {
+        "dark": [
+          {
+            "$ref": "modes/theme/dark.tokens.json"
+          }
+        ],
+        "light": [
+          {
+            "$ref": "modes/theme/light.tokens.json"
+          }
+        ],
+        "high-contrast": [
+          {
+            "$ref": "modes/theme/high-contrast.tokens.json"
+          }
+        ]
+      }
+    },
+    "motion": {
+      "default": "full",
+      "contexts": {
+        "full": [
+          {
+            "$ref": "modes/motion/full.tokens.json"
+          }
+        ],
+        "reduced": [
+          {
+            "$ref": "modes/motion/reduced.tokens.json"
+          }
+        ]
+      }
+    }
+  },
+  "resolutionOrder": [
+    {
+      "$ref": "#/sets/reference"
+    },
+    {
+      "$ref": "#/sets/system"
+    },
+    {
+      "$ref": "#/sets/component"
+    },
+    {
+      "$ref": "#/modifiers/form"
+    },
+    {
+      "$ref": "#/modifiers/theme"
+    },
+    {
+      "$ref": "#/modifiers/motion"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "color": {
+    "$type": "color",
+    "surface": {
+      "raised": {
+        "$value": "{color.palette.paper.100}"
+      }
+    },
+    "text": {
+      "primary": {
+        "$value": "{color.palette.paper.900}"
+      }
+    },
+    "accent": {
+      "$value": "{color.palette.ember.600}"
+    },
+    "focus": {
+      "ring": {
+        "$value": "{color.palette.ink.900}"
+      }
+    }
+  }
+}

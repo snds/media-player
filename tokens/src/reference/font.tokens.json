@@ -1,0 +1,36 @@
+{
+  "$description": "PLACEHOLDER. Neutral stand-in values, not a design decision. Real values come from DS-003 to DS-006. See tokens/README.md.",
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "ui": {
+        "$value": [
+          "system-ui",
+          "sans-serif"
+        ],
+        "$description": "Generic system stack until DS-004 and DS-006 pick a family."
+      }
+    },
+    "weight": {
+      "$type": "fontWeight",
+      "regular": {
+        "$value": 400
+      },
+      "medium": {
+        "$value": 500
+      },
+      "bold": {
+        "$value": 700
+      }
+    },
+    "lineHeight": {
+      "$type": "number",
+      "tight": {
+        "$value": 1.2
+      },
+      "normal": {
+        "$value": 1.5
+      }
+    }
+  }
+}

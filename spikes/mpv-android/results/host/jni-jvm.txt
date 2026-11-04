@@ -1,0 +1,15 @@
+Picked up JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true
+loaded build/host/prefix/lib/libmpv.dylib
+loaded build/host/libffmpegJNI.dylib
+version=Lavc63.1.102
+padding=64
+hasDecoder(ac3)=true
+hasDecoder(eac3)=true
+hasDecoder(truehd)=true
+hasDecoder(dca)=true
+hasDecoder(mp3)=true
+hasDecoder(flac)=true
+hasDecoder(vc1)=true
+hasDecoder(mpeg2video)=true
+hasDecoder(no_such_codec)=false
+ffmpegInitialize(ac3) context created

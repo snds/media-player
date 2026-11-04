@@ -1,0 +1,39 @@
+/**
+ * Do not edit directly, this file was auto-generated.
+ */
+
+:root {
+  --color-palette-ink-700: #2c2723;
+  --color-palette-ink-800: #1f1b18;
+  --color-palette-ink-900: #14110f;
+  --color-palette-paper-50: #faf7f2;
+  --color-palette-paper-100: #f0eae0;
+  --color-palette-paper-900: #1a1714;
+  --color-palette-ember-400: #f2884b;
+  --color-palette-ember-500: #e56a2c;
+  --color-palette-ember-600: #b94e1a;
+  --color-palette-pure-white: #ffffff;
+  --color-palette-pure-black: #000000;
+  --color-palette-pure-yellow: #ffe500;
+  --color-palette-translucent-scrim: rgba(20, 18, 15, 0.72);
+  --color-surface-raised: #000000;
+  --color-text-primary: #ffffff;
+  --color-accent: #ffe500;
+  --color-scrim: rgba(20, 18, 15, 0.72);
+  --color-focus-ring: #ffe500;
+  --color-dynamic-accent: #ffe500; /** Fallback only. Filled at runtime from artwork. */
+  --motion-duration-instant: 0s;
+  --motion-duration-fast: 0.12s;
+  --motion-duration-slow: 0.32s;
+  --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --motion-focus-enter: 0.12s cubic-bezier(0.2, 0, 0, 1) 0ms;
+  --motion-rail-distance: 64px;
+  --size-spacing-card: 32px;
+  --size-type-body: 1.75rem;
+  --size-hit-min: 96px;
+  --focus-ring-width: 4px;
+  --focus-scale: 1.08;
+  --poster-card-focus-scale: 1.08;
+  --poster-card-radius: 8px;
+  --poster-card-gap: 32px;
+}

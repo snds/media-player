@@ -1,0 +1,243 @@
+   Compiling memchr v2.8.3
+   Compiling serde_core v1.0.229
+   Compiling serde v1.0.229
+   Compiling libc v0.2.191
+   Compiling rustix v1.1.6
+   Compiling serde_json v1.0.154
+   Compiling getrandom v0.4.3
+   Compiling uniffi_internal_macros v0.32.2
+   Compiling bitflags v2.13.2
+   Compiling fastrand v2.5.0
+   Compiling minimal-lexical v0.2.1
+   Compiling camino v1.2.6
+   Compiling smawk v0.3.3
+   Compiling nom v7.1.3
+   Compiling textwrap v0.16.4
+   Compiling thiserror v2.0.21
+   Compiling scroll v0.12.0
+   Compiling fs-err v3.3.2
+   Compiling strsim v0.11.1
+   Compiling basic-toml v0.1.10
+   Compiling askama_parser v0.16.1
+   Compiling weedle2 v5.0.0
+   Compiling anstyle v1.0.14
+   Compiling errno v0.3.14
+   Compiling plain v0.2.3
+   Compiling indexmap v2.14.2
+   Compiling serde_spanned v1.1.2
+   Compiling semver v1.0.28
+   Compiling toml_datetime v1.1.2+spec-1.1.0
+   Compiling cargo-platform v0.3.3
+   Compiling core-sync v0.0.1 (/Users/snds/Projects/media-player/core/crates/sync)
+   Compiling clap_lex v1.1.1
+   Compiling goblin v0.8.2
+   Compiling clap_builder v4.6.7
+   Compiling toml v1.2.0+spec-1.1.0
+   Compiling tempfile v3.27.0
+   Compiling static_assertions v1.1.0
+   Compiling uniffi_pipeline v0.32.2
+   Compiling uniffi_core v0.32.2
+   Compiling cargo_metadata v0.23.1
+   Compiling askama_derive v0.16.1
+   Compiling wasm-bindgen-shared v0.2.130
+   Compiling uniffi_meta v0.32.2
+   Compiling wasm-bindgen-macro-support v0.2.130
+   Compiling unicode-ident v1.0.27
+   Compiling wasm-bindgen v0.2.130
+   Compiling uniffi_udl v0.32.2
+   Compiling uniffi_macros v0.32.2
+   Compiling clap v4.6.7
+   Compiling slab v0.4.12
+   Compiling futures-task v0.3.34
+   Compiling futures-core v0.3.34
+   Compiling futures-util v0.3.34
+   Compiling core-sim v0.0.1 (/Users/snds/Projects/media-player/core/sim)
+   Compiling askama_macros v0.16.1
+   Compiling askama v0.16.1
+   Compiling uniffi_bindgen v0.32.2
+   Compiling wasm-bindgen-macro v0.2.130
+   Compiling js-sys v0.3.107
+   Compiling wasm-bindgen-futures v0.4.80
+   Compiling uniffi v0.32.2
+   Compiling core-api v0.0.1 (/Users/snds/Projects/media-player/core/bindings/api)
+   Compiling core-tauri v0.0.1 (/Users/snds/Projects/media-player/core/bindings/tauri)
+   Compiling core-uniffi v0.0.1 (/Users/snds/Projects/media-player/core/bindings/uniffi)
+   Compiling core-wasm v0.0.1 (/Users/snds/Projects/media-player/core/bindings/wasm)
+    Finished `test` profile [optimized + debuginfo] target(s) in 34.74s
+     Running unittests src/lib.rs (target/debug/deps/core_api-176bd14e1397e26f)
+
+running 5 tests
+test facade::tests::address_validation ... ok
+test facade::tests::every_blocking_error_has_a_fix ... ok
+test facade::tests::sync_status_counts_the_queue ... ok
+test facade::tests::actions_reach_the_view_state_and_name_what_changed ... ok
+test facade::tests::mark_unwatched_clears_position_and_sets_watched ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/core_sim-38ff5d4b66b7cbaa)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/deps/core_sim-22934e2c7e305a51)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/convergence.rs (target/debug/deps/convergence-44152fd87213df8d)
+
+running 9 tests
+test attacks_reproduce ... ok
+test same_seed_same_run ... ok
+test ten_minute_skew_and_thirty_days_offline_pass ... ok
+test start_over_is_undone_about_a_quarter_of_the_time_in_the_harsh_workload ... ok
+test clock_order_holds_through_purges ... ok
+test negative_controls_fail_as_they_should ... ok
+test a_year_ahead_device_never_moves_healthy_clocks ... ok
+test shipped_rules_converge_and_lose_nothing_in_every_scenario ... ok
+test spike_rows_match_the_spike_run_for_run has been running for over 60 seconds
+test spike_rows_match_the_spike_run_for_run ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 68.93s
+
+     Running tests/properties.rs (target/debug/deps/properties-ed0ffdd416e69788)
+
+running 11 tests
+test hlc_stays_ordered_under_random_clocks ... ok
+test a_reset_never_clears_progress_above_what_it_names ... ok
+test rating_converges ... ok
+test track_choice_converges ... ok
+test watched_converges ... ok
+test play_count_converges_and_counts_each_event_once ... ok
+test continue_watching_removal_converges ... ok
+test progress_converges ... ok
+test every_field_at_once_converges ... ok
+test progress_and_resets_converge ... ok
+test playlists_converge ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running unittests src/lib.rs (target/debug/deps/core_sync-d1eabe2bafedd20b)
+
+running 22 tests
+test event::tests::order_is_hlc_then_device_then_event ... ok
+test hlc::tests::a_corrupt_largest_time_is_ignored ... ok
+test hlc::tests::a_device_stuck_in_the_past_still_catches_up_through_the_server ... ok
+test hlc::tests::a_year_ahead_cannot_move_a_healthy_clock ... ok
+test event::tests::events_survive_a_json_round_trip ... ok
+test hlc::tests::counter_overflow_moves_to_the_next_millisecond ... ok
+test hlc::tests::observed_time_sorts_before_the_next_stamp ... ok
+test hlc::tests::recovery_lowers_a_poisoned_clock_and_keeps_it_after_honest_events ... ok
+test hlc::tests::stamps_always_rise_even_when_the_physical_clock_goes_back ... ok
+test merge::tests::last_writer_wins_uses_hlc_then_device_then_event ... ok
+test merge::tests::newer_progress_brings_a_removed_item_back ... ok
+test merge::tests::position_is_the_largest_and_a_rewind_never_lowers_it ... ok
+test merge::tests::compaction_keeps_every_reset_that_still_holds_a_mark ... ok
+test merge::tests::playlist_ops_apply_in_event_order ... ok
+test merge::tests::progress_after_a_reset_counts_even_if_smaller ... ok
+test merge::tests::reset_clears_what_it_saw_and_keeps_what_it_did_not ... ok
+test merge::tests::reset_with_nothing_seen_clears_nothing_on_other_devices ... ok
+test queue::tests::a_rewind_keeps_the_high_point_and_the_current_point ... ok
+test queue::tests::an_earlier_event_with_a_later_time_stays_after_clock_recovery ... ok
+test queue::tests::an_equal_later_position_makes_the_earlier_one_redundant ... ok
+test queue::tests::other_events_are_never_dropped ... ok
+test queue::tests::ten_rising_updates_push_as_one ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/engine.rs (target/debug/deps/engine-d7da1de8f8a492af)
+
+running 17 tests
+test a_failed_save_changes_nothing_and_uses_up_no_id ... ok
+test a_device_whose_clock_is_fixed_recovers_on_its_next_sync ... ok
+test a_device_adopts_the_servers_time_from_the_reply_alone ... ok
+test a_year_ahead_device_cannot_move_a_healthy_clock ... ok
+test a_purge_keeps_the_clock_and_the_queue ... ok
+test an_ordinary_rewind_sends_no_reset_and_never_lowers_the_synced_position ... ok
+test a_retried_push_counts_a_play_once ... ok
+test events_for_another_profile_are_dropped ... ok
+test losing_clock_state_means_a_new_device_id_and_a_later_clock ... ok
+test mark_unwatched_clears_position_and_sets_watched_false ... ok
+test offline_edits_survive_a_restart_and_push_on_reconnect ... ok
+test playlist_edits_sync ... ok
+test start_over_after_syncing_clears_every_device ... ok
+test start_over_and_play_again_clear_position_and_leave_watched_alone ... ok
+test ten_rising_reports_push_as_one_and_a_rewind_keeps_both_points ... ok
+test start_over_keeps_progress_it_had_not_seen ... ok
+test the_queue_warns_at_80_percent_after_compaction ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/core_tauri-7e9d81a075a1d5ae)
+
+running 3 tests
+test tests::the_abi_version_is_reachable ... ok
+test tests::errors_arrive_typed ... ok
+test tests::calls_go_through_the_json_router_and_report_changes ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/host.rs (target/debug/deps/host-349fbeff0c0aa353)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/core_uniffi-c384700304a667b6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/uniffi-bindgen.rs (target/debug/deps/uniffi_bindgen-92075cb004c78605)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/core_wasm-bfe0f02a14a9b8f9)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests core_api
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests core_sim
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests core_sync
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests core_tauri
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests core_uniffi
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests core_wasm
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+cargo test --locked  340.73s user 13.59s system 329% cpu 1:47.66 total

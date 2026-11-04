@@ -1,0 +1,70 @@
+{
+  "$description": "PLACEHOLDER. Neutral stand-in values, not a design decision. Real values come from DS-003 to DS-006. See tokens/README.md.",
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "fast": {
+        "$value": "{motion.scale.duration.instant}"
+      },
+      "base": {
+        "$value": "{motion.scale.duration.instant}"
+      },
+      "slow": {
+        "$value": "{motion.scale.duration.instant}"
+      },
+      "scene": {
+        "$value": "{motion.scale.duration.instant}"
+      }
+    },
+    "focus": {
+      "enter": {
+        "$type": "transition",
+        "$value": {
+          "duration": "{motion.scale.duration.instant}",
+          "delay": {
+            "value": 0,
+            "unit": "ms"
+          },
+          "timingFunction": "{motion.scale.easing.standard}"
+        }
+      }
+    },
+    "sheet": {
+      "enter": {
+        "$type": "transition",
+        "$value": {
+          "duration": "{motion.scale.duration.fast}",
+          "delay": {
+            "value": 0,
+            "unit": "ms"
+          },
+          "timingFunction": "{motion.scale.easing.standard}"
+        },
+        "$description": "Crossfade instead of a slide."
+      }
+    },
+    "hero": {
+      "crossfade": {
+        "$type": "transition",
+        "$value": {
+          "duration": "{motion.scale.duration.fast}",
+          "delay": {
+            "value": 0,
+            "unit": "ms"
+          },
+          "timingFunction": "{motion.scale.easing.standard}"
+        },
+        "$description": "Short crossfade."
+      }
+    },
+    "rail": {
+      "distance": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    }
+  }
+}

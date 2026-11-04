@@ -1,0 +1,25 @@
+[package]
+name = "core-decision"
+description = "Direct play, remux or transcode, per stream, with reasons and alternatives. Same crate on device and server."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# Deliberately wrong rules, so the golden tests can show they would catch them.
+# Only this crate's own tests turn this on. Apps and the server never build with it.
+rule-variants = []
+
+[dependencies]
+core-capabilities.workspace = true
+core-mediainfo.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+core-decision = { path = ".", features = ["rule-variants"] }
+csv = "1"
+serde_json.workspace = true
+
+[lints]
+workspace = true

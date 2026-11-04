@@ -3,7 +3,7 @@
 Research and planning for a new media player family and self-hosted media server.
 Desktop (Windows, macOS, Linux), web, mobile, TV, and server.
 
-**Phase: research and planning only. Nothing is built yet.**
+**Phase 0: spikes and first product code. See [the status page](product/04-phase-0-status.md). Nothing is released.**
 
 Start here:
 - [product/00-product-plan.md](product/00-product-plan.md) — what we're building, tiers, decisions waiting on Sean.

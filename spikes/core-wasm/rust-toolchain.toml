@@ -1,0 +1,6 @@
+# Same pin as the other spikes. Set RUSTUP_HOME=build/rustup when ~/.rustup is read-only.
+[toolchain]
+channel = "1.99.0"
+profile = "minimal"
+targets = ["wasm32-unknown-unknown", "wasm32v1-none"]
+components = ["rust-src"]

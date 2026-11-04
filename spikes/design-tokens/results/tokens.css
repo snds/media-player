@@ -1,0 +1,101 @@
+/* Generated. Do not edit. */
+:root {
+  --color-palette-ink-700: #2c2723;
+  --color-palette-ink-800: #1f1b18;
+  --color-palette-ink-900: #14110f;
+  --color-palette-paper-50: #faf7f2;
+  --color-palette-paper-100: #f0eae0;
+  --color-palette-paper-900: #1a1714;
+  --color-palette-ember-400: #f2884b;
+  --color-palette-ember-500: #e56a2c;
+  --color-palette-ember-600: #b94e1a;
+  --color-palette-pure-white: #ffffff;
+  --color-palette-pure-black: #000000;
+  --color-palette-pure-yellow: #ffe500;
+  --color-palette-translucent-scrim: rgb(20 18 16 / 0.72);
+  --color-surface-raised: #1f1b18;
+  --color-text-primary: #faf7f2;
+  --color-accent: #e56a2c;
+  --color-scrim: rgb(20 18 16 / 0.72);
+  --color-focus-ring: #faf7f2;
+  --color-dynamic-accent: #e56a2c;
+  --motion-duration-instant: 0ms;
+  --motion-duration-fast: 120ms;
+  --motion-duration-slow: 320ms;
+  --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --motion-focus-enter: 120ms cubic-bezier(0.2, 0, 0, 1) 0ms;
+  --motion-rail-distance: 24px;
+  --size-spacing-card: 12px;
+  --size-type-body: 1rem;
+  --size-hit-min: 44px;
+  --focus-ring-width: 2px;
+  --focus-scale: 1;
+  --poster-card-focus-scale: 1;
+  --poster-card-radius: 8px;
+  --poster-card-gap: 12px;
+}
+
+:root[data-theme="light"] {
+  --color-surface-raised: #f0eae0;
+  --color-text-primary: #1a1714;
+  --color-accent: #b94e1a;
+  --color-focus-ring: #14110f;
+  --color-dynamic-accent: #b94e1a;
+  --focus-ring-width: 2px;
+}
+
+:root[data-theme="high-contrast"] {
+  --color-surface-raised: #000000;
+  --color-text-primary: #ffffff;
+  --color-accent: #ffe500;
+  --color-focus-ring: #ffe500;
+  --color-dynamic-accent: #ffe500;
+  --focus-ring-width: 4px;
+}
+
+:root[data-motion="reduced"] {
+  --motion-focus-enter: 0ms cubic-bezier(0.2, 0, 0, 1) 0ms;
+  --motion-rail-distance: 0px;
+}
+
+:root[data-form="desktop"] {
+  --motion-rail-distance: 24px;
+  --size-spacing-card: 16px;
+  --size-type-body: 1rem;
+  --size-hit-min: 32px;
+  --focus-ring-width: 2px;
+  --focus-scale: 1;
+  --poster-card-focus-scale: 1;
+  --poster-card-gap: 16px;
+}
+
+:root[data-form="tv"] {
+  --motion-rail-distance: 64px;
+  --size-spacing-card: 32px;
+  --size-type-body: 1.75rem;
+  --size-hit-min: 96px;
+  --focus-ring-width: 6px;
+  --focus-scale: 1.08;
+  --poster-card-focus-scale: 1.08;
+  --poster-card-gap: 32px;
+}
+
+:root[data-form="desktop"][data-motion="reduced"] {
+  --motion-rail-distance: 0px;
+}
+
+:root[data-form="tv"][data-motion="reduced"] {
+  --motion-rail-distance: 0px;
+}
+
+:root[data-form="desktop"][data-theme="light"] {
+  --focus-ring-width: 2px;
+}
+
+:root[data-form="desktop"][data-theme="high-contrast"] {
+  --focus-ring-width: 4px;
+}
+
+:root[data-form="tv"][data-theme="high-contrast"] {
+  --focus-ring-width: 4px;
+}

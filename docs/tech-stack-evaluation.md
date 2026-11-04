@@ -423,7 +423,7 @@ Keep the web app's API client in TypeScript, generated from the same OpenAPI spe
 - Each change is an **event**: `{user, item, field, value, hybrid-logical-clock time, device}`.
   A hybrid logical clock mixes wall-clock time with a counter so events order correctly even when device clocks drift.
 - Merge rules per field:
-  - Resume position: last writer wins.
+  - Resume position: furthest point wins unless reset. This replaces "last writer wins", which lost progress in 8,362 of 10,000 simulated runs. The rules live in [core/docs/sync-rules.md](../core/docs/sync-rules.md).
   - "Played" flag: last writer wins, but "played" beats a stale "in progress".
   - Play count: a grow-only counter (a simple CRDT, a data type that always merges without conflicts).
   - Ratings and favourites: last writer wins.

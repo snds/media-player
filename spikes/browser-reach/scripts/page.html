@@ -1,0 +1,136 @@
+<!doctype html><meta charset="utf-8"><title>Browser reach test</title>
+<body style="font:13px system-ui;background:#111;color:#eee">
+<button id="go" style="font-size:18px;padding:12px">Start test</button> <span id="st">idle</span>
+<div id="stage"></div><pre id="log" style="white-space:pre-wrap"></pre>
+<script>
+const qs = new URLSearchParams(location.search);
+const label = qs.get('label') || 'manual';
+const log = (s) => { document.getElementById('log').textContent += s + '\n'; };
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+let ctx;
+function ensureCtx() { if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; ctx = new C(); } return ctx; }
+
+async function capabilities(m, f) {
+  const [file, vk, ak] = f;
+  const ext = file.split('.').pop();
+  const box = m.containers[ext];
+  const v = m.codecs[vk], a = m.codecs[ak];
+  const mime = `${box}; codecs="${v}, ${a}"`;
+  const out = { mime, canPlayType: '', mseIsTypeSupported: null, mcFile: null, mcMse: null };
+  const el = document.createElement('video');
+  out.canPlayType = el.canPlayType(mime);
+  if (window.MediaSource) out.mseIsTypeSupported = MediaSource.isTypeSupported(mime);
+  const video = { contentType: `${box}; codecs="${v}"`, width: 1280, height: 720, bitrate: 3000000, framerate: 24 };
+  if (vk.endsWith('hdr10')) Object.assign(video, { hdrMetadataType: 'smpteSt2086', colorGamut: 'rec2020', transferFunction: 'pq' });
+  const audio = { contentType: `${box.replace('video/', 'audio/')}; codecs="${a}"`, channels: ak === 'aac51' || ak === 'truehd' ? '6' : '2', bitrate: 128000, samplerate: 48000 };
+  for (const [type, key] of [['file', 'mcFile'], ['media-source', 'mcMse']]) {
+    try { const r = await navigator.mediaCapabilities.decodingInfo({ type, video, audio }); out[key] = { supported: r.supported, smooth: r.smooth, powerEfficient: r.powerEfficient }; }
+    catch (e) { out[key] = { error: e.name + ': ' + e.message.slice(0, 120) }; }
+  }
+  return out;
+}
+
+function frameHash(v) {
+  // A fingerprint of the picture. Different fingerprints over time prove the decoder is producing new frames.
+  try {
+    const c = document.createElement('canvas'); c.width = 32; c.height = 18;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, 32, 18);
+    const d = g.getImageData(0, 0, 32, 18).data; let h = 0;
+    for (let i = 0; i < d.length; i += 4) h = (h * 31 + (d[i] >> 3) + (d[i + 1] >> 3) * 7 + (d[i + 2] >> 3) * 13) | 0;
+    return h;
+  } catch (e) { return 'err'; }
+}
+function sampleFrame(v) {
+  // Is there a real picture? Count distinct coarse colours; the test pattern has many, black or broken output has few.
+  try {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 36;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, 64, 36);
+    const d = g.getImageData(0, 0, 64, 36).data; const s = new Set();
+    for (let i = 0; i < d.length; i += 4) s.add((d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | d[i + 2] >> 4);
+    return s.size;
+  } catch (e) { return 'err:' + e.name; }
+}
+
+async function playOne(file, isMse, m, f) {
+  const out = { state: 'unknown', error: null, width: 0, frames: 0, colours: 0, currentTime: 0, audio: {} };
+  const v = document.createElement('video');
+  v.playsInline = true; v.width = 320; v.volume = 0.01; v.crossOrigin = 'anonymous';
+  document.getElementById('stage').replaceChildren(v);
+  let failed = null; v.onerror = () => { failed = v.error ? `${v.error.code} ${v.error.message}` : 'error'; };
+  let analyser, peak = 0, buf;
+  try {
+    const c = ensureCtx();
+    if (c.state === 'running') {
+      const src = c.createMediaElementSource(v); analyser = c.createAnalyser(); analyser.fftSize = 2048;
+      src.connect(analyser); analyser.connect(c.destination); buf = new Float32Array(2048);
+    }
+    out.audio.ctx = c.state;
+  } catch (e) { out.audio.ctx = 'err:' + e.name; }
+  let frames = 0;
+  if (v.requestVideoFrameCallback) { const cb = () => { frames++; v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); out.frameApi = 'rvfc'; }
+  try {
+    if (isMse) {
+      const [, vk, ak] = f; const type = `video/mp4; codecs="${m.codecs[vk]}, ${m.codecs[ak]}"`;
+      if (!window.MediaSource) throw new Error('no MediaSource');
+      const ms = new MediaSource(); v.src = URL.createObjectURL(ms);
+      await new Promise((res, rej) => { ms.addEventListener('sourceopen', res, { once: true }); setTimeout(() => rej(new Error('sourceopen timeout')), 5000); });
+      const sb = ms.addSourceBuffer(type);
+      const data = await (await fetch('/media/' + file)).arrayBuffer();
+      await new Promise((res, rej) => { sb.addEventListener('updateend', res, { once: true }); sb.addEventListener('error', () => rej(new Error('append error')), { once: true }); sb.appendBuffer(data); });
+      ms.endOfStream();
+    } else v.src = '/media/' + file;
+    const p = v.play();
+    if (p) await Promise.race([p, sleep(6000).then(() => { throw new Error('play() timeout'); })]);
+  } catch (e) {
+    if (e.name === 'NotAllowedError') { out.audio.mutedRetry = true; v.muted = true; try { await v.play(); } catch (e2) { failed = failed || e2.name + ': ' + e2.message; } }
+    else failed = failed || e.name + ': ' + e.message;
+  }
+  const t0 = performance.now();
+  const hashes = new Set();
+  let nextSample = 300;
+  while (performance.now() - t0 < 2200 && !failed) {
+    await sleep(50);
+    if (performance.now() - t0 > nextSample && v.videoWidth) { nextSample += 300; hashes.add(frameHash(v)); }
+    if (analyser) { analyser.getFloatTimeDomainData(buf); for (const x of buf) peak = Math.max(peak, Math.abs(x)); }
+  }
+  out.width = v.videoWidth; out.currentTime = +v.currentTime.toFixed(2); out.colours = v.videoWidth ? sampleFrame(v) : 0;
+  const q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
+  out.frames = frames || (q ? q.totalVideoFrames : 0);
+  out.dropped = q ? q.droppedVideoFrames : null;
+  out.audio.peak = +peak.toFixed(5);
+  out.audio.decodedBytes = v.webkitAudioDecodedByteCount ?? null;
+  out.audio.mozHasAudio = v.mozHasAudio ?? null;
+  out.audio.tracks = v.audioTracks ? v.audioTracks.length : null;
+  out.error = failed;
+  out.rvfcFrames = frames; out.totalVideoFrames = q ? q.totalVideoFrames : null; out.decoded = v.webkitDecodedFrameCount ?? v.mozPresentedFrames ?? null;
+  out.distinctPictures = hashes.size; out.visibility = document.visibilityState;
+  // Frame counters are throttled on a hidden page, so the proof of decoding is changing pictures, not the counter.
+  const videoOk = v.videoWidth > 0 && out.currentTime > 0.5 && typeof out.colours === 'number' && out.colours > 8 && hashes.size >= 3;
+  const audioOk = peak > 0.0001 || (out.audio.decodedBytes > 0) || out.audio.mozHasAudio === true;
+  out.videoOk = videoOk; out.audioOk = audioOk;
+  out.state = videoOk ? (audioOk ? 'plays' : 'video-only') : (audioOk ? 'audio-only' : 'fails');
+  v.pause(); v.removeAttribute('src'); v.load();
+  return out;
+}
+
+async function run() {
+  const c = ensureCtx(); try { await c.resume(); } catch {}
+  document.getElementById('go').hidden = true;
+  const m = await (await fetch('/matrix.json')).json();
+  const rows = [];
+  for (const f of m.files) {
+    document.getElementById('st').textContent = f[0];
+    const row = { file: f[0], video: f[1], audio: f[2], caps: await capabilities(m, f), play: await playOne(f[0], f[0].startsWith('f-'), m, f) };
+    if (f[0].startsWith('f-')) row.path = 'mse'; else row.path = 'src';
+    rows.push(row);
+    log(`${f[0].padEnd(30)} ${row.play.state.padEnd(11)} pics=${row.play.distinctPictures} t=${row.play.currentTime} colours=${row.play.colours} peak=${row.play.audio.peak} bytes=${row.play.audio.decodedBytes} canPlay=${row.caps.canPlayType} mseType=${row.caps.mseIsTypeSupported} mc=${row.caps.mcFile?.supported}/${row.caps.mcFile?.smooth}/${row.caps.mcFile?.powerEfficient} ${row.caps.mcFile?.error||''} ${row.play.error || ''}`);
+  }
+  const report = { label, userAgent: navigator.userAgent, when: new Date().toISOString(), audioContextRate: c.sampleRate, rows };
+  window.__report = report;
+  await fetch('/save/' + encodeURIComponent(label), { method: 'POST', body: JSON.stringify(report, null, 1) });
+  document.getElementById('st').textContent = 'done';
+  window.__done = true;
+}
+document.getElementById('go').onclick = run;
+if (qs.get('auto')) run();
+</script>

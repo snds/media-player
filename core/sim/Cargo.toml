@@ -1,0 +1,22 @@
+[package]
+name = "core-sim"
+description = "Seeded simulator: fake server, three devices, bad clocks, and checks against true time."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "core-sim"
+path = "src/main.rs"
+
+[dependencies]
+core-store.workspace = true
+# rule-variants is the only place wrong rules are compiled in. Nothing else may enable it.
+core-sync = { workspace = true, features = ["rule-variants"] }
+
+[lints]
+workspace = true

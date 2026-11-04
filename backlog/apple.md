@@ -13,7 +13,7 @@ Goal: prove the hardest Apple playback paths and settle Apple-specific decisions
 | APL-002 | Spike: AVPlayer plays server fMP4 HLS remux with DV and Atmos | spike | P0 | 0 | M | SRV remux spike | D2, D3 | Same test file plays with DV badge and E-AC-3 Atmos; start ≤ 2 s on LAN. |
 | APL-003 | Spike: Rust core via UniFFI in SwiftUI on iOS, tvOS, macOS | spike | P0 | 0 | M | CORE UniFFI spike | A2 | Async calls and callback streams work on all three; adds ≤ 8 MB; no main-thread stall > 16 ms. |
 | APL-004 | Spike: libass overlay synced to AVPlayer and native pipeline | spike | P0 | 0 | M | APL-001 | D7 | Reference anime ASS file matches mpv reference frames; no dropped frames on Apple TV 4K. |
-| APL-005 | Spike: MPVKit LGPL build on tvOS and iOS | spike | P1 | 0 | M | — | D1, A8 | VC-1 and MPEG-2 play; App Store validation passes with dynamic frameworks. |
+| APL-005 | Spike: MPVKit LGPL build on tvOS and iOS | spike | P1 | 0 | M | PGM-021, APL-006 | D1, A8, spikes/mpv-apple/RESULT.md | VC-1 and MPEG-2 play; App Store validation passes with dynamic frameworks. |
 | APL-006 | Enrol Apple Developer Program as an organization | decision | P0 | 1 | S | Program decision: legal entity | — | Org account active with D-U-N-S; owner and admin roles assigned. |
 | APL-007 | Decide minimum OS versions (iOS, iPadOS, tvOS, macOS) | decision | P0 | 0 | S | — | — | Written decision with device-share data; recorded in plan. |
 | APL-008 | Decide whether to support Apple TV HD (A8 chip) | decision | P1 | 0 | S | APL-007 | D5 | Decision with performance test of a prototype rail screen. |
@@ -301,3 +301,14 @@ Goal: AirPlay re-decides for the receiver, and owners act on alerts from the not
 |---|---|---|---|---|---|---|---|---|
 | APL-153 | Receiver capability profile and re-decision on AirPlay route change | feature | P1 | 3 | S | APL-092, CORE-040 | J13, engineering/surfaces/airplay.md | Picking an AirPlay route triggers a new core decision for the receiver; stream note shown on the phone. |
 | APL-154 | Admin quick actions from push (approve device, apply fix) | feature | P1 | 3 | M | CLD-050, SRV-152 | J3, J12, experience/05-roles-and-server-journeys.md | Approve and one-tap fix complete from the notification without opening the console. |
+
+### APL-E25 — Spike findings (2026-11-04): runtime and LAN TLS
+
+Goal: carry the APL-003 and APL-135 findings to real devices and the real app.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| APL-155 | Repeat the APL-003 stall and snapshot checks on real hardware | test | P0 | 1 | S | APL-003, PGM-049 | spikes/core-runtime/RESULT.md | Stall and snapshot cost recorded on an Apple TV and an iPhone. |
+| APL-156 | Pinned loopback proxy for owners who decline the certificate helper | feature | P1 | 2 | M | APL-135 | spikes/lan-tls/RESULT.md | Self-signed servers play on iOS and tvOS with the certificate pinned; AirPlay behaviour recorded. |
+| APL-157 | Test AVPlayer with a public-CA certificate on devices | test | P0 | 1 | S | APL-135, PGM-049 | spikes/lan-tls/RESULT.md | A real public certificate plays on an Apple TV and an iPhone with no extra code. |
+| APL-158 | Own the dynamic mpv frameworks | infra | P1 | 2 | M | APL-005, PGM-010 | spikes/mpv-apple/RESULT.md | Re-link step or source build chosen; every framework is dynamic, with a checked FFmpeg licence version. |

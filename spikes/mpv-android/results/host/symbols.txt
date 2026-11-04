@@ -1,0 +1,5 @@
+exports: jni=       1 mpv=    1423 ffmpeg=    1087
+jni & ffmpeg:        0
+mpv & ffmpeg:        0
+jni & mpv:        0
+0

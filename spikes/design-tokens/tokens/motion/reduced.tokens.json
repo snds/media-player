@@ -1,0 +1,26 @@
+{
+  "motion": {
+    "focus": {
+      "enter": {
+        "$type": "transition",
+        "$value": {
+          "duration": "{motion.duration.instant}",
+          "delay": {
+            "value": 0,
+            "unit": "ms"
+          },
+          "timingFunction": "{motion.easing.standard}"
+        }
+      }
+    },
+    "rail": {
+      "distance": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    }
+  }
+}

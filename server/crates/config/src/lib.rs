@@ -1,0 +1,946 @@
+//! Server settings from four layers, lowest to highest: built-in defaults, the config file, the
+//! admin API, and environment variables (SRV-013).
+//!
+//! Plan 01 puts config in the `server-bin` crate. It lives here instead because the API crate
+//! also needs it, and nothing can depend on a binary crate.
+//!
+//! Every setting is listed once in [`SETTINGS`]. Unknown names, wrong types and bad values all
+//! give a plain-language error that names the setting.
+
+use std::collections::BTreeMap;
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, RwLock};
+
+use serde_json::Value;
+
+/// Prefix of the environment variables that set config, as in `MP_SERVER_SCAN__PROBE_WORKERS`.
+pub const ENV_PREFIX: &str = "MP_SERVER_";
+
+/// The environment variable that names the config file. It isn't itself a setting.
+pub const ENV_CONFIG_FILE: &str = "MP_SERVER_CONFIG";
+
+#[derive(Debug, Clone, Copy)]
+enum Kind {
+    Text { max_len: usize },
+    Int { min: i64, max: i64 },
+    Directory,
+    OptionalExecutable,
+    LoopbackAddress,
+    DatabaseUrl,
+    LogLevel,
+}
+
+/// The description of one setting.
+#[derive(Debug, Clone, Copy)]
+pub struct Setting {
+    /// The dotted name, such as `scan.probe_workers`.
+    pub key: &'static str,
+    kind: Kind,
+    default: DefaultValue,
+    /// Whether the admin API may change this setting while the server runs.
+    pub is_editable: bool,
+    /// Whether the value is hidden from errors and the admin API.
+    pub is_secret: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum DefaultValue {
+    Text(&'static str),
+    Int(i64),
+}
+
+/// Every setting the server knows. Not editable through the API, on purpose:
+/// `scan.ffprobe_path` (the server runs that file, so an API write would be code execution);
+/// `database.url` and `server.data_dir` (needed before the database opens);
+/// `server.bind` and `jobs.workers` (read once at startup).
+pub const SETTINGS: &[Setting] = &[
+    Setting {
+        key: "server.name",
+        kind: Kind::Text { max_len: 100 },
+        default: DefaultValue::Text("Media server"),
+        is_editable: true,
+        is_secret: false,
+    },
+    Setting {
+        key: "server.bind",
+        kind: Kind::LoopbackAddress,
+        default: DefaultValue::Text("127.0.0.1:8096"),
+        is_editable: false,
+        is_secret: false,
+    },
+    Setting {
+        key: "server.data_dir",
+        kind: Kind::Directory,
+        default: DefaultValue::Text("server-data"),
+        is_editable: false,
+        is_secret: false,
+    },
+    Setting {
+        key: "database.url",
+        kind: Kind::DatabaseUrl,
+        default: DefaultValue::Text(""),
+        is_editable: false,
+        is_secret: true,
+    },
+    Setting {
+        key: "database.max_connections",
+        kind: Kind::Int { min: 1, max: 64 },
+        default: DefaultValue::Int(8),
+        is_editable: false,
+        is_secret: false,
+    },
+    Setting {
+        key: "logging.level",
+        kind: Kind::LogLevel,
+        default: DefaultValue::Text("info"),
+        is_editable: true,
+        is_secret: false,
+    },
+    Setting {
+        key: "jobs.workers",
+        kind: Kind::Int { min: 1, max: 64 },
+        default: DefaultValue::Int(2),
+        is_editable: false,
+        is_secret: false,
+    },
+    Setting {
+        key: "scan.ffprobe_path",
+        kind: Kind::OptionalExecutable,
+        default: DefaultValue::Text(""),
+        is_editable: false,
+        is_secret: false,
+    },
+    Setting {
+        key: "scan.probe_workers",
+        kind: Kind::Int { min: 1, max: 64 },
+        default: DefaultValue::Int(4),
+        is_editable: true,
+        is_secret: false,
+    },
+    Setting {
+        key: "scan.walk_queue_capacity",
+        kind: Kind::Int {
+            min: 1,
+            max: 100_000,
+        },
+        default: DefaultValue::Int(256),
+        is_editable: true,
+        is_secret: false,
+    },
+    Setting {
+        key: "scan.probe_timeout_secs",
+        kind: Kind::Int { min: 1, max: 3600 },
+        default: DefaultValue::Int(30),
+        is_editable: true,
+        is_secret: false,
+    },
+];
+
+/// Where a setting's value came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    /// The built-in default.
+    Default,
+    /// The config file.
+    File,
+    /// The admin API.
+    Admin,
+    /// An environment variable.
+    Environment,
+}
+
+/// One thing wrong with the settings.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfigIssue {
+    /// The setting at fault.
+    pub setting: String,
+    /// A plain-language explanation, including what to do.
+    pub message: String,
+    /// A stable code for API clients.
+    pub code: &'static str,
+}
+
+/// All problems found while loading settings.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub struct ConfigError {
+    /// Every problem, so people can fix them in one go.
+    pub issues: Vec<ConfigIssue>,
+}
+
+impl std::fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let lines: Vec<&str> = self.issues.iter().map(|i| i.message.as_str()).collect();
+        f.write_str(&lines.join("\n"))
+    }
+}
+
+/// The checked settings.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(missing_docs)]
+pub struct Config {
+    pub server_name: String,
+    pub bind: SocketAddr,
+    pub data_dir: PathBuf,
+    pub database_url: String,
+    pub database_max_connections: u32,
+    pub log_level: String,
+    pub job_workers: usize,
+    pub ffprobe_path: Option<PathBuf>,
+    pub probe_workers: usize,
+    pub walk_queue_capacity: usize,
+    pub probe_timeout_secs: u64,
+}
+
+/// One row of the settings view for the admin API.
+#[derive(Debug, Clone)]
+#[allow(missing_docs)]
+pub struct SettingView {
+    pub key: &'static str,
+    pub value: Value,
+    pub source: Source,
+    pub is_editable: bool,
+    pub is_secret: bool,
+}
+
+/// The raw input layers. Keeping them lets an admin change re-run the same checks.
+#[derive(Debug, Clone, Default)]
+pub struct Layers {
+    file: BTreeMap<String, Value>,
+    admin: BTreeMap<String, Value>,
+    env: BTreeMap<String, Value>,
+}
+
+impl Layers {
+    /// Reads a TOML config file. Unknown settings are errors, so a typo can't silently do nothing.
+    pub fn with_file_text(mut self, text: &str) -> Result<Self, ConfigError> {
+        let table: toml::Table = toml::from_str(text).map_err(|e| {
+            one_issue(
+                "config file",
+                "CONFIG.FILE_UNREADABLE",
+                format!(
+                    "The config file isn't valid TOML. {} Fix the file, or remove it to use the defaults.",
+                    e.message()
+                ),
+            )
+        })?;
+        let mut flat = BTreeMap::new();
+        let mut issues = Vec::new();
+        flatten("", &toml::Value::Table(table), &mut flat, &mut issues);
+        check_known(flat.keys(), "in the config file", &mut issues);
+        if !issues.is_empty() {
+            return Err(ConfigError { issues });
+        }
+        self.file = flat;
+        Ok(self)
+    }
+
+    /// Reads settings from variables named `MP_SERVER_<SECTION>__<NAME>`.
+    pub fn with_env(
+        mut self,
+        vars: impl IntoIterator<Item = (String, String)>,
+    ) -> Result<Self, ConfigError> {
+        let mut issues = Vec::new();
+        let mut env = BTreeMap::new();
+        for (name, value) in vars {
+            let Some(rest) = name.strip_prefix(ENV_PREFIX) else {
+                continue;
+            };
+            if name == ENV_CONFIG_FILE {
+                continue;
+            }
+            let key = rest.to_lowercase().replace("__", ".");
+            check_known(
+                [&key],
+                &format!("from the environment variable {name}"),
+                &mut issues,
+            );
+            env.insert(key, Value::String(value));
+        }
+        if !issues.is_empty() {
+            return Err(ConfigError { issues });
+        }
+        self.env = env;
+        Ok(self)
+    }
+
+    /// Adds settings saved through the admin API.
+    pub fn with_admin(mut self, admin: BTreeMap<String, Value>) -> Self {
+        self.admin = admin;
+        self
+    }
+
+    /// Merges and checks the layers.
+    pub fn resolve(&self) -> Result<Resolved, ConfigError> {
+        let mut issues = Vec::new();
+        let mut values: BTreeMap<&'static str, (Value, Source)> = BTreeMap::new();
+        for setting in SETTINGS {
+            let (raw, source) = if let Some(v) = self.env.get(setting.key) {
+                (v.clone(), Source::Environment)
+            } else if let Some(v) = self.admin.get(setting.key) {
+                (v.clone(), Source::Admin)
+            } else if let Some(v) = self.file.get(setting.key) {
+                (v.clone(), Source::File)
+            } else {
+                let default = match setting.default {
+                    DefaultValue::Text(t) => Value::from(t),
+                    DefaultValue::Int(i) => Value::from(i),
+                };
+                (default, Source::Default)
+            };
+            match check_value(setting, &raw) {
+                Ok(value) => {
+                    values.insert(setting.key, (value, source));
+                }
+                Err(issue) => issues.push(issue),
+            }
+        }
+        if !issues.is_empty() {
+            return Err(ConfigError { issues });
+        }
+        let text = |k: &str| values[k].0.as_str().unwrap_or_default().to_string();
+        let int = |k: &str| values[k].0.as_i64().unwrap_or_default();
+        let data_dir = PathBuf::from(text("server.data_dir"));
+        let mut database_url = text("database.url");
+        if database_url.is_empty() {
+            database_url = default_database_url(&data_dir);
+        }
+        let ffprobe = text("scan.ffprobe_path");
+        let config = Config {
+            server_name: text("server.name"),
+            bind: text("server.bind").parse().map_err(|_| {
+                one_issue(
+                    "server.bind",
+                    "CONFIG.INVALID_VALUE",
+                    "The address could not be read.".into(),
+                )
+            })?,
+            data_dir,
+            database_url,
+            database_max_connections: int("database.max_connections") as u32,
+            log_level: text("logging.level"),
+            job_workers: int("jobs.workers") as usize,
+            ffprobe_path: (!ffprobe.is_empty()).then(|| PathBuf::from(ffprobe)),
+            probe_workers: int("scan.probe_workers") as usize,
+            walk_queue_capacity: int("scan.walk_queue_capacity") as usize,
+            probe_timeout_secs: int("scan.probe_timeout_secs") as u64,
+        };
+        Ok(Resolved {
+            config: Arc::new(config),
+            values,
+        })
+    }
+}
+
+/// Settings after merging and checking.
+#[derive(Debug, Clone)]
+pub struct Resolved {
+    config: Arc<Config>,
+    values: BTreeMap<&'static str, (Value, Source)>,
+}
+
+impl Resolved {
+    /// The typed settings.
+    pub fn config(&self) -> Arc<Config> {
+        self.config.clone()
+    }
+
+    /// Each setting with its value and source. Secret values come back as `null`.
+    pub fn view(&self) -> Vec<SettingView> {
+        SETTINGS
+            .iter()
+            .map(|s| {
+                let (value, source) = &self.values[s.key];
+                SettingView {
+                    key: s.key,
+                    value: if s.is_secret {
+                        Value::Null
+                    } else {
+                        value.clone()
+                    },
+                    source: *source,
+                    is_editable: s.is_editable && *source != Source::Environment,
+                    is_secret: s.is_secret,
+                }
+            })
+            .collect()
+    }
+}
+
+/// The current settings, shared across the server. An admin change swaps them atomically.
+#[derive(Clone)]
+pub struct ConfigHandle {
+    inner: Arc<RwLock<(Layers, Resolved)>>,
+}
+
+/// One requested change through the admin API. `None` removes the override.
+pub type AdminChange = (String, Option<Value>);
+
+impl ConfigHandle {
+    /// Wraps checked layers.
+    pub fn new(layers: Layers) -> Result<Self, ConfigError> {
+        let resolved = layers.resolve()?;
+        Ok(Self {
+            inner: Arc::new(RwLock::new((layers, resolved))),
+        })
+    }
+
+    /// The current typed settings.
+    pub fn get(&self) -> Arc<Config> {
+        self.read().1.config()
+    }
+
+    /// The current settings as the admin API shows them.
+    pub fn view(&self) -> Vec<SettingView> {
+        self.read().1.view()
+    }
+
+    /// Checks a set of admin changes without applying them. All or nothing.
+    pub fn check_admin_changes(&self, changes: &[AdminChange]) -> Result<Layers, ConfigError> {
+        let guard = self.read();
+        let mut issues = Vec::new();
+        let mut next = guard.0.clone();
+        for (key, value) in changes {
+            match SETTINGS.iter().find(|s| s.key == key) {
+                None => issues.push(unknown_setting(key, "in this request")),
+                Some(s) if !s.is_editable => issues.push(ConfigIssue {
+                    setting: key.clone(),
+                    code: "CONFIG.NOT_EDITABLE",
+                    message: format!(
+                        "Setting `{key}` can't be changed here. Set it in the config file and restart the server."
+                    ),
+                }),
+                Some(_) if next.env.contains_key(key) => issues.push(ConfigIssue {
+                    setting: key.clone(),
+                    code: "CONFIG.SET_BY_ENVIRONMENT",
+                    message: format!(
+                        "Setting `{key}` is fixed by an environment variable. Remove the variable and restart the server to change it here."
+                    ),
+                }),
+                Some(_) => {
+                    match value {
+                        Some(v) => next.admin.insert(key.clone(), v.clone()),
+                        None => next.admin.remove(key),
+                    };
+                }
+            }
+        }
+        if !issues.is_empty() {
+            return Err(ConfigError { issues });
+        }
+        next.resolve()?;
+        Ok(next)
+    }
+
+    /// Makes checked layers current. Call after saving them.
+    pub fn apply(&self, layers: Layers) -> Result<Arc<Config>, ConfigError> {
+        let resolved = layers.resolve()?;
+        let config = resolved.config();
+        *self.inner.write().unwrap_or_else(|e| e.into_inner()) = (layers, resolved);
+        Ok(config)
+    }
+
+    fn read(&self) -> std::sync::RwLockReadGuard<'_, (Layers, Resolved)> {
+        self.inner.read().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+fn default_database_url(data_dir: &Path) -> String {
+    // sqlx reads the file name as a URL path, so these few characters need escaping.
+    let path = data_dir
+        .join("server.db")
+        .to_string_lossy()
+        .replace('%', "%25")
+        .replace('?', "%3F")
+        .replace('#', "%23");
+    format!("sqlite://{path}?mode=rwc")
+}
+
+fn flatten(
+    prefix: &str,
+    value: &toml::Value,
+    out: &mut BTreeMap<String, Value>,
+    issues: &mut Vec<ConfigIssue>,
+) {
+    match value {
+        toml::Value::Table(table) => {
+            for (key, inner) in table {
+                let dotted = if prefix.is_empty() {
+                    key.clone()
+                } else {
+                    format!("{prefix}.{key}")
+                };
+                flatten(&dotted, inner, out, issues);
+            }
+        }
+        toml::Value::String(s) => {
+            out.insert(prefix.to_string(), Value::from(s.as_str()));
+        }
+        toml::Value::Integer(i) => {
+            out.insert(prefix.to_string(), Value::from(*i));
+        }
+        _ => issues.push(ConfigIssue {
+            setting: prefix.to_string(),
+            code: "CONFIG.WRONG_TYPE",
+            message: format!("Setting `{prefix}` must be text or a whole number."),
+        }),
+    }
+}
+
+fn check_known<'a>(
+    keys: impl IntoIterator<Item = &'a String>,
+    place: &str,
+    issues: &mut Vec<ConfigIssue>,
+) {
+    for key in keys {
+        if !SETTINGS.iter().any(|s| s.key == key) {
+            issues.push(unknown_setting(key, place));
+        }
+    }
+}
+
+fn unknown_setting(key: &str, place: &str) -> ConfigIssue {
+    let suggestion = closest_setting(key)
+        .map(|s| format!(" Did you mean `{s}`?"))
+        .unwrap_or_default();
+    ConfigIssue {
+        setting: key.to_string(),
+        code: "CONFIG.UNKNOWN_SETTING",
+        message: format!("Setting `{key}` {place} isn't one this server knows.{suggestion}"),
+    }
+}
+
+fn closest_setting(key: &str) -> Option<&'static str> {
+    SETTINGS
+        .iter()
+        .map(|s| (edit_distance(key, s.key), s.key))
+        .filter(|(d, _)| *d <= 4)
+        .min_by_key(|(d, _)| *d)
+        .map(|(_, k)| k)
+}
+
+fn edit_distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut prev = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let cost = usize::from(ca != *cb);
+            let next = (row[j + 1] + 1).min(row[j] + 1).min(prev + cost);
+            prev = row[j + 1];
+            row[j + 1] = next;
+        }
+    }
+    row[b.len()]
+}
+
+fn one_issue(setting: &str, code: &'static str, message: String) -> ConfigError {
+    ConfigError {
+        issues: vec![ConfigIssue {
+            setting: setting.into(),
+            code,
+            message,
+        }],
+    }
+}
+
+fn check_value(setting: &Setting, raw: &Value) -> Result<Value, ConfigIssue> {
+    let key = setting.key;
+    let shown = || {
+        if setting.is_secret {
+            "(hidden)".to_string()
+        } else {
+            raw.to_string()
+        }
+    };
+    let issue = |code, message: String| ConfigIssue {
+        setting: key.into(),
+        code,
+        message,
+    };
+    let as_text = || match raw {
+        Value::String(s) => Ok(s.clone()),
+        _ => Err(issue(
+            "CONFIG.WRONG_TYPE",
+            format!("Setting `{key}` must be text, but it is {}.", shown()),
+        )),
+    };
+    match setting.kind {
+        Kind::Text { max_len } => {
+            let text = as_text()?;
+            let trimmed = text.trim();
+            if trimmed.is_empty() || trimmed.chars().count() > max_len {
+                return Err(issue(
+                    "CONFIG.INVALID_VALUE",
+                    format!("Setting `{key}` must have between 1 and {max_len} characters."),
+                ));
+            }
+            Ok(Value::from(trimmed))
+        }
+        Kind::Int { min, max } => {
+            let number = match raw {
+                Value::Number(n) => n.as_i64(),
+                Value::String(s) => s.trim().parse().ok(),
+                _ => None,
+            };
+            match number {
+                Some(n) if (min..=max).contains(&n) => Ok(Value::from(n)),
+                _ => Err(issue(
+                    "CONFIG.OUT_OF_RANGE",
+                    format!(
+                        "Setting `{key}` must be a whole number from {min} to {max}, but it is {}.",
+                        shown()
+                    ),
+                )),
+            }
+        }
+        Kind::Directory => {
+            let text = as_text()?;
+            let path = Path::new(&text);
+            if text.is_empty() || (path.exists() && !path.is_dir()) {
+                return Err(issue(
+                    "CONFIG.INVALID_VALUE",
+                    format!(
+                        "Setting `{key}` must name a folder, but {} isn't one.",
+                        shown()
+                    ),
+                ));
+            }
+            Ok(Value::from(text))
+        }
+        Kind::OptionalExecutable => {
+            let text = as_text()?;
+            if text.is_empty() {
+                return Ok(Value::from(text));
+            }
+            let path = Path::new(&text);
+            if !path.is_absolute() {
+                return Err(issue(
+                    "CONFIG.INVALID_VALUE",
+                    format!(
+                        "Setting `{key}` must be a full path to the program, but {} isn't. The server doesn't search your PATH, so it always knows which program it runs.",
+                        shown()
+                    ),
+                ));
+            }
+            if !path.is_file() {
+                return Err(issue(
+                    "CONFIG.FILE_NOT_FOUND",
+                    format!(
+                        "Setting `{key}` points to {}, and no program is there. Install it or correct the path.",
+                        shown()
+                    ),
+                ));
+            }
+            Ok(Value::from(text))
+        }
+        Kind::LoopbackAddress => {
+            let text = as_text()?;
+            let addr: SocketAddr = text.parse().map_err(|_| {
+                issue(
+                    "CONFIG.INVALID_VALUE",
+                    format!("Setting `{key}` must be an address and port like 127.0.0.1:8096, but it is {}.", shown()),
+                )
+            })?;
+            if !addr.ip().is_loopback() {
+                return Err(issue(
+                    "CONFIG.NOT_LOOPBACK",
+                    format!(
+                        "Setting `{key}` is {}, but this version has no TLS or wider-network safeguards yet, so it only listens on this computer. Use 127.0.0.1 or [::1].",
+                        shown()
+                    ),
+                ));
+            }
+            Ok(Value::from(text))
+        }
+        Kind::DatabaseUrl => {
+            let text = as_text()?;
+            let known = text.is_empty()
+                || text.starts_with("sqlite:")
+                || text.starts_with("postgres:")
+                || text.starts_with("postgresql:");
+            if !known {
+                return Err(issue(
+                    "CONFIG.INVALID_VALUE",
+                    format!(
+                        "Setting `{key}` must start with sqlite: or postgres:. The value is hidden here because it may hold a password."
+                    ),
+                ));
+            }
+            Ok(Value::from(text))
+        }
+        Kind::LogLevel => {
+            let text = as_text()?;
+            if !["error", "warn", "info", "debug", "trace"].contains(&text.as_str()) {
+                return Err(issue(
+                    "CONFIG.INVALID_VALUE",
+                    format!(
+                        "Setting `{key}` must be one of error, warn, info, debug or trace, but it is {}.",
+                        shown()
+                    ),
+                ));
+            }
+            Ok(Value::from(text))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn resolve(file: &str, env: &[(&str, &str)]) -> Result<Resolved, ConfigError> {
+        Layers::default()
+            .with_file_text(file)?
+            .with_env(env.iter().map(|(k, v)| (k.to_string(), v.to_string())))?
+            .resolve()
+    }
+
+    fn only_issue(err: ConfigError) -> ConfigIssue {
+        assert_eq!(err.issues.len(), 1, "{err}");
+        err.issues.into_iter().next().unwrap()
+    }
+
+    #[test]
+    fn defaults_are_valid_and_loopback() {
+        let config = resolve("", &[]).unwrap().config();
+        assert!(config.bind.ip().is_loopback());
+        assert!(config.ffprobe_path.is_none());
+        assert!(
+            config
+                .database_url
+                .starts_with("sqlite://server-data/server.db")
+        );
+    }
+
+    #[test]
+    fn env_beats_admin_beats_file_beats_default() {
+        let layers = Layers::default()
+            .with_file_text(
+                "[server]\nname = \"file\"\n[scan]\nprobe_workers = 2\nwalk_queue_capacity = 5\n",
+            )
+            .unwrap()
+            .with_env([("MP_SERVER_SERVER__NAME".to_string(), "env".to_string())])
+            .unwrap()
+            .with_admin(BTreeMap::from([
+                ("server.name".to_string(), json!("admin")),
+                ("scan.probe_workers".to_string(), json!(3)),
+            ]));
+        let resolved = layers.resolve().unwrap();
+        let config = resolved.config();
+        assert_eq!(config.server_name, "env");
+        assert_eq!(config.probe_workers, 3);
+        assert_eq!(config.walk_queue_capacity, 5);
+        assert_eq!(config.job_workers, 2);
+        let sources: BTreeMap<_, _> = resolved
+            .view()
+            .into_iter()
+            .map(|v| (v.key, v.source))
+            .collect();
+        assert_eq!(sources["server.name"], Source::Environment);
+        assert_eq!(sources["scan.probe_workers"], Source::Admin);
+        assert_eq!(sources["scan.walk_queue_capacity"], Source::File);
+        assert_eq!(sources["jobs.workers"], Source::Default);
+    }
+
+    #[test]
+    fn invalid_values_name_the_setting_in_plain_language() {
+        let cases = [
+            (
+                "[scan]\nprobe_workers = 0\n",
+                "scan.probe_workers",
+                "whole number from 1 to 64",
+            ),
+            (
+                "[scan]\nprobe_workers = \"lots\"\n",
+                "scan.probe_workers",
+                "whole number",
+            ),
+            (
+                "[logging]\nlevel = \"loud\"\n",
+                "logging.level",
+                "one of error, warn",
+            ),
+            (
+                "[server]\nbind = \"nope\"\n",
+                "server.bind",
+                "address and port",
+            ),
+            (
+                "[server]\nname = \"\"\n",
+                "server.name",
+                "between 1 and 100",
+            ),
+            (
+                "[scan]\nffprobe_path = \"ffprobe\"\n",
+                "scan.ffprobe_path",
+                "full path",
+            ),
+            #[cfg(unix)]
+            (
+                "[scan]\nffprobe_path = \"/no/such/ffprobe\"\n",
+                "scan.ffprobe_path",
+                "no program is there",
+            ),
+            (
+                "[database]\nurl = \"mysql://x\"\n",
+                "database.url",
+                "sqlite: or postgres:",
+            ),
+        ];
+        for (file, setting, expected) in cases {
+            let issue = only_issue(resolve(file, &[]).unwrap_err());
+            assert_eq!(issue.setting, setting, "{file}");
+            assert!(
+                issue.message.contains(&format!("`{setting}`")),
+                "{}",
+                issue.message
+            );
+            assert!(issue.message.contains(expected), "{}", issue.message);
+        }
+    }
+
+    #[test]
+    fn binding_beyond_this_computer_is_refused_for_now() {
+        let issue = only_issue(resolve("[server]\nbind = \"0.0.0.0:8096\"\n", &[]).unwrap_err());
+        assert_eq!(issue.code, "CONFIG.NOT_LOOPBACK");
+        assert!(resolve("[server]\nbind = \"[::1]:8096\"\n", &[]).is_ok());
+    }
+
+    #[test]
+    fn typos_are_errors_with_a_suggestion() {
+        let issue = only_issue(resolve("[scan]\nprobe_worker = 3\n", &[]).unwrap_err());
+        assert_eq!(issue.setting, "scan.probe_worker");
+        assert!(
+            issue.message.contains("Did you mean `scan.probe_workers`?"),
+            "{}",
+            issue.message
+        );
+        let issue = only_issue(resolve("", &[("MP_SERVER_SCAN__PROBE_WORKER", "1")]).unwrap_err());
+        assert!(
+            issue.message.contains("MP_SERVER_SCAN__PROBE_WORKER"),
+            "{}",
+            issue.message
+        );
+    }
+
+    #[test]
+    fn broken_toml_says_so() {
+        let issue = only_issue(resolve("[scan\n", &[]).unwrap_err());
+        assert!(
+            issue.message.contains("isn't valid TOML"),
+            "{}",
+            issue.message
+        );
+    }
+
+    #[test]
+    fn all_problems_are_reported_together() {
+        let err = resolve("[scan]\nprobe_workers = 0\nprobe_timeout_secs = 0\n", &[]).unwrap_err();
+        assert_eq!(err.issues.len(), 2);
+    }
+
+    #[test]
+    fn env_values_are_checked_like_any_other() {
+        let issue = only_issue(resolve("", &[("MP_SERVER_JOBS__WORKERS", "many")]).unwrap_err());
+        assert_eq!(issue.setting, "jobs.workers");
+        assert_eq!(
+            resolve("", &[("MP_SERVER_JOBS__WORKERS", "7")])
+                .unwrap()
+                .config()
+                .job_workers,
+            7
+        );
+    }
+
+    #[test]
+    fn secrets_never_appear_in_views_or_errors() {
+        let secret = "postgres://user:hunter2@host/db";
+        let view = resolve(&format!("[database]\nurl = \"{secret}\"\n"), &[])
+            .unwrap()
+            .view();
+        let row = view.iter().find(|v| v.key == "database.url").unwrap();
+        assert_eq!(row.value, Value::Null);
+        let err = resolve("[database]\nurl = \"mysql://user:hunter2@host/db\"\n", &[]).unwrap_err();
+        assert!(!err.to_string().contains("hunter2"));
+    }
+
+    #[test]
+    fn admin_changes_are_checked_all_or_nothing() {
+        let handle = ConfigHandle::new(
+            Layers::default()
+                .with_env([(
+                    "MP_SERVER_SCAN__PROBE_TIMEOUT_SECS".to_string(),
+                    "9".to_string(),
+                )])
+                .unwrap(),
+        )
+        .unwrap();
+
+        let good = ("server.name".to_string(), Some(json!("Den")));
+        let bad_value = ("scan.probe_workers".to_string(), Some(json!(0)));
+        let err = handle
+            .check_admin_changes(&[good.clone(), bad_value])
+            .unwrap_err();
+        assert_eq!(err.issues[0].setting, "scan.probe_workers");
+        assert_eq!(handle.get().server_name, "Media server", "nothing applied");
+
+        let code = |key: &str, value: Value| {
+            only_issue(
+                handle
+                    .check_admin_changes(&[(key.to_string(), Some(value))])
+                    .unwrap_err(),
+            )
+            .code
+        };
+        assert_eq!(
+            code("scan.ffprobe_path", json!("/bin/sh")),
+            "CONFIG.NOT_EDITABLE"
+        );
+        assert_eq!(
+            code("server.bind", json!("127.0.0.1:1")),
+            "CONFIG.NOT_EDITABLE"
+        );
+        assert_eq!(
+            code("scan.probe_timeout_secs", json!(5)),
+            "CONFIG.SET_BY_ENVIRONMENT"
+        );
+        assert_eq!(code("nope", json!(5)), "CONFIG.UNKNOWN_SETTING");
+
+        let layers = handle.check_admin_changes(&[good]).unwrap();
+        handle.apply(layers).unwrap();
+        assert_eq!(handle.get().server_name, "Den");
+
+        let layers = handle
+            .check_admin_changes(&[("server.name".to_string(), None)])
+            .unwrap();
+        handle.apply(layers).unwrap();
+        assert_eq!(
+            handle.get().server_name,
+            "Media server",
+            "removing an override restores"
+        );
+    }
+
+    #[test]
+    fn the_example_file_is_valid_and_shows_the_defaults() {
+        let text = include_str!("../../../config.example.toml");
+        let from_file = resolve(text, &[]).unwrap().config();
+        let defaults = resolve("", &[]).unwrap().config();
+        assert_eq!(from_file, defaults);
+    }
+
+    #[test]
+    fn existing_executable_is_accepted() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("ffprobe");
+        std::fs::write(&file, "").unwrap();
+        let toml = format!("[scan]\nffprobe_path = {:?}\n", file.display().to_string());
+        assert_eq!(
+            resolve(&toml, &[]).unwrap().config().ffprobe_path,
+            Some(file)
+        );
+    }
+}

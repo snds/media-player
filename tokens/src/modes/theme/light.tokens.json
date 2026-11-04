@@ -1,0 +1,41 @@
+{
+  "$description": "PLACEHOLDER. Neutral stand-in values, not a design decision. Real values come from DS-003 to DS-006. See tokens/README.md.",
+  "color": {
+    "$type": "color",
+    "surface": {
+      "base": {
+        "$value": "{color.palette.neutral.50}"
+      },
+      "raised": {
+        "$value": "{color.palette.neutral.0}"
+      },
+      "overlay": {
+        "$value": "{color.palette.neutral.100}"
+      }
+    },
+    "text": {
+      "primary": {
+        "$value": "{color.palette.neutral.950}"
+      },
+      "secondary": {
+        "$value": "{color.palette.neutral.700}"
+      },
+      "onAccent": {
+        "$value": "{color.palette.neutral.50}"
+      }
+    },
+    "border": {
+      "subtle": {
+        "$value": "{color.palette.neutral.300}"
+      }
+    },
+    "accent": {
+      "$value": "{color.palette.neutral.700}"
+    },
+    "focus": {
+      "ring": {
+        "$value": "{color.palette.neutral.1000}"
+      }
+    }
+  }
+}

@@ -1,0 +1,203 @@
+# Fixture set for SRV-040: file listings only, never media. Each case is one folder as a person
+# might really lay it out, including awkward ones. Written by the same author as the rules, so
+# treat the score as a regression floor and not as independent proof.
+
+[[case]]
+name = "movies, one folder per film with artwork"
+expected = "movies"
+paths = ["Alien (1979)/Alien (1979).mkv", "Alien (1979)/poster.jpg", "Alien (1979)/fanart.jpg", "Heat (1995)/Heat (1995).mkv", "Heat (1995)/poster.jpg", "Up (2009)/Up (2009).mp4"]
+
+[[case]]
+name = "movies, flat folder"
+expected = "movies"
+paths = ["Alien.1979.2160p.mkv", "Heat.1995.1080p.mkv", "Up.2009.mp4", "Brazil.1985.avi", "Ran.1985.m4v"]
+
+[[case]]
+name = "movies with extras folders"
+expected = "movies"
+paths = ["Alien/Alien.mkv", "Alien/Extras/Making of.mkv", "Alien/Extras/Trailer.mp4", "Heat/Heat.mkv", "Heat/Behind the Scenes/Interview.mkv"]
+
+[[case]]
+name = "movies with non-standard artwork names"
+expected = "movies"
+paths = ["Alien/Alien.mkv", "Alien/art1.jpg", "Alien/art2.jpg", "Alien/art3.jpg", "Heat/Heat.mkv", "Heat/art1.jpg", "Heat/art2.jpg"]
+
+[[case]]
+name = "movies with a sequel number in the title"
+expected = "movies"
+paths = ["Toy Story 2 (1999).mkv", "Toy Story 3 (2010).mkv", "Aliens 2.mkv", "Rocky 4.mkv"]
+
+[[case]]
+name = "movies with subtitle sidecars"
+expected = "movies"
+paths = ["Film One (2001).mkv", "Film One (2001).en.srt", "Film Two (2002).mkv", "Film Two (2002).en.srt", "Film Two (2002).nfo"]
+
+[[case]]
+name = "single movie"
+expected = "movies"
+paths = ["Metropolis (1927).mkv"]
+
+[[case]]
+name = "disc rips"
+expected = "movies"
+paths = ["Film/VIDEO_TS/VTS_01_1.VOB", "Film/VIDEO_TS/VTS_01_2.VOB", "Other/BDMV/STREAM/00001.m2ts"]
+
+[[case]]
+name = "movies with a theme tune beside each"
+expected = "movies"
+paths = ["A/A.mkv", "A/theme.mp3", "B/B.mkv", "B/theme.mp3", "C/C.mkv", "C/theme.mp3"]
+
+[[case]]
+name = "movie collection folders"
+expected = "movies"
+paths = ["Star Films/Part I.mkv", "Star Films/Part II.mkv", "Star Films/Part III.mkv", "Rings/Fellowship.mkv", "Rings/Towers.mkv"]
+
+[[case]]
+name = "shows, standard layout"
+expected = "shows"
+paths = ["Lost/Season 1/Lost S01E01.mkv", "Lost/Season 1/Lost S01E02.mkv", "Lost/Season 2/Lost S02E01.mkv", "Lost/poster.jpg", "Lost/Season 1/folder.jpg"]
+
+[[case]]
+name = "shows, dotted release names"
+expected = "shows"
+paths = ["The.Wire.S01E01.1080p.mkv", "The.Wire.S01E02.1080p.mkv", "The.Wire.S02E01.720p.mkv"]
+
+[[case]]
+name = "shows, 1x02 numbering"
+expected = "shows"
+paths = ["Show/Show 1x01.avi", "Show/Show 1x02.avi", "Show/Show 2x01.avi"]
+
+[[case]]
+name = "shows, season folders with plain names"
+expected = "shows"
+paths = ["Show/Season 01/Pilot.mkv", "Show/Season 01/The Second One.mkv", "Show/Season 02/Return.mkv"]
+
+[[case]]
+name = "shows, Series N wording"
+expected = "shows"
+paths = ["Blue Planet/Series 1/One Ocean.mkv", "Blue Planet/Series 1/The Deep.mkv", "Blue Planet/Series 2/Coral.mkv"]
+
+[[case]]
+name = "anime, absolute numbering"
+expected = "shows"
+paths = ["Some Anime/[Group] Some Anime - 01 [1080p].mkv", "Some Anime/[Group] Some Anime - 02 [1080p].mkv", "Some Anime/[Group] Some Anime - 03 [1080p].mkv"]
+
+[[case]]
+name = "daily show with dates"
+expected = "shows"
+paths = ["News Hour/News Hour 2024-03-01.mkv", "News Hour/News Hour 2024-03-02.mkv", "News Hour/News Hour 2024.03.03.mkv"]
+
+[[case]]
+name = "episode word numbering"
+expected = "shows"
+paths = ["Doc/Episode 1.mp4", "Doc/Episode 2.mp4", "Doc/Episode 3.mp4", "Doc/Ep 4.mp4"]
+
+[[case]]
+name = "shows with specials"
+expected = "shows"
+paths = ["Show/Specials/Christmas.mkv", "Show/Season 1/S01E01.mkv", "Show/Season 1/S01E02.mkv"]
+
+[[case]]
+name = "shows with lower-case tags"
+expected = "shows"
+paths = ["show.name.s03e07.web.mkv", "show.name.s03e08.web.mkv", "other.s01e01.mkv"]
+
+[[case]]
+name = "miniseries in one folder"
+expected = "shows"
+paths = ["Chernobyl/Chernobyl S01E01.mkv", "Chernobyl/Chernobyl S01E02.mkv", "Chernobyl/Chernobyl S01E03.mkv", "Chernobyl/cover.jpg"]
+
+[[case]]
+name = "music, artist and album"
+expected = "music"
+paths = ["Artist/Album/01 One.flac", "Artist/Album/02 Two.flac", "Artist/Album/cover.jpg", "Artist/Other/01 Three.mp3"]
+
+[[case]]
+name = "music, flat folder"
+expected = "music"
+paths = ["song one.mp3", "song two.mp3", "song three.m4a", "song four.ogg"]
+
+[[case]]
+name = "music with one music video"
+expected = "music"
+paths = ["A/1.flac", "A/2.flac", "A/3.flac", "A/4.flac", "A/5.flac", "A/6.flac", "A/7.flac", "A/8.flac", "A/9.flac", "A/10.flac", "A/video.mp4"]
+
+[[case]]
+name = "music with scans of the booklet"
+expected = "music"
+paths = ["Album/01.flac", "Album/02.flac", "Album/03.flac", "Album/04.flac", "Album/05.flac", "Album/scans/page1.jpg", "Album/scans/page2.jpg"]
+
+[[case]]
+name = "classical in lossless formats"
+expected = "music"
+paths = ["Bach/Disc 1/01.ape", "Bach/Disc 1/02.ape", "Mozart/01.wv", "Mozart/02.dsf"]
+
+[[case]]
+name = "podcasts and audio books"
+expected = "music"
+paths = ["Book/Chapter 01.m4b", "Book/Chapter 02.m4b", "Talk/show1.mp3"]
+
+[[case]]
+name = "music with track numbers that look like episodes"
+expected = "music"
+paths = ["Album - 01 - One.mp3", "Album - 02 - Two.mp3", "Album - 03 - Three.mp3"]
+
+[[case]]
+name = "photos, camera folders"
+expected = "photos"
+paths = ["2023/IMG_0001.HEIC", "2023/IMG_0002.HEIC", "2023/IMG_0003.JPG", "2024/DSC_0001.NEF", "2024/DSC_0002.NEF"]
+
+[[case]]
+name = "photos with a few clips"
+expected = "photos"
+paths = ["trip/1.jpg", "trip/2.jpg", "trip/3.jpg", "trip/4.jpg", "trip/5.jpg", "trip/6.jpg", "trip/7.jpg", "trip/8.jpg", "trip/9.jpg", "trip/10.jpg", "trip/11.jpg", "trip/12.jpg", "trip/clip.mov"]
+
+[[case]]
+name = "photos, png screenshots"
+expected = "photos"
+paths = ["shot one.png", "shot two.png", "shot three.png"]
+
+[[case]]
+name = "photos, raw only"
+expected = "photos"
+paths = ["a.cr3", "b.cr3", "c.arw", "d.raf", "e.dng"]
+
+[[case]]
+name = "photos with a folder.jpg among them"
+expected = "photos"
+paths = ["album/folder.jpg", "album/a.jpg", "album/b.jpg", "album/c.jpg"]
+
+[[case]]
+name = "photos dated in folder names"
+expected = "photos"
+paths = ["2019-05-01 Beach/a.jpg", "2019-05-01 Beach/b.jpg", "2020-07-04 Lake/c.jpg", "2020-07-04 Lake/d.png"]
+
+[[case]]
+name = "home videos look like movies, which is what the four types allow"
+expected = "movies"
+paths = ["Birthday.mov", "Holiday.mp4", "Wedding.mts"]
+
+[[case]]
+name = "movie released in a year with a dated folder"
+expected = "movies"
+paths = ["2001-A Space Odyssey.mkv", "1917.mkv", "2012.mkv"]
+
+[[case]]
+name = "nothing recognisable"
+expected = "unknown"
+paths = ["readme.txt", "setup.exe", "data.zip"]
+
+[[case]]
+name = "empty folder"
+expected = "unknown"
+paths = []
+
+[[case]]
+name = "only artwork"
+expected = "unknown"
+paths = ["poster.jpg", "fanart.jpg"]
+
+[[case]]
+name = "only subtitles"
+expected = "unknown"
+paths = ["film.en.srt", "film.fr.srt"]

@@ -1,0 +1,1969 @@
+[
+ {
+  "id": "026",
+  "title": "Sintel poster",
+  "era": "modern",
+  "date": "2010-09-22",
+  "fallback": false,
+  "seed": "#139cd2",
+  "hue": 235,
+  "chroma": 50,
+  "tone": 60,
+  "others": [
+   "#2a3334",
+   "#40434b",
+   "#6d5145"
+  ],
+  "avgSat": 20,
+  "seedShare": 0.61,
+  "tones": {
+   "10": "#001e2d",
+   "20": "#00344a",
+   "30": "#004c69",
+   "40": "#00658b",
+   "80": "#7dd0ff",
+   "90": "#c4e7ff"
+  },
+  "t80Chroma": 43,
+  "contrast": {
+   "rawOnRaised": 5.47,
+   "rawBestText": 6.71,
+   "t80OnBase": 11.05,
+   "t80OnRaised": 10.05,
+   "t20OnT80": 7.76,
+   "t90OnT30": 7.25,
+   "whiteOverScrim72": 11.27,
+   "minScrimAlpha": 0.22
+  },
+  "flags": []
+ },
+ {
+  "id": "006",
+  "title": "ElephantsDreamPoster",
+  "era": "modern",
+  "date": "2015-09-11",
+  "fallback": false,
+  "seed": "#b48153",
+  "hue": 61,
+  "chroma": 29,
+  "tone": 58,
+  "others": [
+   "#ba9a6d",
+   "#301f17"
+  ],
+  "avgSat": 21,
+  "seedShare": 0.63,
+  "tones": {
+   "10": "#2e1600",
+   "20": "#4b2802",
+   "30": "#653e16",
+   "40": "#81552b",
+   "80": "#f5bb88",
+   "90": "#ffdcc1"
+  },
+  "t80Chroma": 29,
+  "contrast": {
+   "rawOnRaised": 5.05,
+   "rawBestText": 6.21,
+   "t80OnBase": 11.05,
+   "t80OnRaised": 10.05,
+   "t20OnT80": 7.7,
+   "t90OnT30": 7.21,
+   "whiteOverScrim72": 10.89,
+   "minScrimAlpha": 0.26
+  },
+  "flags": [
+   "muddy-brown"
+  ]
+ },
+ {
+  "id": "032",
+  "title": "Spring2019AlphaPosterBlender",
+  "era": "modern",
+  "date": "2019-04-05",
+  "fallback": false,
+  "seed": "#1a7f99",
+  "hue": 222,
+  "chroma": 39,
+  "tone": 49,
+  "others": [
+   "#24313a"
+  ],
+  "avgSat": 98,
+  "seedShare": 1,
+  "tones": {
+   "10": "#001f28",
+   "20": "#003543",
+   "30": "#004e60",
+   "40": "#00677e",
+   "80": "#7dd2ee",
+   "90": "#b5ebff"
+  },
+  "t80Chroma": 39,
+  "contrast": {
+   "rawOnRaised": 3.7,
+   "rawBestText": 4.63,
+   "t80OnBase": 11.04,
+   "t80OnRaised": 10.04,
+   "t20OnT80": 7.75,
+   "t90OnT30": 7.21,
+   "whiteOverScrim72": 11.85,
+   "minScrimAlpha": 0.08
+  },
+  "flags": []
+ },
+ {
+  "id": "094",
+  "title": "Charge-movie poster",
+  "era": "modern",
+  "date": "Published on 15 December 2022",
+  "fallback": false,
+  "seed": "#11294d",
+  "hue": 264,
+  "chroma": 29,
+  "tone": 17,
+  "others": [
+   "#c027c3",
+   "#436e81",
+   "#45ebe3"
+  ],
+  "avgSat": 44,
+  "seedShare": 0.84,
+  "tones": {
+   "10": "#001b3f",
+   "20": "#193055",
+   "30": "#31476c",
+   "40": "#495f86",
+   "80": "#b1c7f4",
+   "90": "#d7e3ff"
+  },
+  "t80Chroma": 30,
+  "contrast": {
+   "rawOnRaised": 1.18,
+   "rawBestText": 14.5,
+   "t80OnBase": 11.05,
+   "t80OnRaised": 10.05,
+   "t20OnT80": 7.74,
+   "t90OnT30": 7.26,
+   "whiteOverScrim72": 13.05,
+   "minScrimAlpha": 0
+  },
+  "flags": [
+   "raw-seed-fails-3-to-1"
+  ]
+ },
+ {
+  "id": "114",
+  "title": "Coffee Run-movie poster",
+  "era": "modern",
+  "date": "Published on 9 June 2020",
+  "fallback": false,
+  "seed": "#f3f1e6",
+  "hue": 119,
+  "chroma": 5,
+  "tone": 95,
+  "others": [
+   "#e42a52",
+   "#463075",
+   "#256b73"
+  ],
+  "avgSat": 20,
+  "seedShare": 0.22,
+  "tones": {
+   "10": "#1b1c16",
+   "20": "#30312a",
+   "30": "#47473f",
+   "40": "#5f5f56",
+   "80": "#c8c7bc",
+   "90": "#e5e3d8"
+  },
+  "t80Chroma": 6,
+  "contrast": {
+   "rawOnRaised": 15.09,
+   "rawBestText": 18.54,
+   "t80OnBase": 11.06,
+   "t80OnRaised": 10.06,
+   "t20OnT80": 7.73,
+   "t90OnT30": 7.28,
+   "whiteOverScrim72": 6.94,
+   "minScrimAlpha": 0.6
+  },
+  "flags": [
+   "muddy-low-chroma"
+  ]
+ },
+ {
+  "id": "023",
+  "title": "A Colisão dos Destinos",
+  "era": "modern",
+  "date": "2026",
+  "fallback": false,
+  "seed": "#c6cbab",
+  "hue": 122,
+  "chroma": 15,
+  "tone": 81,
+  "others": [
+   "#957765",
+   "#1c4371",
+   "#236f6a"
+  ],
+  "avgSat": 54,
+  "seedShare": 0.22,
+  "tones": {
+   "10": "#191d09",
+   "20": "#2e331c",
+   "30": "#444931",
+   "40": "#5c6147",
+   "80": "#c4c9aa",
+   "90": "#e1e6c4"
+  },
+  "t80Chroma": 15,
+  "contrast": {
+   "rawOnRaised": 10.2,
+   "rawBestText": 12.53,
+   "t80OnBase": 11,
+   "t80OnRaised": 10,
+   "t20OnT80": 7.65,
+   "t90OnT30": 7.27,
+   "whiteOverScrim72": 8.83,
+   "minScrimAlpha": 0.46
+  },
+  "flags": [
+   "muddy-low-chroma"
+  ]
+ },
+ {
+  "id": "024",
+  "title": "Mergulho 2026 cartaz oficial",
+  "era": "modern",
+  "date": "2026-06-24",
+  "fallback": false,
+  "seed": "#223434",
+  "hue": 197,
+  "chroma": 13,
+  "tone": 20,
+  "others": [
+   "#a6a98c",
+   "#8b9cad",
+   "#b5a491"
+  ],
+  "avgSat": 16,
+  "seedShare": 0.54,
+  "tones": {
+   "10": "#0c1e1f",
+   "20": "#223434",
+   "30": "#384a4a",
+   "40": "#4f6262",
+   "80": "#b6caca",
+   "90": "#d2e7e6"
+  },
+  "t80Chroma": 13,
+  "contrast": {
+   "rawOnRaised": 1.31,
+   "rawBestText": 13.05,
+   "t80OnBase": 11,
+   "t80OnRaised": 10.01,
+   "t20OnT80": 7.64,
+   "t90OnT30": 7.26,
+   "whiteOverScrim72": 13.58,
+   "minScrimAlpha": 0
+  },
+  "flags": [
+   "muddy-low-chroma",
+   "raw-seed-fails-3-to-1"
+  ]
+ },
+ {
+  "id": "079",
+  "title": "Kemet Year One 2026 official film poster",
+  "era": "modern",
+  "date": "2026-02-01",
+  "fallback": false,
+  "seed": "#4d3319",
+  "hue": 63,
+  "chroma": 20,
+  "tone": 24,
+  "others": [
+   "#8b775a"
+  ],
+  "avgSat": 16,
+  "seedShare": 0.47,
+  "tones": {
+   "10": "#2c1702",
+   "20": "#442b12",
+   "30": "#5d4126",
+   "40": "#77583b",
+   "80": "#e7bf9b",
+   "90": "#ffdcbf"
+  },
+  "t80Chroma": 20,
+  "contrast": {
+   "rawOnRaised": 1.47,
+   "rawBestText": 11.65,
+   "t80OnBase": 11.03,
+   "t80OnRaised": 10.03,
+   "t20OnT80": 7.7,
+   "t90OnT30": 7.22,
+   "whiteOverScrim72": 15.25,
+   "minScrimAlpha": 0
+  },
+  "flags": [
+   "muddy-brown",
+   "raw-seed-fails-3-to-1"
+  ]
+ },
+ {
+  "id": "104",
+  "title": "Gualicho (2020) poster es",
+  "era": "modern",
+  "date": "2026-10-02",
+  "fallback": false,
+  "seed": "#0c0703",
+  "hue": 70,
+  "chroma": 6,
+  "tone": 2,
+  "others": [
+   "#050100"
+  ],
+  "avgSat": 10,
+  "seedShare": 0,
+  "tones": {
+   "10": "#211a13",
+   "20": "#372f27",
+   "30": "#4e453d",
+   "40": "#665d54",
+   "80": "#d1c4b9",
+   "90": "#eee0d4"
+  },
+  "t80Chroma": 6,
+  "contrast": {
+   "rawOnRaised": 1.17,
+   "rawBestText": 20.05,
+   "t80OnBase": 11.02,
+   "t80OnRaised": 10.02,
+   "t20OnT80": 7.7,
+   "t90OnT30": 7.25,
+   "whiteOverScrim72": 6.92,
+   "minScrimAlpha": 0.6
+  },
+  "flags": [
+   "muddy-low-chroma",
+   "small-detail",
+   "raw-seed-fails-3-to-1"
+  ]
+ },
+ {
+  "id": "010",
+  "title": "Poster,Montazeri.farsi",
+  "era": "modern",
+  "date": "2016-03-13 20:35:20",
+  "fallback": false,
+  "seed": "#bea48f",
+  "hue": 62,
+  "chroma": 13,
+  "tone": 69,
+  "others": [
+   "#686289",
+   "#3f96aa",
+   "#a5b6a9"
+  ],
+  "avgSat": 24,
+  "seedShare": 0.42,
+  "tones": {
+   "10": "#27180a",
+   "20": "#3e2d1e",
+   "30": "#564332",
+   "40": "#6f5a48",
+   "80": "#ddc1ab",
+   "90": "#faddc6"
+  },
+  "t80Chroma": 13,
+  "contrast": {
+   "rawOnRaised": 7.24,
+   "rawBestText": 8.9,
+   "t80OnBase": 11,
+   "t80OnRaised": 10.01,
+   "t20OnT80": 7.69,
+   "t90OnT30": 7.23,
+   "whiteOverScrim72": 9.12,
+   "minScrimAlpha": 0.44
+  },
+  "flags": [
+   "muddy-low-chroma"
+  ]
+ },
+ {
+  "id": "012",
+  "title": "Cause of death Unknown",
+  "era": "modern",
+  "date": "2022-07-13",
+  "fallback": false,
+  "seed": "#020607",
+  "hue": 211,
+  "chroma": 7,
+  "tone": 1,
+  "others": [
+   "#d7161e",
+   "#fae8e9"
+  ],
+  "avgSat": 4,
+  "seedShare": 0,
+  "tones": {
+   "10": "#161d1e",
+   "20": "#2b3233",
+   "30": "#414849",
+   "40": "#586061",
+   "80": "#c1c8c9",
+   "90": "#dde4e5"
+  },
+  "t80Chroma": 7,
+  "contrast": {
+   "rawOnRaised": 1.19,
+   "rawBestText": 20.35,
+   "t80OnBase": 11.08,
+   "t80OnRaised": 10.07,
+   "t20OnT80": 7.7,
+   "t90OnT30": 7.25,
+   "whiteOverScrim72": 13.8,
+   "minScrimAlpha": 0
+  },
+  "flags": [
+   "muddy-low-chroma",
+   "small-detail",
+   "raw-seed-fails-3-to-1"
+  ]
+ },
+ {
+  "id": "013",
+  "title": "Афиша фильма \"Я не актёра зрю, а бытия черты\"",
+  "era": "modern",
+  "date": "2020-11-08 18:12:34",
+  "fallback": false,
+  "seed": "#e12c11",
+  "hue": 29,
+  "chroma": 93,
+  "tone": 49,
+  "others": [
+   "#d1b653",
+   "#211d22",
+   "#878d96"
+  ],
+  "avgSat": 78,
+  "seedShare": 0.71,
+  "tones": {
+   "10": "#3f0300",
+   "20": "#660800",
+   "30": "#8f0f00",
+   "40": "#bb1700",
+   "80": "#ffb4a6",
+   "90": "#ffdad3"
+  },
+  "t80Chroma": 29,
+  "contrast": {
+   "rawOnRaised": 3.72,
+   "rawBestText": 4.6,
+   "t80OnBase": 11.04,
+   "t80OnRaised": 10.04,
+   "t20OnT80": 7.71,
+   "t90OnT30": 7.25,
+   "whiteOverScrim72": 12.49,
+   "minScrimAlpha": 0.08
+  },
+  "flags": [
+   "garish-high-chroma"
+  ]
+ },
+ {
+  "id": "031",
+  "title": "Female Pleasure Movie Poster (2018)",
+  "era": "modern",
+  "date": "2018-09-23 21:50:20",
+  "fallback": false,
+  "seed": "#3e5d89",
+  "hue": 260,
+  "chroma": 34,
+  "tone": 39,
+  "others": [
+   "#5b92bc",
+   "#68a1ba"
+  ],
+  "avgSat": 68,
+  "seedShare": 0.87,
+  "tones": {
+   "10": "#001c3b",
+   "20": "#0a315a",
+   "30": "#274872",
+   "40": "#415f8c",
+   "80": "#a9c8fa",
+   "90": "#d5e3ff"
+  },
+  "t80Chroma": 34,
+  "contrast": {
+   "rawOnRaised": 2.55,
+   "rawBestText": 6.71,
+   "t80OnBase": 11.04,
+   "t80OnRaised": 10.04,
+   "t20OnT80": 7.71,
+   "t90OnT30": 7.21,
+   "whiteOverScrim72": 8.89,
+   "minScrimAlpha": 0.46
+  },
+  "flags": [
+   "raw-seed-fails-3-to-1"
+  ]
+ },
+ {
+  "id": "034",
+  "title": "Affiche 219 Victor Young Perez Fr",
+  "era": "modern",
+  "date": "2013",
+  "fallback": false,
+  "seed": "#233439",
+  "hue": 218,
+  "chroma": 13,
+  "tone": 20,
+  "others": [
+   "#a42025",
+   "#5c4013",
+   "#02040b"
+  ],
+  "avgSat": 9,
+  "seedShare": 0.08,
+  "tones": {
+   "10": "#0c1e23",
+   "20": "#223338",
+   "30": "#38494f",
+   "40": "#506167",
+   "80": "#b7cad0",
+   "90": "#d3e6ec"
+  },
+  "t80Chroma": 13,
+  "contrast": {
+   "rawOnRaised": 1.32,
+   "rawBestText": 12.95,
+   "t80OnBase": 11.08,
+   "t80OnRaised": 10.07,
+   "t20OnT80": 7.74,
+   "t90OnT30": 7.3,
+   "whiteOverScrim72": 9.69,
+   "minScrimAlpha": 0.38
+  },
+  "flags": [
+   "muddy-low-chroma",
+   "raw-seed-fails-3-to-1"
+  ]
+ },
+ {
+  "id": "037",
+  "title": "Tallukh Poster",
+  "era": "modern",
+  "date": "2020-02-04 01:27:35",
+  "fallback": false,
+  "seed": "#2142c6",
+  "hue": 278,
+  "chroma": 66,
+  "tone": 35,
+  "others": [
+   "#af77b8",
+   "#680907",
+   "#115280"
+  ],
+  "avgSat": 17,
+  "seedShare": 0.46,
+  "tones": {
+   "10": "#001258",
+   "20": "#00228b",
+   "30": "#0d35bb",
+   "40": "#3351d3",
+   "80": "#b9c3ff",
+   "90": "#dee1ff"
+  },
+  "t80Chroma": 35,
+  "contrast": {
+   "rawOnRaised": 2.17,
+   "rawBestText": 7.9,
+   "t80OnBase": 11.02,
+   "t80OnRaised": 10.02,
+   "t20OnT80": 7.69,
+   "t90OnT30": 7.27,
+   "whiteOverScrim72": 14.84,
+   "minScrimAlpha": 0
+  },
+  "flags": [
+   "raw-seed-fails-3-to-1"
+  ]
+ },
+ {
+  "id": "038",
+  "title": "Ferite - Official poster",
+  "era": "modern",
+  "date": "2022-03-30",
+  "fallback": false,
+  "seed": "#334c5a",
+  "hue": 233,
+  "chroma": 19,
+  "tone": 31,
+  "others": [
+   "#d45a5d",
+   "#534c51",
+   "#2c3b38"
+  ],
+  "avgSat": 17,
+  "seedShare": 0.34,
+  "tones": {
+   "10": "#021e2b",
+   "20": "#1a3341",
+   "30": "#314a58",
+   "40": "#496270",
+   "80": "#b0cadb",
+   "90": "#cce6f8"
+  },
+  "t80Chroma": 19,
+  "contrast": {
+   "rawOnRaised": 1.89,
+   "rawBestText": 9.04,
+   "t80OnBase": 11.03,
+   "t80OnRaised": 10.03,
+   "t20OnT80": 7.73,
+   "t90OnT30": 7.22,
+   "whiteOverScrim72": 7.62,
+   "minScrimAlpha": 0.56
+  },
+  "flags": [
+   "raw-seed-fails-3-to-1"
+  ]
+ },
+ {
+  "id": "048",
+  "title": "The Route",
+  "era": "modern",
+  "date": "2024-06-01",
+  "fallback": false,
+  "seed": "#565953",
+  "hue": 143,
+  "chroma": 5,
+  "tone": 37,
+  "others": [],
+  "avgSat": 9,
+  "seedShare": 0,
+  "tones": {
+   "10": "#191c18",
+   "20": "#2e312c",
+   "30": "#454842",
+   "40": "#5c5f59",
+   "80": "#c5c7c0",
+   "90": "#e1e3db"
+  },
+  "t80Chroma": 5,
+  "contrast": {
+   "rawOnRaised": 2.4,
+   "rawBestText": 7.12,
+   "t80OnBase": 11.02,
+   "t80OnRaised": 10.02,
+   "t20OnT80": 7.73,
+   "t90OnT30": 7.18,
+   "whiteOverScrim72": 7.78,
+   "minScrimAlpha": 0.54
+  },
+  "flags": [
+   "muddy-low-chroma",
+   "small-detail",
+   "raw-seed-fails-3-to-1"
+  ]
+ },
+ {
+  "id": "050",
+  "title": "Wonderwall (2018 film) poster",
+  "era": "modern",
+  "date": "2019",
+  "fallback": false,
+  "seed": "#232d55",
+  "hue": 276,
+  "chroma": 30,
+  "tone": 20,
+  "others": [
+   "#295d89",
+   "#817344",
+   "#6b838e"
+  ],
+  "avgSat": 32,
+  "seedShare": 0.87,
+  "tones": {
+   "10": "#0e1840",
+   "20": "#242e56",
+   "30": "#3b446e",
+   "40": "#525c87",
+   "80": "#bbc4f5",
+   "90": "#dde1ff"
+  },
+  "t80Chroma": 30,
+  "contrast": {
+   "rawOnRaised": 1.28,
+   "rawBestText": 13.31,
+   "t80OnBase": 11.04,
+   "t80OnRaised": 10.04,
+   "t20OnT80": 7.7,
+   "t90OnT30": 7.28,
+   "whiteOverScrim72": 13.52,
+   "minScrimAlpha": 0
+  },
+  "flags": [
+   "raw-seed-fails-3-to-1"
+  ]
+ },
+ {
+  "id": "051",
+  "title": "CONDITION-FilmPoster",
+  "era": "modern",
+  "date": "2011-10-15",
+  "fallback": false,
+  "seed": "#cdbca3",
+  "hue": 81,
+  "chroma": 12,
+  "tone": 77,
+  "others": [
+   "#a9aa96",
+   "#fb5655",
+   "#6d5241"
+  ],
+  "avgSat": 24,
+  "seedShare": 0.52,
+  "tones": {
+   "10": "#231a0a",
+   "20": "#392f1d",
+   "30": "#514532",
+   "40": "#695d48",
+   "80": "#d5c4ab",
+   "90": "#f2e0c6"
+  },
+  "t80Chroma": 12,
+  "contrast": {
+   "rawOnRaised": 9.21,
+   "rawBestText": 11.32,
+   "t80OnBase": 11.03,
+   "t80OnRaised": 10.03,
+   "t20OnT80": 7.7,
+   "t90OnT30": 7.23,
+   "whiteOverScrim72": 6.81,
+   "minScrimAlpha": 0.6
+  },
+  "flags": [
+   "muddy-low-chroma"
+  ]
+ },
+ {
+  "id": "059",
+  "title": "BN POSTER 021219 HIGHRES",
+  "era": "modern",
+  "date": "2018-10-15 08:05:23",
+  "fallback": false,
+  "seed": "#878991",
+  "hue": 264,
+  "chroma": 7,
+  "tone": 57,
+  "others": [
+   "#9ea1a6",
+   "#b5956b",
+   "#494439"
+  ],
+  "avgSat": 4,
+  "seedShare": 0.23,
+  "tones": {
+   "10": "#191c22",
+   "20": "#2e3037",
+   "30": "#44474e",
+   "40": "#5c5e66",
+   "80": "#c5c6cf",
+   "90": "#e1e2eb"
+  },
+  "t80Chroma": 7,
+  "contrast": {
+   "rawOnRaised": 4.9,
+   "rawBestText": 6.02,
+   "t80OnBase": 11.06,
+   "t80OnRaised": 10.06,
+   "t20OnT80": 7.75,
+   "t90OnT30": 7.21,
+   "whiteOverScrim72": 15.06,
+   "minScrimAlpha": 0
+  },
+  "flags": [
+   "muddy-low-chroma"
+  ]
+ },
+ {
+  "id": "061",
+  "title": "KhatemehPoster",
+  "era": "modern",
+  "date": "2019-07-19",
+  "fallback": false,
+  "seed": "#7b5b42",
+  "hue": 58,
+  "chroma": 19,
+  "tone": 41,
+  "others": [
+   "#efc056",
+   "#4f638d",
+   "#817d86"
+  ],
+  "avgSat": 28,
+  "seedShare": 0.79,
+  "tones": {
+   "10": "#2c1604",
+   "20": "#442b15",
+   "30": "#5d4129",
+   "40": "#77583f",
+   "80": "#e8bea0",
+   "90": "#ffdcc3"
+  },
+  "t80Chroma": 19,
+  "contrast": {
+   "rawOnRaised": 2.78,
+   "rawBestText": 6.15,
+   "t80OnBase": 11.02,
+   "t80OnRaised": 10.02,
+   "t20OnT80": 7.68,
+   "t90OnT30": 7.22,
+   "whiteOverScrim72": 9.21,
+   "minScrimAlpha": 0.44
+  },
+  "flags": [
+   "muddy-brown",
+   "raw-seed-fails-3-to-1"
+  ]
+ },
+ {
+  "id": "067",
+  "title": "Cafe, Street, Sidewalk",
+  "era": "modern",
+  "date": "2022-06-10",
+  "fallback": false,
+  "seed": "#51929a",
+  "hue": 207,
+  "chroma": 31,
+  "tone": 57,
+  "others": [
+   "#8d4424",
+   "#1a1318",
+   "#262730"
+  ],
+  "avgSat": 57,
+  "seedShare": 0.58,
+  "tones": {
+   "10": "#001f23",
+   "20": "#00363b",
+   "30": "#004f56",
+   "40": "#21676f",
+   "80": "#90d1da",
+   "90": "#aceef6"
+  },
+  "t80Chroma": 31,
+  "contrast": {
+   "rawOnRaised": 4.83,
+   "rawBestText": 5.93,
+   "t80OnBase": 11.03,
+   "t80OnRaised": 10.03,
+   "t20OnT80": 7.74,
+   "t90OnT30": 7.24,
+   "whiteOverScrim72": 11.74,
+   "minScrimAlpha": 0.12
+  },
+  "flags": []
+ },
+ {
+  "id": "081",
+  "title": "Die Tapferen Haende im Chaos der Zeit Poster",
+  "era": "modern",
+  "date": "2014-03-11 12:36:48",
+  "fallback": false,
+  "seed": "#b3803e",
+  "hue": 71,
+  "chroma": 35,
+  "tone": 57,
+  "others": [
+   "#809b86",
+   "#80815d",
+   "#07363c"
+  ],
+  "avgSat": 29,
+  "seedShare": 0.52,
+  "tones": {
+   "10": "#2a1700",
+   "20": "#472a00",
+   "30": "#653e00",
+   "40": "#815516",
+   "80": "#f6bc73",
+   "90": "#ffddb8"
+  },
+  "t80Chroma": 35,
+  "contrast": {
+   "rawOnRaised": 4.95,
+   "rawBestText": 6.07,
+   "t80OnBase": 11.07,
+   "t80OnRaised": 10.06,
+   "t20OnT80": 7.73,
+   "t90OnT30": 7.26,
+   "whiteOverScrim72": 10.44,
+   "minScrimAlpha": 0.32
+  },
+  "flags": []
+ },
+ {
+  "id": "084",
+  "title": "HISTOIREDOCHAPITRE2",
+  "era": "modern",
+  "date": "2016-04-24",
+  "fallback": false,
+  "seed": "#e9ead5",
+  "hue": 121,
+  "chroma": 10,
+  "tone": 92,
+  "others": [
+   "#ee662e",
+   "#f9e29e",
+   "#fdae57"
+  ],
+  "avgSat": 14,
+  "seedShare": 0.12,
+  "tones": {
+   "10": "#1a1d10",
+   "20": "#2f3224",
+   "30": "#464839",
+   "40": "#5e604f",
+   "80": "#c7c8b4",
+   "90": "#e3e4cf"
+  },
+  "t80Chroma": 10,
+  "contrast": {
+   "rawOnRaised": 14,
+   "rawBestText": 17.19,
+   "t80OnBase": 11.06,
+   "t80OnRaised": 10.05,
+   "t20OnT80": 7.71,
+   "t90OnT30": 7.24,
+   "whiteOverScrim72": 7.74,
+   "minScrimAlpha": 0.54
+  },
+  "flags": [
+   "muddy-low-chroma"
+  ]
+ },
+ {
+  "id": "086",
+  "title": "Samernas tid Poster liten",
+  "era": "modern",
+  "date": "2018-02-06",
+  "fallback": false,
+  "seed": "#fa2503",
+  "hue": 29,
+  "chroma": 105,
+  "tone": 54,
+  "others": [
+   "#5286b0",
+   "#584660",
+   "#737266"
+  ],
+  "avgSat": 40,
+  "seedShare": 0.22,
+  "tones": {
+   "10": "#3f0300",
+   "20": "#660800",
+   "30": "#8f0f00",
+   "40": "#bb1700",
+   "80": "#ffb4a6",
+   "90": "#ffdad3"
+  },
+  "t80Chroma": 29,
+  "contrast": {
+   "rawOnRaised": 4.34,
+   "rawBestText": 5.33,
+   "t80OnBase": 11.04,
+   "t80OnRaised": 10.04,
+   "t20OnT80": 7.71,
+   "t90OnT30": 7.25,
+   "whiteOverScrim72": 11.87,
+   "minScrimAlpha": 0.16
+  },
+  "flags": [
+   "garish-high-chroma"
+  ]
+ },
+ {
+  "id": "088",
+  "title": "Bengali Beauty Poster V08",
+  "era": "modern",
+  "date": "2017-03-02 08:02:07",
+  "fallback": false,
+  "seed": "#814f4f",
+  "hue": 18,
+  "chroma": 25,
+  "tone": 39,
+  "others": [
+   "#5a7d7e",
+   "#010405"
+  ],
+  "avgSat": 15,
+  "seedShare": 0.33,
+  "tones": {
+   "10": "#341011",
+   "20": "#4d2425",
+   "30": "#683a3a",
+   "40": "#835151",
+   "80": "#f7b6b5",
+   "90": "#ffdad9"
+  },
+  "t80Chroma": 25,
+  "contrast": {
+   "rawOnRaised": 2.58,
+   "rawBestText": 6.64,
+   "t80OnBase": 11.03,
+   "t80OnRaised": 10.03,
+   "t20OnT80": 7.72,
+   "t90OnT30": 7.22,
+   "whiteOverScrim72": 9.17,
+   "minScrimAlpha": 0.44
+  },
+  "flags": [
+   "raw-seed-fails-3-to-1"
+  ]
+ },
+ {
+  "id": "090",
+  "title": "Thatrom Thookrom Second Look Poster",
+  "era": "modern",
+  "date": "2019-11-25",
+  "fallback": false,
+  "seed": "#f29b4e",
+  "hue": 58,
+  "chroma": 46,
+  "tone": 71,
+  "others": [
+   "#e6312d",
+   "#a87f37",
+   "#524b2e"
+  ],
+  "avgSat": 90,
+  "seedShare": 0.52,
+  "tones": {
+   "10": "#2f1500",
+   "20": "#4d2600",
+   "30": "#6e3900",
+   "40": "#904d00",
+   "80": "#ffb77c",
+   "90": "#ffdcc3"
+  },
+  "t80Chroma": 35,
+  "contrast": {
+   "rawOnRaised": 7.79,
+   "rawBestText": 9.57,
+   "t80OnBase": 11.03,
+   "t80OnRaised": 10.03,
+   "t20OnT80": 7.73,
+   "t90OnT30": 7.24,
+   "whiteOverScrim72": 8.81,
+   "minScrimAlpha": 0.46
+  },
+  "flags": []
+ },
+ {
+  "id": "107",
+  "title": "Rocco 2002",
+  "era": "modern",
+  "date": "2002",
+  "fallback": false,
+  "seed": "#d41b21",
+  "hue": 24,
+  "chroma": 93,
+  "tone": 45,
+  "others": [
+   "#a5a9ab",
+   "#110a15",
+   "#8c948c"
+  ],
+  "avgSat": 35,
+  "seedShare": 0.21,
+  "tones": {
+   "10": "#410002",
+   "20": "#690006",
+   "30": "#93000d",
+   "40": "#c00115",
+   "80": "#ffb4ac",
+   "90": "#ffdad6"
+  },
+  "t80Chroma": 29,
+  "contrast": {
+   "rawOnRaised": 3.24,
+   "rawBestText": 5.28,
+   "t80OnBase": 11.08,
+   "t80OnRaised": 10.08,
+   "t20OnT80": 7.72,
+   "t90OnT30": 7.23,
+   "whiteOverScrim72": 8.71,
+   "minScrimAlpha": 0.52
+  },
+  "flags": [
+   "garish-high-chroma"
+  ]
+ },
+ {
+  "id": "112",
+  "title": "Hossein Rajabian A Film by hossein rajabian حسین رجبیان فیلم",
+  "era": "modern",
+  "date": "2014-05-29 19:31:18",
+  "fallback": true,
+  "seed": "#e56a2c",
+  "hue": 42,
+  "chroma": 63,
+  "tone": 59,
+  "others": [],
+  "avgSat": 0,
+  "seedShare": 0,
+  "tones": {
+   "10": "#360f00",
+   "20": "#581e00",
+   "30": "#7c2e00",
+   "40": "#a33e00",
+   "80": "#ffb596",
+   "90": "#ffdbcd"
+  },
+  "t80Chroma": 30,
+  "contrast": {
+   "rawOnRaised": 5.23,
+   "rawBestText": 6.43,
+   "t80OnBase": 11.02,
+   "t80OnRaised": 10.02,
+   "t20OnT80": 7.69,
+   "t90OnT30": 7.24,
+   "whiteOverScrim72": 8.08,
+   "minScrimAlpha": 0.54
+  },
+  "flags": [
+   "no-colour",
+   "small-detail"
+  ]
+ },
+ {
+  "id": "117",
+  "title": "Femininity1",
+  "era": "modern",
+  "date": "2022-06-09",
+  "fallback": false,
+  "seed": "#91747b",
+  "hue": 1,
+  "chroma": 14,
+  "tone": 52,
+  "others": [
+   "#2e5461",
+   "#3c3241",
+   "#555d73"
+  ],
+  "avgSat": 7,
+  "seedShare": 0.19,
+  "tones": {
+   "10": "#29161c",
+   "20": "#402a30",
+   "30": "#594047",
+   "40": "#72575e",
+   "80": "#e0bec6",
+   "90": "#fddae1"
+  },
+  "t80Chroma": 14,
+  "contrast": {
+   "rawOnRaised": 4.06,
+   "rawBestText": 4.99,
+   "t80OnBase": 11.06,
+   "t80OnRaised": 10.06,
+   "t20OnT80": 7.76,
+   "t90OnT30": 7.24,
+   "whiteOverScrim72": 11.57,
+   "minScrimAlpha": 0.16
+  },
+  "flags": [
+   "muddy-low-chroma"
+  ]
+ },
+ {
+  "id": "000",
+  "title": "Poster for Quo Vadis (1913 silent film)",
+  "era": "older",
+  "date": "1913",
+  "fallback": false,
+  "seed": "#e7332d",
+  "hue": 25,
+  "chroma": 90,
+  "tone": 51,
+  "others": [
+   "#b19963",
+   "#5e7f88",
+   "#474d42"
+  ],
+  "avgSat": 48,
+  "seedShare": 0.42,
+  "tones": {
+   "10": "#410002",
+   "20": "#690004",
+   "30": "#930009",
+   "40": "#be0e14",
+   "80": "#ffb4ab",
+   "90": "#ffdad5"
+  },
+  "t80Chroma": 29,
+  "contrast": {
+   "rawOnRaised": 4,
+   "rawBestText": 4.91,
+   "t80OnBase": 11.07,
+   "t80OnRaised": 10.07,
+   "t20OnT80": 7.72,
+   "t90OnT30": 7.24,
+   "whiteOverScrim72": 8.97,
+   "minScrimAlpha": 0.5
+  },
+  "flags": [
+   "garish-high-chroma"
+  ]
+ },
+ {
+  "id": "002",
+  "title": "Conquete du Pole poster",
+  "era": "older",
+  "date": "1912",
+  "fallback": false,
+  "seed": "#f5b60c",
+  "hue": 84,
+  "chroma": 58,
+  "tone": 78,
+  "others": [
+   "#e16606",
+   "#0e143b",
+   "#676268"
+  ],
+  "avgSat": 78,
+  "seedShare": 0.53,
+  "tones": {
+   "10": "#261900",
+   "20": "#402d00",
+   "30": "#5c4200",
+   "40": "#7a5900",
+   "80": "#fcbc18",
+   "90": "#ffdea2"
+  },
+  "t80Chroma": 58,
+  "contrast": {
+   "rawOnRaised": 9.43,
+   "rawBestText": 11.58,
+   "t80OnBase": 11.05,
+   "t80OnRaised": 10.05,
+   "t20OnT80": 7.75,
+   "t90OnT30": 7.26,
+   "whiteOverScrim72": 7.42,
+   "minScrimAlpha": 0.56
+  },
+  "flags": []
+ },
+ {
+  "id": "011",
+  "title": "Boris Bilinski (1900-1948) Plakat für den Film Metropolis (3)",
+  "era": "older",
+  "date": "1927",
+  "fallback": false,
+  "seed": "#b8ba9d",
+  "hue": 118,
+  "chroma": 14,
+  "tone": 75,
+  "others": [
+   "#ab2f1b",
+   "#3b453a",
+   "#040c0a"
+  ],
+  "avgSat": 30,
+  "seedShare": 0.8,
+  "tones": {
+   "10": "#1b1d0a",
+   "20": "#2f321d",
+   "30": "#464932",
+   "40": "#5e6048",
+   "80": "#c7c9ab",
+   "90": "#e3e5c6"
+  },
+  "t80Chroma": 14,
+  "contrast": {
+   "rawOnRaised": 8.59,
+   "rawBestText": 10.55,
+   "t80OnBase": 11.08,
+   "t80OnRaised": 10.07,
+   "t20OnT80": 7.76,
+   "t90OnT30": 7.21,
+   "whiteOverScrim72": 8.38,
+   "minScrimAlpha": 0.5
+  },
+  "flags": [
+   "muddy-low-chroma"
+  ]
+ },
+ {
+  "id": "014",
+  "title": "Mutt and Jeff - The Tonsorial Artists poster",
+  "era": "older",
+  "date": "1918",
+  "fallback": false,
+  "seed": "#1aab1c",
+  "hue": 143,
+  "chroma": 80,
+  "tone": 61,
+  "others": [
+   "#f7e95d",
+   "#728c82",
+   "#836336"
+  ],
+  "avgSat": 81,
+  "seedShare": 0.5,
+  "tones": {
+   "10": "#002201",
+   "20": "#003a02",
+   "30": "#005304",
+   "40": "#006e07",
+   "80": "#5ce14f",
+   "90": "#79ff69"
+  },
+  "t80Chroma": 80,
+  "contrast": {
+   "rawOnRaised": 5.61,
+   "rawBestText": 6.89,
+   "t80OnBase": 11.05,
+   "t80OnRaised": 10.05,
+   "t20OnT80": 7.68,
+   "t90OnT30": 7.29,
+   "whiteOverScrim72": 7.21,
+   "minScrimAlpha": 0.58
+  },
+  "flags": [
+   "garish-high-chroma"
+  ]
+ },
+ {
+  "id": "019",
+  "title": "J'accuse (1919) Part 2 poster",
+  "era": "older",
+  "date": "1919",
+  "fallback": false,
+  "seed": "#3f3d2b",
+  "hue": 107,
+  "chroma": 11,
+  "tone": 25,
+  "others": [
+   "#eac390",
+   "#d6560d",
+   "#425248"
+  ],
+  "avgSat": 38,
+  "seedShare": 0.56,
+  "tones": {
+   "10": "#1d1c0c",
+   "20": "#333120",
+   "30": "#494735",
+   "40": "#625f4b",
+   "80": "#cbc7af",
+   "90": "#e8e3ca"
+  },
+  "t80Chroma": 11,
+  "contrast": {
+   "rawOnRaised": 1.56,
+   "rawBestText": 10.97,
+   "t80OnBase": 11.04,
+   "t80OnRaised": 10.04,
+   "t20OnT80": 7.7,
+   "t90OnT30": 7.28,
+   "whiteOverScrim72": 7.67,
+   "minScrimAlpha": 0.56
+  },
+  "flags": [
+   "muddy-low-chroma",
+   "raw-seed-fails-3-to-1"
+  ]
+ },
+ {
+  "id": "027",
+  "title": "Shirin and Farhad (1934 film)",
+  "era": "older",
+  "date": "1934",
+  "fallback": false,
+  "seed": "#968b7c",
+  "hue": 81,
+  "chroma": 8,
+  "tone": 58,
+  "others": [
+   "#5d4a46",
+   "#2d3b47",
+   "#5c6463"
+  ],
+  "avgSat": 23,
+  "seedShare": 0.25,
+  "tones": {
+   "10": "#211b10",
+   "20": "#372f24",
+   "30": "#4e4639",
+   "40": "#665d50",
+   "80": "#d1c5b4",
+   "90": "#eee1cf"
+  },
+  "t80Chroma": 8,
+  "contrast": {
+   "rawOnRaised": 5.11,
+   "rawBestText": 6.28,
+   "t80OnBase": 11.06,
+   "t80OnRaised": 10.06,
+   "t20OnT80": 7.75,
+   "t90OnT30": 7.22,
+   "whiteOverScrim72": 9.8,
+   "minScrimAlpha": 0.38
+  },
+  "flags": [
+   "muddy-low-chroma"
+  ]
+ },
+ {
+  "id": "029",
+  "title": "Das Geheimnis der Monsterinsel Filmplakat",
+  "era": "older",
+  "date": "1983",
+  "fallback": false,
+  "seed": "#cb3238",
+  "hue": 21,
+  "chroma": 78,
+  "tone": 46,
+  "others": [
+   "#345398",
+   "#d7c257",
+   "#5c4e5c"
+  ],
+  "avgSat": 39,
+  "seedShare": 0.27,
+  "tones": {
+   "10": "#410005",
+   "20": "#68000e",
+   "30": "#930017",
+   "40": "#b6222b",
+   "80": "#ffb3af",
+   "90": "#ffdad7"
+  },
+  "t80Chroma": 30,
+  "contrast": {
+   "rawOnRaised": 3.3,
+   "rawBestText": 5.18,
+   "t80OnBase": 11.03,
+   "t80OnRaised": 10.03,
+   "t20OnT80": 7.72,
+   "t90OnT30": 7.22,
+   "whiteOverScrim72": 9.63,
+   "minScrimAlpha": 0.44
+  },
+  "flags": []
+ },
+ {
+  "id": "035",
+  "title": "Captain Khorshid movie poster",
+  "era": "older",
+  "date": "1987",
+  "fallback": false,
+  "seed": "#b9170c",
+  "hue": 27,
+  "chroma": 86,
+  "tone": 40,
+  "others": [
+   "#9db6be",
+   "#6a705f",
+   "#928aa8"
+  ],
+  "avgSat": 53,
+  "seedShare": 0.26,
+  "tones": {
+   "10": "#410000",
+   "20": "#690100",
+   "30": "#930100",
+   "40": "#bb190d",
+   "80": "#ffb4a8",
+   "90": "#ffdad4"
+  },
+  "t80Chroma": 29,
+  "contrast": {
+   "rawOnRaised": 2.6,
+   "rawBestText": 6.58,
+   "t80OnBase": 11.05,
+   "t80OnRaised": 10.05,
+   "t20OnT80": 7.69,
+   "t90OnT30": 7.23,
+   "whiteOverScrim72": 7.56,
+   "minScrimAlpha": 0.58
+  },
+  "flags": [
+   "garish-high-chroma",
+   "raw-seed-fails-3-to-1"
+  ]
+ },
+ {
+  "id": "040",
+  "title": "Chelsea Girls, movie poster",
+  "era": "older",
+  "date": "1966",
+  "fallback": true,
+  "seed": "#e56a2c",
+  "hue": 42,
+  "chroma": 63,
+  "tone": 59,
+  "others": [],
+  "avgSat": 0,
+  "seedShare": 0,
+  "tones": {
+   "10": "#360f00",
+   "20": "#581e00",
+   "30": "#7c2e00",
+   "40": "#a33e00",
+   "80": "#ffb596",
+   "90": "#ffdbcd"
+  },
+  "t80Chroma": 30,
+  "contrast": {
+   "rawOnRaised": 5.23,
+   "rawBestText": 6.43,
+   "t80OnBase": 11.02,
+   "t80OnRaised": 10.02,
+   "t20OnT80": 7.69,
+   "t90OnT30": 7.24,
+   "whiteOverScrim72": 7.07,
+   "minScrimAlpha": 0.6
+  },
+  "flags": [
+   "no-colour",
+   "small-detail"
+  ]
+ },
+ {
+  "id": "047",
+  "title": "The Red Lily (1924) poster",
+  "era": "older",
+  "date": "1924",
+  "fallback": false,
+  "seed": "#fcbf40",
+  "hue": 82,
+  "chroma": 51,
+  "tone": 81,
+  "others": [
+   "#847060",
+   "#e2ddd0",
+   "#ef9e7e"
+  ],
+  "avgSat": 24,
+  "seedShare": 0.28,
+  "tones": {
+   "10": "#271900",
+   "20": "#412d00",
+   "30": "#5e4200",
+   "40": "#7c5800",
+   "80": "#f9bc3e",
+   "90": "#ffdea6"
+  },
+  "t80Chroma": 51,
+  "contrast": {
+   "rawOnRaised": 10.31,
+   "rawBestText": 12.67,
+   "t80OnBase": 11.01,
+   "t80OnRaised": 10.01,
+   "t20OnT80": 7.68,
+   "t90OnT30": 7.21,
+   "whiteOverScrim72": 7.38,
+   "minScrimAlpha": 0.58
+  },
+  "flags": []
+ },
+ {
+  "id": "052",
+  "title": "L'inhumaine film1924",
+  "era": "older",
+  "date": "1924",
+  "fallback": false,
+  "seed": "#d4c198",
+  "hue": 89,
+  "chroma": 18,
+  "tone": 79,
+  "others": [
+   "#f74c23",
+   "#161624",
+   "#131c26"
+  ],
+  "avgSat": 45,
+  "seedShare": 0.6,
+  "tones": {
+   "10": "#241a02",
+   "20": "#3a2f11",
+   "30": "#524526",
+   "40": "#6b5d3b",
+   "80": "#d8c59b",
+   "90": "#f5e0b6"
+  },
+  "t80Chroma": 18,
+  "contrast": {
+   "rawOnRaised": 9.67,
+   "rawBestText": 11.88,
+   "t80OnBase": 11.08,
+   "t80OnRaised": 10.08,
+   "t20OnT80": 7.76,
+   "t90OnT30": 7.25,
+   "whiteOverScrim72": 7.26,
+   "minScrimAlpha": 0.58
+  },
+  "flags": [
+   "muddy-brown"
+  ]
+ },
+ {
+  "id": "054",
+  "title": "Nevidni bataljon 1967",
+  "era": "older",
+  "date": "1967",
+  "fallback": false,
+  "seed": "#8a2920",
+  "hue": 26,
+  "chroma": 56,
+  "tone": 32,
+  "others": [
+   "#dec1b6",
+   "#ead8cd"
+  ],
+  "avgSat": 74,
+  "seedShare": 0.97,
+  "tones": {
+   "10": "#410001",
+   "20": "#640c08",
+   "30": "#84241c",
+   "40": "#a43c31",
+   "80": "#ffb4a9",
+   "90": "#ffdad5"
+  },
+  "t80Chroma": 29,
+  "contrast": {
+   "rawOnRaised": 1.97,
+   "rawBestText": 8.68,
+   "t80OnBase": 11.06,
+   "t80OnRaised": 10.06,
+   "t20OnT80": 7.73,
+   "t90OnT30": 7.22,
+   "whiteOverScrim72": 9.68,
+   "minScrimAlpha": 0.44
+  },
+  "flags": [
+   "raw-seed-fails-3-to-1"
+  ]
+ },
+ {
+  "id": "056",
+  "title": "Belizaire Der Cajun Filmplakat",
+  "era": "older",
+  "date": "1985",
+  "fallback": false,
+  "seed": "#b46c6c",
+  "hue": 18,
+  "chroma": 33,
+  "tone": 54,
+  "others": [
+   "#78636c",
+   "#7b707d",
+   "#debe5a"
+  ],
+  "avgSat": 46,
+  "seedShare": 0.7,
+  "tones": {
+   "10": "#390a0e",
+   "20": "#541f21",
+   "30": "#703536",
+   "40": "#8d4c4c",
+   "80": "#ffb3b2",
+   "90": "#ffdad9"
+  },
+  "t80Chroma": 30,
+  "contrast": {
+   "rawOnRaised": 4.32,
+   "rawBestText": 5.3,
+   "t80OnBase": 11.05,
+   "t80OnRaised": 10.05,
+   "t20OnT80": 7.74,
+   "t90OnT30": 7.23,
+   "whiteOverScrim72": 11.14,
+   "minScrimAlpha": 0.24
+  },
+  "flags": []
+ },
+ {
+  "id": "057",
+  "title": "Плакат к фильму «Игра в любовь»",
+  "era": "older",
+  "date": "1936",
+  "fallback": false,
+  "seed": "#bc411d",
+  "hue": 34,
+  "chroma": 67,
+  "tone": 45,
+  "others": [
+   "#eaaa51",
+   "#0c0d28",
+   "#40353b"
+  ],
+  "avgSat": 90,
+  "seedShare": 0.71,
+  "tones": {
+   "10": "#3b0900",
+   "20": "#601400",
+   "30": "#872000",
+   "40": "#ab3511",
+   "80": "#ffb5a0",
+   "90": "#ffdbd1"
+  },
+  "t80Chroma": 29,
+  "contrast": {
+   "rawOnRaised": 3.19,
+   "rawBestText": 5.37,
+   "t80OnBase": 11.08,
+   "t80OnRaised": 10.07,
+   "t20OnT80": 7.74,
+   "t90OnT30": 7.29,
+   "whiteOverScrim72": 9.03,
+   "minScrimAlpha": 0.46
+  },
+  "flags": []
+ },
+ {
+  "id": "058",
+  "title": "Pêcheur d'Islande Film Poster H. Rudaux",
+  "era": "older",
+  "date": "1924",
+  "fallback": false,
+  "seed": "#a88349",
+  "hue": 77,
+  "chroma": 29,
+  "tone": 57,
+  "others": [
+   "#998677",
+   "#c3551c"
+  ],
+  "avgSat": 47,
+  "seedShare": 0.89,
+  "tones": {
+   "10": "#281800",
+   "20": "#432c00",
+   "30": "#5e410c",
+   "40": "#795923",
+   "80": "#eac080",
+   "90": "#ffddaf"
+  },
+  "t80Chroma": 29,
+  "contrast": {
+   "rawOnRaised": 4.89,
+   "rawBestText": 6.01,
+   "t80OnBase": 11.06,
+   "t80OnRaised": 10.06,
+   "t20OnT80": 7.72,
+   "t90OnT30": 7.25,
+   "whiteOverScrim72": 9.45,
+   "minScrimAlpha": 0.42
+  },
+  "flags": [
+   "muddy-brown"
+  ]
+ },
+ {
+  "id": "066",
+  "title": "Die Nibelungen. 1. Film Siegfried",
+  "era": "older",
+  "date": "1924",
+  "fallback": false,
+  "seed": "#dcb664",
+  "hue": 86,
+  "chroma": 35,
+  "tone": 76,
+  "others": [
+   "#918d5f",
+   "#cd5a1f",
+   "#704f2f"
+  ],
+  "avgSat": 88,
+  "seedShare": 0.89,
+  "tones": {
+   "10": "#261a00",
+   "20": "#3f2e00",
+   "30": "#5b4300",
+   "40": "#775a0f",
+   "80": "#e8c16e",
+   "90": "#ffdf9e"
+  },
+  "t80Chroma": 35,
+  "contrast": {
+   "rawOnRaised": 8.89,
+   "rawBestText": 10.92,
+   "t80OnBase": 11,
+   "t80OnRaised": 10,
+   "t20OnT80": 7.67,
+   "t90OnT30": 7.25,
+   "whiteOverScrim72": 8.27,
+   "minScrimAlpha": 0.5
+  },
+  "flags": []
+ },
+ {
+  "id": "068",
+  "title": "Golden Demon (1954) Film Poster",
+  "era": "older",
+  "date": "Published 1954",
+  "fallback": false,
+  "seed": "#faf1e3",
+  "hue": 91,
+  "chroma": 6,
+  "tone": 95,
+  "others": [
+   "#adcabf",
+   "#d5dad0",
+   "#6a6a61"
+  ],
+  "avgSat": 25,
+  "seedShare": 0.16,
+  "tones": {
+   "10": "#1f1b13",
+   "20": "#343027",
+   "30": "#4b463c",
+   "40": "#635e53",
+   "80": "#cec5b8",
+   "90": "#eae1d4"
+  },
+  "t80Chroma": 6,
+  "contrast": {
+   "rawOnRaised": 15.27,
+   "rawBestText": 18.76,
+   "t80OnBase": 11.02,
+   "t80OnRaised": 10.02,
+   "t20OnT80": 7.7,
+   "t90OnT30": 7.24,
+   "whiteOverScrim72": 7.65,
+   "minScrimAlpha": 0.56
+  },
+  "flags": [
+   "muddy-low-chroma"
+  ]
+ },
+ {
+  "id": "125",
+  "title": "Afiche de La hora de los hornos",
+  "era": "older",
+  "date": "1968",
+  "fallback": false,
+  "seed": "#c8bd96",
+  "hue": 99,
+  "chroma": 17,
+  "tone": 77,
+  "others": [
+   "#e64001",
+   "#15170f",
+   "#1e150b"
+  ],
+  "avgSat": 27,
+  "seedShare": 0.83,
+  "tones": {
+   "10": "#211b03",
+   "20": "#373014",
+   "30": "#4e4728",
+   "40": "#665e3e",
+   "80": "#d2c69f",
+   "90": "#eee2b9"
+  },
+  "t80Chroma": 17,
+  "contrast": {
+   "rawOnRaised": 9.1,
+   "rawBestText": 11.18,
+   "t80OnBase": 11.03,
+   "t80OnRaised": 10.03,
+   "t20OnT80": 7.72,
+   "t90OnT30": 7.19,
+   "whiteOverScrim72": 9.6,
+   "minScrimAlpha": 0.4
+  },
+  "flags": [
+   "muddy-brown"
+  ]
+ },
+ {
+  "id": "028",
+  "title": "Co mi zrobisz jak mnie zlapiesz – poster (Polish film, 1978)",
+  "era": "older",
+  "date": "1978-12-08",
+  "fallback": false,
+  "seed": "#c6b763",
+  "hue": 102,
+  "chroma": 35,
+  "tone": 74,
+  "others": [
+   "#070a11",
+   "#0c0607",
+   "#120e14"
+  ],
+  "avgSat": 21,
+  "seedShare": 0.24,
+  "tones": {
+   "10": "#201c00",
+   "20": "#383000",
+   "30": "#514700",
+   "40": "#6a5f13",
+   "80": "#d7c771",
+   "90": "#f4e48a"
+  },
+  "t80Chroma": 35,
+  "contrast": {
+   "rawOnRaised": 8.43,
+   "rawBestText": 10.35,
+   "t80OnBase": 11.01,
+   "t80OnRaised": 10.01,
+   "t20OnT80": 7.73,
+   "t90OnT30": 7.25,
+   "whiteOverScrim72": 7.94,
+   "minScrimAlpha": 0.54
+  },
+  "flags": []
+ },
+ {
+  "id": "110",
+  "title": "Eine Handvoll Hoffnung Filmplakat",
+  "era": "older",
+  "date": "1978",
+  "fallback": false,
+  "seed": "#1c1d2b",
+  "hue": 282,
+  "chroma": 13,
+  "tone": 11,
+  "others": [
+   "#b2b2a6",
+   "#617583",
+   "#828988"
+  ],
+  "avgSat": 9,
+  "seedShare": 0.29,
+  "tones": {
+   "10": "#191a28",
+   "20": "#2e2f3e",
+   "30": "#454555",
+   "40": "#5d5d6d",
+   "80": "#c6c5d8",
+   "90": "#e2e1f4"
+  },
+  "t80Chroma": 13,
+  "contrast": {
+   "rawOnRaised": 1.03,
+   "rawBestText": 16.67,
+   "t80OnBase": 11.08,
+   "t80OnRaised": 10.08,
+   "t20OnT80": 7.77,
+   "t90OnT30": 7.3,
+   "whiteOverScrim72": 8.42,
+   "minScrimAlpha": 0.5
+  },
+  "flags": [
+   "muddy-low-chroma",
+   "raw-seed-fails-3-to-1"
+  ]
+ }
+]

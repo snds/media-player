@@ -1,0 +1,74 @@
+Failed to load resource: the server responded with a status of 404 (Not Found)
+LOAD wasm init in worker: 7.8 ms; page start to core ready: 110.1 ms
+LOAD dispatch(Start) to Fresh on main: 6.3 ms
+CHECK PASS load-fresh rails [3, 4]
+RENDER A status=Fresh profile=Sean banner=-
+RENDER A rail=continue|Continue Watching|3
+RENDER A card=dune|Dune|2021 · Film|#B5722D|75:38 min left|4K,Dolby Vision,Atmos|Resume|1|Dune, film, 2021, 38 minutes left, 1 of 3
+RENDER A card=severance|Severance|2022 · Series|#2D6FB5|24:38 min left|4K|Resume|1|Severance, series, 2022, 38 minutes left, 2 of 3
+RENDER A card=arrival|Arrival|2016 · Film|#5E6B73|25:86 min left|HDR10|Resume|1|Arrival, film, 2016, 86 minutes left, 3 of 3
+RENDER A rail=recent|Recently Added|4
+RENDER A card=blade|Blade Runner 2049|2017 · Film|#C2452D|-|4K,Dolby Vision|Play|0|Blade Runner 2049, film, 2017, 1 of 4
+RENDER A card=andor|Andor|2022 · Series|#3E7D5A|-|4K,Atmos|Play|0|Andor, series, 2022, 2 of 4
+RENDER A card=past|Past Lives|2023 · Film|#8A5FA8|-||Play|0|Past Lives, film, 2023, 3 of 4
+RENDER A card=nomad|Nomadland|2020 · Film|#C9A23B|-|HDR10|Play|0|Nomadland, film, 2020, 4 of 4
+DIGEST A cd6bdb18da125e51
+CHECK PASS remove-optimistic 
+RENDER B status=Fresh profile=Sean banner=-
+RENDER B rail=continue|Continue Watching|2
+RENDER B card=severance|Severance|2022 · Series|#2D6FB5|24:38 min left|4K|Resume|1|Severance, series, 2022, 38 minutes left, 1 of 2
+RENDER B card=arrival|Arrival|2016 · Film|#5E6B73|25:86 min left|HDR10|Resume|1|Arrival, film, 2016, 86 minutes left, 2 of 2
+RENDER B rail=recent|Recently Added|4
+RENDER B card=blade|Blade Runner 2049|2017 · Film|#C2452D|-|4K,Dolby Vision|Play|0|Blade Runner 2049, film, 2017, 1 of 4
+RENDER B card=andor|Andor|2022 · Series|#3E7D5A|-|4K,Atmos|Play|0|Andor, series, 2022, 2 of 4
+RENDER B card=past|Past Lives|2023 · Film|#8A5FA8|-||Play|0|Past Lives, film, 2023, 3 of 4
+RENDER B card=nomad|Nomadland|2020 · Film|#C9A23B|-|HDR10|Play|0|Nomadland, film, 2020, 4 of 4
+DIGEST B 47af517c3ff2726b
+RENDER C status=Fresh profile=Sean banner=-
+RENDER C rail=continue|Continue Watching|3
+RENDER C card=dune|Dune|2021 · Film|#B5722D|75:38 min left|4K,Dolby Vision,Atmos|Resume|1|Dune, film, 2021, 38 minutes left, 1 of 3
+RENDER C card=severance|Severance|2022 · Series|#2D6FB5|24:38 min left|4K|Resume|1|Severance, series, 2022, 38 minutes left, 2 of 3
+RENDER C card=arrival|Arrival|2016 · Film|#5E6B73|25:86 min left|HDR10|Resume|1|Arrival, film, 2016, 86 minutes left, 3 of 3
+RENDER C rail=recent|Recently Added|4
+RENDER C card=blade|Blade Runner 2049|2017 · Film|#C2452D|-|4K,Dolby Vision|Play|0|Blade Runner 2049, film, 2017, 1 of 4
+RENDER C card=andor|Andor|2022 · Series|#3E7D5A|-|4K,Atmos|Play|0|Andor, series, 2022, 2 of 4
+RENDER C card=past|Past Lives|2023 · Film|#8A5FA8|-||Play|0|Past Lives, film, 2023, 3 of 4
+RENDER C card=nomad|Nomadland|2020 · Film|#C9A23B|-|HDR10|Play|0|Nomadland, film, 2020, 4 of 4
+DIGEST C cd6bdb18da125e51
+CHECK PASS refresh-restores-a 
+CHECK PASS open-details Opening Blade Runner 2049
+RENDER D status=Fresh profile=Sean banner=Opening Blade Runner 2049
+RENDER D rail=continue|Continue Watching|3
+RENDER D card=dune|Dune|2021 · Film|#B5722D|75:38 min left|4K,Dolby Vision,Atmos|Resume|1|Dune, film, 2021, 38 minutes left, 1 of 3
+RENDER D card=severance|Severance|2022 · Series|#2D6FB5|24:38 min left|4K|Resume|1|Severance, series, 2022, 38 minutes left, 2 of 3
+RENDER D card=arrival|Arrival|2016 · Film|#5E6B73|25:86 min left|HDR10|Resume|1|Arrival, film, 2016, 86 minutes left, 3 of 3
+RENDER D rail=recent|Recently Added|4
+RENDER D card=blade|Blade Runner 2049|2017 · Film|#C2452D|-|4K,Dolby Vision|Play|0|Blade Runner 2049, film, 2017, 1 of 4
+RENDER D card=andor|Andor|2022 · Series|#3E7D5A|-|4K,Atmos|Play|0|Andor, series, 2022, 2 of 4
+RENDER D card=past|Past Lives|2023 · Film|#8A5FA8|-||Play|0|Past Lives, film, 2023, 3 of 4
+RENDER D card=nomad|Nomadland|2020 · Film|#C9A23B|-|HDR10|Play|0|Nomadland, film, 2020, 4 of 4
+DIGEST D 77178f2edd64d045
+CHECK PASS server-down-is-view-state Failed
+STALL rust round 1: worst 1.4 ms, p99 1.1 ms, over-16ms 0 of 882 ticks; 35.3 ms per cycle
+STALL control round 1 (same redraws, no Rust): worst 1.4 ms, p99 0.9 ms, over-16ms 0 of 1260 ticks
+STALL rust round 2: worst 1.5 ms, p99 1.0 ms, over-16ms 0 of 881 ticks; 35.3 ms per cycle
+STALL control round 2 (same redraws, no Rust): worst 1.3 ms, p99 0.9 ms, over-16ms 0 of 1259 ticks
+CHECK PASS callback-stream 600 events in the rust rounds
+SNAPSHOT small 7 cards, json 2296 bytes: mean 0.036 ms, p99 0.200 ms, worst 0.300 ms
+SNAPSHOT big 100 cards, json 32516 bytes: mean 0.271 ms, p99 0.400 ms, worst 0.700 ms
+RENDER Z status=Fresh profile=Sean banner=-
+RENDER Z rail=continue|Continue Watching|3
+RENDER Z card=dune|Dune|2021 · Film|#B5722D|75:38 min left|4K,Dolby Vision,Atmos|Resume|1|Dune, film, 2021, 38 minutes left, 1 of 3
+RENDER Z card=severance|Severance|2022 · Series|#2D6FB5|24:38 min left|4K|Resume|1|Severance, series, 2022, 38 minutes left, 2 of 3
+RENDER Z card=arrival|Arrival|2016 · Film|#5E6B73|25:86 min left|HDR10|Resume|1|Arrival, film, 2016, 86 minutes left, 3 of 3
+RENDER Z rail=recent|Recently Added|4
+RENDER Z card=blade|Blade Runner 2049|2017 · Film|#C2452D|-|4K,Dolby Vision|Play|0|Blade Runner 2049, film, 2017, 1 of 4
+RENDER Z card=andor|Andor|2022 · Series|#3E7D5A|-|4K,Atmos|Play|0|Andor, series, 2022, 2 of 4
+RENDER Z card=past|Past Lives|2023 · Film|#8A5FA8|-||Play|0|Past Lives, film, 2023, 3 of 4
+RENDER Z card=nomad|Nomadland|2020 · Film|#C9A23B|-|HDR10|Play|0|Nomadland, film, 2020, 4 of 4
+DIGEST Z cd6bdb18da125e51
+SPIKE-DONE failed=0 total=6
+FOCUS dune
+FOCUS severance
+BANNER Opening Severance
+BROWSER 151.0.7922.34

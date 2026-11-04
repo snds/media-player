@@ -1,0 +1,29 @@
+# Example settings. Every line here shows the default, except where it says otherwise.
+# Any setting can also come from an environment variable, as in
+# MP_SERVER_SCAN__PROBE_WORKERS=2, which beats this file and the admin API.
+
+[server]
+name = "Media server"
+# This version has no TLS or wider-network safeguards yet, so it refuses anything but this
+# computer's own address.
+bind = "127.0.0.1:8096"
+data_dir = "server-data"
+
+[database]
+# Empty means a SQLite file in data_dir. Postgres looks like postgres://user:pass@host/name.
+url = ""
+max_connections = 8
+
+[logging]
+# One of error, warn, info, debug, trace.
+level = "info"
+
+[jobs]
+workers = 2
+
+[scan]
+# Full path to ffprobe. Scans fail until this is set, and the PATH is never searched.
+ffprobe_path = ""
+probe_workers = 4
+walk_queue_capacity = 256
+probe_timeout_secs = 30

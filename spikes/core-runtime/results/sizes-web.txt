@@ -1,0 +1,5 @@
+wasm before wasm-opt: 154042 bytes, gzip 60877 bytes
+wasm after wasm-opt: 141588 bytes, gzip 61041 bytes
+web/dist/assets/core.worker-DkVIstL0.js: 8300 bytes, gzip 3130 bytes
+web/dist/assets/core_runtime_bg-TGjCUbXU.wasm: 141588 bytes, gzip 61050 bytes
+web/dist/assets/index-DqsOKuLn.js: 25673 bytes, gzip 9975 bytes

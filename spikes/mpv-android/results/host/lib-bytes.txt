@@ -1,0 +1,7 @@
+11441512 libavcodec.dylib
+3862248 libavfilter.dylib
+1477144 libavformat.dylib
+719368 libavutil.dylib
+103528 libswresample.dylib
+1217592 libswscale.dylib
+4384416 libmpv.dylib

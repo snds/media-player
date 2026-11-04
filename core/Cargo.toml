@@ -1,0 +1,49 @@
+# The shared core. Add a crate by making a folder under crates/ or bindings/:
+# the globs below pick it up with no edit to this file (CORE-001).
+[workspace]
+resolver = "3"
+members = ["crates/*", "bindings/*", "sim"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[workspace.dependencies]
+core-sync = { path = "crates/sync" }
+core-store = { path = "crates/store" }
+core-mediainfo = { path = "crates/mediainfo" }
+core-capabilities = { path = "crates/capabilities" }
+core-decision = { path = "crates/decision" }
+core-api = { path = "bindings/api" }
+# Exact pin. CORE-005: runtime and bindgen must move together, on purpose.
+uniffi = "=0.32.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Binding crates set their own lints: the code their macros generate needs `unsafe`.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# The property suites run thousands of simulated runs, so plain `cargo test`
+# has to optimise them. Overflow checks stay on, so a bad sum still fails a test.
+[profile.test]
+opt-level = 2
+overflow-checks = true
+
+[profile.release]
+overflow-checks = true
+
+# What the apps ship. Budgets are in engineering/core/01 section 9.
+[profile.release-size]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+overflow-checks = false

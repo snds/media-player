@@ -1,0 +1,28 @@
+# Run from core/: cargo deny --all-features check licenses bans
+# --all-features matters: it brings in the generators and the Tauri tree.
+# Anything not on this list fails, so GPL, AGPL and LGPL all fail. (r-efi offers LGPL as
+# one of three choices. It passes because it also offers MIT.)
+[licenses]
+confidence-threshold = 0.9
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "0BSD",
+    "CC0-1.0",
+    "Unlicense",
+    "Unicode-3.0",
+    "Zlib",
+    # File-level copyleft. UniFFI itself is MPL-2.0, and so are a few crates in the
+    # Tauri tree. We use them unmodified.
+    "MPL-2.0",
+]
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true

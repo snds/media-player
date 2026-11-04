@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>core-wasm spike (not a TV)</title>
+<script>
+// ES2017 only. This page must parse on Chromium 69.
+var P=new URLSearchParams(location.search), mode=P.get('mode')||'worker', build=P.get('build');
+var t0=performance.now();
+function send(r){r.page_total_ms=performance.now();r.ua=navigator.userAgent;r.build=build;r.mode=mode;r.tag=P.get('tag');r.rate=P.get('rate');
+  fetch('/report',{method:'POST',body:JSON.stringify(r)}).then(function(){document.title='done'});}
+window.onerror=function(m,u,l){send({fatal:String(m)+' @'+l});};
+if(mode==='worker'){
+  var w=new Worker('run.js');
+  w.onmessage=function(e){send(e.data)};
+  w.onerror=function(e){send({fatal:'worker: '+e.message+' line '+e.lineno});};
+  w.postMessage({build:build,workload:P.get('workload')==='1',lib:+P.get('lib')||0,pageStart:t0});
+}else{
+  var s=document.createElement('script');s.src='run.js';
+  s.onload=function(){self.startSpike({build:build,workload:P.get('workload')==='1',lib:+P.get('lib')||0},send)};
+  document.head.appendChild(s);
+}
+</script>

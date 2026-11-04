@@ -1,0 +1,90 @@
+=== macos run 1, load 5.47 9.58 17.85
+STALL rust round 1: worst 4.1 ms, p99 2.8 ms, over-16ms 0 of 1099 ticks; 43.9 ms per cycle, 300 redraws
+STALL control round 1 (same redraws, no Rust): worst 3.5 ms, p99 2.7 ms, over-16ms 0 of 1314 ticks; 300 redraws
+STALL rust round 2: worst 4.1 ms, p99 2.9 ms, over-16ms 0 of 1099 ticks; 44.0 ms per cycle, 301 redraws
+STALL control round 2 (same redraws, no Rust): worst 3.6 ms, p99 2.6 ms, over-16ms 0 of 1306 ticks; 300 redraws
+SPIKE-DONE failed=0 total=8
+=== macos run 2, load 5.02 9.15 17.45
+STALL rust round 1: worst 4.0 ms, p99 2.8 ms, over-16ms 0 of 1095 ticks; 43.8 ms per cycle, 300 redraws
+STALL control round 1 (same redraws, no Rust): worst 22.7 ms, p99 4.6 ms, over-16ms 2 of 1288 ticks; 300 redraws
+STALL rust round 2: worst 6.4 ms, p99 5.0 ms, over-16ms 0 of 1159 ticks; 48.1 ms per cycle, 301 redraws
+STALL control round 2 (same redraws, no Rust): worst 6.2 ms, p99 4.3 ms, over-16ms 0 of 1282 ticks; 300 redraws
+SPIKE-DONE failed=0 total=8
+=== macos run 3, load 5.69 8.96 17.14
+STALL rust round 1: worst 3.4 ms, p99 2.4 ms, over-16ms 0 of 1080 ticks; 43.2 ms per cycle, 300 redraws
+STALL control round 1 (same redraws, no Rust): worst 4.0 ms, p99 2.5 ms, over-16ms 0 of 1312 ticks; 300 redraws
+STALL rust round 2: worst 4.8 ms, p99 2.8 ms, over-16ms 0 of 1096 ticks; 43.8 ms per cycle, 301 redraws
+STALL control round 2 (same redraws, no Rust): worst 3.8 ms, p99 2.5 ms, over-16ms 0 of 1309 ticks; 300 redraws
+SPIKE-DONE failed=0 total=8
+=== macos run 4, load 5.28 8.59 16.77
+STALL rust round 1: worst 3.8 ms, p99 2.4 ms, over-16ms 0 of 1090 ticks; 43.6 ms per cycle, 300 redraws
+STALL control round 1 (same redraws, no Rust): worst 3.4 ms, p99 2.2 ms, over-16ms 0 of 1308 ticks; 300 redraws
+STALL rust round 2: worst 5.3 ms, p99 2.8 ms, over-16ms 0 of 1084 ticks; 43.4 ms per cycle, 301 redraws
+STALL control round 2 (same redraws, no Rust): worst 2.9 ms, p99 2.0 ms, over-16ms 0 of 1310 ticks; 300 redraws
+SPIKE-DONE failed=0 total=8
+=== macos run 5, load 4.65 8.18 16.38
+STALL rust round 1: worst 4.0 ms, p99 3.2 ms, over-16ms 0 of 1108 ticks; 44.3 ms per cycle, 300 redraws
+STALL control round 1 (same redraws, no Rust): worst 20.7 ms, p99 3.5 ms, over-16ms 1 of 1302 ticks; 300 redraws
+STALL rust round 2: worst 5.9 ms, p99 5.1 ms, over-16ms 0 of 1154 ticks; 47.6 ms per cycle, 301 redraws
+STALL control round 2 (same redraws, no Rust): worst 6.3 ms, p99 4.6 ms, over-16ms 0 of 1288 ticks; 300 redraws
+SPIKE-DONE failed=0 total=8
+=== tvos run 1, load 4.62 7.83 15.97
+STALL rust round 1: worst 7.4 ms, p99 5.8 ms, over-16ms 0 of 1074 ticks; 44.6 ms per cycle, 300 redraws
+STALL control round 1 (same redraws, no Rust): worst 6.6 ms, p99 4.5 ms, over-16ms 0 of 1239 ticks; 300 redraws
+STALL rust round 2: worst 6.4 ms, p99 4.9 ms, over-16ms 0 of 1071 ticks; 43.9 ms per cycle, 301 redraws
+STALL control round 2 (same redraws, no Rust): worst 5.7 ms, p99 3.7 ms, over-16ms 0 of 1246 ticks; 300 redraws
+SPIKE-DONE failed=0 total=8
+=== tvos run 2, load 4.16 7.45 15.60
+STALL rust round 1: worst 8.3 ms, p99 5.7 ms, over-16ms 0 of 1070 ticks; 44.4 ms per cycle, 300 redraws
+STALL control round 1 (same redraws, no Rust): worst 7.2 ms, p99 4.1 ms, over-16ms 0 of 1242 ticks; 300 redraws
+STALL rust round 2: worst 7.1 ms, p99 4.7 ms, over-16ms 0 of 1075 ticks; 44.1 ms per cycle, 301 redraws
+STALL control round 2 (same redraws, no Rust): worst 6.6 ms, p99 3.1 ms, over-16ms 0 of 1250 ticks; 300 redraws
+SPIKE-DONE failed=0 total=8
+=== tvos run 3, load 4.00 7.16 15.26
+STALL rust round 1: worst 8.4 ms, p99 6.1 ms, over-16ms 0 of 1059 ticks; 44.2 ms per cycle, 300 redraws
+STALL control round 1 (same redraws, no Rust): worst 6.8 ms, p99 4.2 ms, over-16ms 0 of 1238 ticks; 300 redraws
+STALL rust round 2: worst 7.7 ms, p99 5.7 ms, over-16ms 0 of 1065 ticks; 44.4 ms per cycle, 301 redraws
+STALL control round 2 (same redraws, no Rust): worst 7.4 ms, p99 3.9 ms, over-16ms 0 of 1243 ticks; 300 redraws
+SPIKE-DONE failed=0 total=8
+=== tvos run 4, load 4.20 6.99 15.00
+STALL rust round 1: worst 7.5 ms, p99 5.4 ms, over-16ms 0 of 1067 ticks; 44.1 ms per cycle, 300 redraws
+STALL control round 1 (same redraws, no Rust): worst 7.0 ms, p99 4.0 ms, over-16ms 0 of 1239 ticks; 300 redraws
+STALL rust round 2: worst 7.2 ms, p99 5.3 ms, over-16ms 0 of 1072 ticks; 44.4 ms per cycle, 301 redraws
+STALL control round 2 (same redraws, no Rust): worst 5.0 ms, p99 3.5 ms, over-16ms 0 of 1251 ticks; 300 redraws
+SPIKE-DONE failed=0 total=8
+=== tvos run 5, load 4.04 6.73 14.68
+STALL rust round 1: worst 9.3 ms, p99 7.6 ms, over-16ms 0 of 1055 ticks; 45.6 ms per cycle, 300 redraws
+STALL control round 1 (same redraws, no Rust): worst 6.6 ms, p99 4.9 ms, over-16ms 0 of 1228 ticks; 300 redraws
+STALL rust round 2: worst 8.5 ms, p99 7.1 ms, over-16ms 0 of 1059 ticks; 45.5 ms per cycle, 301 redraws
+STALL control round 2 (same redraws, no Rust): worst 8.7 ms, p99 5.2 ms, over-16ms 0 of 1230 ticks; 300 redraws
+SPIKE-DONE failed=0 total=8
+=== ios run 1, load 6.21 7.07 14.57
+STALL rust round 1: worst 5.9 ms, p99 4.0 ms, over-16ms 0 of 978 ticks; 39.6 ms per cycle, 300 redraws
+STALL control round 1 (same redraws, no Rust): worst 6.2 ms, p99 3.8 ms, over-16ms 0 of 1248 ticks; 300 redraws
+STALL rust round 2: worst 5.8 ms, p99 3.8 ms, over-16ms 0 of 992 ticks; 40.0 ms per cycle, 301 redraws
+STALL control round 2 (same redraws, no Rust): worst 5.6 ms, p99 4.2 ms, over-16ms 0 of 1249 ticks; 300 redraws
+SPIKE-DONE failed=0 total=8
+=== ios run 2, load 5.61 6.88 14.29
+STALL rust round 1: worst 5.3 ms, p99 3.5 ms, over-16ms 0 of 970 ticks; 38.9 ms per cycle, 300 redraws
+STALL control round 1 (same redraws, no Rust): worst 5.5 ms, p99 3.8 ms, over-16ms 0 of 1255 ticks; 300 redraws
+STALL rust round 2: worst 5.6 ms, p99 3.1 ms, over-16ms 0 of 981 ticks; 39.4 ms per cycle, 301 redraws
+STALL control round 2 (same redraws, no Rust): worst 6.8 ms, p99 4.3 ms, over-16ms 0 of 1254 ticks; 300 redraws
+SPIKE-DONE failed=0 total=8
+=== ios run 3, load 5.66 6.81 14.05
+STALL rust round 1: worst 4.7 ms, p99 3.3 ms, over-16ms 0 of 970 ticks; 38.9 ms per cycle, 300 redraws
+STALL control round 1 (same redraws, no Rust): worst 6.4 ms, p99 4.4 ms, over-16ms 0 of 1241 ticks; 300 redraws
+STALL rust round 2: worst 5.1 ms, p99 3.7 ms, over-16ms 0 of 987 ticks; 39.7 ms per cycle, 301 redraws
+STALL control round 2 (same redraws, no Rust): worst 6.4 ms, p99 4.7 ms, over-16ms 0 of 1244 ticks; 300 redraws
+SPIKE-DONE failed=0 total=8
+=== ios run 4, load 5.69 6.76 13.87
+STALL rust round 1: worst 5.0 ms, p99 3.7 ms, over-16ms 0 of 992 ticks; 39.9 ms per cycle, 300 redraws
+STALL control round 1 (same redraws, no Rust): worst 6.8 ms, p99 4.7 ms, over-16ms 0 of 1245 ticks; 300 redraws
+STALL rust round 2: worst 4.5 ms, p99 3.6 ms, over-16ms 0 of 1006 ticks; 40.4 ms per cycle, 301 redraws
+STALL control round 2 (same redraws, no Rust): worst 6.7 ms, p99 4.4 ms, over-16ms 0 of 1243 ticks; 300 redraws
+SPIKE-DONE failed=0 total=8
+=== ios run 5, load 9.13 7.60 13.97
+STALL rust round 1: worst 5.1 ms, p99 3.2 ms, over-16ms 0 of 977 ticks; 39.3 ms per cycle, 300 redraws
+STALL control round 1 (same redraws, no Rust): worst 5.8 ms, p99 4.1 ms, over-16ms 0 of 1244 ticks; 300 redraws
+STALL rust round 2: worst 4.8 ms, p99 3.6 ms, over-16ms 0 of 980 ticks; 39.3 ms per cycle, 301 redraws
+STALL control round 2 (same redraws, no Rust): worst 6.6 ms, p99 3.8 ms, over-16ms 0 of 1250 ticks; 300 redraws
+SPIKE-DONE failed=0 total=8

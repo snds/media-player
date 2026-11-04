@@ -172,7 +172,7 @@ Goal: the core survives purgeable storage and WASM hosts, and handles permission
 | CORE-117 | tvOS purgeable-cache mode with persisted event journal | feature | P0 | 2 | M | CORE-030, CORE-033 | D8, E12, engineering/core/03-data-sync-offline.md | After a forced Caches purge, pending events push and home rebuilds within the tvOS home budget. |
 | CORE-118 | KV store backend over IndexedDB for WASM builds | feature | P0 | 1 | M | CORE-030 | D8, engineering/core/03-data-sync-offline.md | All store repositories pass the same test suite on SQLite and KV backends. |
 | CORE-119 | Cross-backend sync convergence scenario | test | P0 | 1 | S | CORE-118, CORE-003 | A5, engineering/core/03-data-sync-offline.md | Identical event scripts give identical playstate on SQLite and KV backends. |
-| CORE-120 | Idempotent, compacted offline queue with size warning | feature | P0 | 1 | S | CORE-033 | D8, engineering/core/03-data-sync-offline.md | Retried pushes never double-apply; 10 progress events on one item push as one; warning at 80% cap. |
+| CORE-120 | Idempotent, compacted offline queue with size warning | feature | P0 | 1 | S | CORE-033 | D8, engineering/core/03-data-sync-offline.md | Retried pushes never double-apply; redundant updates on one item push as one; warning at 80% cap. |
 | CORE-121 | Machine-readable data inventory feeding store privacy forms | docs | P0 | 3 | S | CORE-085 | A12, D17, engineering/core/03-data-sync-offline.md | Inventory generates Apple privacy manifest entries and Play data-safety answers. |
 | CORE-122 | Local-network permission hooks in `NetworkAccess` (iOS, macOS, Android API 37) | feature | P0 | 2 | S | CORE-025 | J3, D10, engineering/core/04-identity-pairing-networking.md | Discovery explains and requests permission on each platform; denial falls back to QR/directory with a plain message. |
 | CORE-123 | TLS mode detection and "what won't work" messages | feature | P0 | 1 | S | SRV-121 | E9, D11, engineering/core/04-identity-pairing-networking.md | Core reports TLS mode per server; admin and member copy lists affected surfaces when option A is off. |
@@ -219,3 +219,23 @@ Goal: carry the CORE-002 findings into the real core.
 | CORE-146 | Generate a Swift cancel wrapper for every cancellable core call | feature | P0 | 1 | S | CORE-096 | spikes/core-bindings/RESULT.md | Cancelling a Swift task stops the Rust work on every cancellable call; a test fails if UniFFI behaviour changes. |
 | CORE-147 | Panic hook that sends Rust panics to the core's logs | feature | P1 | 1 | S | CORE-001 | spikes/core-bindings/RESULT.md | A deliberate panic appears in the diagnostics log with its location on every surface. |
 
+### CORE-E17 — Spike findings (2026-11-04): sync, runtime and WASM
+
+Goal: carry the CORE-003, CORE-095 and CORE-097 findings into the real core.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| CORE-148 | Decide and write the Start over reset rule | decision | P0 | 0 | S | CORE-003 | spikes/core-sync/RESULT.md, DR-52 | Rule chosen by Sean; the property test shows no truly later progress lost at any clock skew. |
+| CORE-149 | Sync rules spec: one source for every merge rule | docs | P0 | 1 | S | CORE-148 | spikes/core-sync/RESULT.md | Tech-stack §4.12 conflict resolved; covers tie-break, unique event IDs, arrival cursor and HLC layout. |
+| CORE-150 | Table of user actions to sync events | docs | P0 | 1 | S | CORE-148 | spikes/core-sync/RESULT.md | Start over, Play again, rewind and Mark unwatched each have a defined effect on position and watched. |
+| CORE-151 | Clock sanity limit and recovery | feature | P0 | 1 | S | CORE-149 | spikes/core-sync/RESULT.md | A device a year ahead cannot move healthy devices' clocks; recovery path documented. |
+| CORE-152 | Keep the HLC through cache purges | feature | P1 | 1 | S | CORE-149 | spikes/core-sync/RESULT.md | Clock order holds after a tvOS purge while offline; extends CORE-117. |
+| CORE-153 | Rule for default focus when a list changes | feature | P1 | 1 | S | CORE-095 | spikes/core-runtime/RESULT.md | Default focus is in view-state and tested on tvOS, Android TV and web; surfaces no longer differ. |
+| CORE-154 | Per-binding snapshot budget with a CI check | test | P1 | 1 | S | CORE-095 | spikes/core-runtime/RESULT.md | A 100-card screen has a budget per binding, checked in CI; docs say when to read off the main thread. |
+| CORE-155 | CI check of WASM features against the TV engine floor | test | P0 | 1 | S | CORE-097 | spikes/core-wasm/RESULT.md | Build uses target-cpu=mvp and bans --all-features; CI fails if a binary needs a feature Chromium 76 lacks. |
+| CORE-156 | Bounded search index for tv-lite | feature | P1 | 1 | M | CORE-097 | spikes/core-wasm/RESULT.md | A 50,000-item library stays inside the tv-lite 24 MB limit on a lab TV, or a limit is documented. |
+| CORE-157 | Decide whether Start over and Mark unwatched leave Continue Watching | decision | P1 | 1 | S | CORE-150 | core/docs/sync-rules.md | Rule recorded in the sync rules; today the item stays, at position 0. |
+| CORE-158 | Agree the sync push and pull wire format with the server | docs | P0 | 1 | S | CORE-149, SRV-090 | core/docs/sync-rules.md | One written format; client and server tests share its examples. |
+| CORE-159 | Add a SyncNow action and real network push and pull to the facade | feature | P0 | 1 | M | CORE-158, CORE-020 | core/docs/sync-rules.md | A device syncs with a running server through the facade, in a test. |
+| CORE-160 | Detect FEL and MEL by reading Dolby Vision frame metadata | feature | P1 | 1 | M | CORE-041 | core/crates/mediainfo | A profile 7 file reports FEL or MEL; ffprobe alone reports Unknown today. |
+| CORE-161 | Wire the SQLite store into the app facade | feature | P0 | 1 | S | CORE-030, CORE-096 | core/crates/store | An app using the facade keeps offline edits through a reopen; the WASM build stays free of SQLite. |

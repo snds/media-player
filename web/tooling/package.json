@@ -1,0 +1,12 @@
+{
+  "name": "@web/tooling",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": { "typecheck": "tsc -p ." },
+  "devDependencies": {
+    "@ds/tokens": "link:../../tokens",
+    "@types/node": "24.19.2"
+  }
+}

@@ -1,0 +1,4 @@
+typecheck macosx (arm64-apple-macos14) with Swift 6 mode: OK
+typecheck iphoneos (arm64-apple-ios17) with Swift 6 mode: OK
+typecheck appletvos (arm64-apple-tvos17) with Swift 6 mode: OK
+      16 build/swift/dump.txt

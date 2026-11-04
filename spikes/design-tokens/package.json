@@ -1,0 +1,1 @@
+{"name":"spike-design-tokens","private":true,"type":"module","version":"0.0.0","dependencies":{"@terrazzo/cli":"2.10.0","@terrazzo/parser":"2.10.0","@terrazzo/plugin-css":"2.10.0","@terrazzo/token-tools":"2.10.0","style-dictionary":"5.8.0"}}

@@ -1,0 +1,11 @@
+target/
+gen/
+build/
+android/.gradle/
+android/.kotlin/
+android/app/build/
+android/build/
+android/local.properties
+web/node_modules/
+web/dist/
+web/src/pkg/

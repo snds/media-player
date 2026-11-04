@@ -1,0 +1,16 @@
+iOS sim build exit=0
+build/dd/Build/Products/Release-iphonesimulator/MpvSpikeiOS.app
+install exit=0
+avcodec_license: LGPL version 3 or later
+RESULT mode=sw file=build/media/mpeg2-720p-10s.ts vo=libmpv codec="MPEG-2 video" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=240 frames_not_flat=240 frames_changed=239 mean_luma=128.9 highest_frame_number=237 last_time_pos=9.938 wall=10.25s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+avcodec_license: LGPL version 3 or later
+drawables_acquired=240 sampled_pixels: checked=19 not_flat=19 changed=18
+RESULT mode=metal file=build/media/mpeg2-720p-10s.ts vo=gpu-next codec="MPEG-2 video" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=19 frames_not_flat=19 frames_changed=18 mean_luma=128.9 highest_frame_number=237 last_time_pos=9.938 wall=10.41s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+tvOS sim build exit=0
+build/dd/Build/Products/Release-appletvsimulator/MpvSpiketvOS.app
+install exit=0
+avcodec_license: LGPL version 3 or later
+RESULT mode=sw file=build/media/mpeg2-720p-10s.ts vo=libmpv codec="MPEG-2 video" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=240 frames_not_flat=240 frames_changed=239 mean_luma=128.9 highest_frame_number=237 last_time_pos=9.938 wall=10.25s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+avcodec_license: LGPL version 3 or later
+drawables_acquired=240 sampled_pixels: checked=19 not_flat=19 changed=18
+RESULT mode=metal file=build/media/mpeg2-720p-10s.ts vo=gpu-next codec="MPEG-2 video" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=19 frames_not_flat=19 frames_changed=18 mean_luma=128.9 highest_frame_number=236 last_time_pos=9.896 wall=10.32s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"

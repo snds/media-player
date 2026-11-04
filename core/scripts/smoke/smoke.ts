@@ -1,0 +1,46 @@
+// The same script as main.swift and smoke.kt, through the generated CoreClient and the
+// WebAssembly build. Prints one line per check.
+import { CoreClient, CoreFailure, wasmTransport, ViewState } from "../../generated/ts/index";
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+declare const require: (path: string) => { CoreHandle: { start(json: string): never } };
+declare const process: { argv: string[] };
+declare const readFile: (path: string, encoding: string) => string;
+const { CoreHandle } = require(process.argv[2]);
+
+function play(v: ViewState): string {
+  if (v.type !== "playState") return "wrong screen";
+  return `position=${v.positionSecs} watched=${v.watched} continueWatching=${v.inContinueWatching}`;
+}
+
+async function main() {
+  const transport = wasmTransport((json) => CoreHandle.start(json));
+  const core = await CoreClient.start(transport, { installId: "smoke", profileId: "p", appVersion: "0", surface: "smoke" });
+  let changes = 0;
+  core.subscribe((c) => (changes += c.length));
+  const film = { type: "playState", item: "film" } as const;
+  console.log(`abi=${await core.abiVersion()}`);
+  await core.dispatch({ type: "reportProgress", item: "film", positionSecs: 3000 });
+  console.log(`progress ${play(await core.snapshot(film))}`);
+  await core.dispatch({ type: "reportProgress", item: "film", positionSecs: 1200 });
+  console.log(`rewind ${play(await core.snapshot(film))}`);
+  await core.dispatch({ type: "markUnwatched", item: "film" });
+  console.log(`unwatched ${play(await core.snapshot(film))}`);
+  console.log(`changes=${changes}`);
+  const s = await core.snapshot({ type: "syncStatus" });
+  if (s.type === "syncStatus") console.log(`queued=${s.queuedEvents} nearlyFull=${s.queueNearlyFull}`);
+  const ok = await core.call({ type: "validateServerAddress", address: "media.local:8096" });
+  if (ok.type === "serverAddress") console.log(`address host=${ok.host} port=${ok.port}`);
+  try {
+    await core.call({ type: "validateServerAddress", address: "nope" });
+  } catch (e) {
+    if (e instanceof CoreFailure) console.log(`error code=${e.detail.code} fix=${e.detail.fix}`);
+  }
+  const requestJson: string = (require("fs") as unknown as { readFileSync: typeof readFile }).readFileSync("scripts/smoke/plan-request.json", "utf8");
+  const planned = await core.call({ type: "planPlayback", requestJson });
+  if (planned.type === "playbackPlan") {
+    const p = planned.plan;
+    console.log(`plan status=${p.status} delivery=${p.delivery} video=${p.video} step=${p.ladderStep} first=${p.reasons[0].code} alternatives=${p.alternatives.length}`);
+  }
+}
+
+main();

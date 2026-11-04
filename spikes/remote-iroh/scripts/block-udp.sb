@@ -1,0 +1,5 @@
+(version 1)
+; Blocks all outgoing UDP for one process, except DNS. Needs no root and changes nothing on the Mac.
+(allow default)
+(deny network-outbound (remote udp))
+(allow network-outbound (remote udp "*:53"))

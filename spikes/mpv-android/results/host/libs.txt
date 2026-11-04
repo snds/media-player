@@ -1,0 +1,7 @@
+ 11M	build/host/prefix/lib/libavcodec.dylib
+3.7M	build/host/prefix/lib/libavfilter.dylib
+1.4M	build/host/prefix/lib/libavformat.dylib
+704K	build/host/prefix/lib/libavutil.dylib
+104K	build/host/prefix/lib/libswresample.dylib
+1.2M	build/host/prefix/lib/libswscale.dylib
+4.2M	build/host/prefix/lib/libmpv.dylib

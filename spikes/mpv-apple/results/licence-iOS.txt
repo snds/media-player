@@ -1,0 +1,22 @@
+frameworks: Libass Libavcodec Libavdevice Libavfilter Libavutil Libbluray Libdav1d Libdovi Libfreetype Libfribidi Libharfbuzz Libmpv Libswresample Libuavs3d Libuchardet Libunibreak gmp gnutls hogweed lcms2 nettle
+Libass           gpl_symbols=none gpl_text=none
+Libavcodec       gpl_symbols=none gpl_text=['libavcodec license: LGPL version 3 or later', 'libavformat license: LGPL version 3 or later']
+Libavdevice      gpl_symbols=none gpl_text=['libavdevice license: LGPL version 3 or later']
+Libavfilter      gpl_symbols=none gpl_text=['libavfilter license: LGPL version 3 or later', 'libswscale license: LGPL version 3 or later']
+Libavutil        gpl_symbols=none gpl_text=['libavutil license: LGPL version 3 or later']
+Libbluray        gpl_symbols=none gpl_text=none
+Libdav1d         gpl_symbols=none gpl_text=none
+Libdovi          gpl_symbols=none gpl_text=none
+Libfreetype      gpl_symbols=none gpl_text=none
+Libfribidi       gpl_symbols=none gpl_text=none
+Libharfbuzz      gpl_symbols=none gpl_text=none
+Libmpv           gpl_symbols=none gpl_text=none
+Libswresample    gpl_symbols=none gpl_text=['libswresample license: LGPL version 3 or later']
+Libuavs3d        gpl_symbols=none gpl_text=none
+Libuchardet      gpl_symbols=none gpl_text=none
+Libunibreak      gpl_symbols=none gpl_text=none
+gmp              gpl_symbols=none gpl_text=none
+gnutls           gpl_symbols=none gpl_text=none
+hogweed          gpl_symbols=none gpl_text=none
+lcms2            gpl_symbols=none gpl_text=none
+nettle           gpl_symbols=none gpl_text=none

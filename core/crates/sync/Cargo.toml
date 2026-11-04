@@ -1,0 +1,21 @@
+[package]
+name = "core-sync"
+description = "Event log, hybrid logical clock, merge rules and offline queue."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# Rejected and deliberately wrong rules, so the simulator can show they fail.
+# Only core/sim turns this on. Apps never build with it.
+rule-variants = []
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

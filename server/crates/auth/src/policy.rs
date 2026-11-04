@@ -1,0 +1,564 @@
+//! The policy module (SRV-036): one table that says what each role may do, and the scopes that
+//! carry those limits into queries.
+//!
+//! The matrix comes from `docs/01-user-roles-and-personas.md` and
+//! `experience/05-roles-and-server-journeys.md` section 2.2. Those numbers marked "assumption"
+//! there are still assumptions here.
+//!
+//! A scope can only be made here, from a [`Principal`]. So code that needs one has to have passed
+//! a policy check, and has no way to name another profile's data.
+
+use crate::AuthError;
+
+/// Roles R1 to R8.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Role {
+    /// R1. One per server.
+    Owner,
+    /// R2. Delegated by the owner.
+    Admin,
+    /// R3. Metadata, artwork and collections.
+    Curator,
+    /// R4. Someone in the home.
+    Member,
+    /// R5. A remote friend.
+    Guest,
+    /// R6. A child, within a rating ceiling.
+    Child,
+    /// R7. A TV or kiosk that plays with nobody signed in.
+    Device,
+    /// R8. A tool using a scoped token.
+    Automation,
+}
+
+impl Role {
+    /// Every role, in order.
+    pub const ALL: [Role; 8] = [
+        Role::Owner,
+        Role::Admin,
+        Role::Curator,
+        Role::Member,
+        Role::Guest,
+        Role::Child,
+        Role::Device,
+        Role::Automation,
+    ];
+
+    /// The stored and API form.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Role::Owner => "owner",
+            Role::Admin => "admin",
+            Role::Curator => "curator",
+            Role::Member => "member",
+            Role::Guest => "guest",
+            Role::Child => "child",
+            Role::Device => "device",
+            Role::Automation => "automation",
+        }
+    }
+
+    /// Reads the stored form.
+    pub fn parse(text: &str) -> Option<Role> {
+        Role::ALL.into_iter().find(|r| r.as_str() == text)
+    }
+
+    /// Whether this role signs in with a password. Children, devices and tools don't: a child uses
+    /// a device a parent paired, and R8 gets scoped tokens from SRV-221.
+    pub fn uses_password(self) -> bool {
+        matches!(
+            self,
+            Role::Owner | Role::Admin | Role::Curator | Role::Member | Role::Guest
+        )
+    }
+
+    /// Whether the role's new profiles reach every library unless told otherwise.
+    pub fn default_all_libraries(self) -> bool {
+        matches!(
+            self,
+            Role::Owner | Role::Admin | Role::Curator | Role::Member
+        )
+    }
+
+    /// The default limits, from `experience/05` section 2.2. `None` means no limit.
+    pub fn default_limits(self) -> Limits {
+        let (max_streams, can_download, is_remote_allowed, max_bitrate_kbps) = match self {
+            Role::Owner | Role::Admin | Role::Curator => (None, true, true, None),
+            Role::Member => (Some(2), true, true, None),
+            Role::Guest => (Some(1), false, true, Some(8_000)),
+            Role::Child => (Some(1), false, false, None),
+            Role::Device => (Some(1), false, false, None),
+            Role::Automation => (Some(0), false, true, None),
+        };
+        Limits {
+            max_streams,
+            can_download,
+            is_remote_allowed,
+            max_bitrate_kbps,
+            rating_ceiling_age: None,
+        }
+    }
+}
+
+/// Per-profile limits. Stored overrides replace these. Playback, which enforces most of them,
+/// isn't built yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(missing_docs)]
+pub struct Limits {
+    pub max_streams: Option<i64>,
+    pub can_download: bool,
+    pub is_remote_allowed: bool,
+    pub max_bitrate_kbps: Option<i64>,
+    pub rating_ceiling_age: Option<i64>,
+}
+
+/// Everything the server checks permission for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Permission {
+    /// Change server identity or ownership.
+    ManageOwnership,
+    /// Create, change and disable users.
+    ManageUsers,
+    /// Read and change server settings.
+    ManageServer,
+    /// Create libraries, scan them, and see file paths.
+    ManageLibraries,
+    /// Read background jobs.
+    ViewJobs,
+    /// Read the audit log.
+    ViewAudit,
+    /// See and revoke anyone's devices.
+    ManageDevices,
+    /// Approve a device-code request, for a profile the caller may bind.
+    ApproveDevices,
+    /// Edit metadata, artwork and collections.
+    EditMetadata,
+    /// List libraries, limited by [`LibraryScope`].
+    BrowseLibraries,
+    /// Push and pull watch state for the caller's own profile.
+    SyncOwnProfile,
+    /// See this device and sign out.
+    UseOwnSession,
+    /// See and revoke this account's own devices.
+    ManageOwnDevices,
+    /// Change this account's own password.
+    ChangeOwnPassword,
+    /// Add profiles to this account, including child profiles.
+    ManageOwnProfiles,
+}
+
+impl Permission {
+    /// Every permission.
+    pub const ALL: [Permission; 15] = [
+        Permission::ManageOwnership,
+        Permission::ManageUsers,
+        Permission::ManageServer,
+        Permission::ManageLibraries,
+        Permission::ViewJobs,
+        Permission::ViewAudit,
+        Permission::ManageDevices,
+        Permission::ApproveDevices,
+        Permission::EditMetadata,
+        Permission::BrowseLibraries,
+        Permission::SyncOwnProfile,
+        Permission::UseOwnSession,
+        Permission::ManageOwnDevices,
+        Permission::ChangeOwnPassword,
+        Permission::ManageOwnProfiles,
+    ];
+
+    /// The stored and API form.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Permission::ManageOwnership => "manage_ownership",
+            Permission::ManageUsers => "manage_users",
+            Permission::ManageServer => "manage_server",
+            Permission::ManageLibraries => "manage_libraries",
+            Permission::ViewJobs => "view_jobs",
+            Permission::ViewAudit => "view_audit",
+            Permission::ManageDevices => "manage_devices",
+            Permission::ApproveDevices => "approve_devices",
+            Permission::EditMetadata => "edit_metadata",
+            Permission::BrowseLibraries => "browse_libraries",
+            Permission::SyncOwnProfile => "sync_own_profile",
+            Permission::UseOwnSession => "use_own_session",
+            Permission::ManageOwnDevices => "manage_own_devices",
+            Permission::ChangeOwnPassword => "change_own_password",
+            Permission::ManageOwnProfiles => "manage_own_profiles",
+        }
+    }
+}
+
+/// The matrix. An unlisted pair is a refusal.
+pub fn role_allows(role: Role, permission: Permission) -> bool {
+    use Permission as P;
+    use Role as R;
+    match permission {
+        P::ManageOwnership => role == R::Owner,
+        P::ManageUsers
+        | P::ManageServer
+        | P::ManageLibraries
+        | P::ViewJobs
+        | P::ViewAudit
+        | P::ManageDevices => matches!(role, R::Owner | R::Admin),
+        // R4 is a proposal in experience/05 section 2.2, and [`Principal::may_bind`] holds them
+        // to their own profiles.
+        P::ApproveDevices => matches!(role, R::Owner | R::Admin | R::Member),
+        P::EditMetadata => matches!(role, R::Owner | R::Admin | R::Curator),
+        P::BrowseLibraries | P::SyncOwnProfile => !matches!(role, R::Automation),
+        P::UseOwnSession => true,
+        P::ManageOwnDevices | P::ChangeOwnPassword => matches!(
+            role,
+            R::Owner | R::Admin | R::Curator | R::Member | R::Guest
+        ),
+        P::ManageOwnProfiles => matches!(role, R::Owner | R::Admin | R::Curator | R::Member),
+    }
+}
+
+/// What a device may do, on top of what its role allows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeviceScope {
+    /// A person signed in on this device with a password or passkey.
+    Full,
+    /// Paired by code, even by an owner. It never gets admin rights (`experience/05` section 2.1,
+    /// threat model TOK-6). It can watch and report what it watched.
+    Viewing,
+    /// R7: a kiosk or kids' room TV with nobody signed in.
+    Unattended,
+}
+
+impl DeviceScope {
+    /// The stored form.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            DeviceScope::Full => "full",
+            DeviceScope::Viewing => "viewing",
+            DeviceScope::Unattended => "unattended",
+        }
+    }
+
+    /// Reads the stored form.
+    pub fn parse(text: &str) -> Option<DeviceScope> {
+        match text {
+            "full" => Some(DeviceScope::Full),
+            "viewing" => Some(DeviceScope::Viewing),
+            "unattended" => Some(DeviceScope::Unattended),
+            _ => None,
+        }
+    }
+
+    fn allows(self, permission: Permission) -> bool {
+        match self {
+            DeviceScope::Full => true,
+            DeviceScope::Viewing | DeviceScope::Unattended => matches!(
+                permission,
+                Permission::BrowseLibraries
+                    | Permission::SyncOwnProfile
+                    | Permission::UseOwnSession
+            ),
+        }
+    }
+}
+
+/// Who is making a request, worked out afresh from the database on every request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Principal {
+    /// The account.
+    pub user_id: String,
+    /// The role on the account.
+    pub account_role: Role,
+    /// The profile this device is bound to.
+    pub profile_id: String,
+    /// That profile's number in the sync log.
+    pub profile_sync_id: i64,
+    /// Whether that profile is a child's.
+    pub is_child_profile: bool,
+    /// The profile's rating ceiling, as an age.
+    pub rating_ceiling_age: Option<i64>,
+    /// Whether the profile reaches every library, by grant.
+    pub all_libraries: bool,
+    /// This device.
+    pub device_id: String,
+    /// What this device may do.
+    pub device_scope: DeviceScope,
+    /// When this device last proved the password.
+    pub fresh_auth_at_ms: Option<i64>,
+}
+
+impl Principal {
+    /// The role that counts here. A child profile acts as R6 whatever its account's role is, and an
+    /// unattended device as R7. Neither can reach adult rights without signing in again.
+    pub fn effective_role(&self) -> Role {
+        if self.is_child_profile {
+            Role::Child
+        } else if self.device_scope == DeviceScope::Unattended {
+            Role::Device
+        } else {
+            self.account_role
+        }
+    }
+
+    /// Whether this caller may do this.
+    pub fn allows(&self, permission: Permission) -> bool {
+        role_allows(self.effective_role(), permission) && self.device_scope.allows(permission)
+    }
+
+    /// Refuses unless this caller may do this.
+    pub fn require(&self, permission: Permission) -> Result<(), AuthError> {
+        if self.allows(permission) {
+            Ok(())
+        } else {
+            Err(AuthError::Forbidden)
+        }
+    }
+
+    /// Refuses unless this device proved the password recently (threat model T-2).
+    pub fn require_fresh(&self, now_ms: i64) -> Result<(), AuthError> {
+        match self.fresh_auth_at_ms {
+            Some(at) if now_ms - at <= crate::service::FRESH_CHECK_LIFE_MS => Ok(()),
+            _ => Err(AuthError::FreshCheckRequired),
+        }
+    }
+
+    /// The caller's own profile, for sync. There is no way to ask for another's.
+    pub fn profile_scope(&self) -> Result<ProfileScope, AuthError> {
+        self.require(Permission::SyncOwnProfile)?;
+        Ok(ProfileScope {
+            profile_sync_id: self.profile_sync_id,
+            device_id: self.device_id.clone(),
+        })
+    }
+
+    /// Which libraries this caller may list.
+    pub fn library_scope(&self) -> Result<LibraryScope, AuthError> {
+        self.require(Permission::BrowseLibraries)?;
+        Ok(match self.effective_role() {
+            Role::Owner | Role::Admin | Role::Curator => LibraryScope::All,
+            Role::Automation => LibraryScope::Nothing,
+            // A child sees only what was granted by name. "All" can't apply, because items have no
+            // ratings yet, so a ceiling can't be checked (fail closed).
+            Role::Child => LibraryScope::Granted(self.profile_id.clone()),
+            Role::Member | Role::Guest | Role::Device => {
+                if self.all_libraries {
+                    LibraryScope::All
+                } else {
+                    LibraryScope::Granted(self.profile_id.clone())
+                }
+            }
+        })
+    }
+
+    /// Whether this caller may act on an account with this role. The owner may act on anyone.
+    /// An admin may act on anyone below admin, so only the owner makes or changes an admin.
+    pub fn may_manage(&self, target: Role) -> bool {
+        self.allows(Permission::ManageUsers)
+            && match self.effective_role() {
+                Role::Owner => target != Role::Owner,
+                Role::Admin => !matches!(target, Role::Owner | Role::Admin),
+                _ => false,
+            }
+    }
+
+    /// Whether this caller may bind a paired device to a profile of this account.
+    pub fn may_bind(&self, target_user_id: &str, target_role: Role) -> bool {
+        self.allows(Permission::ApproveDevices)
+            && (target_user_id == self.user_id || self.may_manage(target_role))
+    }
+}
+
+/// Proof that a caller may touch one profile's sync log, naming that profile and this device.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProfileScope {
+    profile_sync_id: i64,
+    device_id: String,
+}
+
+impl ProfileScope {
+    /// The profile's number in the sync log.
+    pub fn profile_sync_id(&self) -> i64 {
+        self.profile_sync_id
+    }
+
+    /// The device asking.
+    pub fn device_id(&self) -> &str {
+        &self.device_id
+    }
+}
+
+/// Which libraries a caller may reach. The database layer applies it in SQL.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LibraryScope {
+    /// All of them.
+    All,
+    /// Those granted to this profile.
+    Granted(String),
+    /// None.
+    Nothing,
+}
+
+impl LibraryScope {
+    /// The form the database layer takes.
+    pub fn filter(&self) -> mp_db::LibraryFilter<'_> {
+        match self {
+            LibraryScope::All => mp_db::LibraryFilter::All,
+            LibraryScope::Granted(profile) => mp_db::LibraryFilter::GrantedTo(profile),
+            LibraryScope::Nothing => mp_db::LibraryFilter::Nothing,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn principal(role: Role, scope: DeviceScope, is_child: bool) -> Principal {
+        Principal {
+            user_id: "usr_a".into(),
+            account_role: role,
+            profile_id: "prf_a".into(),
+            profile_sync_id: 1,
+            is_child_profile: is_child,
+            rating_ceiling_age: is_child.then_some(10),
+            all_libraries: true,
+            device_id: "dev_a".into(),
+            device_scope: scope,
+            fresh_auth_at_ms: None,
+        }
+    }
+
+    /// The matrix, written out by hand as a second copy, so an accidental edit to `role_allows`
+    /// fails here. Rows are permissions, columns are R1 to R8.
+    #[test]
+    fn permission_matrix() {
+        use Permission as P;
+        let table: &[(Permission, [u8; 8])] = &[
+            (P::ManageOwnership, [1, 0, 0, 0, 0, 0, 0, 0]),
+            (P::ManageUsers, [1, 1, 0, 0, 0, 0, 0, 0]),
+            (P::ManageServer, [1, 1, 0, 0, 0, 0, 0, 0]),
+            (P::ManageLibraries, [1, 1, 0, 0, 0, 0, 0, 0]),
+            (P::ViewJobs, [1, 1, 0, 0, 0, 0, 0, 0]),
+            (P::ViewAudit, [1, 1, 0, 0, 0, 0, 0, 0]),
+            (P::ManageDevices, [1, 1, 0, 0, 0, 0, 0, 0]),
+            (P::ApproveDevices, [1, 1, 0, 1, 0, 0, 0, 0]),
+            (P::EditMetadata, [1, 1, 1, 0, 0, 0, 0, 0]),
+            (P::BrowseLibraries, [1, 1, 1, 1, 1, 1, 1, 0]),
+            (P::SyncOwnProfile, [1, 1, 1, 1, 1, 1, 1, 0]),
+            (P::UseOwnSession, [1, 1, 1, 1, 1, 1, 1, 1]),
+            (P::ManageOwnDevices, [1, 1, 1, 1, 1, 0, 0, 0]),
+            (P::ChangeOwnPassword, [1, 1, 1, 1, 1, 0, 0, 0]),
+            (P::ManageOwnProfiles, [1, 1, 1, 1, 0, 0, 0, 0]),
+        ];
+        assert_eq!(
+            table.len(),
+            Permission::ALL.len(),
+            "every permission listed"
+        );
+        for (permission, row) in table {
+            for (role, allowed) in Role::ALL.iter().zip(row) {
+                assert_eq!(
+                    role_allows(*role, *permission),
+                    *allowed == 1,
+                    "{role:?} {permission:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn roles_round_trip_through_text() {
+        for role in Role::ALL {
+            assert_eq!(Role::parse(role.as_str()), Some(role));
+        }
+        assert_eq!(Role::parse("root"), None);
+    }
+
+    #[test]
+    fn a_paired_device_has_no_admin_rights_even_for_an_owner() {
+        let tv = principal(Role::Owner, DeviceScope::Viewing, false);
+        for permission in Permission::ALL {
+            let allowed = matches!(
+                permission,
+                Permission::BrowseLibraries
+                    | Permission::SyncOwnProfile
+                    | Permission::UseOwnSession
+            );
+            assert_eq!(tv.allows(permission), allowed, "{permission:?}");
+        }
+    }
+
+    #[test]
+    fn a_child_profile_acts_as_a_child_whatever_the_account_is() {
+        let child = principal(Role::Owner, DeviceScope::Full, true);
+        assert_eq!(child.effective_role(), Role::Child);
+        assert!(!child.allows(Permission::ManageUsers));
+        assert!(!child.allows(Permission::ChangeOwnPassword));
+        assert!(child.allows(Permission::SyncOwnProfile));
+        assert_eq!(
+            child.library_scope().unwrap(),
+            LibraryScope::Granted("prf_a".into()),
+            "a child never gets every library, even if the flag says so"
+        );
+    }
+
+    #[test]
+    fn an_unattended_device_acts_as_r7() {
+        let kiosk = principal(Role::Member, DeviceScope::Unattended, false);
+        assert_eq!(kiosk.effective_role(), Role::Device);
+        assert!(!kiosk.allows(Permission::ApproveDevices));
+    }
+
+    #[test]
+    fn only_the_owner_manages_admins_and_nobody_manages_the_owner() {
+        let owner = principal(Role::Owner, DeviceScope::Full, false);
+        let admin = principal(Role::Admin, DeviceScope::Full, false);
+        let member = principal(Role::Member, DeviceScope::Full, false);
+        assert!(owner.may_manage(Role::Admin));
+        assert!(!owner.may_manage(Role::Owner));
+        assert!(!admin.may_manage(Role::Admin));
+        assert!(!admin.may_manage(Role::Owner));
+        assert!(admin.may_manage(Role::Member));
+        for role in Role::ALL {
+            assert!(!member.may_manage(role), "{role:?}");
+        }
+    }
+
+    #[test]
+    fn a_member_binds_devices_only_to_their_own_account() {
+        let member = principal(Role::Member, DeviceScope::Full, false);
+        assert!(member.may_bind("usr_a", Role::Member));
+        assert!(!member.may_bind("usr_b", Role::Member));
+        let admin = principal(Role::Admin, DeviceScope::Full, false);
+        assert!(admin.may_bind("usr_b", Role::Member));
+        assert!(!admin.may_bind("usr_b", Role::Owner));
+    }
+
+    #[test]
+    fn a_stale_or_missing_password_check_is_refused() {
+        let mut p = principal(Role::Owner, DeviceScope::Full, false);
+        assert!(p.require_fresh(1_000).is_err());
+        p.fresh_auth_at_ms = Some(1_000);
+        assert!(p.require_fresh(1_001).is_ok());
+        assert!(
+            p.require_fresh(1_000 + crate::service::FRESH_CHECK_LIFE_MS + 1)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn automation_reaches_no_library_and_no_sync() {
+        let tool = principal(Role::Automation, DeviceScope::Full, false);
+        assert!(tool.profile_scope().is_err());
+        assert!(tool.library_scope().is_err());
+    }
+
+    #[test]
+    fn default_limits_follow_the_plan() {
+        assert_eq!(Role::Owner.default_limits().max_streams, None);
+        assert_eq!(Role::Member.default_limits().max_streams, Some(2));
+        let guest = Role::Guest.default_limits();
+        assert_eq!(guest.max_streams, Some(1));
+        assert!(!guest.can_download);
+        assert_eq!(guest.max_bitrate_kbps, Some(8_000));
+        assert!(!Role::Child.default_limits().is_remote_allowed);
+    }
+}

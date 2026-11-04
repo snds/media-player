@@ -1,0 +1,72 @@
+##### ios-sim: versions and licence, read at run time
+mpv-version: mpv v0.41.0-dirty
+ffmpeg-version: n8.1.2
+libass-version: 24137728
+mpv-configuration: -Dlibmpv=true -Dgl=enabled -Dplain-gl=enabled -Diconv=enabled -Duchardet=enabled -Dvulkan=enabled -Dmoltenvk=enabled -Djavascript=disabled -Dzimg=disabled -Djpeg=disabled -Dvapoursynth=disabled -Drubberband=disabled -Dgpl=false -Dlibbluray=enabled -Dcplayer=false -Dvideotoolbox-gl=disabled -Dvideotoolbox-pl=enabled -Dswift-build=disabled -Daudiounit=enabled -Davfoundation=enabled -Dcoreaudio=disabled -Dlua=disabled -Dios-gl=enabled --cross-file=/Users/runner/work/MPVKit/MPVKit/dist/libmpv/isimulator/scratch/arm64/crossFile.meson
+avcodec_license: LGPL version 3 or later
+avcodec_configuration has --enable-gpl: no
+avcodec_configuration has --enable-nonfree: no
+avcodec_configuration has --enable-version3: yes
+decoder-list contains "codec":"vc1": yes
+decoder-list contains "codec":"wmv3": yes
+decoder-list contains "codec":"mpeg2video": yes
+decoder-list contains "codec":"truehd": yes
+exit=0
+##### ios-sim: software render
+RESULT mode=sw file=/Users/snds/Projects/media-player/spikes/mpv-apple/../reference-media/build/video/mpeg2.ts vo=libmpv codec="MPEG-2 video" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=47 frames_not_flat=47 frames_changed=46 mean_luma=129.6 highest_frame_number=46 last_time_pos=1.960 wall=2.22s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+RESULT mode=sw file=/Users/snds/Projects/media-player/spikes/mpv-apple/build/media/mpeg2-720p-10s.ts vo=libmpv codec="MPEG-2 video" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=240 frames_not_flat=240 frames_changed=239 mean_luma=128.9 highest_frame_number=237 last_time_pos=9.938 wall=10.22s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+RESULT mode=sw file=/Users/snds/Projects/media-player/spikes/mpv-apple/build/media/mpeg2-576i-10s.mpg vo=libmpv codec="MPEG-2 video" hwdec=no pixfmt=yuv420p size=720x576 frames_rendered=250 frames_not_flat=250 frames_changed=249 mean_luma=91.5 highest_frame_number=247 last_time_pos=9.926 wall=10.27s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=25.000 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+RESULT mode=sw file=/Users/snds/Projects/media-player/spikes/mpv-apple/../reference-media/build/video/h264_8.mkv vo=libmpv codec="H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=47 frames_not_flat=47 frames_changed=46 mean_luma=129.7 highest_frame_number=46 last_time_pos=1.919 wall=2.17s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+RESULT mode=sw file=/Users/snds/Projects/media-player/spikes/mpv-apple/../reference-media/build/video/hevc_main10.mkv vo=libmpv codec="H.265 / HEVC (High Efficiency Video Coding)" hwdec=no pixfmt=yuv420p10 size=1280x720 frames_rendered=47 frames_not_flat=47 frames_changed=46 mean_luma=129.7 highest_frame_number=46 last_time_pos=1.919 wall=2.18s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+RESULT mode=sw file=/Users/snds/Projects/media-player/spikes/mpv-apple/../reference-media/build/video/av1_8.mkv vo=libmpv codec="Alliance for Open Media AV1" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=47 frames_not_flat=47 frames_changed=46 mean_luma=130.2 highest_frame_number=46 last_time_pos=1.919 wall=2.18s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+RESULT mode=sw file=/Users/snds/Projects/media-player/spikes/mpv-apple/../reference-media/build/video/vp9_p0.webm vo=libmpv codec="Google VP9" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=47 frames_not_flat=47 frames_changed=46 mean_luma=129.6 highest_frame_number=46 last_time_pos=1.919 wall=2.17s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+##### ios-sim: Metal through MoltenVK
+metal device: Apple iOS simulator GPU
+drawable: 1280x720 pixelFormat=94 framebufferOnly=0
+drawables_acquired=241 sampled_pixels: checked=20 not_flat=20 changed=19
+RESULT mode=metal file=/Users/snds/Projects/media-player/spikes/mpv-apple/build/media/mpeg2-720p-10s.ts vo=gpu-next codec="MPEG-2 video" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=20 frames_not_flat=20 frames_changed=19 mean_luma=128.9 highest_frame_number=237 last_time_pos=9.938 wall=10.14s vo_drops=0 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+exit=0
+drawable: 1280x720 pixelFormat=94 framebufferOnly=0
+drawables_acquired=49 sampled_pixels: checked=4 not_flat=4 changed=3
+RESULT mode=metal file=/Users/snds/Projects/media-player/spikes/mpv-apple/../reference-media/build/video/hevc_main10.mkv vo=gpu-next codec="H.265 / HEVC (High Efficiency Video Coding)" hwdec=no pixfmt=yuv420p10 size=1280x720 frames_rendered=4 frames_not_flat=4 frames_changed=3 mean_luma=129.7 highest_frame_number=45 last_time_pos=1.877 wall=2.35s vo_drops=0 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+##### ios-sim: OpenGL ES
+gl renderer: Apple Software Renderer, OpenGL ES 3.0 APPLE-23.0.2
+mpv[warn/libmpv_render]: Suspected software renderer or indirect context.
+RESULT mode=gles file=/Users/snds/Projects/media-player/spikes/mpv-apple/build/media/mpeg2-720p-10s.ts vo=libmpv codec="MPEG-2 video" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=127 frames_not_flat=127 frames_changed=126 mean_luma=128.9 highest_frame_number=237 last_time_pos=9.938 wall=10.41s vo_drops=112 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=1 errors=0 ended=1 end_reason=0 end_error="none"
+exit=0
+##### tvos-sim: versions and licence, read at run time
+mpv-version: mpv v0.41.0-dirty
+ffmpeg-version: n8.1.2
+libass-version: 24137728
+mpv-configuration: -Dlibmpv=true -Dgl=enabled -Dplain-gl=enabled -Diconv=enabled -Duchardet=enabled -Dvulkan=enabled -Dmoltenvk=enabled -Djavascript=disabled -Dzimg=disabled -Djpeg=disabled -Dvapoursynth=disabled -Drubberband=disabled -Dgpl=false -Dlibbluray=enabled -Dcplayer=false -Dvideotoolbox-gl=disabled -Dvideotoolbox-pl=enabled -Dswift-build=disabled -Daudiounit=enabled -Davfoundation=enabled -Dcoreaudio=disabled -Dlua=disabled -Dios-gl=enabled --cross-file=/Users/runner/work/MPVKit/MPVKit/dist/libmpv/tvsimulator/scratch/arm64/crossFile.meson
+avcodec_license: LGPL version 3 or later
+avcodec_configuration has --enable-gpl: no
+avcodec_configuration has --enable-nonfree: no
+avcodec_configuration has --enable-version3: yes
+decoder-list contains "codec":"vc1": yes
+decoder-list contains "codec":"wmv3": yes
+decoder-list contains "codec":"mpeg2video": yes
+decoder-list contains "codec":"truehd": yes
+exit=0
+##### tvos-sim: software render
+RESULT mode=sw file=/Users/snds/Projects/media-player/spikes/mpv-apple/../reference-media/build/video/mpeg2.ts vo=libmpv codec="MPEG-2 video" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=47 frames_not_flat=47 frames_changed=46 mean_luma=129.6 highest_frame_number=46 last_time_pos=1.960 wall=2.21s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+RESULT mode=sw file=/Users/snds/Projects/media-player/spikes/mpv-apple/build/media/mpeg2-720p-10s.ts vo=libmpv codec="MPEG-2 video" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=240 frames_not_flat=240 frames_changed=239 mean_luma=128.9 highest_frame_number=237 last_time_pos=9.938 wall=10.23s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+RESULT mode=sw file=/Users/snds/Projects/media-player/spikes/mpv-apple/build/media/mpeg2-576i-10s.mpg vo=libmpv codec="MPEG-2 video" hwdec=no pixfmt=yuv420p size=720x576 frames_rendered=250 frames_not_flat=250 frames_changed=249 mean_luma=91.5 highest_frame_number=247 last_time_pos=9.926 wall=10.26s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=25.000 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+RESULT mode=sw file=/Users/snds/Projects/media-player/spikes/mpv-apple/../reference-media/build/video/h264_8.mkv vo=libmpv codec="H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=47 frames_not_flat=47 frames_changed=46 mean_luma=129.7 highest_frame_number=46 last_time_pos=1.919 wall=2.17s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+RESULT mode=sw file=/Users/snds/Projects/media-player/spikes/mpv-apple/../reference-media/build/video/hevc_main10.mkv vo=libmpv codec="H.265 / HEVC (High Efficiency Video Coding)" hwdec=no pixfmt=yuv420p10 size=1280x720 frames_rendered=48 frames_not_flat=48 frames_changed=47 mean_luma=129.7 highest_frame_number=46 last_time_pos=1.919 wall=2.18s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+RESULT mode=sw file=/Users/snds/Projects/media-player/spikes/mpv-apple/../reference-media/build/video/av1_8.mkv vo=libmpv codec="Alliance for Open Media AV1" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=47 frames_not_flat=47 frames_changed=46 mean_luma=130.2 highest_frame_number=46 last_time_pos=1.919 wall=2.18s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+RESULT mode=sw file=/Users/snds/Projects/media-player/spikes/mpv-apple/../reference-media/build/video/vp9_p0.webm vo=libmpv codec="Google VP9" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=47 frames_not_flat=47 frames_changed=46 mean_luma=129.6 highest_frame_number=46 last_time_pos=1.919 wall=2.18s vo_drops=1 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+##### tvos-sim: Metal through MoltenVK
+metal device: Apple tvOS simulator GPU
+drawable: 1280x720 pixelFormat=94 framebufferOnly=0
+drawables_acquired=241 sampled_pixels: checked=20 not_flat=20 changed=19
+RESULT mode=metal file=/Users/snds/Projects/media-player/spikes/mpv-apple/build/media/mpeg2-720p-10s.ts vo=gpu-next codec="MPEG-2 video" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=20 frames_not_flat=20 frames_changed=19 mean_luma=128.9 highest_frame_number=236 last_time_pos=9.896 wall=10.40s vo_drops=0 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+exit=0
+drawable: 1280x720 pixelFormat=94 framebufferOnly=0
+drawables_acquired=49 sampled_pixels: checked=4 not_flat=4 changed=3
+RESULT mode=metal file=/Users/snds/Projects/media-player/spikes/mpv-apple/../reference-media/build/video/hevc_main10.mkv vo=gpu-next codec="H.265 / HEVC (High Efficiency Video Coding)" hwdec=no pixfmt=yuv420p10 size=1280x720 frames_rendered=4 frames_not_flat=4 frames_changed=3 mean_luma=129.7 highest_frame_number=45 last_time_pos=1.877 wall=2.26s vo_drops=0 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=0 errors=0 ended=1 end_reason=0 end_error="none"
+##### tvos-sim: OpenGL ES
+gl renderer: Apple Software Renderer, OpenGL ES 3.0 APPLE-23.0.2
+mpv[warn/libmpv_render]: Suspected software renderer or indirect context.
+RESULT mode=gles file=/Users/snds/Projects/media-player/spikes/mpv-apple/build/media/mpeg2-720p-10s.ts vo=libmpv codec="MPEG-2 video" hwdec=no pixfmt=yuv420p size=1280x720 frames_rendered=126 frames_not_flat=126 frames_changed=125 mean_luma=128.9 highest_frame_number=237 last_time_pos=9.938 wall=10.40s vo_drops=113 decoder_drops=0 vo_delayed=0 mistimed=-1 est_fps=23.976 warnings=1 errors=0 ended=1 end_reason=0 end_error="none"
+exit=0

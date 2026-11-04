@@ -1,6 +1,6 @@
 # Backlog index
 
-_Answer first:_ **1017 tickets in 152 epics, across 9 backlog files.** Start with the **Phase 0 critical path** below: 12 program decisions and 37 spikes. Their results decide whether the plans hold.
+_Answer first:_ **1056 tickets in 156 epics, across 9 backlog files.** Start with the **Phase 0 critical path** below: 12 program decisions and 37 spikes. Their results decide whether the plans hold.
 Everything is also in [tickets.csv](tickets.csv) for import into GitHub Issues, Linear or Jira. Regenerate it with `python3 -I tools/backlog_to_csv.py` (add `--check` to validate only).
 
 Ticket format, priorities and sizes: [program plan §8](../plans/00-program-plan.md#8-backlog-structure). Phases: [program plan §4](../plans/00-program-plan.md#4-phases).
@@ -11,15 +11,15 @@ Ticket format, priorities and sizes: [program plan §8](../plans/00-program-plan
 | Backlog | Plan | Tickets | P0 | P1 | P2 | P3 |
 |---|---|---|---|---|---|---|
 | [program.md](program.md) (`PGM`) | [00-program-plan](../plans/00-program-plan.md) | 35 | 29 | 5 | 1 | 0 |
-| [server.md](server.md) (`SRV`) | [01-server](../plans/01-server.md) | 178 | 122 | 42 | 12 | 2 |
-| [core.md](core.md) (`CORE`) | [02-shared-core](../plans/02-shared-core.md) | 120 | 93 | 21 | 6 | 0 |
-| [web.md](web.md) (`WEB`, `TVW`) | [03-web-and-tv-web](../plans/03-web-and-tv-web.md) | 135 | 99 | 24 | 7 | 5 |
+| [server.md](server.md) (`SRV`) | [01-server](../plans/01-server.md) | 190 | 127 | 49 | 12 | 2 |
+| [core.md](core.md) (`CORE`) | [02-shared-core](../plans/02-shared-core.md) | 134 | 101 | 27 | 6 | 0 |
+| [web.md](web.md) (`WEB`, `TVW`) | [03-web-and-tv-web](../plans/03-web-and-tv-web.md) | 137 | 101 | 24 | 7 | 5 |
 | [desktop.md](desktop.md) (`DSK`) | [04-desktop-windows-linux](../plans/04-desktop-windows-linux.md) | 73 | 43 | 18 | 5 | 7 |
-| [apple.md](apple.md) (`APL`) | [05-apple](../plans/05-apple.md) | 154 | 92 | 45 | 16 | 1 |
+| [apple.md](apple.md) (`APL`) | [05-apple](../plans/05-apple.md) | 158 | 94 | 47 | 16 | 1 |
 | [android.md](android.md) (`AND`) | [06-android](../plans/06-android.md) | 155 | 99 | 43 | 10 | 3 |
-| [design-system.md](design-system.md) (`DS`) | [07-design-system](../plans/07-design-system.md) | 126 | 94 | 25 | 5 | 2 |
+| [design-system.md](design-system.md) (`DS`) | [07-design-system](../plans/07-design-system.md) | 133 | 96 | 30 | 5 | 2 |
 | [cloud.md](cloud.md) (`CLD`) | [08-cloud-services](../plans/08-cloud-services.md) | 41 | 25 | 11 | 4 | 1 |
-| **Total** | | **1017** | **696** | **234** | **66** | **21** |
+| **Total** | | **1056** | **715** | **254** | **66** | **21** |
 
 By type: 540 feature · 123 infra · 100 test · 92 design · 60 spike · 53 docs · 46 decision. By size: 449 S · 467 M · 92 L · 6 XL (the XL ones must be split before work starts).
 
@@ -102,6 +102,9 @@ Device lab and reference media ([PGM-E03](program.md#pgm-e03--device-lab-and-ref
 | [PGM-E05 Planning set v2: decisions and tiers](program.md#pgm-e05--planning-set-v2-2026-10-29-decisions-and-tiers) | Program | 5 | 3 | 1 | 1 | 0 |
 | [PGM-E06 Planning set v2: lab, parity and walk tests](program.md#pgm-e06--planning-set-v2-2026-10-29-lab-parity-and-walk-tests) | Program | 4 | 4 | 0 | 0 | 0 |
 | [PGM-E07 Planning set v2: product tracking](program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking) | Program | 7 | 6 | 1 | 0 | 0 |
+| [CORE-E17 Spike findings: sync, runtime and WASM](core.md#core-e17--spike-findings-2026-11-04-sync-runtime-and-wasm) | Core | 9 | 5 | 4 | 0 | 0 |
+| [DS-E16 Spike findings: tokens and palette](design-system.md#ds-e16--spike-findings-2026-11-04-tokens-and-palette) | Design system | 3 | 2 | 1 | 0 | 0 |
+| [WEB-E9 Spike findings: browser reach](web.md#web-e9--spike-findings-2026-11-04-browser-reach) | Web | 2 | 2 | 0 | 0 | 0 |
 
 ### Starts in Phase 1
 
@@ -167,12 +170,13 @@ Device lab and reference media ([PGM-E03](program.md#pgm-e03--device-lab-and-ref
 | [CORE-E13 Planning set v2: storage, identity and networking](core.md#core-e13--planning-set-v2-2026-10-29-storage-identity-and-networking) | Shared core | 10 | 9 | 1 | 0 | 0 |
 | [CORE-E15 Planning set v2: experience behaviours](core.md#core-e15--planning-set-v2-2026-10-29-experience-behaviours) | Shared core | 10 | 3 | 3 | 4 | 0 |
 | [CORE-E16 Spike findings: UniFFI bindings](core.md#core-e16--spike-findings-2026-11-03-uniffi-bindings) | Shared core | 2 | 1 | 1 | 0 | 0 |
-| [SRV-E26 Spike findings: media pipeline](server.md#srv-e26--spike-findings-2026-11-03-media-pipeline) | Server | 5 | 3 | 2 | 0 | 0 |
+| [SRV-E26 Spike findings: media pipeline](server.md#srv-e26--spike-findings-2026-11-03-media-pipeline) | Server | 11 | 6 | 5 | 0 | 0 |
 | [AND-E24 Spike findings: UniFFI bindings](android.md#and-e24--spike-findings-2026-11-03-uniffi-bindings) | Android | 1 | 1 | 0 | 0 | 0 |
 | [WEB-E08 Planning set v2: browser app, setup and casting](web.md#web-e08--planning-set-v2-2026-10-29-browser-app-setup-and-casting) | Web + TV web | 8 | 3 | 4 | 1 | 0 |
 | [TVW-E12 Planning set v2: Tizen](web.md#tvw-e12--planning-set-v2-2026-10-29-tizen) | Web + TV web | 7 | 4 | 1 | 2 | 0 |
 | [AND-E23 Planning set v2: Fire OS](android.md#and-e23--planning-set-v2-2026-10-29-fire-os) | Android | 5 | 2 | 3 | 0 | 0 |
 | [DS-E15 Planning set v2: experience designs and checks](design-system.md#ds-e15--planning-set-v2-2026-10-29-experience-designs-and-checks) | Design system | 9 | 3 | 6 | 0 | 0 |
+| [APL-E25 Spike findings: runtime and LAN TLS](apple.md#apl-e25--spike-findings-2026-11-04-runtime-and-lan-tls) | Apple | 3 | 2 | 1 | 0 | 0 |
 
 ### Starts in Phase 2
 

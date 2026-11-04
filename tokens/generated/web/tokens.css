@@ -1,0 +1,225 @@
+/*
+ * GENERATED FILE. Do not edit by hand.
+ * Source: tokens/src. Rebuild with: pnpm --dir tokens run build
+ * PLACEHOLDER VALUES. Neutral stand-ins until DS-003 to DS-006 settle the visual direction.
+ *
+ * Set data-theme, data-form and data-motion on <html>.
+ */
+:root {
+  --color-accent: #d0d0d0;
+  --color-border-subtle: #585858;
+  --color-dynamic-accent: #d0d0d0;
+  --color-dynamic-on-accent: #121212;
+  --color-dynamic-scrim: rgb(0 0 0 / 0.6);
+  --color-focus-ring: #ffffff;
+  --color-scrim: rgb(0 0 0 / 0.6);
+  --color-surface-base: #121212;
+  --color-surface-overlay: #404040;
+  --color-surface-raised: #2a2a2a;
+  --color-text-on-accent: #121212;
+  --color-text-primary: #f5f5f5;
+  --color-text-secondary: #d0d0d0;
+  --focus-ring-width: 2px;
+  --focus-ring-width-high-contrast: 4px;
+  --focus-scale: 1;
+  --motion-duration-base: 200ms;
+  --motion-duration-fast: 120ms;
+  --motion-duration-scene: 480ms;
+  --motion-duration-slow: 320ms;
+  --motion-easing-emphasised: cubic-bezier(0.2, 0, 0, 1.2);
+  --motion-easing-enter: cubic-bezier(0, 0, 0.2, 1);
+  --motion-easing-exit: cubic-bezier(0.4, 0, 1, 1);
+  --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --motion-focus-enter: 200ms cubic-bezier(0.2, 0, 0, 1.2) 0ms;
+  --motion-hero-crossfade: 480ms cubic-bezier(0.2, 0, 0, 1) 0ms;
+  --motion-rail-distance: 24px;
+  --motion-sheet-enter: 320ms cubic-bezier(0, 0, 0.2, 1) 0ms;
+  --poster-card-focus-scale: 1;
+  --poster-card-gap: 8px;
+  --poster-card-radius: 8px;
+  --scrubber-track-height: 4px;
+  --size-hit-min: 48px;
+  --size-radius-lg: 16px;
+  --size-radius-md: 8px;
+  --size-radius-sm: 4px;
+  --size-safe-area-block: 0px;
+  --size-safe-area-inline: 0px;
+  --size-space-lg: 24px;
+  --size-space-md: 16px;
+  --size-space-sm: 8px;
+  --size-space-xl: 32px;
+  --size-space-xs: 4px;
+  --size-type-body: 1rem;
+  --size-type-caption: 0.75rem;
+  --size-type-display: 2.5rem;
+  --size-type-headline: 1.25rem;
+  --size-type-label: 0.875rem;
+  --size-type-timecode: 0.875rem;
+  --size-type-title: 1.75rem;
+  --type-body: 400 1rem/1.5 system-ui, sans-serif;
+  --type-body-letter-spacing: 0px;
+  --type-caption: 400 0.75rem/1.5 system-ui, sans-serif;
+  --type-caption-letter-spacing: 0px;
+  --type-display: 700 2.5rem/1.2 system-ui, sans-serif;
+  --type-display-letter-spacing: 0px;
+  --type-headline: 500 1.25rem/1.2 system-ui, sans-serif;
+  --type-headline-letter-spacing: 0px;
+  --type-label: 500 0.875rem/1.5 system-ui, sans-serif;
+  --type-label-letter-spacing: 0px;
+  --type-timecode: 400 0.875rem/1.5 system-ui, sans-serif;
+  --type-timecode-letter-spacing: 0px;
+  --type-title: 700 1.75rem/1.2 system-ui, sans-serif;
+  --type-title-letter-spacing: 0px;
+}
+
+:root[data-theme="light"] {
+  --color-accent: #404040;
+  --color-border-subtle: #b0b0b0;
+  --color-dynamic-accent: #404040;
+  --color-dynamic-on-accent: #f5f5f5;
+  --color-focus-ring: #000000;
+  --color-surface-base: #f5f5f5;
+  --color-surface-overlay: #e8e8e8;
+  --color-surface-raised: #ffffff;
+  --color-text-on-accent: #f5f5f5;
+  --color-text-primary: #121212;
+  --color-text-secondary: #404040;
+  --focus-ring-width: 2px;
+}
+
+:root[data-theme="high-contrast"] {
+  --color-accent: #ffffff;
+  --color-border-subtle: #ffffff;
+  --color-dynamic-accent: #ffffff;
+  --color-dynamic-on-accent: #000000;
+  --color-focus-ring: #ffffff;
+  --color-surface-base: #000000;
+  --color-surface-overlay: #000000;
+  --color-surface-raised: #000000;
+  --color-text-on-accent: #000000;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #ffffff;
+  --focus-ring-width: 4px;
+}
+
+:root[data-form="desktop"] {
+  --focus-ring-width: 2px;
+  --focus-ring-width-high-contrast: 4px;
+  --focus-scale: 1;
+  --motion-rail-distance: 24px;
+  --poster-card-focus-scale: 1;
+  --poster-card-gap: 8px;
+  --size-hit-min: 24px;
+  --size-safe-area-block: 0px;
+  --size-safe-area-inline: 0px;
+  --size-space-lg: 24px;
+  --size-space-md: 16px;
+  --size-space-sm: 8px;
+  --size-space-xl: 32px;
+  --size-space-xs: 4px;
+  --size-type-body: 0.875rem;
+  --size-type-caption: 0.75rem;
+  --size-type-display: 2.5rem;
+  --size-type-headline: 1.25rem;
+  --size-type-label: 0.8125rem;
+  --size-type-timecode: 0.875rem;
+  --size-type-title: 1.75rem;
+  --type-body: 400 0.875rem/1.5 system-ui, sans-serif;
+  --type-body-letter-spacing: 0px;
+  --type-caption: 400 0.75rem/1.5 system-ui, sans-serif;
+  --type-caption-letter-spacing: 0px;
+  --type-display: 700 2.5rem/1.2 system-ui, sans-serif;
+  --type-display-letter-spacing: 0px;
+  --type-headline: 500 1.25rem/1.2 system-ui, sans-serif;
+  --type-headline-letter-spacing: 0px;
+  --type-label: 500 0.8125rem/1.5 system-ui, sans-serif;
+  --type-label-letter-spacing: 0px;
+  --type-timecode: 400 0.875rem/1.5 system-ui, sans-serif;
+  --type-timecode-letter-spacing: 0px;
+  --type-title: 700 1.75rem/1.2 system-ui, sans-serif;
+  --type-title-letter-spacing: 0px;
+}
+
+:root[data-form="tv"] {
+  --focus-ring-width: 6px;
+  --focus-ring-width-high-contrast: 8px;
+  --focus-scale: 1.08;
+  --motion-rail-distance: 64px;
+  --poster-card-focus-scale: 1.08;
+  --poster-card-gap: 16px;
+  --size-hit-min: 64px;
+  --size-safe-area-block: 54px;
+  --size-safe-area-inline: 96px;
+  --size-space-lg: 40px;
+  --size-space-md: 24px;
+  --size-space-sm: 16px;
+  --size-space-xl: 64px;
+  --size-space-xs: 8px;
+  --size-type-body: 1.875rem;
+  --size-type-caption: 1.5rem;
+  --size-type-display: 4.5rem;
+  --size-type-headline: 2.5rem;
+  --size-type-label: 1.5rem;
+  --size-type-timecode: 1.75rem;
+  --size-type-title: 3rem;
+  --type-body: 400 1.875rem/1.5 system-ui, sans-serif;
+  --type-body-letter-spacing: 0px;
+  --type-caption: 400 1.5rem/1.5 system-ui, sans-serif;
+  --type-caption-letter-spacing: 0px;
+  --type-display: 700 4.5rem/1.2 system-ui, sans-serif;
+  --type-display-letter-spacing: 0px;
+  --type-headline: 500 2.5rem/1.2 system-ui, sans-serif;
+  --type-headline-letter-spacing: 0px;
+  --type-label: 500 1.5rem/1.5 system-ui, sans-serif;
+  --type-label-letter-spacing: 0px;
+  --type-timecode: 400 1.75rem/1.5 system-ui, sans-serif;
+  --type-timecode-letter-spacing: 0px;
+  --type-title: 700 3rem/1.2 system-ui, sans-serif;
+  --type-title-letter-spacing: 0px;
+}
+
+:root[data-motion="reduced"] {
+  --motion-duration-base: 0ms;
+  --motion-duration-fast: 0ms;
+  --motion-duration-scene: 0ms;
+  --motion-duration-slow: 0ms;
+  --motion-focus-enter: 0ms cubic-bezier(0.2, 0, 0, 1) 0ms;
+  --motion-hero-crossfade: 120ms cubic-bezier(0.2, 0, 0, 1) 0ms;
+  --motion-rail-distance: 0px;
+  --motion-sheet-enter: 120ms cubic-bezier(0.2, 0, 0, 1) 0ms;
+}
+
+:root[data-form="tv"][data-theme="light"] {
+  --color-accent: #d0d0d0;
+  --color-border-subtle: #585858;
+  --color-dynamic-accent: #d0d0d0;
+  --color-dynamic-on-accent: #121212;
+  --color-focus-ring: #ffffff;
+  --color-surface-base: #121212;
+  --color-surface-overlay: #404040;
+  --color-surface-raised: #2a2a2a;
+  --color-text-on-accent: #121212;
+  --color-text-primary: #f5f5f5;
+  --color-text-secondary: #d0d0d0;
+  --focus-ring-width: 6px;
+}
+
+:root[data-form="desktop"][data-theme="light"] {
+  --focus-ring-width: 2px;
+}
+
+:root[data-form="desktop"][data-theme="high-contrast"] {
+  --focus-ring-width: 4px;
+}
+
+:root[data-form="tv"][data-theme="high-contrast"] {
+  --focus-ring-width: 8px;
+}
+
+:root[data-form="desktop"][data-motion="reduced"] {
+  --motion-rail-distance: 0px;
+}
+
+:root[data-form="tv"][data-motion="reduced"] {
+  --motion-rail-distance: 0px;
+}

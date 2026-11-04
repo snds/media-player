@@ -1,0 +1,36 @@
+--- A. resolver document as a source
+tokens found: 0 ["version","name","sets","modifiers","resolutionOrder"]
+--- B. public API keys
+(none matching mode, theme, resolv, permut, modifier)
+--- C. stock merge with one permutation (high-contrast x tv), stock platforms
+
+Token collisions detected (17):
+
+Collision detected at: size.hit.min.$value! Original value: 44, New value: 96
+Collision detected at: size.hit.min! Original value: tokens/system.tokens.json, New value: tokens/form/tv.tokens.json
+Collision detected at: size.spacing.card.$value! Original value: 12, New value: 32
+Collision detected at: size.spacing.card! Original value: tokens/system.tokens.json, New value: tokens/form/tv.tokens.json
+Collision detected at: size.type.body.$value! Original value: 1, New value: 1.75
+Collision detected at: size.type.body! Original value: tokens/system.tokens.json, New value: tokens/form/tv.tokens.json
+Collision detected at: focus.ring.width.$value! Original value: 2, New value: 6
+Collision detected at: focus.ring.width! Original value: tokens/system.tokens.json, New value: tokens/form/tv.tokens.json
+Collision detected at: focus.scale! Original value: 1, New value: 1.08
+Collision detected at: motion.rail.distance.$value! Original value: 24, New value: 64
+Collision detected at: motion.rail.distance! Original value: tokens/system.tokens.json, New value: tokens/form/tv.tokens.json
+Collision detected at: color.surface.raised! Original value: {color.palette.ink.800}, New value: {color.palette.pure.black}
+Collision detected at: color.text.primary! Original value: {color.palette.paper.50}, New value: {color.palette.pure.white}
+Collision detected at: color.accent! Original value: {color.palette.ember.500}, New value: {color.palette.pure.yellow}
+Collision detected at: color.focus.ring! Original value: {color.palette.paper.50}, New value: {color.palette.pure.yellow}
+Collision detected at: focus.ring.width.$value! Original value: 6, New value: 4
+Collision detected at: focus.ring.width! Original value: tokens/form/tv.tokens.json, New value: tokens/theme/high-contrast.tokens.json
+
+
+
+swift
+✔︎ build/native/Tokens.swift
+
+compose
+✔︎ build/native/Tokens.kt
+
+css
+✔︎ build/native/tokens.css

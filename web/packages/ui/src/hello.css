@@ -1,0 +1,29 @@
+.hello {
+  display: grid;
+  place-items: center;
+  min-block-size: 100vh;
+  box-sizing: border-box;
+  padding-block: var(--size-safe-area-block);
+  padding-inline: var(--size-safe-area-inline);
+  background: var(--color-surface-base);
+  color: var(--color-text-primary);
+}
+
+.hello__card {
+  padding: var(--size-space-lg);
+  border-radius: var(--size-radius-lg);
+  background: var(--color-surface-raised);
+}
+
+.hello__title {
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-title-letter-spacing);
+}
+
+.hello__body {
+  margin-block-start: var(--size-space-sm);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-letter-spacing);
+  color: var(--color-text-secondary);
+}

@@ -1,0 +1,100 @@
+{
+  "$description": "PLACEHOLDER. Neutral stand-in values, not a design decision. Real values come from DS-003 to DS-006. See tokens/README.md.",
+  "size": {
+    "$type": "dimension",
+    "space": {
+      "xs": {
+        "$value": "{size.scale.1}"
+      },
+      "sm": {
+        "$value": "{size.scale.2}"
+      },
+      "md": {
+        "$value": "{size.scale.4}"
+      },
+      "lg": {
+        "$value": "{size.scale.6}"
+      },
+      "xl": {
+        "$value": "{size.scale.8}"
+      }
+    },
+    "radius": {
+      "sm": {
+        "$value": "{size.scale.1}"
+      },
+      "md": {
+        "$value": "{size.scale.2}"
+      },
+      "lg": {
+        "$value": "{size.scale.4}"
+      }
+    },
+    "hit": {
+      "min": {
+        "$value": {
+          "value": 48,
+          "unit": "px"
+        }
+      }
+    },
+    "safeArea": {
+      "inline": {
+        "$value": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "block": {
+        "$value": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
+    "type": {
+      "display": {
+        "$value": {
+          "value": 2.5,
+          "unit": "rem"
+        }
+      },
+      "title": {
+        "$value": {
+          "value": 1.75,
+          "unit": "rem"
+        }
+      },
+      "headline": {
+        "$value": {
+          "value": 1.25,
+          "unit": "rem"
+        }
+      },
+      "body": {
+        "$value": {
+          "value": 1,
+          "unit": "rem"
+        }
+      },
+      "label": {
+        "$value": {
+          "value": 0.875,
+          "unit": "rem"
+        }
+      },
+      "caption": {
+        "$value": {
+          "value": 0.75,
+          "unit": "rem"
+        }
+      },
+      "timecode": {
+        "$value": {
+          "value": 0.875,
+          "unit": "rem"
+        }
+      }
+    }
+  }
+}

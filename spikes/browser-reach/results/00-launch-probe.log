@@ -1,0 +1,24 @@
+Browser launch inside the command sandbox, with HOME and TMPDIR moved under build/
+chromium new headless FAILED: browserType.launch: Failed to create a ProcessSingleton for your profile directory. This usually means that the profile is already in use by another instance of Chromium.
+     - <launching> /Users/snds/Projects/media-player/spikes/browser-reach/build/pw-browsers/chromium-1248/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing --disa
+     - [pid=34089][err] [1104/073236.314968:ERROR:third_party/crashpad/crashpad/util/mach/bootstrap.cc:65] bootstrap_check_in org.chromium.crashpad.child_port_handshake.34093.15426105.BUUWRQNWCHKOUYUU
+     - [pid=34089][err] [1104/073236.315954:ERROR:third_party/crashpad/crashpad/util/file/file_io.cc:103] ReadExactly: expected 4, observed 0
+     - [pid=34089][err] [1104/073236.316927:ERROR:third_party/crashpad/crashpad/util/mach/bootstrap.cc:65] bootstrap_check_in org.chromium.crashpad.child_port_handshake.34091.15426102.NDXDZBAWPRGCWBML
+     - [pid=34089][err] [1104/073236.317164:ERROR:third_party/crashpad/crashpad/util/file/file_io.cc:103] ReadExactly: expected 4, observed 0
+     - [pid=34089][err] [1104/073236.317566:ERROR:third_party/crashpad/crashpad/util/file/file_io_posix.cc:208] open /Users/snds/Library/Application Support/Google/Chrome for Testing/Crashpad/settings
+chromium persistent FAILED: browserType.launchPersistentContext: Failed to create a ProcessSingleton for your profile directory. This usually means that the profile is already in use by another instan
+     - <launching> /Users/snds/Projects/media-player/spikes/browser-reach/build/pw-browsers/chromium-1248/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing --disa
+     - [pid=34094][err] [1104/073236.376754:ERROR:third_party/crashpad/crashpad/util/mach/bootstrap.cc:65] bootstrap_check_in org.chromium.crashpad.child_port_handshake.34098.15426130.NCIJVIYUSHJSARZZ
+     - [pid=34094][err] [1104/073236.377724:ERROR:third_party/crashpad/crashpad/util/file/file_io.cc:103] ReadExactly: expected 4, observed 0
+     - [pid=34094][err] [1104/073236.378648:ERROR:third_party/crashpad/crashpad/util/mach/bootstrap.cc:65] bootstrap_check_in org.chromium.crashpad.child_port_handshake.34096.15426128.HCVHJXENMMKPBYOL
+     - [pid=34094][err] [1104/073236.378871:ERROR:third_party/crashpad/crashpad/util/file/file_io.cc:103] ReadExactly: expected 4, observed 0
+     - [pid=34094][err] [1104/073236.379264:ERROR:third_party/crashpad/crashpad/util/file/file_io_posix.cc:208] open /Users/snds/Library/Application Support/Google/Chrome for Testing/Crashpad/settings
+firefox FAILED: browserType.launch: Failed to launch the browser process.
+
+webkit FAILED: timeout 45s
+
+
+System WebKit through WKWebView (scripts/03-wkwebview.swift), inside the sandbox: no test ran.
+It logged "Connection Invalid error for service com.apple.hiservices-xpcservice" and sandbox extension errors, within a 40 s limit.
+
+Retry of the Chromium launch with the sandbox turned off: refused by the permission system, not attempted again.

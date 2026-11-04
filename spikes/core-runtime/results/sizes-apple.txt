@@ -1,0 +1,5 @@
+macos: app 1421856 bytes, baseline 53168 bytes, added 1336 KiB; gzip added 504 KiB
+ios-sim: app 1381952 bytes, baseline 53120 bytes, added 1297 KiB; gzip added 488 KiB
+tvos-sim: app 1381712 bytes, baseline 53072 bytes, added 1297 KiB; gzip added 488 KiB
+ios: app 1401512 bytes, baseline 69016 bytes, added 1301 KiB; gzip added 478 KiB
+tvos: app 1405680 bytes, baseline 68976 bytes, added 1305 KiB; gzip added 479 KiB

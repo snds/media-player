@@ -1,0 +1,56 @@
+## Libass: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64         289560 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libass.framework]
+## Libavcodec: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64       10290176 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libavcodec.framework]
+## Libavdevice: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64          14456 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libavdevice.framework]
+## Libavfilter: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64        1203008 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libavfilter.framework]
+## Libavformat: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64        2518824 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libavformat.framework]
+## Libavutil: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64        1159792 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libavutil.framework]
+## Libbluray: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64         552464 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libbluray.framework]
+## Libcrypto: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64        9130056 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libcrypto.framework]
+## Libdav1d: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64         772568 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libdav1d.framework]
+## Libdovi: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64        3013616 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libdovi.framework]
+## Libfreetype: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64         896848 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libfreetype.framework]
+## Libfribidi: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64         134112 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libfribidi.framework]
+## Libharfbuzz: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64        2126072 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libharfbuzz.framework]
+## Libmpv: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64        3161080 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libmpv.framework]
+## Libplacebo: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64        1782416 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libplacebo.framework]
+## Libshaderc_combined: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64       16495400 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libshaderc_combined.framework]
+## Libssl: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64        2016528 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libssl.framework]
+## Libswresample: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64         139080 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libswresample.framework]
+## Libswscale: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64        1422480 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libswscale.framework]
+## Libuavs3d: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64         602776 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libuavs3d.framework]
+## Libuchardet: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64         280032 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libuchardet.framework]
+## Libunibreak: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64         141408 Mach-O universal binary with 1 architecture: [arm64:current ar archive [Libunibreak.framework]
+## MoltenVK: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64_x86_64-simulator
+  ios-arm64        7129008 current ar archive random library [libMoltenVK.a]
+## gmp: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64        1241072 Mach-O universal binary with 1 architecture: [arm64:current ar archive [gmp.framework]
+## gnutls: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64        4587696 Mach-O universal binary with 1 architecture: [arm64:current ar archive [gnutls.framework]
+## hogweed: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64         922688 Mach-O universal binary with 1 architecture: [arm64:current ar archive [hogweed.framework]
+## lcms2: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64         588304 Mach-O universal binary with 1 architecture: [arm64:current ar archive [lcms2.framework]
+## nettle: ios-arm64 ios-arm64_x86_64-maccatalyst ios-arm64_x86_64-simulator macos-arm64_x86_64 tvos-arm64_arm64e tvos-arm64_x86_64-simulator xros-arm64 xros-arm64-simulator
+  ios-arm64        1322504 Mach-O universal binary with 1 architecture: [arm64:current ar archive [nettle.framework]

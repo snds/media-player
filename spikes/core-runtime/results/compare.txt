@@ -1,0 +1,11 @@
+macos: 49 render lines, sha e347143fd2508ec9, digests sha fb96ea3e36e89ea7, 8 pass, 0 fail
+tvos: 49 render lines, sha e347143fd2508ec9, digests sha fb96ea3e36e89ea7, 8 pass, 0 fail
+ios: 49 render lines, sha e347143fd2508ec9, digests sha fb96ea3e36e89ea7, 8 pass, 0 fail
+browser: 49 render lines, sha e347143fd2508ec9, digests sha fb96ea3e36e89ea7, 6 pass, 0 fail
+android-tv: 49 render lines, sha e347143fd2508ec9, digests sha fb96ea3e36e89ea7, 8 pass, 0 fail
+distinct render files: 1 (1 means identical); distinct digest files: 1 (1 means identical)
+DIGEST A cd6bdb18da125e51
+DIGEST B 47af517c3ff2726b
+DIGEST C cd6bdb18da125e51
+DIGEST D 77178f2edd64d045
+DIGEST Z cd6bdb18da125e51

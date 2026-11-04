@@ -1,0 +1,10 @@
+play-mpeg2: video-codec=MPEG-2 video hwdec-current=no current-tracks/sub/codec=(unavailable) FRAMES_RENDERED=237 DISTINCT_HASHES=59 RENDER_ERRORS=0 LOG_WARN=0 LOG_ERROR=0 END_ERROR_CODE=0 
+play-ass_font: video-codec=H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10 hwdec-current=no current-tracks/sub/codec=ass FRAMES_RENDERED=240 DISTINCT_HASHES=87 RENDER_ERRORS=0 LOG_WARN=0 LOG_ERROR=0 END_ERROR_CODE=0 
+play-styled: video-codec=H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10 hwdec-current=no current-tracks/sub/codec=ass FRAMES_RENDERED=240 DISTINCT_HASHES=74 RENDER_ERRORS=0 LOG_WARN=0 LOG_ERROR=0 END_ERROR_CODE=0 
+STILL_T=1.001
+STILL_HASH=85cc0d55a6db7100
+STILL_T=1.001
+STILL_HASH=e975ec2887d1ab88
+changed_pixels=12155 pure_red=2765 pure_green=7624
+bbox=x509-775,y298-434
+red_rows=305-427 rightmost_red_x_top=757 rightmost_red_x_bottom=530

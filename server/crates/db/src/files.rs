@@ -1,0 +1,287 @@
+use crate::{Db, DbError, new_id};
+
+/// What a scan needs to know to decide whether a file changed.
+#[derive(Debug, Clone, sqlx::FromRow)]
+#[allow(missing_docs)]
+pub struct FileState {
+    pub id: String,
+    pub size_bytes: i64,
+    pub modified_at_ms: i64,
+    pub probe_status: String,
+    pub probe_error_code: Option<String>,
+}
+
+/// The result of probing one file, ready to store.
+#[derive(Debug, Clone)]
+#[allow(missing_docs)]
+pub struct ProbedFile {
+    pub library_id: String,
+    pub folder_id: String,
+    pub relative_path: String,
+    pub size_bytes: i64,
+    pub modified_at_ms: i64,
+    pub scan_id: String,
+    pub probed_at_ms: i64,
+    /// A stable code when the probe failed, such as `timeout`. `None` means it worked.
+    pub probe_error_code: Option<String>,
+    pub container: Option<String>,
+    pub duration_ms: Option<i64>,
+    pub bit_rate_kbps: Option<i64>,
+    pub streams: Vec<NewStream>,
+}
+
+/// One track of a probed file.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[allow(missing_docs)]
+pub struct NewStream {
+    pub stream_index: i64,
+    pub kind: String,
+    pub codec: Option<String>,
+    pub profile: Option<String>,
+    pub language: Option<String>,
+    pub title: Option<String>,
+    pub width: Option<i64>,
+    pub height: Option<i64>,
+    pub channels: Option<i64>,
+    pub sample_rate_hz: Option<i64>,
+    pub bit_depth: Option<i64>,
+    pub color_transfer: Option<String>,
+    pub color_primaries: Option<String>,
+    pub dv_profile: Option<i64>,
+    pub dv_level: Option<i64>,
+    pub is_default: bool,
+    pub is_forced: bool,
+}
+
+/// One row of the `media_files` table.
+#[derive(Debug, Clone, sqlx::FromRow)]
+#[allow(missing_docs)]
+pub struct FileRow {
+    pub id: String,
+    pub folder_id: String,
+    pub relative_path: String,
+    pub size_bytes: i64,
+    pub modified_at_ms: i64,
+    pub probe_status: String,
+    pub probe_error_code: Option<String>,
+    pub container: Option<String>,
+    pub duration_ms: Option<i64>,
+    pub bit_rate_kbps: Option<i64>,
+    pub missing_since_ms: Option<i64>,
+}
+
+/// One row of the `media_streams` table.
+#[derive(Debug, Clone, sqlx::FromRow)]
+#[allow(missing_docs)]
+pub struct StreamRow {
+    pub file_id: String,
+    pub stream_index: i64,
+    pub kind: String,
+    pub codec: Option<String>,
+    pub profile: Option<String>,
+    pub language: Option<String>,
+    pub title: Option<String>,
+    pub width: Option<i64>,
+    pub height: Option<i64>,
+    pub channels: Option<i64>,
+    pub sample_rate_hz: Option<i64>,
+    pub bit_depth: Option<i64>,
+    pub color_transfer: Option<String>,
+    pub color_primaries: Option<String>,
+    pub dv_profile: Option<i64>,
+    pub dv_level: Option<i64>,
+    pub is_default: i64,
+    pub is_forced: i64,
+}
+
+impl Db {
+    /// The stored state of a file, if the scan has seen it before.
+    pub async fn file_state(
+        &self,
+        folder_id: &str,
+        relative_path: &str,
+    ) -> Result<Option<FileState>, DbError> {
+        Ok(sqlx::query_as::<_, FileState>(
+            "SELECT id, size_bytes, modified_at_ms, probe_status, probe_error_code
+             FROM media_files WHERE folder_id = $1 AND relative_path = $2",
+        )
+        .bind(folder_id)
+        .bind(relative_path)
+        .fetch_optional(&self.pool)
+        .await?)
+    }
+
+    /// Records that a scan saw an unchanged file.
+    pub async fn mark_file_seen(&self, file_id: &str, scan_id: &str) -> Result<(), DbError> {
+        sqlx::query(
+            "UPDATE media_files SET last_seen_scan = $1, missing_since_ms = NULL WHERE id = $2",
+        )
+        .bind(scan_id)
+        .bind(file_id)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Stores a probe result and its streams in one transaction. The file keeps its ID when it
+    /// changes. Returns that ID.
+    pub async fn upsert_probed_file(&self, file: ProbedFile) -> Result<String, DbError> {
+        let status = if file.probe_error_code.is_some() {
+            "failed"
+        } else {
+            "ok"
+        };
+        // The first statement writes, so SQLite takes its write lock up front and waits for it,
+        // instead of failing when a read transaction tries to upgrade.
+        let mut tx = self.pool.begin().await?;
+        let id: String = sqlx::query_scalar(
+            "INSERT INTO media_files (id, library_id, folder_id, relative_path, size_bytes,
+                 modified_at_ms, probe_status, probe_error_code, container, duration_ms,
+                 bit_rate_kbps, last_seen_scan, missing_since_ms, probed_at_ms)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULL, $13)
+             ON CONFLICT (folder_id, relative_path) DO UPDATE SET
+                 size_bytes = excluded.size_bytes,
+                 modified_at_ms = excluded.modified_at_ms,
+                 probe_status = excluded.probe_status,
+                 probe_error_code = excluded.probe_error_code,
+                 container = excluded.container,
+                 duration_ms = excluded.duration_ms,
+                 bit_rate_kbps = excluded.bit_rate_kbps,
+                 last_seen_scan = excluded.last_seen_scan,
+                 missing_since_ms = NULL,
+                 probed_at_ms = excluded.probed_at_ms
+             RETURNING id",
+        )
+        .bind(new_id("file"))
+        .bind(file.library_id)
+        .bind(file.folder_id)
+        .bind(file.relative_path)
+        .bind(file.size_bytes)
+        .bind(file.modified_at_ms)
+        .bind(status)
+        .bind(file.probe_error_code)
+        .bind(file.container)
+        .bind(file.duration_ms)
+        .bind(file.bit_rate_kbps)
+        .bind(file.scan_id)
+        .bind(file.probed_at_ms)
+        .fetch_one(&mut *tx)
+        .await?;
+        sqlx::query("DELETE FROM media_streams WHERE file_id = $1")
+            .bind(id.as_str())
+            .execute(&mut *tx)
+            .await?;
+        for s in file.streams {
+            sqlx::query(
+                "INSERT INTO media_streams (file_id, stream_index, kind, codec, profile, language,
+                     title, width, height, channels, sample_rate_hz, bit_depth, color_transfer,
+                     color_primaries, dv_profile, dv_level, is_default, is_forced)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+                         $17, $18)",
+            )
+            .bind(id.as_str())
+            .bind(s.stream_index)
+            .bind(s.kind)
+            .bind(s.codec)
+            .bind(s.profile)
+            .bind(s.language)
+            .bind(s.title)
+            .bind(s.width)
+            .bind(s.height)
+            .bind(s.channels)
+            .bind(s.sample_rate_hz)
+            .bind(s.bit_depth)
+            .bind(s.color_transfer)
+            .bind(s.color_primaries)
+            .bind(s.dv_profile)
+            .bind(s.dv_level)
+            .bind(i64::from(s.is_default))
+            .bind(i64::from(s.is_forced))
+            .execute(&mut *tx)
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(id)
+    }
+
+    /// Flags files in a folder that this scan didn't see. Rows stay, so an unplugged disk can't
+    /// erase a library. Returns how many files were newly flagged.
+    pub async fn mark_files_missing(
+        &self,
+        folder_id: &str,
+        scan_id: &str,
+        now_ms: i64,
+    ) -> Result<u64, DbError> {
+        Ok(sqlx::query(
+            "UPDATE media_files SET missing_since_ms = $1
+             WHERE folder_id = $2 AND last_seen_scan <> $3 AND missing_since_ms IS NULL",
+        )
+        .bind(now_ms)
+        .bind(folder_id)
+        .bind(scan_id)
+        .execute(&self.pool)
+        .await?
+        .rows_affected())
+    }
+
+    /// One page of a library's files in ID order, starting after `after`.
+    pub async fn files_page(
+        &self,
+        library_id: &str,
+        after: Option<&str>,
+        limit: i64,
+    ) -> Result<Vec<FileRow>, DbError> {
+        Ok(sqlx::query_as::<_, FileRow>(
+            "SELECT id, folder_id, relative_path, size_bytes, modified_at_ms, probe_status,
+                    probe_error_code, container, duration_ms, bit_rate_kbps, missing_since_ms
+             FROM media_files
+             WHERE library_id = $1 AND id > $2
+             ORDER BY id ASC LIMIT $3",
+        )
+        .bind(library_id)
+        .bind(after.unwrap_or(""))
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    /// The streams of a library's files whose IDs fall in a page's range, in one query.
+    pub async fn streams_for_file_range(
+        &self,
+        library_id: &str,
+        first_file_id: &str,
+        last_file_id: &str,
+    ) -> Result<Vec<StreamRow>, DbError> {
+        Ok(sqlx::query_as::<_, StreamRow>(
+            "SELECT s.file_id, s.stream_index, s.kind, s.codec, s.profile, s.language, s.title,
+                    s.width, s.height, s.channels, s.sample_rate_hz, s.bit_depth,
+                    s.color_transfer, s.color_primaries, s.dv_profile, s.dv_level,
+                    s.is_default, s.is_forced
+             FROM media_streams s
+             JOIN media_files f ON f.id = s.file_id
+             WHERE f.library_id = $1 AND s.file_id >= $2 AND s.file_id <= $3
+             ORDER BY s.file_id ASC, s.stream_index ASC",
+        )
+        .bind(library_id)
+        .bind(first_file_id)
+        .bind(last_file_id)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    /// How many files a library has, and how many of those have streams recorded.
+    pub async fn library_file_counts(&self, library_id: &str) -> Result<(i64, i64), DbError> {
+        let files: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM media_files WHERE library_id = $1")
+                .bind(library_id)
+                .fetch_one(&self.pool)
+                .await?;
+        let probed: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM media_files WHERE library_id = $1 AND probe_status = 'ok'",
+        )
+        .bind(library_id)
+        .fetch_one(&self.pool)
+        .await?;
+        Ok((files, probed))
+    }
+}

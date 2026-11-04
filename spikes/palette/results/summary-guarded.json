@@ -1,0 +1,35 @@
+{
+ "floor": 20,
+ "minShare": 0,
+ "cap": 48,
+ "count": 50,
+ "fallback": 5,
+ "fallbackOlder": 1,
+ "fallbackModern": 4,
+ "seedChanged": 39,
+ "contrast": {
+  "t80OnBase": [
+   11.01,
+   11.1
+  ],
+  "t80OnRaised": [
+   10.01,
+   10.09
+  ],
+  "t20OnT80": [
+   7.67,
+   7.8
+  ],
+  "whiteOnT40": [
+   6.42,
+   6.5
+  ]
+ },
+ "below45": {
+  "t80OnBase": 0,
+  "t80OnRaised": 0,
+  "t20OnT80": 0,
+  "whiteOnT40": 0
+ },
+ "pinkish": 18
+}

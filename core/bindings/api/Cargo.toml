@@ -1,0 +1,28 @@
+[package]
+name = "core-api"
+description = "The one interface definition: types, facade and the list the generators read."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# Each generator turns on its own derive. Nothing here runs without a generator.
+uniffi = ["dep:uniffi"]
+ts = ["dep:ts-rs"]
+
+[dependencies]
+core-sync.workspace = true
+core-decision.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uniffi = { workspace = true, optional = true }
+ts-rs = { version = "12", optional = true }
+
+[[bin]]
+name = "core-api-gen"
+path = "src/bin/core-api-gen.rs"
+required-features = ["ts"]
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

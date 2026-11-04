@@ -1,0 +1,34 @@
+{
+  "color": {
+    "$type": "color",
+    "surface": {
+      "raised": {
+        "$value": "{color.palette.pure.black}"
+      }
+    },
+    "text": {
+      "primary": {
+        "$value": "{color.palette.pure.white}"
+      }
+    },
+    "accent": {
+      "$value": "{color.palette.pure.yellow}"
+    },
+    "focus": {
+      "ring": {
+        "$value": "{color.palette.pure.yellow}"
+      }
+    }
+  },
+  "focus": {
+    "ring": {
+      "width": {
+        "$type": "dimension",
+        "$value": {
+          "value": 4,
+          "unit": "px"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,1714 @@
+//! Proof that refused actions are refused: wrong role, revoked token, lockout, another profile's
+//! data, and an unclaimed server. Each test performs the attack through the real router.
+
+mod common;
+
+use axum::http::{StatusCode, header};
+use common::{App, OWNER_PASSWORD, PASSWORD, SETUP_CODE, assert_problem, token};
+use mp_config::Layers;
+use serde_json::{Value, json};
+
+async fn app() -> App {
+    common::claimed(Layers::default()).await
+}
+
+fn owner_token(app: &App) -> String {
+    token(app.owner.as_ref().unwrap()).to_string()
+}
+
+async fn sign_in_from(
+    app: &App,
+    username: &str,
+    password: &str,
+    address: &str,
+) -> (StatusCode, axum::http::HeaderMap, Value) {
+    app.request(App::build(
+        "POST",
+        "/api/v1/auth/password",
+        Some(json!({
+            "username": username,
+            "password": password,
+            "device_name": "Phone",
+            "platform": "ios",
+        })),
+        None,
+        Some(address),
+    ))
+    .await
+}
+
+// --- First run (threat model SET-1) ---
+
+#[tokio::test]
+async fn an_unclaimed_server_is_closed_except_for_discovery_and_setup() {
+    let app = common::unclaimed(Layers::default()).await;
+    let (status, _, body) = app.send("GET", "/.well-known/server", None, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["auth_methods"], json!([]));
+    let (status, _, body) = app.send("GET", "/api/v1/setup/status", None, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["is_setup_required"], true);
+
+    for (method, uri) in [
+        ("GET", "/api/v1/libraries"),
+        ("GET", "/api/v1/users"),
+        ("POST", "/api/v1/auth/password"),
+        ("POST", "/api/v1/auth/refresh"),
+        ("POST", "/api/v1/device-codes"),
+        ("POST", "/api/v1/device-codes/token"),
+        ("POST", "/api/v1/sync/events"),
+        ("GET", "/api/v1/nothing-here"),
+    ] {
+        let (status, headers, body) = app.send(method, uri, Some(json!({})), None).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{method} {uri}");
+        assert_problem(&headers, &body, status, "SETUP.REQUIRED");
+    }
+}
+
+#[tokio::test]
+async fn reaching_an_unclaimed_server_is_not_enough_to_own_it() {
+    let app = common::unclaimed(Layers::default()).await;
+    let attempt = |code: &str| {
+        json!({
+            "setup_code": code,
+            "username": "attacker",
+            "password": "attacker passphrase",
+            "device_name": "x",
+            "platform": "x",
+        })
+    };
+    let (status, headers, body) = app
+        .send("POST", "/api/v1/setup/owner", Some(attempt("WRONG")), None)
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_problem(&headers, &body, status, "SETUP.CODE_WRONG");
+    assert!(!app.db.owner_exists().await.unwrap());
+
+    // No code at all isn't a way in either.
+    let (status, _, _) = app
+        .send(
+            "POST",
+            "/api/v1/setup/owner",
+            Some(json!({"username": "a", "password": "b"})),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Guessing is limited, even though the code is far too long to guess.
+    for _ in 0..9 {
+        app.send("POST", "/api/v1/setup/owner", Some(attempt("WRONG")), None)
+            .await;
+    }
+    let (status, headers, _) = app
+        .send(
+            "POST",
+            "/api/v1/setup/owner",
+            Some(attempt(SETUP_CODE)),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    assert!(headers.contains_key(header::RETRY_AFTER));
+    assert!(!app.db.owner_exists().await.unwrap());
+}
+
+#[tokio::test]
+async fn the_setup_code_works_once_and_a_second_setup_is_refused() {
+    let app = app().await;
+    let (status, _, body) = app.send("GET", "/api/v1/setup/status", None, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["is_setup_required"], false);
+    let (status, headers, body) = app
+        .send(
+            "POST",
+            "/api/v1/setup/owner",
+            Some(json!({
+                "setup_code": SETUP_CODE,
+                "username": "second",
+                "password": "second owner passphrase",
+                "device_name": "x",
+                "platform": "x",
+            })),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_problem(&headers, &body, status, "SETUP.ALREADY_DONE");
+    assert_eq!(app.db.users_page(None, 10).await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn weak_owner_passwords_are_refused_and_the_code_still_works() {
+    let app = common::unclaimed(Layers::default()).await;
+    let mut body = json!({
+        "setup_code": SETUP_CODE,
+        "username": "sam",
+        "password": "short",
+        "device_name": "x",
+        "platform": "x",
+    });
+    let (status, _, problem) = app
+        .send("POST", "/api/v1/setup/owner", Some(body.clone()), None)
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(problem["errors"][0]["code"], "AUTH.PASSWORD_TOO_SHORT");
+    body["password"] = json!("a good long passphrase");
+    let (status, _, _) = app
+        .send("POST", "/api/v1/setup/owner", Some(body), None)
+        .await;
+    assert_eq!(status, StatusCode::CREATED);
+}
+
+// --- Roles (SRV-030, SRV-036) ---
+
+#[tokio::test]
+async fn all_eight_roles_can_be_created() {
+    let app = app().await;
+    let (_, _, session) = app.call("GET", "/api/v1/auth/session", None, true).await;
+    assert_eq!(session["account_role"], "owner");
+    assert_eq!(session["effective_role"], "owner");
+    for role in [
+        "admin",
+        "curator",
+        "member",
+        "guest",
+        "child",
+        "device",
+        "automation",
+    ] {
+        let (user, profile) = app.create_user(&format!("a-{role}"), role).await;
+        assert_eq!(user["role"], role);
+        assert_eq!(user.get("password_hash"), None, "hashes never appear");
+        assert_eq!(profile["is_primary"], true);
+        assert_eq!(profile["is_child"], role == "child");
+    }
+    let (_, _, users) = app.get("/api/v1/users").await;
+    assert_eq!(users["items"].as_array().unwrap().len(), 8);
+}
+
+#[tokio::test]
+async fn nobody_can_make_a_second_owner() {
+    let app = app().await;
+    let (status, _, _) = app
+        .call(
+            "POST",
+            "/api/v1/users",
+            Some(json!({"username": "x", "role": "owner", "password": PASSWORD})),
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (user, _) = app.create_user("m", "member").await;
+    let uri = format!("/api/v1/users/{}", user["id"].as_str().unwrap());
+    let (status, _, _) = app
+        .call("PATCH", &uri, Some(json!({"role": "owner"})), true)
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
+/// A valid body for each operation, so that a refusal comes from policy and not from validation.
+fn sample_body(method: &str, path: &str) -> Option<Value> {
+    if method == "get" {
+        return None;
+    }
+    Some(match path {
+        "/api/v1/libraries" => json!({"name": "x", "folders": ["/x"]}),
+        "/api/v1/users" => json!({"username": "new", "role": "guest", "password": PASSWORD}),
+        "/api/v1/users/{user_id}" => json!({"is_disabled": true}),
+        "/api/v1/users/{user_id}/profiles" => json!({"name": "x"}),
+        "/api/v1/profiles/{profile_id}/library-access" => {
+            json!({"all_libraries": true, "library_ids": []})
+        }
+        "/api/v1/device-codes/lookup" | "/api/v1/device-codes/deny" => {
+            json!({"user_code": "BCDF-GHJK"})
+        }
+        "/api/v1/device-codes/approve" => {
+            json!({"user_code": "BCDF-GHJK", "profile_id": "prf_x"})
+        }
+        "/api/v1/admin/config" => json!({"settings": {}}),
+        "/api/v1/sync/events" => json!({"events": []}),
+        "/api/v1/auth/confirm" => json!({"password": "wrong"}),
+        "/api/v1/auth/change-password" => {
+            json!({"current_password": "wrong", "new_password": "a new long passphrase"})
+        }
+        _ => json!({}),
+    })
+}
+
+/// Every operation in the API document, with real IDs in its path.
+fn operations(owner_id: &str, profile_id: &str, library_id: &str) -> Vec<(String, String, String)> {
+    let spec: Value = serde_json::from_str(&mp_api::openapi_json()).unwrap();
+    let mut out = Vec::new();
+    for (path, item) in spec["paths"].as_object().unwrap() {
+        for (method, op) in item.as_object().unwrap() {
+            if !op.is_object() || op.get("operationId").is_none() {
+                continue;
+            }
+            let is_public = op["security"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|s| s.as_object().unwrap().is_empty());
+            if is_public {
+                continue;
+            }
+            let uri = path
+                .replace("{user_id}", owner_id)
+                .replace("{profile_id}", profile_id)
+                .replace("{library_id}", library_id)
+                .replace("{job_id}", "job_x")
+                .replace("{device_id}", "dev_x");
+            out.push((
+                op["operationId"].as_str().unwrap().to_string(),
+                method.clone(),
+                path.clone() + "|" + &uri,
+            ));
+        }
+    }
+    assert!(out.len() > 20, "the list reads the document");
+    out
+}
+
+/// Walks every signed-in route in the document, so a new route is covered without being listed.
+/// Anything not on `allowed` must be refused. 404 counts, because the style guide hides what a
+/// caller may not know exists. Signing out is left out, so one token lasts the whole walk, and
+/// other tests cover it. A wrong password on a route the caller may use isn't a refusal by role.
+async fn only_these_may_succeed(
+    app: &App,
+    bearer: &str,
+    allowed: &[&str],
+    who: &str,
+    owner_id: &str,
+    owner_profile: &str,
+    library_id: &str,
+) {
+    for (operation, method, both) in operations(owner_id, owner_profile, library_id) {
+        if operation == "sign_out" {
+            continue;
+        }
+        let (path, uri) = both.split_once('|').unwrap();
+        let (status, _, body) = app
+            .send(
+                &method.to_uppercase(),
+                uri,
+                sample_body(&method, path),
+                Some(bearer),
+            )
+            .await;
+        if allowed.contains(&operation.as_str()) {
+            let fine = status != StatusCode::FORBIDDEN
+                && (status != StatusCode::UNAUTHORIZED || body["code"] == "AUTH.BAD_CREDENTIALS");
+            assert!(fine, "{who} should reach {operation}: {status} {body}");
+        } else {
+            assert!(
+                status == StatusCode::FORBIDDEN || status == StatusCode::NOT_FOUND,
+                "{who} must not reach {operation}: {status} {body}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn no_token_reaches_any_signed_in_route() {
+    let app = app().await;
+    for (operation, method, both) in operations("usr_x", "prf_x", "lib_x") {
+        let (path, uri) = both.split_once('|').unwrap();
+        for bearer in [None, Some("garbage"), Some("mpa_not_a_real_token")] {
+            let (status, headers, body) = app
+                .send(
+                    &method.to_uppercase(),
+                    uri,
+                    sample_body(&method, path),
+                    bearer,
+                )
+                .await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{operation}: {body}");
+            assert_problem(&headers, &body, status, "AUTH.TOKEN_INVALID");
+            assert_eq!(headers[header::WWW_AUTHENTICATE], "Bearer");
+        }
+    }
+}
+
+#[tokio::test]
+async fn each_role_reaches_only_what_the_matrix_allows() {
+    let app = app().await;
+    let library = app.create_library("Films", &app.media).await;
+    let library_id = library["id"].as_str().unwrap().to_string();
+    let (_, _, session) = app.call("GET", "/api/v1/auth/session", None, true).await;
+    let owner_id = session["user_id"].as_str().unwrap().to_string();
+    let owner_profile = session["profile"]["id"].as_str().unwrap().to_string();
+
+    // What every signed-in person with a full device may do to themselves. These go on the walk
+    // with the owner's IDs, so a route naming someone else's data still has to refuse.
+    let signed_in = [
+        "get_session",
+        "list_libraries",
+        "get_library",
+        "push_sync_events",
+        "pull_sync_events",
+        "create_sync_device_id",
+        "list_devices",
+        "revoke_device",
+        "confirm_password",
+        "change_password",
+    ];
+
+    for (name, role, extra) in [
+        ("curator", "curator", &[][..]),
+        (
+            "member",
+            "member",
+            &[
+                "look_up_device_code",
+                "approve_device_code",
+                "deny_device_code",
+            ][..],
+        ),
+    ] {
+        let (tokens, _) = app.user(name, role).await;
+        let allowed: Vec<&str> = signed_in.iter().chain(extra).copied().collect();
+        only_these_may_succeed(
+            &app,
+            token(&tokens),
+            &allowed,
+            name,
+            &owner_id,
+            &owner_profile,
+            &library_id,
+        )
+        .await;
+    }
+
+    // A guest can't approve devices, and reaches no library until one is granted.
+    let (tokens, _) = app.user("guest", "guest").await;
+    let guest_allowed: Vec<&str> = signed_in
+        .iter()
+        .filter(|op| **op != "get_library")
+        .copied()
+        .collect();
+    only_these_may_succeed(
+        &app,
+        token(&tokens),
+        &guest_allowed,
+        "guest",
+        &owner_id,
+        &owner_profile,
+        &library_id,
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn a_paired_tv_has_no_admin_rights_even_when_the_owner_paired_it() {
+    let app = app().await;
+    let library = app.create_library("Films", &app.media).await;
+    let (_, _, session) = app.call("GET", "/api/v1/auth/session", None, true).await;
+    let owner_id = session["user_id"].as_str().unwrap();
+    let profile = session["profile"]["id"].as_str().unwrap();
+    let tv = app.pair(&owner_token(&app), profile, false).await;
+    only_these_may_succeed(
+        &app,
+        token(&tv),
+        &[
+            "get_session",
+            "list_libraries",
+            "get_library",
+            "push_sync_events",
+            "pull_sync_events",
+            "create_sync_device_id",
+            "list_user_profiles",
+            "revoke_device",
+        ],
+        "tv",
+        owner_id,
+        profile,
+        library["id"].as_str().unwrap(),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn a_child_profile_on_a_members_account_has_only_child_rights() {
+    let app = app().await;
+    let lib_a = app.media.join("a");
+    let lib_b = app.media.join("b");
+    std::fs::create_dir_all(&lib_a).unwrap();
+    std::fs::create_dir_all(&lib_b).unwrap();
+    let granted = app.create_library("Kids", &lib_a).await;
+    let hidden = app.create_library("Adults", &lib_b).await;
+    let (granted_id, hidden_id) = (
+        granted["id"].as_str().unwrap(),
+        hidden["id"].as_str().unwrap(),
+    );
+
+    let (parent, parent_profile) = app.user("parent", "member").await;
+    let parent_id = parent_profile["user_id"].as_str().unwrap();
+    let (status, _, child) = app
+        .send(
+            "POST",
+            &format!("/api/v1/users/{parent_id}/profiles"),
+            Some(json!({"name": "Mia", "is_child": true, "rating_ceiling_age": 10})),
+            Some(token(&parent)),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{child}");
+    let child_id = child["id"].as_str().unwrap();
+
+    // A ceiling is required, and "all libraries" is refused until items carry ratings.
+    let (status, _, _) = app
+        .send(
+            "POST",
+            &format!("/api/v1/users/{parent_id}/profiles"),
+            Some(json!({"name": "Leo", "is_child": true})),
+            Some(token(&parent)),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let access = format!("/api/v1/profiles/{child_id}/library-access");
+    let (status, _, problem) = app
+        .send(
+            "PUT",
+            &access,
+            Some(json!({"all_libraries": true, "library_ids": []})),
+            Some(token(&parent)),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        problem["errors"][0]["code"],
+        "POLICY.CHILD_NEEDS_NAMED_LIBRARIES"
+    );
+
+    // Before a grant, the child's device reaches no library at all.
+    let tv = app.pair(token(&parent), child_id, false).await;
+    let bearer = token(&tv);
+    let (status, _, list) = app
+        .send("GET", "/api/v1/libraries", None, Some(bearer))
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(list["items"], json!([]));
+
+    let (status, _, _) = app
+        .send(
+            "PUT",
+            &access,
+            Some(json!({"all_libraries": false, "library_ids": [granted_id]})),
+            Some(token(&parent)),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (_, _, session) = app
+        .send("GET", "/api/v1/auth/session", None, Some(bearer))
+        .await;
+    assert_eq!(session["effective_role"], "child");
+    assert_eq!(session["account_role"], "member");
+
+    // The grant shows. The other library looks like it doesn't exist, in lists and by ID.
+    let (_, _, list) = app
+        .send("GET", "/api/v1/libraries", None, Some(bearer))
+        .await;
+    let items = list["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["id"], granted_id);
+    assert_eq!(items[0]["folders"], json!([]), "paths reach admins only");
+    let (status, _, _) = app
+        .send(
+            "GET",
+            &format!("/api/v1/libraries/{granted_id}"),
+            None,
+            Some(bearer),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, headers, body) = app
+        .send(
+            "GET",
+            &format!("/api/v1/libraries/{hidden_id}"),
+            None,
+            Some(bearer),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_problem(&headers, &body, status, "LIBRARY.NOT_FOUND");
+
+    // Files are for admins only: items with ratings don't exist yet, so a ceiling can't be applied.
+    for library in [granted_id, hidden_id] {
+        let (status, _, _) = app
+            .send(
+                "GET",
+                &format!("/api/v1/libraries/{library}/files"),
+                None,
+                Some(bearer),
+            )
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+    }
+
+    // It can't climb back to the parent's rights, or see their other profiles.
+    let (status, _, body) = app
+        .send(
+            "GET",
+            &format!("/api/v1/users/{parent_id}/profiles"),
+            None,
+            Some(bearer),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let seen = body["items"].as_array().unwrap();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0]["id"], child_id);
+    let (status, _, _) = app
+        .send(
+            "POST",
+            "/api/v1/device-codes/lookup",
+            Some(json!({"user_code": "BCDF-GHJK"})),
+            Some(bearer),
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn an_admin_cannot_climb_to_admin_or_touch_the_owner() {
+    let app = app().await;
+    let (admin, _) = app.user("adm", "admin").await;
+    let bearer = token(&admin);
+    let (_, _, session) = app.call("GET", "/api/v1/auth/session", None, true).await;
+    let owner_id = session["user_id"].as_str().unwrap();
+
+    let (status, _, _) = app
+        .send(
+            "POST",
+            "/api/v1/users",
+            Some(json!({"username": "adm2", "role": "admin", "password": PASSWORD})),
+            Some(bearer),
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    for change in [json!({"is_disabled": true}), json!({"role": "guest"})] {
+        let (status, _, _) = app
+            .send(
+                "PATCH",
+                &format!("/api/v1/users/{owner_id}"),
+                Some(change),
+                Some(bearer),
+            )
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+    }
+    let (status, _, session) = app.call("GET", "/api/v1/auth/session", None, true).await;
+    assert_eq!(status, StatusCode::OK, "the owner still works: {session}");
+
+    // It can manage people below admin, and promote them only as far as below itself.
+    let (member, _) = app.create_user("mem", "member").await;
+    let uri = format!("/api/v1/users/{}", member["id"].as_str().unwrap());
+    let (status, _, _) = app
+        .send("PATCH", &uri, Some(json!({"role": "admin"})), Some(bearer))
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, _, body) = app
+        .send(
+            "PATCH",
+            &uri,
+            Some(json!({"role": "curator"})),
+            Some(bearer),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+}
+
+#[tokio::test]
+async fn risky_changes_need_a_recent_password_check() {
+    let app = app().await;
+    let (user, _) = app.create_user("m", "member").await;
+    let uri = format!("/api/v1/users/{}", user["id"].as_str().unwrap());
+    // Age the owner's check past the limit.
+    sqlx::query("UPDATE devices SET fresh_auth_at_ms = 0")
+        .execute(app.db.pool())
+        .await
+        .unwrap();
+    let (status, headers, body) = app
+        .call("PATCH", &uri, Some(json!({"is_disabled": true})), true)
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_problem(&headers, &body, status, "AUTH.FRESH_CHECK_REQUIRED");
+    assert_eq!(body["fix"], "confirm_password");
+    let (_, _, read) = app.get(&uri).await;
+    assert_eq!(read["is_disabled"], false, "nothing changed");
+
+    let (status, _, _) = app
+        .call(
+            "POST",
+            "/api/v1/auth/confirm",
+            Some(json!({"password": "the wrong password"})),
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _, _) = app
+        .call(
+            "POST",
+            "/api/v1/auth/confirm",
+            Some(json!({"password": OWNER_PASSWORD})),
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _, read) = app
+        .call("PATCH", &uri, Some(json!({"is_disabled": true})), true)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{read}");
+    assert_eq!(read["is_disabled"], true);
+}
+
+// --- Tokens (SRV-035) ---
+
+#[tokio::test]
+async fn a_revoked_device_fails_its_very_next_request() {
+    let app = app().await;
+    let (member, _) = app.user("m", "member").await;
+    let device = member["device_id"].as_str().unwrap();
+    let uri = "/api/v1/auth/session";
+    let (status, _, _) = app.send("GET", uri, None, Some(token(&member))).await;
+    assert_eq!(status, StatusCode::OK);
+
+    // Another member can't revoke it. To them, it doesn't exist.
+    let (other, _) = app.user("other", "member").await;
+    let revoke = format!("/api/v1/devices/{device}/revoke");
+    let (status, _, _) = app.send("POST", &revoke, None, Some(token(&other))).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _, _) = app.send("GET", uri, None, Some(token(&member))).await;
+    assert_eq!(status, StatusCode::OK, "still signed in");
+
+    let (status, _, _) = app.call("POST", &revoke, None, true).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, headers, body) = app.send("GET", uri, None, Some(token(&member))).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_problem(&headers, &body, status, "AUTH.TOKEN_REVOKED");
+    assert_eq!(body["fix"], "sign_in");
+
+    // Its refresh token died with it.
+    let (status, headers, body) = app
+        .send(
+            "POST",
+            "/api/v1/auth/refresh",
+            Some(json!({"refresh_token": member["refresh_token"]})),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_problem(&headers, &body, status, "AUTH.TOKEN_REVOKED");
+}
+
+#[tokio::test]
+async fn revoking_one_device_leaves_the_others_signed_in() {
+    let app = app().await;
+    let (phone, _) = app.user("m", "member").await;
+    let laptop = app.sign_in("m").await;
+    let revoke = format!(
+        "/api/v1/devices/{}/revoke",
+        phone["device_id"].as_str().unwrap()
+    );
+    let (status, _, _) = app.send("POST", &revoke, None, Some(token(&laptop))).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "own devices are allowed");
+    let uri = "/api/v1/auth/session";
+    assert_eq!(
+        app.send("GET", uri, None, Some(token(&phone))).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        app.send("GET", uri, None, Some(token(&laptop))).await.0,
+        StatusCode::OK
+    );
+}
+
+#[tokio::test]
+async fn a_refresh_token_works_once_and_a_replay_signs_the_device_out() {
+    let app = app().await;
+    let (first, _) = app.user("m", "member").await;
+    let refresh = |t: &Value| json!({"refresh_token": t["refresh_token"]});
+    let (status, _, second) = app
+        .send("POST", "/api/v1/auth/refresh", Some(refresh(&first)), None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{second}");
+    assert_ne!(first["access_token"], second["access_token"]);
+    assert_ne!(first["refresh_token"], second["refresh_token"]);
+    assert_eq!(first["device_id"], second["device_id"]);
+    let uri = "/api/v1/auth/session";
+    assert_eq!(
+        app.send("GET", uri, None, Some(token(&first))).await.0,
+        StatusCode::UNAUTHORIZED,
+        "the old access token ended with the swap"
+    );
+    assert_eq!(
+        app.send("GET", uri, None, Some(token(&second))).await.0,
+        StatusCode::OK
+    );
+
+    // A thief replays the old one, and both parties are signed out.
+    let (status, headers, body) = app
+        .send("POST", "/api/v1/auth/refresh", Some(refresh(&first)), None)
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_problem(&headers, &body, status, "AUTH.TOKEN_REVOKED");
+    assert_eq!(
+        app.send("GET", uri, None, Some(token(&second))).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (_, _, audit) = app.get("/api/v1/admin/audit-events").await;
+    let actions: Vec<_> = audit["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["action"].as_str().unwrap())
+        .collect();
+    assert!(actions.contains(&"auth.refresh_reused"), "{actions:?}");
+}
+
+#[tokio::test]
+async fn tokens_are_not_interchangeable_and_never_work_in_a_url() {
+    let app = app().await;
+    let (member, _) = app.user("m", "member").await;
+    let uri = "/api/v1/auth/session";
+    let (status, _, _) = app
+        .send(
+            "GET",
+            uri,
+            None,
+            Some(member["refresh_token"].as_str().unwrap()),
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "a refresh token isn't access"
+    );
+    let (status, _, _) = app
+        .send(
+            "POST",
+            "/api/v1/auth/refresh",
+            Some(json!({"refresh_token": member["access_token"]})),
+            None,
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "an access token can't refresh"
+    );
+    let (status, _, _) = app
+        .request({
+            let mut request = App::build("GET", uri, None, None, None);
+            request.headers_mut().insert(
+                header::AUTHORIZATION,
+                format!("bearer {}", token(&member)).parse().unwrap(),
+            );
+            request
+        })
+        .await;
+    assert_eq!(status, StatusCode::OK, "the scheme's case doesn't matter");
+    for query in ["token", "access_token", "api_key"] {
+        let (status, _, _) = app
+            .send(
+                "GET",
+                &format!("{uri}?{query}={}", token(&member)),
+                None,
+                None,
+            )
+            .await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{query}");
+    }
+}
+
+#[tokio::test]
+async fn an_expired_access_token_is_refused_and_says_to_refresh() {
+    let app = app().await;
+    let (member, _) = app.user("m", "member").await;
+    sqlx::query("UPDATE device_tokens SET expires_at_ms = 1 WHERE kind = 'access'")
+        .execute(app.db.pool())
+        .await
+        .unwrap();
+    let (status, headers, body) = app
+        .send("GET", "/api/v1/auth/session", None, Some(token(&member)))
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_problem(&headers, &body, status, "AUTH.TOKEN_EXPIRED");
+    assert_eq!(body["fix"], "refresh");
+    let (status, _, _) = app
+        .send(
+            "POST",
+            "/api/v1/auth/refresh",
+            Some(json!({"refresh_token": member["refresh_token"]})),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn an_expired_refresh_token_is_refused() {
+    let app = app().await;
+    let (member, _) = app.user("m", "member").await;
+    sqlx::query("UPDATE device_tokens SET expires_at_ms = 1 WHERE kind = 'refresh'")
+        .execute(app.db.pool())
+        .await
+        .unwrap();
+    let (status, headers, body) = app
+        .send(
+            "POST",
+            "/api/v1/auth/refresh",
+            Some(json!({"refresh_token": member["refresh_token"]})),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_problem(&headers, &body, status, "AUTH.TOKEN_EXPIRED");
+}
+
+#[tokio::test]
+async fn disabling_a_user_or_lowering_their_role_applies_at_once() {
+    let app = app().await;
+    let (admin_user, _) = app.create_user("a", "admin").await;
+    let admin = app.sign_in("a").await;
+    let uri = format!("/api/v1/users/{}", admin_user["id"].as_str().unwrap());
+    let users = "/api/v1/users";
+    assert_eq!(
+        app.send("GET", users, None, Some(token(&admin))).await.0,
+        StatusCode::OK
+    );
+    let (status, _, _) = app
+        .call("PATCH", &uri, Some(json!({"role": "member"})), true)
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        app.send("GET", users, None, Some(token(&admin))).await.0,
+        StatusCode::FORBIDDEN,
+        "the role change applies to the token already issued"
+    );
+    let (status, _, _) = app
+        .call("PATCH", &uri, Some(json!({"is_disabled": true})), true)
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, headers, body) = app.send("GET", users, None, Some(token(&admin))).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_problem(&headers, &body, status, "AUTH.TOKEN_REVOKED");
+    let (status, _, _) = sign_in_from(&app, "a", PASSWORD, "10.0.0.1").await;
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "a disabled user can't sign in"
+    );
+}
+
+#[tokio::test]
+async fn only_hashes_of_secrets_reach_the_database() {
+    let app = app().await;
+    let (member, _) = app.user("m", "member").await;
+    let tv = app
+        .pair(
+            &owner_token(&app),
+            member_profile(&app, "m").await.as_str(),
+            false,
+        )
+        .await;
+    let hashes: Vec<String> = sqlx::query_scalar("SELECT token_hash FROM device_tokens")
+        .fetch_all(app.db.pool())
+        .await
+        .unwrap();
+    assert!(hashes.len() >= 6);
+    for secret in [
+        member["access_token"].as_str().unwrap(),
+        member["refresh_token"].as_str().unwrap(),
+        tv["access_token"].as_str().unwrap(),
+        tv["refresh_token"].as_str().unwrap(),
+    ] {
+        assert!(!hashes.iter().any(|h| h == secret));
+    }
+    let passwords: Vec<String> =
+        sqlx::query_scalar("SELECT password_hash FROM users WHERE password_hash IS NOT NULL")
+            .fetch_all(app.db.pool())
+            .await
+            .unwrap();
+    for stored in passwords {
+        assert!(stored.starts_with("$argon2id$"), "{stored}");
+        assert!(!stored.contains(PASSWORD));
+    }
+    let codes: Vec<String> = sqlx::query_scalar("SELECT device_code_hash FROM device_codes")
+        .fetch_all(app.db.pool())
+        .await
+        .unwrap();
+    assert!(codes.iter().all(|c| !c.starts_with("mpd_")));
+}
+
+async fn member_profile(app: &App, username: &str) -> String {
+    let user = app.db.user_by_username(username).await.unwrap().unwrap();
+    app.db.primary_profile(&user.id).await.unwrap().unwrap().id
+}
+
+#[tokio::test]
+async fn changing_a_password_signs_out_the_other_devices() {
+    let app = app().await;
+    let (phone, _) = app.user("m", "member").await;
+    let laptop = app.sign_in("m").await;
+    let change = |current: &str| json!({"current_password": current, "new_password": "the new long passphrase"});
+    let uri = "/api/v1/auth/change-password";
+    let (status, _, _) = app
+        .send(
+            "POST",
+            uri,
+            Some(change("the wrong one")),
+            Some(token(&laptop)),
+        )
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _, _) = app
+        .send("POST", uri, Some(change(PASSWORD)), Some(token(&laptop)))
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let session = "/api/v1/auth/session";
+    assert_eq!(
+        app.send("GET", session, None, Some(token(&phone))).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        app.send("GET", session, None, Some(token(&laptop))).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        sign_in_from(&app, "m", PASSWORD, "10.0.0.1").await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        sign_in_from(&app, "m", "the new long passphrase", "10.0.0.1")
+            .await
+            .0,
+        StatusCode::OK
+    );
+}
+
+// --- Lockout (SRV-032, threat model TOK-10) ---
+
+#[tokio::test]
+async fn ten_failures_lock_for_15_minutes_and_the_right_password_is_refused_during_the_lock() {
+    let app = app().await;
+    app.create_user("m", "member").await;
+    let attacker = "203.0.113.9";
+    for i in 0..10 {
+        let (status, headers, body) = sign_in_from(&app, "m", "wrong password", attacker).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "attempt {i}");
+        assert_problem(&headers, &body, status, "AUTH.BAD_CREDENTIALS");
+    }
+    let (status, headers, body) = sign_in_from(&app, "m", PASSWORD, attacker).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    assert_problem(&headers, &body, status, "AUTH.LOCKED");
+    let wait: u64 = headers[header::RETRY_AFTER]
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((14 * 60..=15 * 60).contains(&wait), "{wait}");
+
+    // The lock is in the database, so it can be aged past 15 minutes, and sign-in works again.
+    sqlx::query("UPDATE auth_throttle SET locked_until_ms = 1 WHERE locked_until_ms > 1")
+        .execute(app.db.pool())
+        .await
+        .unwrap();
+    let (status, _, _) = sign_in_from(&app, "m", PASSWORD, attacker).await;
+    assert_eq!(status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_lockout_from_one_address_does_not_lock_the_real_person_out() {
+    let app = app().await;
+    app.create_user("m", "member").await;
+    for _ in 0..11 {
+        sign_in_from(&app, "m", "wrong password", "203.0.113.9").await;
+    }
+    let (status, _, _) = sign_in_from(&app, "m", PASSWORD, "203.0.113.9").await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    let (status, _, _) = sign_in_from(&app, "m", PASSWORD, "192.168.1.20").await;
+    assert_eq!(status, StatusCode::OK, "someone elsewhere still gets in");
+}
+
+#[tokio::test]
+async fn a_forged_forwarded_header_does_not_dodge_the_limit() {
+    let app = app().await;
+    app.create_user("m", "member").await;
+    let attempt = |i: u32| {
+        let mut request = App::build(
+            "POST",
+            "/api/v1/auth/password",
+            Some(json!({
+                "username": "m",
+                "password": "wrong password",
+                "device_name": "x",
+                "platform": "x",
+            })),
+            None,
+            Some("203.0.113.9"),
+        );
+        request.headers_mut().insert(
+            "x-forwarded-for",
+            format!("198.51.100.{i}").parse().unwrap(),
+        );
+        request
+    };
+    for i in 0..10 {
+        let (status, _, _) = app.request(attempt(i)).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+    }
+    let (status, _, _) = app.request(attempt(99)).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[tokio::test]
+async fn many_addresses_still_hit_an_account_wide_cap() {
+    let app = app().await;
+    app.create_user("m", "member").await;
+    for i in 0..50 {
+        let (status, _, _) =
+            sign_in_from(&app, "m", "wrong password", &format!("198.51.100.{i}")).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "attempt {i}");
+    }
+    let (status, _, _) = sign_in_from(&app, "m", PASSWORD, "198.51.100.200").await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[tokio::test]
+async fn a_lockout_is_reported_once_in_the_audit_log() {
+    let app = app().await;
+    let (user, _) = app.create_user("m", "member").await;
+    for _ in 0..25 {
+        sign_in_from(&app, "m", "wrong password", "203.0.113.9").await;
+    }
+    let (_, _, audit) = app.get("/api/v1/admin/audit-events?limit=200").await;
+    let locks: Vec<_> = audit["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["action"] == "auth.locked_out")
+        .collect();
+    assert_eq!(locks.len(), 1, "one notice per lock: {audit}");
+    assert_eq!(locks[0]["target_id"], user["id"]);
+}
+
+#[tokio::test]
+async fn unknown_usernames_get_the_same_answers_as_real_ones() {
+    let app = app().await;
+    app.create_user("real", "member").await;
+    let (real_status, _, real) = sign_in_from(&app, "real", "wrong password", "10.0.0.2").await;
+    let (ghost_status, _, ghost) = sign_in_from(&app, "ghost", "wrong password", "10.0.0.2").await;
+    assert_eq!(real_status, ghost_status);
+    assert_eq!(real["code"], ghost["code"]);
+    assert_eq!(real["title"], ghost["title"]);
+    // A role with no password can't be signed in to, and gives the same answer.
+    app.create_user("kiosk", "device").await;
+    let (status, _, body) = sign_in_from(&app, "kiosk", "", "10.0.0.2").await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(body["code"], "AUTH.BAD_CREDENTIALS");
+    for _ in 0..12 {
+        sign_in_from(&app, "ghost", "wrong password", "10.0.0.3").await;
+    }
+    let (status, _, _) = sign_in_from(&app, "ghost", "wrong password", "10.0.0.3").await;
+    assert_eq!(
+        status,
+        StatusCode::TOO_MANY_REQUESTS,
+        "made-up names lock too"
+    );
+}
+
+#[tokio::test]
+async fn usernames_ignore_case() {
+    let app = app().await;
+    app.create_user("Sam", "member").await;
+    let (status, _, _) = sign_in_from(&app, "SAM", PASSWORD, "10.0.0.1").await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _, _) = app
+        .call(
+            "POST",
+            "/api/v1/users",
+            Some(json!({"username": "sam", "role": "member", "password": PASSWORD})),
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+}
+
+// --- Device codes (SRV-033, threat model TOK-5) ---
+
+#[tokio::test]
+async fn the_device_code_flow_follows_rfc_8628() {
+    let app = app().await;
+    let (status, _, started) = app
+        .send(
+            "POST",
+            "/api/v1/device-codes",
+            Some(json!({"device_name": "Living Room TV", "platform": "tvos"})),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let user_code = started["user_code"].as_str().unwrap();
+    assert_eq!(user_code.len(), 9);
+    assert_eq!(
+        started["verification_uri_complete"],
+        format!("http://127.0.0.1:8096/link?code={user_code}")
+    );
+    assert_eq!(started["interval_secs"], 5);
+    assert_eq!(started["expires_in_secs"], 600);
+
+    let poll = json!({"device_code": started["device_code"]});
+    let uri = "/api/v1/device-codes/token";
+    let (status, headers, body) = app.send("POST", uri, Some(poll.clone()), None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_problem(&headers, &body, status, "DEVICE.AUTHORIZATION_PENDING");
+    assert_eq!(body["retryable"], true);
+
+    // Too soon: told to slow down, and the interval grows.
+    let (status, headers, body) = app.send("POST", uri, Some(poll.clone()), None).await;
+    assert_problem(&headers, &body, status, "DEVICE.SLOW_DOWN");
+    let interval: i64 = sqlx::query_scalar("SELECT poll_interval_secs FROM device_codes")
+        .fetch_one(app.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(interval, 10);
+
+    // A signed-in person looks at the code, typed badly, and sees what's asking.
+    let (status, _, details) = app
+        .call(
+            "POST",
+            "/api/v1/device-codes/lookup",
+            Some(json!({"user_code": user_code.to_lowercase().replace('-', " ")})),
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{details}");
+    assert_eq!(details["device_name"], "Living Room TV");
+    assert_eq!(
+        details["advice_code"],
+        "DEVICE.ONLY_APPROVE_WHAT_YOU_CAN_SEE"
+    );
+
+    let (_, _, session) = app.call("GET", "/api/v1/auth/session", None, true).await;
+    let (status, _, _) = app
+        .call(
+            "POST",
+            "/api/v1/device-codes/approve",
+            Some(json!({"user_code": user_code, "profile_id": session["profile"]["id"]})),
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let (_, headers, body) = app.send("POST", uri, Some(poll.clone()), None).await;
+    assert_problem(&headers, &body, StatusCode::BAD_REQUEST, "DEVICE.SLOW_DOWN");
+    sqlx::query("UPDATE device_codes SET last_poll_at_ms = 1")
+        .execute(app.db.pool())
+        .await
+        .unwrap();
+    let (status, _, tokens) = app.send("POST", uri, Some(poll.clone()), None).await;
+    assert_eq!(status, StatusCode::OK, "{tokens}");
+    assert_eq!(tokens["profile_id"], session["profile"]["id"]);
+    let (_, _, tv) = app
+        .send("GET", "/api/v1/auth/session", None, Some(token(&tokens)))
+        .await;
+    assert_eq!(tv["device_access"], "viewing");
+
+    // The tokens came once.
+    sqlx::query("UPDATE device_codes SET last_poll_at_ms = 1")
+        .execute(app.db.pool())
+        .await
+        .unwrap();
+    let (status, headers, body) = app.send("POST", uri, Some(poll), None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_problem(&headers, &body, status, "DEVICE.CODE_EXPIRED");
+}
+
+#[tokio::test]
+async fn a_denied_or_expired_code_gives_no_tokens() {
+    let app = app().await;
+    let start = || async {
+        app.send(
+            "POST",
+            "/api/v1/device-codes",
+            Some(json!({"device_name": "TV", "platform": "tvos"})),
+            None,
+        )
+        .await
+        .2
+    };
+    let denied = start().await;
+    let (status, _, _) = app
+        .call(
+            "POST",
+            "/api/v1/device-codes/deny",
+            Some(json!({"user_code": denied["user_code"]})),
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, headers, body) = app
+        .send(
+            "POST",
+            "/api/v1/device-codes/token",
+            Some(json!({"device_code": denied["device_code"]})),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_problem(&headers, &body, status, "DEVICE.ACCESS_DENIED");
+
+    let late = start().await;
+    sqlx::query("UPDATE device_codes SET expires_at_ms = 1")
+        .execute(app.db.pool())
+        .await
+        .unwrap();
+    let (_, _, session) = app.call("GET", "/api/v1/auth/session", None, true).await;
+    let (status, _, _) = app
+        .call(
+            "POST",
+            "/api/v1/device-codes/approve",
+            Some(json!({"user_code": late["user_code"], "profile_id": session["profile"]["id"]})),
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "too late to approve");
+    let (status, headers, body) = app
+        .send(
+            "POST",
+            "/api/v1/device-codes/token",
+            Some(json!({"device_code": late["device_code"]})),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_problem(&headers, &body, status, "DEVICE.CODE_EXPIRED");
+
+    let (status, headers, body) = app
+        .send(
+            "POST",
+            "/api/v1/device-codes/token",
+            Some(json!({"device_code": "mpd_madeup"})),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_problem(&headers, &body, status, "DEVICE.CODE_EXPIRED");
+}
+
+#[tokio::test]
+async fn pairing_is_limited_to_your_own_profiles_and_guests_cannot_pair() {
+    let app = app().await;
+    let (member, member_profile) = app.user("m", "member").await;
+    let (other, other_profile) = app.user("o", "member").await;
+    let (guest, guest_profile) = app.user("g", "guest").await;
+    let (_, _, owner_session) = app.call("GET", "/api/v1/auth/session", None, true).await;
+    let (_, _, started) = app
+        .send(
+            "POST",
+            "/api/v1/device-codes",
+            Some(json!({"device_name": "TV", "platform": "tvos"})),
+            None,
+        )
+        .await;
+    let approve =
+        |profile: &Value| json!({"user_code": started["user_code"], "profile_id": profile["id"]});
+    let uri = "/api/v1/device-codes/approve";
+
+    // A member can't land it on someone else's profile, or the owner's. It looks like no such
+    // profile, so this can't be used to find profile IDs.
+    for target in [&other_profile, &owner_session["profile"]] {
+        let (status, _, _) = app
+            .send("POST", uri, Some(approve(target)), Some(token(&member)))
+            .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+    // A guest can't approve even for themselves (threat model INV-5).
+    let (status, _, _) = app
+        .send(
+            "POST",
+            uri,
+            Some(approve(&guest_profile)),
+            Some(token(&guest)),
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    // The code is still good for someone who may.
+    let (status, _, _) = app
+        .send(
+            "POST",
+            uri,
+            Some(approve(&other_profile)),
+            Some(token(&other)),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let _ = member_profile;
+}
+
+#[tokio::test]
+async fn wrong_short_codes_lock_out_quickly() {
+    let app = app().await;
+    let (member, _) = app.user("m", "member").await;
+    let uri = "/api/v1/device-codes/lookup";
+    let body = json!({"user_code": "BCDF-GHJK"});
+    for _ in 0..10 {
+        let (status, _, _) = app
+            .send("POST", uri, Some(body.clone()), Some(token(&member)))
+            .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+    let (status, headers, _) = app
+        .send("POST", uri, Some(body), Some(token(&member)))
+        .await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    assert!(headers.contains_key(header::RETRY_AFTER));
+}
+
+#[tokio::test]
+async fn an_automation_account_cannot_be_paired_as_a_device() {
+    let app = app().await;
+    let (_, profile) = app.create_user("bot", "automation").await;
+    let (_, _, started) = app
+        .send(
+            "POST",
+            "/api/v1/device-codes",
+            Some(json!({"device_name": "TV", "platform": "tvos"})),
+            None,
+        )
+        .await;
+    let (status, _, _) = app
+        .call(
+            "POST",
+            "/api/v1/device-codes/approve",
+            Some(json!({"user_code": started["user_code"], "profile_id": profile["id"]})),
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn a_parent_can_bind_a_device_to_their_childs_account_but_a_stranger_cannot() {
+    let app = app().await;
+    let (parent, _) = app.user("parent", "member").await;
+    let (stranger, _) = app.user("stranger", "member").await;
+    let parent_id = app.db.user_by_username("parent").await.unwrap().unwrap().id;
+    let (status, _, child) = app
+        .call(
+            "POST",
+            "/api/v1/users",
+            Some(json!({
+                "username": "mia",
+                "role": "child",
+                "parent_user_id": parent_id,
+                "rating_ceiling_age": 7,
+            })),
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{child}");
+    let child_id = child["id"].as_str().unwrap();
+    let (_, _, profiles) = app.get(&format!("/api/v1/users/{child_id}/profiles")).await;
+    let profile = profiles["items"][0]["id"].as_str().unwrap();
+
+    let (_, _, started) = app
+        .send(
+            "POST",
+            "/api/v1/device-codes",
+            Some(json!({"device_name": "TV", "platform": "tvos"})),
+            None,
+        )
+        .await;
+    let body = json!({"user_code": started["user_code"], "profile_id": profile});
+    let uri = "/api/v1/device-codes/approve";
+    let (status, _, _) = app
+        .send("POST", uri, Some(body.clone()), Some(token(&stranger)))
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _, _) = app
+        .send("POST", uri, Some(body), Some(token(&parent)))
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    // A role change can't turn a child's account into an adult's.
+    let (status, _, _) = app
+        .call(
+            "PATCH",
+            &format!("/api/v1/users/{child_id}"),
+            Some(json!({"role": "device"})),
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn expired_sign_in_records_get_cleaned_up_and_live_ones_stay() {
+    let app = app().await;
+    let (member, _) = app.user("m", "member").await;
+    app.send(
+        "POST",
+        "/api/v1/device-codes",
+        Some(json!({"device_name": "TV", "platform": "tvos"})),
+        None,
+    )
+    .await;
+    sqlx::query("UPDATE device_codes SET expires_at_ms = 1")
+        .execute(app.db.pool())
+        .await
+        .unwrap();
+    sqlx::query("UPDATE device_tokens SET expires_at_ms = 1 WHERE kind = 'refresh'")
+        .execute(app.db.pool())
+        .await
+        .unwrap();
+    for _ in 0..2 {
+        sign_in_from(&app, "m", "wrong password", "10.0.0.5").await;
+    }
+    sqlx::query("UPDATE auth_throttle SET window_started_ms = 1")
+        .execute(app.db.pool())
+        .await
+        .unwrap();
+    let removed = mp_auth::Auth::new(app.db.clone()).cleanup().await.unwrap();
+    assert!(removed >= 4, "{removed}");
+    let codes: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM device_codes")
+        .fetch_one(app.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(codes, 0);
+    let (status, _, _) = app
+        .send("GET", "/api/v1/auth/session", None, Some(token(&member)))
+        .await;
+    assert_eq!(status, StatusCode::OK, "the live access token stays");
+}
+
+#[tokio::test]
+async fn an_unattended_device_acts_as_r7() {
+    let app = app().await;
+    let (tokens, profile) = app.user("m", "member").await;
+    let kiosk = app
+        .pair(token(&tokens), profile["id"].as_str().unwrap(), true)
+        .await;
+    let (_, _, session) = app
+        .send("GET", "/api/v1/auth/session", None, Some(token(&kiosk)))
+        .await;
+    assert_eq!(session["effective_role"], "device");
+    assert_eq!(session["device_access"], "unattended");
+
+    // An account with the R7 role gets it without being asked.
+    let (_, device_profile) = app.create_user("den", "device").await;
+    let tv = app
+        .pair(
+            &owner_token(&app),
+            device_profile["id"].as_str().unwrap(),
+            false,
+        )
+        .await;
+    let (_, _, session) = app
+        .send("GET", "/api/v1/auth/session", None, Some(token(&tv)))
+        .await;
+    assert_eq!(session["effective_role"], "device");
+}
+
+// --- Another profile's data ---
+
+fn progress(tokens: &Value, seq: u64, position: u32) -> Value {
+    json!({
+        "device_id": tokens["sync_device_id"],
+        "seq": seq,
+        "time": {"wall_ms": mp_db::now_ms(), "counter": 0},
+        "profile_sync_id": tokens["profile_sync_id"],
+        "kind": "progress",
+        "item_id": "film",
+        "position_secs": position,
+    })
+}
+
+async fn push(app: &App, tokens: &Value, events: Vec<Value>) -> (StatusCode, Value) {
+    let (status, _, body) = app
+        .send(
+            "POST",
+            "/api/v1/sync/events",
+            Some(json!({"events": events})),
+            Some(token(tokens)),
+        )
+        .await;
+    (status, body)
+}
+
+async fn pull(app: &App, tokens: &Value) -> Value {
+    let (status, _, body) = app
+        .send("GET", "/api/v1/sync/events", None, Some(token(tokens)))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    body
+}
+
+#[tokio::test]
+async fn one_profile_can_never_read_or_write_anothers_watch_state() {
+    let app = app().await;
+    let (alice, _) = app.user("alice", "member").await;
+    let (bob, _) = app.user("bob", "member").await;
+    let (status, reply) = push(&app, &alice, vec![progress(&alice, 0, 1234)]).await;
+    assert_eq!(status, StatusCode::OK, "{reply}");
+
+    // Bob sees nothing, and no parameter changes that: the profile comes from his token.
+    assert_eq!(pull(&app, &bob).await["events"], json!([]));
+    for query in [
+        format!("?profile_sync_id={}", alice["profile_sync_id"]),
+        format!("?profile_id={}", alice["profile_id"].as_str().unwrap()),
+        format!("?device_id={}", alice["sync_device_id"]),
+        "?cursor=0".to_string(),
+    ] {
+        let (status, _, body) = app
+            .send(
+                "GET",
+                &format!("/api/v1/sync/events{query}"),
+                None,
+                Some(token(&bob)),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["events"], json!([]), "{query}");
+    }
+
+    // Writing with Alice's profile number is refused.
+    let mut forged = progress(&bob, 0, 9999);
+    forged["profile_sync_id"] = alice["profile_sync_id"].clone();
+    let (status, body) = push(&app, &bob, vec![forged]).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["code"], "SYNC.WRONG_PROFILE");
+
+    // As is writing under Alice's device number, into Bob's own profile.
+    let mut forged = progress(&bob, 0, 9999);
+    forged["device_id"] = alice["sync_device_id"].clone();
+    let (status, body) = push(&app, &bob, vec![forged]).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["code"], "SYNC.WRONG_DEVICE");
+
+    // One bad event stops the whole batch, so nothing of it is stored.
+    let mut bad = progress(&bob, 1, 5);
+    bad["profile_sync_id"] = alice["profile_sync_id"].clone();
+    let (status, _) = push(&app, &bob, vec![progress(&bob, 0, 5), bad]).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(pull(&app, &bob).await["events"], json!([]));
+
+    let events = pull(&app, &alice).await;
+    assert_eq!(events["events"].as_array().unwrap().len(), 1);
+    assert_eq!(events["events"][0]["position_secs"], 1234);
+}
+
+#[tokio::test]
+async fn a_childs_device_sees_only_the_child_profile() {
+    let app = app().await;
+    let (parent, _) = app.user("p", "member").await;
+    let user = app.db.user_by_username("p").await.unwrap().unwrap();
+    let (_, _, child) = app
+        .send(
+            "POST",
+            &format!("/api/v1/users/{}/profiles", user.id),
+            Some(json!({"name": "Mia", "is_child": true, "rating_ceiling_age": 7})),
+            Some(token(&parent)),
+        )
+        .await;
+    push(&app, &parent, vec![progress(&parent, 0, 3000)]).await;
+    let tv = app
+        .pair(token(&parent), child["id"].as_str().unwrap(), false)
+        .await;
+    assert_eq!(pull(&app, &tv).await["events"], json!([]));
+    assert_ne!(tv["profile_sync_id"], parent["profile_sync_id"]);
+    let (status, _) = push(&app, &tv, vec![progress(&tv, 0, 60)]).await;
+    assert_eq!(status, StatusCode::OK);
+    let mut forged = progress(&tv, 1, 60);
+    forged["profile_sync_id"] = parent["profile_sync_id"].clone();
+    assert_eq!(push(&app, &tv, vec![forged]).await.0, StatusCode::FORBIDDEN);
+    let parents = pull(&app, &parent).await;
+    assert_eq!(parents["events"].as_array().unwrap().len(), 1);
+    assert_eq!(parents["events"][0]["position_secs"], 3000);
+}
+
+#[tokio::test]
+async fn a_new_sync_number_belongs_to_the_device_that_asked() {
+    let app = app().await;
+    let (alice, _) = app.user("alice", "member").await;
+    let (bob, _) = app.user("bob", "member").await;
+    let uri = "/api/v1/sync/device-ids";
+    let (status, _, new_id) = app.send("POST", uri, None, Some(token(&alice))).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let number = new_id["sync_device_id"].clone();
+    assert_ne!(number, alice["sync_device_id"]);
+
+    let mut mine = progress(&alice, 0, 5);
+    mine["device_id"] = number.clone();
+    assert_eq!(push(&app, &alice, vec![mine]).await.0, StatusCode::OK);
+
+    let mut stolen = progress(&bob, 0, 5);
+    stolen["device_id"] = number;
+    assert_eq!(
+        push(&app, &bob, vec![stolen]).await.0,
+        StatusCode::FORBIDDEN
+    );
+}
+
+#[tokio::test]
+async fn a_revoked_device_can_neither_push_nor_pull() {
+    let app = app().await;
+    let (alice, _) = app.user("alice", "member").await;
+    let keep = app.sign_in("alice").await;
+    let (status, _, _) = app
+        .send(
+            "POST",
+            &format!(
+                "/api/v1/devices/{}/revoke",
+                alice["device_id"].as_str().unwrap()
+            ),
+            None,
+            Some(token(&keep)),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(
+        push(&app, &alice, vec![progress(&alice, 0, 1)]).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, _, _) = app
+        .send("GET", "/api/v1/sync/events", None, Some(token(&alice)))
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn bad_sync_requests_are_refused_by_name() {
+    let app = app().await;
+    let (alice, _) = app.user("alice", "member").await;
+    let bearer = token(&alice);
+    for query in ["limit=0", "limit=201", "cursor=abc", "cursor=-1"] {
+        let (status, _, _) = app
+            .send(
+                "GET",
+                &format!("/api/v1/sync/events?{query}"),
+                None,
+                Some(bearer),
+            )
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{query}");
+    }
+    let mut no_position = progress(&alice, 0, 1);
+    no_position.as_object_mut().unwrap().remove("position_secs");
+    let (status, body) = push(&app, &alice, vec![no_position]).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["errors"][0]["field"], "events[0]");
+
+    let mut unknown = progress(&alice, 0, 1);
+    unknown["kind"] = json!("explode");
+    let (status, body) = push(&app, &alice, vec![unknown]).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["code"], "REQUEST.INVALID_BODY");
+
+    let too_many: Vec<Value> = (0..2001).map(|i| json!({"device_id": 1, "seq": i, "time": {"wall_ms": 1, "counter": 0}, "profile_sync_id": 1, "kind": "play_counted", "item_id": "x"})).collect();
+    let (status, body) = push(&app, &alice, too_many).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(body["errors"][0]["field"], "events");
+}

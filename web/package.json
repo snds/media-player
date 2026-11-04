@@ -1,0 +1,25 @@
+{
+  "name": "web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "postinstall": "pnpm --dir ../tokens install --frozen-lockfile",
+    "tokens": "pnpm --dir ../tokens run build",
+    "build": "pnpm run tokens && pnpm --filter \"./apps/*\" run build",
+    "dev": "pnpm run tokens && pnpm --filter @web/browser run dev",
+    "test": "vitest run",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "pnpm -r run typecheck"
+  },
+  "devDependencies": {
+    "eslint": "10.14.0",
+    "@eslint/js": "10.0.1",
+    "eslint-plugin-solid": "0.18.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.1",
+    "vitest": "5.1.0"
+  }
+}

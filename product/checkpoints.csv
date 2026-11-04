@@ -448,3 +448,4 @@ CP-0.1,program,DR-49 and DR-50 opened in the decision log,PGM-050; PGM-013,Progr
 CP-0.3,program,Month windows re-based from real spike durations; tier table reviewed for the two-member team,PGM-048; PGM-036,Sean,todo,product/01-roadmap.md
 CP-0.3,core,"CORE-002 gate passed on iOS, tvOS, Android phone and Android TV simulators and emulators; hardware runs still open",CORE-002,Claude,done,spikes/core-bindings/RESULT.md
 CP-0.3,server,"SRV-001 to SRV-003 partly run; no gate closed. Needs N100, hardware and P7 samples",SRV-001; SRV-002; SRV-003,Claude,doing,spikes/server-media/RESULT.md
+CP-0.3,program,"Device-independent Phase 0 work run 2026-11-04; see the ticket-by-ticket status. Drafts await Sean; device gates stay open",CORE-003; CORE-095; APL-003; TVW-001; DS-011; DS-050,Claude,doing,product/04-phase-0-status.md

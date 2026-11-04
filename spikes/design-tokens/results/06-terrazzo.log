@@ -1,0 +1,4 @@
+parse keys: tokens, sources, resolver
+resolver API: orthogonal, source, inputDefault, listPermutations, apply, isValidInput, getPermutationID, intersection, symmetricDifference
+permutations listed by Terrazzo: 18
+compared 528 values across 16 combinations: 0 differ, 0 missing

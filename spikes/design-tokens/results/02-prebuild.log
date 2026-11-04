@@ -1,0 +1,6 @@
+combinations: 16 (of 18; light x tv removed)
+tokens: 33; depend on no mode 19, one axis 12, two or more 2
+multi-axis: motion.rail.distance[form,motion], focus.ring.width[form,theme]
+tokens.css 2704 bytes
+DSTokens.swift 8220 bytes
+DSTokens.kt 6300 bytes

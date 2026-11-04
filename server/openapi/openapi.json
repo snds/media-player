@@ -1,0 +1,4585 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Media server API",
+    "description": "HTTP API of the self-hosted media server. Routes outside the public list need an access token.",
+    "version": "1.0.0-alpha.2"
+  },
+  "paths": {
+    "/.well-known/server": {
+      "get": {
+        "tags": [
+          "discovery"
+        ],
+        "summary": "Identify this server.",
+        "description": "Open to anyone, so a client can check what it reached and which API it speaks before signing in.",
+        "operationId": "get_server_discovery",
+        "responses": {
+          "200": {
+            "description": "Server identity, version and sign-in methods",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerDiscovery"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/admin/audit-events": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Read the audit log, newest first.",
+        "operationId": "list_audit_events",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Items per page. Default 50, maximum 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1
+            },
+            "example": 50
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the previous page. Leave out for the first page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEventList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad `limit` or `cursor`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/config": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Read all settings.",
+        "description": "Shows each value, where it came from and whether this API can change it. Secret values are `null`.",
+        "operationId": "get_config",
+        "responses": {
+          "200": {
+            "description": "Every setting, with its source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Change some settings. All apply, or none do.",
+        "description": "A change takes effect at once and survives a restart. An environment variable beats it, and some settings can only be set in the config file.",
+        "operationId": "update_config",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateConfigRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The settings after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A setting is unknown, fixed or invalid; the problem names it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/sync/compaction": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Start compacting the sync log now.",
+        "description": "It also runs by itself once a day. If a run is already queued or running, returns that job.",
+        "operationId": "start_sync_compaction",
+        "responses": {
+          "202": {
+            "description": "Queued. Read the job for progress",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Where to read the job"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/change-password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Change the caller's own password.",
+        "description": "Signs out every other device on the account.",
+        "operationId": "change_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Changed"
+          },
+          "400": {
+            "description": "The new password isn't allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the wrong password",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This device can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/confirm": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Prove the password again, for risky actions.",
+        "description": "Managing users needs a check from the last 10 minutes on this device.",
+        "operationId": "confirm_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Confirmed"
+          },
+          "401": {
+            "description": "Not signed in, or the wrong password",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This device can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign in with a password.",
+        "description": "The fallback for when a passkey isn't available. Ten failures from one address lock that account\nfor that address for 15 minutes, and even the right password is refused during the lock.",
+        "operationId": "sign_in_with_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenSet"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong username or password",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This server has no owner yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Swap a refresh token for a new pair.",
+        "description": "Each refresh token works once. If a used one comes back, someone else may hold it, so the\ndevice is signed out.",
+        "operationId": "refresh_tokens",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "A new pair",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenSet"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "That token no longer works",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Read this session.",
+        "operationId": "get_session",
+        "responses": {
+          "200": {
+            "description": "This session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/sign-out": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign this device out.",
+        "description": "Its tokens stop working at once.",
+        "operationId": "sign_out",
+        "responses": {
+          "204": {
+            "description": "Signed out"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/device-codes": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Start pairing.",
+        "description": "Open to anyone, with limits per address and on how many codes wait at once.",
+        "operationId": "start_device_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartDeviceCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Show the code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedDeviceCode"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This server has no owner yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/device-codes/approve": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Approve a pairing.",
+        "description": "The device can watch, on one profile, and gets none of the approver's rights.",
+        "operationId": "approve_device_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveDeviceCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Approved. The device gets tokens at its next poll"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't approve devices",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such code waiting, or no such profile for this caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong codes",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/device-codes/deny": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Say no to a pairing.",
+        "operationId": "deny_device_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Denied"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't approve devices",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such code waiting",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong codes",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/device-codes/lookup": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Look up a code before approving it.",
+        "description": "Wrong codes count against both the caller and their address.",
+        "operationId": "look_up_device_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What is asking",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceCodeDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't approve devices",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such code waiting",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong codes",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/device-codes/token": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Ask whether this device has been approved.",
+        "description": "Poll at the interval given. `DEVICE.AUTHORIZATION_PENDING` means keep waiting, and\n`DEVICE.SLOW_DOWN` means wait 5 seconds longer from now on. Approval gives tokens exactly once.",
+        "operationId": "poll_device_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PollDeviceCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenSet"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Still waiting, too fast, denied or expired. See `code`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/devices": {
+      "get": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "List devices, one page at a time.",
+        "description": "The caller's own, or everyone's for an admin.",
+        "operationId": "list_devices",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Items per page. Default 50, maximum 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1
+            },
+            "example": 50
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the previous page. Leave out for the first page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "everyone",
+            "in": "query",
+            "description": "True for every account's devices, which admins may ask for.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of devices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad `limit` or `cursor`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/devices/{device_id}/revoke": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Revoke a device.",
+        "description": "Its tokens stop working at its next request. A device the caller has no say over gives 404.",
+        "operationId": "revoke_device",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "description": "The device's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such device for this caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Read one job.",
+        "description": "Clients poll this for now. Progress events come with the WebSocket channel.",
+        "operationId": "get_job",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "description": "The job's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such job",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/libraries": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "List the libraries this profile can reach, one page at a time.",
+        "description": "Admins also get each library's folders and what detection found in them.",
+        "operationId": "list_libraries",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Items per page. Default 50, maximum 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1
+            },
+            "example": 50
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the previous page. Leave out for the first page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of libraries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad `limit` or `cursor`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Create a library.",
+        "description": "Reads a sample of each folder to detect its type. It doesn't start a scan.",
+        "operationId": "create_library",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLibraryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Where to read it"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Library"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is invalid; the problem names it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A folder already belongs to a library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/libraries/{library_id}": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Read one library this profile can reach.",
+        "description": "Admins also get its folders and what detection found in them. A library the caller can't reach\ngives 404, the same as one that doesn't exist.",
+        "operationId": "get_library",
+        "parameters": [
+          {
+            "name": "library_id",
+            "in": "path",
+            "description": "The library's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The library",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Library"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/libraries/{library_id}/files": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "List the files a scan found in a library, one page at a time.",
+        "description": "Each file comes with its tracks. Files no longer on disk stay listed, with `is_missing` set.",
+        "operationId": "list_library_files",
+        "parameters": [
+          {
+            "name": "library_id",
+            "in": "path",
+            "description": "The library's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Items per page. Default 50, maximum 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1
+            },
+            "example": 50
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the previous page. Leave out for the first page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of files",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaFileList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad `limit` or `cursor`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/libraries/{library_id}/scan": {
+      "post": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Start scanning a library.",
+        "description": "If a scan is already queued or running, returns that job.",
+        "operationId": "start_library_scan",
+        "parameters": [
+          {
+            "name": "library_id",
+            "in": "path",
+            "description": "The library's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Queued. Read the job for progress",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Where to read the job"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/openapi.json": {
+      "get": {
+        "tags": [
+          "discovery"
+        ],
+        "summary": "Fetch this API's OpenAPI 3.1 document.",
+        "description": "Open to anyone. The document holds no data about this server or its library.",
+        "operationId": "get_openapi_document",
+        "responses": {
+          "200": {
+            "description": "The OpenAPI document",
+            "content": {
+              "application/json": {}
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/profiles/{profile_id}/library-access": {
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Replace which libraries a profile may reach.",
+        "operationId": "set_profile_library_access",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "description": "The profile's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryAccess"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What the profile can reach now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryAccess"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such profile for this caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/setup/owner": {
+      "post": {
+        "tags": [
+          "setup"
+        ],
+        "summary": "Create the server's owner.",
+        "description": "Needs the one-time setup code, so that someone who merely reaches an unclaimed server can't\nclaim it. Works once. Signs the owner in on this device.",
+        "operationId": "create_owner",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOwnerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Owner created and signed in",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Where to read this session"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenSet"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong setup code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This server already has an owner",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong codes",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/setup/status": {
+      "get": {
+        "tags": [
+          "setup"
+        ],
+        "summary": "Ask whether setup is still needed.",
+        "operationId": "get_setup_status",
+        "responses": {
+          "200": {
+            "description": "Whether setup is still needed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/sync/device-ids": {
+      "post": {
+        "tags": [
+          "sync"
+        ],
+        "summary": "Get a new number to write events under.",
+        "description": "For a device that lost its saved clock state. Reusing its old number would repeat event IDs,\nand real events would be dropped as retries.",
+        "operationId": "create_sync_device_id",
+        "responses": {
+          "201": {
+            "description": "A new number",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewSyncDeviceId"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account has no watch state",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/sync/events": {
+      "get": {
+        "tags": [
+          "sync"
+        ],
+        "summary": "Fetch events for this device's profile.",
+        "description": "The position is an arrival number, not a time, so an event that arrives late with an old time\nis still delivered. Always this device's own profile, in SQL.",
+        "operationId": "pull_sync_events",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the last page. Leave out to start from the beginning.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Events per page. Default 50, maximum 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1
+            },
+            "example": 50
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad `limit` or `cursor`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account has no watch state",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "sync"
+        ],
+        "summary": "Send events to the server.",
+        "description": "Safe to retry: a repeated event ID does nothing, and the reply reports the time stored for it.\nAll events in a batch are stored together, or none are.",
+        "operationId": "push_sync_events",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What the server now has",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An event is invalid, or the batch is too big",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An event names another profile or device",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "List accounts, one page at a time.",
+        "operationId": "list_users",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Items per page. Default 50, maximum 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1
+            },
+            "example": 50
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the previous page. Leave out for the first page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of accounts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad `limit` or `cursor`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Create an account.",
+        "description": "Needs a password check from the last 10 minutes. Gives the account one profile.",
+        "operationId": "create_user",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Where to read it"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't give that role, or needs a fresh password check",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "That username is taken",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/users/{user_id}": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Read one account.",
+        "operationId": "get_user",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "The account's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Change an account's role, or disable it.",
+        "description": "Needs a password check from the last 10 minutes. Applies at each device's next request.",
+        "operationId": "update_user",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "The account's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The account now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't make that change",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/users/{user_id}/profiles": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "List an account's profiles, one page at a time.",
+        "description": "An account the caller has no say over gives 404.",
+        "operationId": "list_user_profiles",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "The account's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Items per page. Default 50, maximum 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1
+            },
+            "example": 50
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the previous page. Leave out for the first page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of profiles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad `limit` or `cursor`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such account for this caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Add a profile to an account.",
+        "description": "Its owner may, as may a parent or anyone who may manage that account. A child's new profile\nreaches no library until one is granted by name.",
+        "operationId": "create_user_profile",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "The account's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such account for this caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApproveDeviceCodeRequest": {
+        "type": "object",
+        "description": "A decision to approve a pairing.",
+        "required": [
+          "user_code",
+          "profile_id"
+        ],
+        "properties": {
+          "is_unattended": {
+            "type": "boolean",
+            "description": "True for a kiosk or kids' room TV that plays with nobody signed in."
+          },
+          "profile_id": {
+            "type": "string",
+            "description": "The profile the device lands on. The device can reach that profile and nothing else."
+          },
+          "user_code": {
+            "type": "string",
+            "description": "The code on the device's screen."
+          }
+        },
+        "example": {
+          "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "user_code": "BCDF-GHJK"
+        }
+      },
+      "AuditEvent": {
+        "type": "object",
+        "description": "One recorded action.",
+        "required": [
+          "id",
+          "occurred_at",
+          "action",
+          "detail"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "What happened, as `area.past_tense_fact`."
+          },
+          "actor_device_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The device it was done from, if any."
+          },
+          "actor_user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The account that did it, if any."
+          },
+          "detail": {
+            "description": "Further facts, specific to the action. Never holds a secret."
+          },
+          "id": {
+            "type": "string",
+            "description": "The event's ID."
+          },
+          "occurred_at": {
+            "type": "string",
+            "description": "When it happened."
+          },
+          "target_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it was done to."
+          }
+        },
+        "example": {
+          "action": "auth.locked_out",
+          "detail": {
+            "account_wide": false
+          },
+          "id": "aud_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "occurred_at": "2026-11-04T12:00:00Z",
+          "target_id": "usr_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+        }
+      },
+      "AuditEventList": {
+        "type": "object",
+        "description": "One page of the audit log.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEvent"
+            },
+            "description": "The events, newest first."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass this as `cursor` for the next page. Left out on the last page."
+          }
+        },
+        "example": {
+          "items": [],
+          "next_cursor": "YXVkaXR8YXVkXzAxSg"
+        }
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "description": "A request to change a password.",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "description": "The password now."
+          },
+          "new_password": {
+            "type": "string",
+            "description": "The new password, of at least 12 characters."
+          }
+        },
+        "example": {
+          "current_password": "the old passphrase",
+          "new_password": "a new long passphrase"
+        }
+      },
+      "ConfirmPasswordRequest": {
+        "type": "object",
+        "description": "A request holding the caller's password.",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "The caller's current password."
+          }
+        },
+        "example": {
+          "password": "a long passphrase here"
+        }
+      },
+      "CreateLibraryRequest": {
+        "type": "object",
+        "description": "A request to create a library.",
+        "required": [
+          "name",
+          "folders"
+        ],
+        "properties": {
+          "content_type": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LibraryContentType",
+                "description": "The library's type. Left out, it comes from what's detected in the folders."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Full paths of the folders on the server. A folder belongs to one library only."
+          },
+          "name": {
+            "type": "string",
+            "description": "The display name."
+          }
+        },
+        "example": {
+          "folders": [
+            "/mnt/media/films"
+          ],
+          "name": "Films"
+        }
+      },
+      "CreateOwnerRequest": {
+        "type": "object",
+        "description": "A request to create the owner.",
+        "required": [
+          "setup_code",
+          "username",
+          "password",
+          "device_name",
+          "platform"
+        ],
+        "properties": {
+          "device_name": {
+            "type": "string",
+            "description": "A name for this device."
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name people see. Defaults to the username."
+          },
+          "password": {
+            "type": "string",
+            "description": "At least 12 characters."
+          },
+          "platform": {
+            "type": "string",
+            "description": "What kind of device it is, such as `macos`."
+          },
+          "setup_code": {
+            "type": "string",
+            "description": "The one-time code from the `setup-code` file in the server's data folder."
+          },
+          "username": {
+            "type": "string",
+            "description": "Sign-in name. Case doesn't matter."
+          }
+        },
+        "example": {
+          "device_name": "Sam's laptop",
+          "display_name": "Sam",
+          "password": "a long passphrase here",
+          "platform": "macos",
+          "setup_code": "BCDFGHJKLMNPQRSTVWXZ",
+          "username": "sam"
+        }
+      },
+      "CreateProfileRequest": {
+        "type": "object",
+        "description": "A new profile.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "is_child": {
+            "type": "boolean",
+            "description": "Whether it's a child's. A child profile acts as R6 whatever the account's role is."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name people see."
+          },
+          "rating_ceiling_age": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Highest age rating. Required for a child."
+          }
+        },
+        "example": {
+          "is_child": true,
+          "name": "Mia",
+          "rating_ceiling_age": 10
+        }
+      },
+      "CreateUserRequest": {
+        "type": "object",
+        "description": "A new account.",
+        "required": [
+          "username",
+          "role"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name people see. Defaults to the username."
+          },
+          "parent_user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For a child: the parent account."
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Needed for owner, admin, curator, member and guest. Refused for the others."
+          },
+          "rating_ceiling_age": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Required for a child."
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole",
+            "description": "Any role but owner. Only the owner may make an admin."
+          },
+          "username": {
+            "type": "string",
+            "description": "Sign-in name. Case doesn't matter."
+          }
+        },
+        "example": {
+          "display_name": "Alex",
+          "password": "a long passphrase here",
+          "role": "member",
+          "username": "alex"
+        }
+      },
+      "Device": {
+        "type": "object",
+        "description": "A device signed in to this server.",
+        "required": [
+          "id",
+          "user_id",
+          "profile_id",
+          "name",
+          "platform",
+          "device_access",
+          "last_seen_at",
+          "is_revoked",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "description": "When it joined."
+          },
+          "device_access": {
+            "$ref": "#/components/schemas/DeviceAccess",
+            "description": "How it may act."
+          },
+          "id": {
+            "type": "string",
+            "description": "The device's ID."
+          },
+          "is_revoked": {
+            "type": "boolean",
+            "description": "Whether it has been signed out for good."
+          },
+          "last_seen_at": {
+            "type": "string",
+            "description": "When it last made a request, to within about a minute."
+          },
+          "name": {
+            "type": "string",
+            "description": "What it calls itself. Treat as untrusted text."
+          },
+          "platform": {
+            "type": "string",
+            "description": "What kind of device it claims to be."
+          },
+          "profile_id": {
+            "type": "string",
+            "description": "The profile it is bound to."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The account it belongs to."
+          }
+        },
+        "example": {
+          "created_at": "2026-11-04T12:00:00Z",
+          "device_access": "viewing",
+          "id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "is_revoked": false,
+          "last_seen_at": "2026-11-04T12:00:00Z",
+          "name": "Living Room TV",
+          "platform": "tvos",
+          "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "user_id": "usr_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+        }
+      },
+      "DeviceAccess": {
+        "type": "string",
+        "description": "How this device is allowed to act.",
+        "enum": [
+          "full",
+          "viewing",
+          "unattended"
+        ]
+      },
+      "DeviceCodeDetails": {
+        "type": "object",
+        "description": "What is asking to pair.",
+        "required": [
+          "device_name",
+          "platform",
+          "requested_at",
+          "expires_at",
+          "advice_code"
+        ],
+        "properties": {
+          "advice_code": {
+            "type": "string",
+            "description": "What the screen should tell the person, from the shared message catalogue: only approve a\ndevice you can see in front of you (threat model TOK-5)."
+          },
+          "device_name": {
+            "type": "string",
+            "description": "What the device calls itself. It could say anything, so treat it as untrusted text."
+          },
+          "expires_at": {
+            "type": "string",
+            "description": "When the code runs out."
+          },
+          "platform": {
+            "type": "string",
+            "description": "What kind of device it claims to be."
+          },
+          "requested_at": {
+            "type": "string",
+            "description": "When it asked."
+          }
+        },
+        "example": {
+          "advice_code": "DEVICE.ONLY_APPROVE_WHAT_YOU_CAN_SEE",
+          "device_name": "Living Room TV",
+          "expires_at": "2026-11-04T12:10:00Z",
+          "platform": "tvos",
+          "requested_at": "2026-11-04T12:00:00Z"
+        }
+      },
+      "DeviceList": {
+        "type": "object",
+        "description": "One page of devices.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Device"
+            },
+            "description": "The devices."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass this as `cursor` for the next page. Left out on the last page."
+          }
+        },
+        "example": {
+          "items": [],
+          "next_cursor": "ZGV2aWNlc3xkZXZfMDFK"
+        }
+      },
+      "FieldError": {
+        "type": "object",
+        "description": "One rejected field.",
+        "required": [
+          "field",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The stable code."
+          },
+          "field": {
+            "type": "string",
+            "description": "The field or setting at fault."
+          }
+        },
+        "example": {
+          "code": "REQUEST.OUT_OF_RANGE",
+          "field": "limit"
+        }
+      },
+      "Job": {
+        "type": "object",
+        "description": "A background job.",
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "attempts",
+          "created_at"
+        ],
+        "properties": {
+          "attempts": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many times a worker has started it."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When it was queued."
+          },
+          "error_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the last attempt failed."
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it ended for good."
+          },
+          "id": {
+            "type": "string",
+            "description": "The job's ID."
+          },
+          "kind": {
+            "type": "string",
+            "description": "What sort of work it is."
+          },
+          "result": {
+            "description": "What it produced, as a JSON object specific to its kind."
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When a worker last started it."
+          },
+          "state": {
+            "$ref": "#/components/schemas/JobState",
+            "description": "Where it stands."
+          }
+        },
+        "example": {
+          "attempts": 1,
+          "created_at": "2026-11-04T12:00:00Z",
+          "finished_at": "2026-11-04T12:00:09Z",
+          "id": "job_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "kind": "library.scan",
+          "result": {
+            "files_seen": 61,
+            "probe_failures": 1,
+            "probed": 60
+          },
+          "started_at": "2026-11-04T12:00:01Z",
+          "state": "succeeded"
+        }
+      },
+      "JobState": {
+        "type": "string",
+        "description": "Where a job stands.",
+        "enum": [
+          "queued",
+          "running",
+          "succeeded",
+          "failed",
+          "unknown"
+        ]
+      },
+      "Library": {
+        "type": "object",
+        "description": "A library.",
+        "required": [
+          "id",
+          "name",
+          "content_type",
+          "created_at",
+          "folders"
+        ],
+        "properties": {
+          "content_type": {
+            "$ref": "#/components/schemas/LibraryContentType",
+            "description": "What it holds."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When it was created."
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryFolder"
+            },
+            "description": "Its folders."
+          },
+          "id": {
+            "type": "string",
+            "description": "The library's ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "The display name."
+          }
+        },
+        "example": {
+          "content_type": "movies",
+          "created_at": "2026-11-04T12:00:00Z",
+          "folders": [],
+          "id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "name": "Films"
+        }
+      },
+      "LibraryAccess": {
+        "type": "object",
+        "description": "Which libraries a profile may reach.",
+        "required": [
+          "all_libraries",
+          "library_ids"
+        ],
+        "properties": {
+          "all_libraries": {
+            "type": "boolean",
+            "description": "Every library. Refused for a child."
+          },
+          "library_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Those granted by name."
+          }
+        },
+        "example": {
+          "all_libraries": false,
+          "library_ids": [
+            "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+          ]
+        }
+      },
+      "LibraryContentType": {
+        "type": "string",
+        "description": "What a library or folder holds.",
+        "enum": [
+          "movies",
+          "shows",
+          "music",
+          "photos",
+          "unknown"
+        ]
+      },
+      "LibraryFolder": {
+        "type": "object",
+        "description": "A folder in a library, with what detection found.",
+        "required": [
+          "id",
+          "path",
+          "detected_content_type",
+          "detected_confidence_pct",
+          "is_mixed"
+        ],
+        "properties": {
+          "detected_confidence_pct": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How sure detection is, 0 to 100."
+          },
+          "detected_content_type": {
+            "$ref": "#/components/schemas/LibraryContentType",
+            "description": "What it seems to hold."
+          },
+          "id": {
+            "type": "string",
+            "description": "The folder's ID."
+          },
+          "is_mixed": {
+            "type": "boolean",
+            "description": "True when a sizeable part doesn't fit the detected type."
+          },
+          "path": {
+            "type": "string",
+            "description": "Its real path on the server. Admins only."
+          }
+        },
+        "example": {
+          "detected_confidence_pct": 96,
+          "detected_content_type": "movies",
+          "id": "fld_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "is_mixed": false,
+          "path": "/mnt/media/films"
+        }
+      },
+      "LibraryList": {
+        "type": "object",
+        "description": "One page of libraries.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Library"
+            },
+            "description": "This page."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass this as `cursor` for the next page. Left out on the last page."
+          }
+        },
+        "example": {
+          "items": [],
+          "next_cursor": "bGlicmFyaWVzfGxpYl8wMUo"
+        }
+      },
+      "MediaFile": {
+        "type": "object",
+        "description": "A file found by a scan.",
+        "required": [
+          "id",
+          "folder_id",
+          "relative_path",
+          "size_bytes",
+          "modified_at",
+          "probe_status",
+          "is_missing",
+          "streams"
+        ],
+        "properties": {
+          "bit_rate_kbps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Overall bit rate."
+          },
+          "container": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Container format names."
+          },
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Running time."
+          },
+          "folder_id": {
+            "type": "string",
+            "description": "The folder it's in."
+          },
+          "id": {
+            "type": "string",
+            "description": "The file's ID. Stays the same when the file's contents change."
+          },
+          "is_missing": {
+            "type": "boolean",
+            "description": "True when the last full scan didn't find it on disk."
+          },
+          "modified_at": {
+            "type": "string",
+            "description": "Last change on disk."
+          },
+          "probe_error_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it couldn't be read."
+          },
+          "probe_status": {
+            "$ref": "#/components/schemas/ProbeStatus",
+            "description": "Whether it could be read."
+          },
+          "relative_path": {
+            "type": "string",
+            "description": "Its path within that folder. Admins only."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Size on disk."
+          },
+          "streams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaStream"
+            },
+            "description": "Its tracks."
+          }
+        },
+        "example": {
+          "container": "matroska,webm",
+          "duration_ms": 60000,
+          "folder_id": "fld_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "id": "file_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "is_missing": false,
+          "modified_at": "2026-11-04T12:00:00Z",
+          "probe_status": "ok",
+          "relative_path": "Film (2001)/Film (2001).mkv",
+          "size_bytes": 1048576,
+          "streams": []
+        }
+      },
+      "MediaFileList": {
+        "type": "object",
+        "description": "One page of a library's files.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaFile"
+            },
+            "description": "This page."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass this as `cursor` for the next page. Left out on the last page."
+          }
+        },
+        "example": {
+          "items": [],
+          "next_cursor": "ZmlsZXN8ZmlsZV8wMUo"
+        }
+      },
+      "MediaStream": {
+        "type": "object",
+        "description": "One track of a file.",
+        "required": [
+          "stream_index",
+          "kind",
+          "is_default",
+          "is_forced"
+        ],
+        "properties": {
+          "bit_depth": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Bits per sample."
+          },
+          "channels": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Audio channels."
+          },
+          "codec": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The codec name."
+          },
+          "color_primaries": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Colour primaries."
+          },
+          "color_transfer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Transfer function, such as `smpte2084` for PQ."
+          },
+          "dv_level": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Dolby Vision level."
+          },
+          "dv_profile": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Dolby Vision profile."
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Picture height in pixels."
+          },
+          "is_default": {
+            "type": "boolean",
+            "description": "Flagged as the default track."
+          },
+          "is_forced": {
+            "type": "boolean",
+            "description": "Flagged as forced."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`video`, `audio`, `subtitle` or another kind. Clients must accept unknown kinds."
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Language tag as found in the file."
+          },
+          "profile": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The codec profile."
+          },
+          "sample_rate_hz": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Audio sample rate."
+          },
+          "stream_index": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Its position in the file."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Track title as found in the file."
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Picture width in pixels."
+          }
+        },
+        "example": {
+          "bit_depth": 10,
+          "codec": "hevc",
+          "color_transfer": "smpte2084",
+          "dv_level": 6,
+          "dv_profile": 8,
+          "height": 2160,
+          "is_default": true,
+          "is_forced": false,
+          "kind": "video",
+          "stream_index": 0,
+          "width": 3840
+        }
+      },
+      "NewSyncDeviceId": {
+        "type": "object",
+        "description": "A new number to write events under.",
+        "required": [
+          "sync_device_id"
+        ],
+        "properties": {
+          "sync_device_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number."
+          }
+        },
+        "example": {
+          "sync_device_id": 9
+        }
+      },
+      "PasswordSignIn": {
+        "type": "object",
+        "description": "A request to sign in with a password.",
+        "required": [
+          "username",
+          "password",
+          "device_name",
+          "platform"
+        ],
+        "properties": {
+          "device_name": {
+            "type": "string",
+            "description": "A name for this device."
+          },
+          "password": {
+            "type": "string",
+            "description": "The password."
+          },
+          "platform": {
+            "type": "string",
+            "description": "What kind of device it is."
+          },
+          "profile_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Which of this account's profiles to bind. Defaults to its main profile."
+          },
+          "username": {
+            "type": "string",
+            "description": "Sign-in name. Case doesn't matter."
+          }
+        },
+        "example": {
+          "device_name": "Sam's phone",
+          "password": "a long passphrase here",
+          "platform": "ios",
+          "username": "sam"
+        }
+      },
+      "PollDeviceCodeRequest": {
+        "type": "object",
+        "description": "A device asking whether it has been approved.",
+        "required": [
+          "device_code"
+        ],
+        "properties": {
+          "device_code": {
+            "type": "string",
+            "description": "The secret from when pairing started."
+          }
+        },
+        "example": {
+          "device_code": "mpd_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG"
+        }
+      },
+      "ProbeStatus": {
+        "type": "string",
+        "description": "Whether a file could be read.",
+        "enum": [
+          "ok",
+          "failed"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "description": "An RFC 9457 problem document. Clients branch on `code`, never on the text.",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "retryable",
+          "correlation_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The stable code that clients branch on."
+          },
+          "correlation_id": {
+            "type": "string",
+            "description": "Links this response to the server's logs."
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Explanation for admins."
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            },
+            "description": "For validation failures: which fields and why."
+          },
+          "fix": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The next step that would help, such as `sign_in` or `refresh`."
+          },
+          "params": {
+            "type": "object",
+            "description": "Values for the client's own translated message.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "Whether trying again might work."
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The HTTP status, repeated.",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string",
+            "description": "Plain-language fallback text."
+          },
+          "type": {
+            "type": "string",
+            "description": "Identifies the problem type. A URN for now, because the product has no domain yet (DR-03)."
+          }
+        },
+        "example": {
+          "code": "LIBRARY.NOT_FOUND",
+          "correlation_id": "req_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "retryable": false,
+          "status": 404,
+          "title": "That library doesn't exist.",
+          "type": "urn:mp-server:error:library-not-found"
+        }
+      },
+      "Profile": {
+        "type": "object",
+        "description": "A profile: watch state and limits. Limits shown are those in force, after role defaults.",
+        "required": [
+          "id",
+          "sync_id",
+          "user_id",
+          "name",
+          "is_primary",
+          "is_child",
+          "all_libraries",
+          "can_download",
+          "is_remote_allowed",
+          "created_at"
+        ],
+        "properties": {
+          "all_libraries": {
+            "type": "boolean",
+            "description": "Whether it reaches every library, rather than those granted by name."
+          },
+          "can_download": {
+            "type": "boolean",
+            "description": "Whether it can download."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When it was made."
+          },
+          "id": {
+            "type": "string",
+            "description": "The profile's ID."
+          },
+          "is_child": {
+            "type": "boolean",
+            "description": "Whether it's a child's."
+          },
+          "is_primary": {
+            "type": "boolean",
+            "description": "Whether it's the account's main profile."
+          },
+          "is_remote_allowed": {
+            "type": "boolean",
+            "description": "Whether it can be used away from home."
+          },
+          "max_bitrate_kbps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Top quality, if limited."
+          },
+          "max_streams": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Streams at once, if limited."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name people see."
+          },
+          "rating_ceiling_age": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Highest age rating it can reach. Required on a child's profile."
+          },
+          "sync_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Its number in sync events."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The account it sits under."
+          }
+        },
+        "example": {
+          "all_libraries": true,
+          "can_download": true,
+          "created_at": "2026-11-04T12:00:00Z",
+          "id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "is_child": false,
+          "is_primary": true,
+          "is_remote_allowed": true,
+          "max_streams": 2,
+          "name": "Sam",
+          "sync_id": 2,
+          "user_id": "usr_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+        }
+      },
+      "ProfileList": {
+        "type": "object",
+        "description": "One page of profiles.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Profile"
+            },
+            "description": "The profiles."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass this as `cursor` for the next page. Left out on the last page."
+          }
+        },
+        "example": {
+          "items": [],
+          "next_cursor": "cHJvZmlsZXN8cHJmXzAxSg"
+        }
+      },
+      "PullReply": {
+        "type": "object",
+        "description": "One page of events.",
+        "required": [
+          "events",
+          "next_cursor",
+          "server_now_ms"
+        ],
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncEvent"
+            },
+            "description": "Events in the order they reached the server, which isn't their time order."
+          },
+          "next_cursor": {
+            "type": "string",
+            "description": "Save this, and pass it next time. An empty page means caught up, for now."
+          },
+          "server_now_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The server's clock.",
+            "minimum": 0
+          }
+        },
+        "example": {
+          "events": [],
+          "next_cursor": "42",
+          "server_now_ms": 1800000000000
+        }
+      },
+      "PushReply": {
+        "type": "object",
+        "description": "What came of a push.",
+        "required": [
+          "acknowledged",
+          "server_now_ms"
+        ],
+        "properties": {
+          "acknowledged": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncAck"
+            },
+            "description": "Every event in the batch, retries included."
+          },
+          "server_now_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The server's clock. Clients use it to spot and fix a wrong clock of their own.",
+            "minimum": 0
+          }
+        },
+        "example": {
+          "acknowledged": [],
+          "server_now_ms": 1800000000000
+        }
+      },
+      "PushRequest": {
+        "type": "object",
+        "description": "A batch of events from one device.",
+        "required": [
+          "events"
+        ],
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncEvent"
+            },
+            "description": "The events. Each must carry the caller's profile and one of this device's numbers."
+          }
+        },
+        "example": {
+          "events": []
+        }
+      },
+      "RefreshRequest": {
+        "type": "object",
+        "description": "A request to swap a refresh token.",
+        "required": [
+          "refresh_token"
+        ],
+        "properties": {
+          "refresh_token": {
+            "type": "string",
+            "description": "The current refresh token."
+          }
+        },
+        "example": {
+          "refresh_token": "mpr_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG"
+        }
+      },
+      "SeenMark": {
+        "type": "object",
+        "description": "How far a reset reaches for one device.",
+        "required": [
+          "device_id",
+          "seq"
+        ],
+        "properties": {
+          "device_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The device.",
+            "minimum": 0
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "That device's newest event the writer had seen, for this item.",
+            "minimum": 0
+          }
+        },
+        "example": {
+          "device_id": 3,
+          "seq": 41
+        }
+      },
+      "ServerDiscovery": {
+        "type": "object",
+        "description": "What anyone may learn about this server before signing in. Module lists and owner policy\n(core/04 section 6) are left out on purpose and belong behind sign-in (threat model TOK-14).",
+        "required": [
+          "server_id",
+          "name",
+          "version",
+          "api_versions",
+          "spec_version",
+          "auth_methods"
+        ],
+        "properties": {
+          "api_versions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "API major versions this server supports."
+          },
+          "auth_methods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Sign-in methods on offer. Empty until the server has an owner. Clients must ignore unknown\nvalues."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name the owner gave it. Treat as untrusted text."
+          },
+          "server_id": {
+            "type": "string",
+            "description": "Stable ID. Survives restarts and restores."
+          },
+          "spec_version": {
+            "type": "string",
+            "description": "Exact version of the API spec."
+          },
+          "version": {
+            "type": "string",
+            "description": "Server version as major.minor. The patch level is left out so a scan of the internet can't\nlist unpatched servers (threat model TOK-14). Admins will see the exact build."
+          }
+        },
+        "example": {
+          "api_versions": [
+            "v1"
+          ],
+          "auth_methods": [
+            "password",
+            "device_code"
+          ],
+          "name": "Media server",
+          "server_id": "srv_7d3k9q2m8x4v1n6b0c5z7t2r9w",
+          "spec_version": "1.0.0-alpha.2",
+          "version": "0.1"
+        }
+      },
+      "Session": {
+        "type": "object",
+        "description": "Who the caller is and what they may do.",
+        "required": [
+          "user_id",
+          "account_role",
+          "effective_role",
+          "profile",
+          "device_id",
+          "device_access",
+          "sync_device_ids",
+          "permissions"
+        ],
+        "properties": {
+          "account_role": {
+            "$ref": "#/components/schemas/UserRole",
+            "description": "The role on the account."
+          },
+          "device_access": {
+            "$ref": "#/components/schemas/DeviceAccess",
+            "description": "How this device may act."
+          },
+          "device_id": {
+            "type": "string",
+            "description": "This device."
+          },
+          "effective_role": {
+            "$ref": "#/components/schemas/UserRole",
+            "description": "The role that counts on this device. A child profile or an unattended device has less."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the caller may do here. Clients may hide what isn't listed, and the server refuses it\nanyway."
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile",
+            "description": "The profile this device is bound to."
+          },
+          "sync_device_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Numbers this device may write sync events under."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The account."
+          }
+        },
+        "example": {
+          "account_role": "member",
+          "device_access": "full",
+          "device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "effective_role": "member",
+          "permissions": [
+            "browse_libraries",
+            "sync_own_profile",
+            "use_own_session"
+          ],
+          "profile": {
+            "all_libraries": true,
+            "can_download": true,
+            "created_at": "2026-11-04T12:00:00Z",
+            "id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "is_child": false,
+            "is_primary": true,
+            "is_remote_allowed": true,
+            "max_streams": 2,
+            "name": "Sam",
+            "sync_id": 2,
+            "user_id": "usr_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+          },
+          "sync_device_ids": [
+            3
+          ],
+          "user_id": "usr_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+        }
+      },
+      "SettingItem": {
+        "type": "object",
+        "description": "One setting.",
+        "required": [
+          "key",
+          "value",
+          "source",
+          "is_editable",
+          "is_secret"
+        ],
+        "properties": {
+          "is_editable": {
+            "type": "boolean",
+            "description": "Whether this API can change it right now."
+          },
+          "is_secret": {
+            "type": "boolean",
+            "description": "Whether the value is hidden."
+          },
+          "key": {
+            "type": "string",
+            "description": "The dotted name, as used in the config file."
+          },
+          "source": {
+            "$ref": "#/components/schemas/SettingSource",
+            "description": "Where the value came from."
+          },
+          "value": {
+            "description": "The value in force. `null` when it is secret."
+          }
+        },
+        "example": {
+          "is_editable": true,
+          "is_secret": false,
+          "key": "scan.probe_workers",
+          "source": "file",
+          "value": 4
+        }
+      },
+      "SettingList": {
+        "type": "object",
+        "description": "All settings.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingItem"
+            },
+            "description": "Every setting the server knows."
+          }
+        },
+        "example": {
+          "items": [
+            {
+              "is_editable": true,
+              "is_secret": false,
+              "key": "scan.probe_workers",
+              "source": "file",
+              "value": 4
+            }
+          ]
+        }
+      },
+      "SettingSource": {
+        "type": "string",
+        "description": "Where a setting's value came from.",
+        "enum": [
+          "built_in",
+          "file",
+          "admin",
+          "environment"
+        ]
+      },
+      "SetupStatus": {
+        "type": "object",
+        "description": "Whether this server still needs an owner.",
+        "required": [
+          "is_setup_required"
+        ],
+        "properties": {
+          "is_setup_required": {
+            "type": "boolean",
+            "description": "True until an owner exists. Until then, only setup and discovery answer."
+          }
+        },
+        "example": {
+          "is_setup_required": false
+        }
+      },
+      "StartDeviceCodeRequest": {
+        "type": "object",
+        "description": "A device asking to pair.",
+        "required": [
+          "device_name",
+          "platform"
+        ],
+        "properties": {
+          "device_name": {
+            "type": "string",
+            "description": "The name to show the person approving. Treated as untrusted text."
+          },
+          "platform": {
+            "type": "string",
+            "description": "What kind of device it is."
+          }
+        },
+        "example": {
+          "device_name": "Living Room TV",
+          "platform": "tvos"
+        }
+      },
+      "StartedDeviceCode": {
+        "type": "object",
+        "description": "What the device shows and keeps.",
+        "required": [
+          "device_code",
+          "user_code",
+          "verification_uri",
+          "verification_uri_complete",
+          "expires_in_secs",
+          "interval_secs"
+        ],
+        "properties": {
+          "device_code": {
+            "type": "string",
+            "description": "The device's secret for polling. Don't show it."
+          },
+          "expires_in_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds until the code runs out."
+          },
+          "interval_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds to wait between polls."
+          },
+          "user_code": {
+            "type": "string",
+            "description": "The short code to show on screen."
+          },
+          "verification_uri": {
+            "type": "string",
+            "description": "Where someone signed in can enter the code. The page itself comes with the web app."
+          },
+          "verification_uri_complete": {
+            "type": "string",
+            "description": "The same with the code filled in. Show this as the QR code."
+          }
+        },
+        "example": {
+          "device_code": "mpd_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG",
+          "expires_in_secs": 600,
+          "interval_secs": 5,
+          "user_code": "BCDF-GHJK",
+          "verification_uri": "http://localhost:8096/link",
+          "verification_uri_complete": "http://localhost:8096/link?code=BCDF-GHJK"
+        }
+      },
+      "SyncAck": {
+        "type": "object",
+        "description": "The server has this event, and this is the time it stored.",
+        "required": [
+          "device_id",
+          "seq",
+          "time"
+        ],
+        "properties": {
+          "device_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The event's device.",
+            "minimum": 0
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The event's sequence number.",
+            "minimum": 0
+          },
+          "time": {
+            "$ref": "#/components/schemas/SyncTime",
+            "description": "The stored time. It differs from what was sent when the event's time was over an hour ahead\nof the server's clock."
+          }
+        },
+        "example": {
+          "device_id": 3,
+          "seq": 42,
+          "time": {
+            "counter": 0,
+            "wall_ms": 1800000000000
+          }
+        }
+      },
+      "SyncEvent": {
+        "type": "object",
+        "description": "One change to one item or playlist. Device and sequence number together are its unique ID, and\npushing the same ID twice does nothing.",
+        "required": [
+          "device_id",
+          "seq",
+          "time",
+          "profile_sync_id",
+          "kind"
+        ],
+        "properties": {
+          "after_item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For `playlist_add` and `playlist_move`. Left out means the top."
+          },
+          "device_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number this device writes under.",
+            "minimum": 0
+          },
+          "is_watched": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "For `watched`."
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The item. The server doesn't yet check that it exists."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SyncEventKind",
+            "description": "What it does."
+          },
+          "playlist_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The playlist."
+          },
+          "position_secs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "For `progress`.",
+            "minimum": 0
+          },
+          "profile_sync_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The caller's own profile. Anything else is refused.",
+            "minimum": 0
+          },
+          "rating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "For `rating`.",
+            "minimum": 0
+          },
+          "seen": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SeenMark"
+            },
+            "description": "For `reset`."
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "This device's own rising number.",
+            "minimum": 0
+          },
+          "time": {
+            "$ref": "#/components/schemas/SyncTime",
+            "description": "When it happened. A reply can carry a different time, which the device then adopts."
+          },
+          "track": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "For `track`.",
+            "minimum": 0
+          }
+        },
+        "example": {
+          "device_id": 3,
+          "item_id": "item_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "kind": "progress",
+          "position_secs": 1200,
+          "profile_sync_id": 1,
+          "seq": 42,
+          "time": {
+            "counter": 0,
+            "wall_ms": 1800000000000
+          }
+        }
+      },
+      "SyncEventKind": {
+        "type": "string",
+        "description": "What an event does.",
+        "enum": [
+          "progress",
+          "reset",
+          "watched",
+          "rating",
+          "track",
+          "continue_watching_removed",
+          "play_counted",
+          "playlist_add",
+          "playlist_remove",
+          "playlist_move"
+        ]
+      },
+      "SyncTime": {
+        "type": "object",
+        "description": "A hybrid logical clock time. Compare `wall_ms`, then `counter`.",
+        "required": [
+          "wall_ms",
+          "counter"
+        ],
+        "properties": {
+          "counter": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Separates events in one millisecond.",
+            "minimum": 0
+          },
+          "wall_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Milliseconds since the Unix epoch, as the device's clock saw it.",
+            "minimum": 0
+          }
+        },
+        "example": {
+          "counter": 0,
+          "wall_ms": 1800000000000
+        }
+      },
+      "TokenSet": {
+        "type": "object",
+        "description": "A new pair of tokens. These are the only copies: the server stores just their hashes.",
+        "required": [
+          "access_token",
+          "refresh_token",
+          "token_type",
+          "access_expires_in_secs",
+          "refresh_expires_in_secs",
+          "device_id",
+          "sync_device_id",
+          "profile_id",
+          "profile_sync_id"
+        ],
+        "properties": {
+          "access_expires_in_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds until the access token runs out."
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Send as `Authorization: Bearer`. Never put it in a URL."
+          },
+          "device_id": {
+            "type": "string",
+            "description": "This device."
+          },
+          "profile_id": {
+            "type": "string",
+            "description": "The profile this device is bound to."
+          },
+          "profile_sync_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "That profile's number in sync events."
+          },
+          "refresh_expires_in_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds until the refresh token runs out."
+          },
+          "refresh_token": {
+            "type": "string",
+            "description": "Swap this for a new pair before or after the access token runs out. It works once."
+          },
+          "sync_device_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number this device writes sync events under."
+          },
+          "token_type": {
+            "type": "string",
+            "description": "Always `bearer`."
+          }
+        },
+        "example": {
+          "access_expires_in_secs": 900,
+          "access_token": "mpa_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG",
+          "device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "profile_sync_id": 1,
+          "refresh_expires_in_secs": 7776000,
+          "refresh_token": "mpr_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG",
+          "sync_device_id": 3,
+          "token_type": "bearer"
+        }
+      },
+      "UpdateConfigRequest": {
+        "type": "object",
+        "description": "A change to some settings.",
+        "required": [
+          "settings"
+        ],
+        "properties": {
+          "settings": {
+            "type": "object",
+            "description": "New values by setting name. `null` goes back to the value from the file or default.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        },
+        "example": {
+          "settings": {
+            "scan.probe_workers": null,
+            "server.name": "Living room"
+          }
+        }
+      },
+      "UpdateUserRequest": {
+        "type": "object",
+        "description": "A change to an account.",
+        "properties": {
+          "is_disabled": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the account is shut."
+          },
+          "role": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserRole",
+                "description": "A new role. Only the owner can give or change admin, and nobody can give owner."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "example": {
+          "is_disabled": true
+        }
+      },
+      "User": {
+        "type": "object",
+        "description": "An account. Password hashes never appear.",
+        "required": [
+          "id",
+          "username",
+          "display_name",
+          "role",
+          "is_disabled",
+          "has_password",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "description": "When it was made."
+          },
+          "display_name": {
+            "type": "string",
+            "description": "The name people see."
+          },
+          "has_password": {
+            "type": "boolean",
+            "description": "Whether it can sign in by password."
+          },
+          "id": {
+            "type": "string",
+            "description": "The account's ID."
+          },
+          "is_disabled": {
+            "type": "boolean",
+            "description": "A disabled account can't do anything, and its devices fail at their next request."
+          },
+          "parent_user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For a child: the parent account."
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole",
+            "description": "What the account may do."
+          },
+          "username": {
+            "type": "string",
+            "description": "Sign-in name."
+          }
+        },
+        "example": {
+          "created_at": "2026-11-04T12:00:00Z",
+          "display_name": "Sam",
+          "has_password": true,
+          "id": "usr_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "is_disabled": false,
+          "role": "member",
+          "username": "sam"
+        }
+      },
+      "UserCodeRequest": {
+        "type": "object",
+        "description": "A short code as someone typed it.",
+        "required": [
+          "user_code"
+        ],
+        "properties": {
+          "user_code": {
+            "type": "string",
+            "description": "The code on the device's screen. Case and hyphens don't matter."
+          }
+        },
+        "example": {
+          "user_code": "BCDF-GHJK"
+        }
+      },
+      "UserList": {
+        "type": "object",
+        "description": "One page of accounts.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/User"
+            },
+            "description": "The accounts."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass this as `cursor` for the next page. Left out on the last page."
+          }
+        },
+        "example": {
+          "items": [],
+          "next_cursor": "dXNlcnN8dXNyXzAxSg"
+        }
+      },
+      "UserRole": {
+        "type": "string",
+        "description": "Roles R1 to R8. Clients must also accept values they don't know.",
+        "enum": [
+          "owner",
+          "admin",
+          "curator",
+          "member",
+          "guest",
+          "child",
+          "device",
+          "automation"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "access_token": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "discovery",
+      "description": "What anyone may ask before signing in"
+    },
+    {
+      "name": "setup",
+      "description": "First-run owner creation"
+    },
+    {
+      "name": "auth",
+      "description": "Signing in, tokens and sessions"
+    },
+    {
+      "name": "devices",
+      "description": "Pairing and managing devices"
+    },
+    {
+      "name": "users",
+      "description": "Accounts, profiles and what they can reach"
+    },
+    {
+      "name": "sync",
+      "description": "Watch-state events between devices"
+    },
+    {
+      "name": "admin",
+      "description": "Server settings and the audit log"
+    },
+    {
+      "name": "libraries",
+      "description": "Libraries, folders, scans and scanned files"
+    },
+    {
+      "name": "jobs",
+      "description": "Background work"
+    }
+  ]
+}

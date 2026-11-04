@@ -1,0 +1,21 @@
+{"ats":["NSExceptionDomains"],"bundle":"design.snds.spike.lantls.exception","case":"env","label":"tvos-exception-ca","ok":true,"simulator":true}
+{"case":"avplayer-plain-http-ip","err":"","first_frame_ms":151,"log":"","ok":true,"reached":3}
+{"case":"avplayer-self-signed-ip","err":"NSURLErrorDomain -1202 < NSURLErrorDomain -1202 < kCFErrorDomainCFNetwork -1202","first_frame_ms":-1,"log":"","ok":false,"reached":0}
+{"case":"avplayer-local-ca-ip","err":"","first_frame_ms":29,"log":"","ok":true,"reached":3}
+{"case":"avplayer-plain-http-name","err":"","first_frame_ms":53,"log":"","ok":true,"reached":3}
+{"case":"avplayer-self-signed-name","err":"NSURLErrorDomain -1202 < NSURLErrorDomain -1202 < kCFErrorDomainCFNetwork -1202","first_frame_ms":-1,"log":"","ok":false,"reached":0}
+{"case":"avplayer-local-ca-name","err":"","first_frame_ms":48,"log":"","ok":true,"reached":3}
+{"case":"urlsession-self-signed-default","challenges":0,"err":"NSURLErrorDomain -1202 < kCFErrorDomainCFNetwork -1202","ms":10,"ok":false}
+{"bytes":169,"case":"urlsession-local-ca-default","challenges":0,"err":"","ms":6,"ok":true}
+{"bytes":169,"case":"urlsession-self-signed-pinned","challenges":1,"err":"","ms":6,"ok":true}
+{"bytes":169,"case":"urlsession-self-signed-pinned-name","challenges":1,"err":"","ms":26,"ok":true}
+{"case":"urlsession-self-signed-wrong-pin","challenges":1,"err":"NSURLErrorDomain -999","ms":4,"ok":false}
+{"bytes":169,"case":"urlsession-local-ca-pinned","challenges":1,"err":"","ms":5,"ok":true}
+{"case":"urlsession-ats-control-public-http","challenges":0,"err":"NSURLErrorDomain -1022 < kCFErrorDomainCFNetwork -1022","ms":0,"ok":false}
+{"case":"loader-challenge-self-signed","challenges":0,"err":"NSURLErrorDomain -1202 < NSURLErrorDomain -1202 < kCFErrorDomainCFNetwork -1202","first_frame_ms":-1,"loads":0,"log":"","methods":[],"ok":false,"reached":0}
+{"case":"loader-scheme-all-self-signed","err":"CoreMediaErrorDomain -12881","first_frame_ms":-1,"loader_err":"","log":"-12881 CoreMediaErrorDomain custom url not redirect","ok":false,"pin_challenges":1,"reached":0,"served":4}
+{"case":"loader-scheme-all-wrong-pin","err":"NSURLErrorDomain -999","first_frame_ms":-1,"loader_err":"NSURLErrorDomain -999","log":"","ok":false,"pin_challenges":1,"reached":0,"served":0}
+{"case":"loader-scheme-redirect-self-signed","err":"NSURLErrorDomain -1202 < NSURLErrorDomain -1202 < kCFErrorDomainCFNetwork -1202","first_frame_ms":-1,"loader_err":"","log":"-1202 NSURLErrorDomain The certificate for this server is invalid. You might be connecting to a server that is pretending to be “10.42.1.156” which could put your confidential information at risk.","ok":false,"reached":0,"redirected":1,"served":2}
+{"case":"loopback-proxy-self-signed","err":"","first_frame_ms":40,"log":"","ok":true,"pin_challenges":1,"reached":3,"requests":15}
+{"case":"loopback-proxy-wrong-pin","err":"NSURLErrorDomain -1008 < CoreMediaErrorDomain -16848","first_frame_ms":-1,"log":"","ok":false,"pin_challenges":1,"reached":0,"requests":1}
+PROBE-DONE

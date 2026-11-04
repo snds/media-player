@@ -1,0 +1,42 @@
+A1 [Holds] reproduced=true Start over on a device one year ahead, later progress elsewhere
+    old rule: agree=true, position 0 (3000 s lost). Shipped: agree=true, position 3000
+A2 [Holds] reproduced=true Start over on a device 30 years behind
+    not yet seen: the progress stays, position 3000. After seeing it: the reset clears it, position 0. The wrong clock changes neither
+A3 [KnownLimit] reproduced=true Start over racing unseen earlier progress, perfect clocks
+    old rule wipes it: position 0. Shipped keeps it: position 3000. This is the cost of DR-52: Start over can be undone by progress it never saw
+A4 [Holds] reproduced=true Mark unwatched from a future clock against a later mark watched
+    with no server: Some(false), the truly later write lost. Through the server, which re-times the bad event: Some(true)
+A5 [Holds] reproduced=true Continue Watching removal from a future clock against later progress
+    item shows in Continue Watching: false with no re-timing, true with it
+A6 [KnownLimit] reproduced=true Mark unwatched against a later finish, within ±10 min skew
+    watched=Some(false) with position 6780 of 7200. Last writer wins goes by clock, so small skew can still pick the wrong writer. Nothing is lost for good: position stays, and the next write corrects it
+A7 [Holds] reproduced=true Mark unwatched also resets progress
+    watched=Some(false), position 0: the film starts from the top everywhere
+A8 [Holds] reproduced=true A rewind sends no reset; Play again does
+    rewind 3000 to 1200: other devices resume at 3000. Play again to 120 s: other devices resume at 120
+A9 [Holds] reproduced=true Two writes with the same HLC
+    no tie-break, arrival decides: (Some(1), Some(5)) (diverged). Device then event: (Some(5), Some(5)) (agree)
+A10 [Holds] reproduced=true Idempotency key built from the event's fields, after a lost HLC
+    fields as key: the second event is dropped as a retry, positions 1000 or 2000 by arrival. Unique event id keeps both: 2000
+A11 [Holds] reproduced=true The counter while the time is stuck ahead
+    a 16-bit counter would wrap after 65535 reports, about 7.6 days of playback. This 32-bit counter kept rising: true
+A12 [Holds] reproduced=true One event from a bad clock reaching a healthy device
+    old rule: the healthy clock jumps 364 days ahead after one event. Shipped: it stays -1800000060000 ms from its own time
+A13 [Holds] reproduced=true A corrupt event with the largest possible time
+    with no check, times stop rising: true. With the sanity limit, the clock is unharmed: true
+A14 [Holds] reproduced=true Queue compaction to the latest, after a rewind
+    latest per item sends 1; others get 1200, this device keeps 3000, agree=false. Shipped sends 2; all get 3000, agree=true
+A15 [Holds] reproduced=true Queue compaction to the largest position, across a reset
+    largest only: others 0, this device 100. Shipped: others 100, this device 100
+A16 [Holds] reproduced=true Server compacts, then a long-offline device returns with old progress
+    forgetting the reset: server 3000, device 0, they never agree. Shipped: server 0, device 0
+A17 [Holds] reproduced=true Pull cursor as a time, against the arrival cursor
+    a time cursor finds the late event: false. The arrival cursor finds it: true
+A18 [Holds] reproduced=true Tech-stack §4.12 says last writer wins for position
+    max position gives 3000. Last writer wins gives 300, losing 2700 s, so §4.12 is wrong
+A19 [Holds] reproduced=true 30 days offline with ±10 min skew
+    old progress survives (5000) and the newer rating wins (Some(4)). Agree=true
+A20 [Holds] reproduced=true Keeping only the newest reset is not enough with DR-52
+    newest only: server 0, a fresh device 3000, they disagree. Shipped keeps every reset that holds a mark: server 0, fresh device 0
+
+20 attacks, 0 not reproduced

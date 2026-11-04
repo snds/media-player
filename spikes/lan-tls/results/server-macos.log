@@ -1,0 +1,1016 @@
+    0.744 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+    0.745 8841 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+    3.549 8840 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+    3.578 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+    3.579 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+    3.580 8840 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+    3.582 8840 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+    3.685 8840 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+    3.687 8840 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+    3.688 8840 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+    3.690 8840 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+    3.691 8840 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+    3.693 8840 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+    3.695 8840 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+    3.696 8840 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+    3.698 8840 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+    3.699 8840 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+    3.701 8840 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+    6.780 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+    6.806 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+   10.278 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+   10.284 8840 127.0.0.1 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+   10.285 8840 127.0.0.1 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+   10.286 8840 127.0.0.1 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+   10.288 8840 127.0.0.1 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+   10.316 8840 127.0.0.1 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+   10.317 8840 127.0.0.1 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+   10.319 8840 127.0.0.1 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+   10.321 8840 127.0.0.1 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+   10.323 8840 127.0.0.1 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+   10.324 8840 127.0.0.1 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+   10.326 8840 127.0.0.1 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+   10.328 8840 127.0.0.1 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+   10.329 8840 127.0.0.1 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+   10.331 8840 127.0.0.1 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+   10.333 8840 127.0.0.1 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+   13.401 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+   13.424 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+   13.439 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+   13.442 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+   13.446 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+   13.446 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.453 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+   13.454 8841 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.457 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+   13.461 8842 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+   13.461 8842 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.469 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+   13.496 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+   13.497 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.503 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.504 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+   13.504 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.504 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.506 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.538 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+   13.563 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+   13.564 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.570 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.571 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+   13.571 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.574 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+   13.587 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+   13.587 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.594 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.595 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+   13.595 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.598 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.601 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.615 8841 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.635 8841 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.640 8841 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.645 8841 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.649 8841 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.654 8841 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.659 8841 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.664 8841 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.669 8841 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.674 8841 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   13.679 8841 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+   16.719 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  105.130 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  105.131 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  118.498 8840 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  118.571 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  118.582 8840 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  118.593 8840 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  118.705 8840 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  118.707 8840 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  118.710 8840 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  118.714 8840 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  118.717 8840 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  118.722 8840 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  118.725 8840 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  118.728 8840 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  118.730 8840 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  118.737 8840 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  118.739 8840 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  122.491 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  122.512 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  122.543 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  122.547 8840 127.0.0.1 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  122.548 8840 127.0.0.1 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  122.550 8840 127.0.0.1 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  122.565 8840 127.0.0.1 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  122.617 8840 127.0.0.1 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  122.620 8840 127.0.0.1 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  122.622 8840 127.0.0.1 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  122.623 8840 127.0.0.1 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  122.626 8840 127.0.0.1 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  122.628 8840 127.0.0.1 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  122.629 8840 127.0.0.1 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  122.631 8840 127.0.0.1 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  122.632 8840 127.0.0.1 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  122.633 8840 127.0.0.1 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  125.709 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  125.732 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  125.743 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  125.750 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  125.755 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  125.756 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  125.772 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  125.775 8841 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  125.783 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  125.789 8842 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  125.790 8842 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  125.801 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  125.832 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  125.833 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  125.836 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  125.839 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  125.840 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  125.868 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  125.893 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  125.893 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  125.896 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  125.901 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  125.922 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  125.922 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  125.927 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  125.931 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  125.934 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  125.951 8841 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  126.006 8841 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  126.011 8841 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  126.016 8841 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  126.021 8841 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  126.025 8841 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  126.030 8841 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  126.035 8841 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  126.040 8841 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  126.046 8841 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  126.050 8841 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  129.101 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  161.048 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  164.070 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  167.092 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  170.118 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  173.141 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  176.167 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  179.188 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  182.214 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  185.284 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  188.348 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  191.387 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  194.423 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  197.449 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  200.471 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  203.487 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  206.511 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  209.540 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  212.568 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  215.608 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  218.629 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  221.651 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  224.670 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  227.690 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  230.708 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  233.729 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  236.751 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  239.771 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  242.792 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  245.813 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  248.831 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  251.857 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  254.882 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  257.904 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  260.938 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  263.968 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  266.991 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  270.011 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  273.031 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  276.051 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  279.067 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  282.090 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  285.111 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  288.131 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  291.146 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  294.165 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  297.182 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  300.198 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  303.217 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  306.255 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  309.282 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  312.309 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  315.341 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  318.369 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  321.395 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  324.430 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  327.449 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  330.473 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  333.498 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  336.522 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  339.544 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  342.568 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  345.587 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  348.629 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  351.652 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  354.671 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  357.695 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  360.717 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  363.794 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  366.829 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  369.886 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  372.917 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  375.943 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  378.962 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  381.986 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  385.009 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  388.031 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  391.064 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  394.094 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  397.113 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  400.135 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  403.158 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  406.179 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  409.204 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  412.236 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  415.259 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  418.296 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  421.325 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  424.357 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  427.384 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  430.467 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  433.507 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  436.535 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  439.556 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  442.580 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  445.597 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  448.617 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  451.638 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  454.658 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  457.686 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  460.714 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  463.737 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  466.756 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  469.851 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  472.900 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  475.924 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  478.945 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  482.008 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  485.045 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  488.067 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  491.080 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  494.096 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  494.641 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  497.115 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  500.136 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  503.163 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  503.569 8840 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  503.665 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  503.665 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  503.668 8840 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  503.673 8840 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  503.810 8840 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  503.812 8840 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  503.814 8840 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  503.816 8840 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  503.818 8840 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  503.820 8840 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  503.822 8840 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  503.824 8840 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  503.826 8840 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  503.828 8840 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  503.830 8840 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  506.189 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  506.898 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  506.919 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  506.944 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  506.950 8840 127.0.0.1 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  506.951 8840 127.0.0.1 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  506.952 8840 127.0.0.1 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  506.953 8840 127.0.0.1 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  506.960 8840 127.0.0.1 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  506.978 8840 127.0.0.1 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  506.980 8840 127.0.0.1 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  506.981 8840 127.0.0.1 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  506.982 8840 127.0.0.1 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  506.983 8840 127.0.0.1 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  506.985 8840 127.0.0.1 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  506.986 8840 127.0.0.1 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  506.987 8840 127.0.0.1 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  506.988 8840 127.0.0.1 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  506.990 8840 127.0.0.1 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  509.210 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  512.226 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  514.707 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  514.734 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  514.744 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  514.747 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  514.752 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  514.752 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.760 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  514.760 8841 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.764 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  514.768 8842 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  514.769 8842 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.775 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  514.800 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  514.800 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.805 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.806 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  514.806 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.807 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.808 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.821 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  514.842 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  514.843 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.848 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.849 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  514.849 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.852 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  514.871 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  514.872 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.882 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.883 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  514.883 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.886 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.890 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.904 8841 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.950 8841 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.955 8841 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.960 8841 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.965 8841 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.969 8841 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.974 8841 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.979 8841 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.984 8841 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.989 8841 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  514.993 8841 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  515.248 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  518.015 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  518.318 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  520.416 8840 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  520.443 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  520.445 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  520.446 8840 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  520.448 8840 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  520.570 8840 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  520.572 8840 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  520.575 8840 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  520.577 8840 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  520.580 8840 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  520.582 8840 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  520.585 8840 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  520.587 8840 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  520.590 8840 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  520.591 8840 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  520.593 8840 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  521.343 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  523.655 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  523.678 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  523.706 8840 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  523.713 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  523.715 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  523.716 8840 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  523.717 8840 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  523.726 8840 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  523.737 8840 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  523.741 8840 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  523.743 8840 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  523.746 8840 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  523.749 8840 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  523.751 8840 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  523.753 8840 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  523.756 8840 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  523.758 8840 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  523.760 8840 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  524.394 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  526.814 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  526.838 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  526.852 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  526.856 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  526.859 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  526.860 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  526.872 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  526.872 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  526.877 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  526.882 8842 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  526.883 8842 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  526.898 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  526.919 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  526.920 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  526.931 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  526.932 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  526.932 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  526.932 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  526.934 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  526.961 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  526.987 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  526.988 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  526.998 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  526.999 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  527.000 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  527.004 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  527.027 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  527.028 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  527.040 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  527.041 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  527.042 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  527.044 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  527.047 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  527.076 8841 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  527.082 8841 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  527.090 8841 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  527.098 8841 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  527.105 8841 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  527.112 8841 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  527.119 8841 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  527.126 8841 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  527.132 8841 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  527.142 8841 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  527.149 8841 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  527.475 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  530.151 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  530.496 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  532.903 8840 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  532.932 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  532.932 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  532.934 8840 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  532.936 8840 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  533.051 8840 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  533.053 8840 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  533.055 8840 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  533.056 8840 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  533.058 8840 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  533.059 8840 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  533.061 8840 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  533.062 8840 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  533.064 8840 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  533.065 8840 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  533.066 8840 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  533.516 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  536.130 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  536.151 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  536.177 8840 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  536.184 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  536.188 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  536.188 8840 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  536.190 8840 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  536.200 8840 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  536.220 8840 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  536.222 8840 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  536.224 8840 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  536.225 8840 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  536.226 8840 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  536.227 8840 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  536.229 8840 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  536.231 8840 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  536.232 8840 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  536.233 8840 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  536.535 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  539.295 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  539.317 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  539.333 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  539.336 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  539.339 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  539.340 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.347 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  539.348 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.351 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  539.354 8842 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  539.354 8842 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.360 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  539.384 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  539.384 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.391 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.391 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  539.392 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.392 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.393 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.404 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  539.427 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  539.427 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.434 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.435 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  539.435 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.437 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  539.448 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  539.448 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.456 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.457 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  539.457 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.459 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.461 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.473 8841 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.484 8841 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.490 8841 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.494 8841 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.498 8841 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.503 8841 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.507 8841 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.513 8841 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.517 8841 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.521 8841 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.525 8841 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  539.553 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  542.571 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  542.572 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  545.096 8840 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  545.122 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  545.123 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  545.125 8840 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  545.126 8840 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  545.250 8840 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  545.252 8840 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  545.253 8840 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  545.255 8840 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  545.256 8840 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  545.257 8840 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  545.259 8840 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  545.261 8840 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  545.262 8840 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  545.264 8840 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  545.265 8840 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  545.595 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  548.340 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  548.363 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  548.614 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  550.975 8840 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  550.987 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  550.988 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  550.989 8840 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  550.990 8840 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  550.998 8840 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  551.023 8840 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  551.024 8840 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  551.026 8840 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  551.028 8840 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  551.030 8840 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  551.032 8840 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  551.034 8840 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  551.036 8840 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  551.038 8840 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  551.040 8840 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  551.634 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  554.101 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  554.121 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  554.137 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  554.140 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  554.143 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  554.143 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.151 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  554.151 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.154 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  554.157 8842 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  554.158 8842 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.166 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  554.192 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  554.193 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.197 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.198 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  554.198 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.198 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.199 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.215 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  554.238 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  554.238 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.245 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.246 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  554.246 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.249 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  554.259 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  554.260 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.267 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.268 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  554.269 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.270 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.272 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.283 8841 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.298 8841 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.301 8841 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.306 8841 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.310 8841 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.314 8841 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.318 8841 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.322 8841 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.326 8841 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.330 8841 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.335 8841 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  554.654 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  557.372 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  557.671 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  560.203 8840 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  560.233 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  560.234 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  560.236 8840 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  560.238 8840 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  560.359 8840 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  560.361 8840 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  560.363 8840 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  560.364 8840 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  560.366 8840 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  560.368 8840 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  560.369 8840 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  560.371 8840 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  560.372 8840 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  560.374 8840 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  560.375 8840 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  560.691 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  563.446 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  563.468 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  563.711 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  566.367 8840 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  566.374 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  566.375 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  566.376 8840 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  566.377 8840 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  566.384 8840 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  566.432 8840 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  566.434 8840 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  566.435 8840 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  566.436 8840 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  566.438 8840 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  566.439 8840 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  566.440 8840 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  566.441 8840 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  566.443 8840 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  566.444 8840 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.25F84 (Macintosh; U
+  566.730 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  569.513 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  569.532 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  569.551 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  569.555 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  569.559 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  569.559 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.567 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  569.567 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.571 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  569.574 8842 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  569.575 8842 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.582 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  569.605 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  569.606 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.614 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.615 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  569.615 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.615 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.616 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.646 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  569.669 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  569.669 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.675 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.676 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  569.677 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.679 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  569.692 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  569.693 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.702 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.702 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  569.702 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.704 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.706 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.717 8841 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.729 8841 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.734 8841 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.739 8841 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.743 8841 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.748 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  569.748 8841 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.752 8841 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.757 8841 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.761 8841 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.766 8841 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  569.771 8841 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.600.21 Darwin/25.
+  572.767 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  572.798 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  575.786 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  578.804 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  581.823 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  584.842 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  587.862 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  590.881 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  592.861 8840 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  592.913 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  592.915 8840 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  592.921 8840 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  593.040 8840 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  593.053 8840 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  593.060 8840 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  593.069 8840 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  593.079 8840 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  593.088 8840 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  593.097 8840 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  593.106 8840 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  593.116 8840 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  593.125 8840 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  593.136 8840 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  593.900 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  596.145 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  596.168 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  596.200 8840 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  596.203 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  596.205 8840 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  596.207 8840 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  596.220 8840 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  596.275 8840 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  596.277 8840 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  596.279 8840 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  596.281 8840 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  596.282 8840 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  596.284 8840 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  596.286 8840 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  596.287 8840 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  596.289 8840 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  596.290 8840 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23B86 (iPhone; U; C
+  596.918 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  599.363 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  599.401 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  599.412 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  599.416 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  599.421 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  599.422 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.433 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  599.433 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.438 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  599.442 8842 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  599.443 8842 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.451 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  599.485 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  599.486 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.488 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.489 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.491 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.517 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  599.541 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  599.542 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.545 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.550 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  599.569 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  599.570 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.574 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.577 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.580 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.598 8841 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.653 8841 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.662 8841 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.667 8841 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.672 8841 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.677 8841 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.682 8841 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.687 8841 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.692 8841 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.697 8841 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.701 8841 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  599.941 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  602.749 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  602.960 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  605.987 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  609.014 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  612.065 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  614.186 8840 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  614.250 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  614.251 8840 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  614.259 8840 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  614.361 8840 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  614.364 8840 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  614.368 8840 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  614.371 8840 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  614.373 8840 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  614.376 8840 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  614.378 8840 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  614.380 8840 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  614.383 8840 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  614.385 8840 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  614.387 8840 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  615.093 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  617.457 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  617.528 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  617.564 8840 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  617.568 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  617.569 8840 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  617.571 8840 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  617.583 8840 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  617.637 8840 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  617.640 8840 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  617.642 8840 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  617.643 8840 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  617.645 8840 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  617.646 8840 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  617.648 8840 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  617.649 8840 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  617.650 8840 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  617.651 8840 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  618.113 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  620.733 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  620.749 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  620.761 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  620.765 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  620.769 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  620.770 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  620.782 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  620.783 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  620.787 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  620.792 8842 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  620.793 8842 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  620.802 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  620.832 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  620.833 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  620.836 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  620.837 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  620.839 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  620.868 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  620.891 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  620.892 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  620.894 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  620.899 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  620.917 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  620.918 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  620.923 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  620.926 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  620.930 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  620.949 8841 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  621.003 8841 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  621.008 8841 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  621.013 8841 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  621.018 8841 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  621.023 8841 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  621.028 8841 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  621.034 8841 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  621.038 8841 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  621.044 8841 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  621.048 8841 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  621.131 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  624.090 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  624.151 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  627.171 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  627.824 8840 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  627.857 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  627.859 8840 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  627.861 8840 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  627.964 8840 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  627.966 8840 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  627.968 8840 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  627.970 8840 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  627.973 8840 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  627.975 8840 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  627.977 8840 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  627.979 8840 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  627.981 8840 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  627.982 8840 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  627.983 8840 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  630.189 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  631.060 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  631.074 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  631.102 8840 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  631.105 8840 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  631.107 8840 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  631.109 8840 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  631.125 8840 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  631.180 8840 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  631.183 8840 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  631.185 8840 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  631.186 8840 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  631.188 8840 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  631.190 8840 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  631.192 8840 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  631.196 8840 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  631.198 8840 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  631.200 8840 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=AppleCoreMedia/1.0.0.23J579 (Apple TV; U
+  633.256 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  634.282 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  634.323 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  634.333 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  634.338 8842 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  634.342 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  634.343 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.355 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  634.356 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.360 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  634.366 8842 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  634.367 8842 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.377 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  634.411 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  634.412 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.415 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.416 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.417 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.445 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  634.469 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  634.470 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.473 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.479 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  634.494 8841 tls ok TLSv1.2 ECDHE-ECDSA-CHACHA20-POLY1305
+  634.494 8841 10.42.1.156 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.499 8841 10.42.1.156 "GET /hls/media.m3u8 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.502 8841 10.42.1.156 "GET /hls/init.mp4 HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.505 8841 10.42.1.156 "GET /hls/seg000.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.523 8841 10.42.1.156 "GET /hls/seg001.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.579 8841 10.42.1.156 "GET /hls/seg002.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.584 8841 10.42.1.156 "GET /hls/seg003.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.590 8841 10.42.1.156 "GET /hls/seg004.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.596 8841 10.42.1.156 "GET /hls/seg005.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.601 8841 10.42.1.156 "GET /hls/seg006.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.606 8841 10.42.1.156 "GET /hls/seg007.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.612 8841 10.42.1.156 "GET /hls/seg008.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.617 8841 10.42.1.156 "GET /hls/seg009.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.622 8841 10.42.1.156 "GET /hls/seg010.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  634.627 8841 10.42.1.156 "GET /hls/seg011.m4s HTTP/1.1" 200 - ua=Probe/1 CFNetwork/3860.200.71 Darwin/25.
+  636.275 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  637.664 8841 TLS FAILED SSLEOFError: EOF occurred in violation of protocol (_ssl.c:1129)
+  639.295 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  642.312 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  645.332 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  648.350 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  651.369 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  654.386 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  657.405 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  660.422 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  663.442 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  666.461 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  669.480 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  672.498 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  675.517 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  678.534 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  681.548 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  684.567 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  687.587 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  690.603 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  693.625 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  696.646 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  699.665 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  702.684 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  705.699 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  708.715 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  711.734 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  714.753 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  717.773 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  720.793 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  723.813 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  726.833 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  729.851 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  732.871 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  735.893 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  738.913 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  741.934 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  744.954 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  747.969 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  750.989 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  754.008 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  757.026 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  760.045 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  763.059 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  766.078 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  769.095 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  772.115 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  775.144 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  778.165 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  781.188 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  784.220 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  787.239 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  790.258 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  793.274 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  796.293 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  799.309 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  802.330 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  805.349 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  808.365 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  811.385 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  814.401 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  817.420 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  820.440 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  823.460 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  826.475 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  829.496 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  832.517 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  835.532 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  838.551 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  841.569 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  844.587 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  847.603 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  850.622 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  853.640 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  856.657 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  859.673 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  862.692 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  865.717 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  868.738 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  871.758 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  874.778 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  877.272 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  877.796 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  880.291 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  880.816 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  883.307 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  883.837 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  886.329 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  886.857 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  889.349 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  889.877 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  892.369 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  892.897 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  895.389 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  895.917 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  898.413 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1
+  898.936 8840 127.0.0.1 "GET /hls/master.m3u8 HTTP/1.1" 200 - ua=curl/8.7.1

@@ -36,7 +36,7 @@ The `store` crate exposes typed repositories (items, rails, playstate, event log
 | Metadata cache | Items, rails, artwork index, search index | No (rebuildable) | Caches SQLite | IndexedDB (bounded LRU) |
 | Downloads | Media files + offline metadata | Yes | **Not offered** | **Not offered** |
 
-**tvOS rule:** pending events are tiny (one per progress change, compacted to the latest per item), so they fit the guaranteed space. If the cache is purged, the app shows the last profile's home from the server within the home budget, not a blank screen.
+**tvOS rule:** pending events are tiny (one per progress change, compacted to the non-redundant events per item, as in [the sync rules](../../core/docs/sync-rules.md); keeping only the latest lost progress), so they fit the guaranteed space. If the cache is purged, the app shows the last profile's home from the server within the home budget, not a blank screen.
 
 ### 2.3 Migrations
 

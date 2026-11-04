@@ -1,0 +1,8 @@
+libavutil 3998054: LGPL version 2.1 or later
+libavcodec 4129126: LGPL version 2.1 or later
+libavformat 4129126: LGPL version 2.1 or later
+libavfilter 786790: LGPL version 2.1 or later
+libswscale 655718: LGPL version 2.1 or later
+libswresample 459110: LGPL version 2.1 or later
+configuration: --prefix=/Users/snds/Projects/media-player/spikes/mpv-android/build/host/prefix --enable-shared --disable-static --disable-programs --disable-doc --disable-debug --disable-autodetect --disable-network --disable-avdevice --disable-encoders --disable-muxers --enable-zlib --enable-pic
+mpv_client_api_version: 131077 (libmpv has no licence call; see mpv-options.txt)

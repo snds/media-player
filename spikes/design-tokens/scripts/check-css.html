@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>Token CSS check</title><pre id="out">running</pre>
+<script>
+(async () => {
+  const [css, exp] = await Promise.all([fetch('/build/generated/tokens.css').then(r => r.text()), fetch('/build/generated/expected.json').then(r => r.json())]);
+  const st = document.createElement('style'); st.textContent = css; document.head.append(st);
+  const norm = (t, v) => {
+    if (t.type === 'color') { const n = parseInt(v.hex.slice(1), 16); return (v.alpha ?? 1) === 1 ? v.hex.toLowerCase() : `rgb(${n >> 16 & 255} ${n >> 8 & 255} ${n & 255} / ${v.alpha})`; }
+    if (t.type === 'dimension' || t.type === 'duration') return `${v.value}${v.unit}`;
+    if (t.type === 'number') return String(v);
+    if (t.type === 'cubicBezier') return `cubic-bezier(${v.join(', ')})`;
+    if (t.type === 'transition') return `${v.duration.value}ms cubic-bezier(${v.timingFunction.join(', ')}) ${v.delay.value}ms`;
+  };
+  let checks = 0; const bad = []; const r = document.documentElement;
+  for (const p of exp.perms) for (const omit of [false, true]) {
+    for (const k of Object.keys(p)) { r.removeAttribute('data-' + k); if (!(omit && p[k] === exp.defaults[k])) r.setAttribute('data-' + k, p[k]); }
+    const s = getComputedStyle(r); const key = exp.axes.map((a) => p[a]).join('|');
+    for (const t of exp.tokens) { checks++; const got = s.getPropertyValue(t.cssName).trim(); const want = norm(t, t.values[key]); if (got !== want) bad.push([key, omit, t.cssName, want, got]); }
+  }
+  document.getElementById('out').textContent = JSON.stringify({ checks, mismatches: bad.length, first: bad.slice(0, 8), ua: navigator.userAgent }, null, 1);
+  window.__out = { checks, mismatches: bad.length };
+})();
+</script>

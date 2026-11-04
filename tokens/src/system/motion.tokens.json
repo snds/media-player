@@ -1,0 +1,83 @@
+{
+  "$description": "PLACEHOLDER. Neutral stand-in values, not a design decision. Real values come from DS-003 to DS-006. See tokens/README.md.",
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "fast": {
+        "$value": "{motion.scale.duration.fast}"
+      },
+      "base": {
+        "$value": "{motion.scale.duration.base}"
+      },
+      "slow": {
+        "$value": "{motion.scale.duration.slow}"
+      },
+      "scene": {
+        "$value": "{motion.scale.duration.scene}"
+      }
+    },
+    "easing": {
+      "$type": "cubicBezier",
+      "standard": {
+        "$value": "{motion.scale.easing.standard}"
+      },
+      "enter": {
+        "$value": "{motion.scale.easing.enter}"
+      },
+      "exit": {
+        "$value": "{motion.scale.easing.exit}"
+      },
+      "emphasised": {
+        "$value": "{motion.scale.easing.emphasised}"
+      }
+    },
+    "focus": {
+      "enter": {
+        "$type": "transition",
+        "$value": {
+          "duration": "{motion.scale.duration.base}",
+          "delay": {
+            "value": 0,
+            "unit": "ms"
+          },
+          "timingFunction": "{motion.scale.easing.emphasised}"
+        }
+      }
+    },
+    "sheet": {
+      "enter": {
+        "$type": "transition",
+        "$value": {
+          "duration": "{motion.scale.duration.slow}",
+          "delay": {
+            "value": 0,
+            "unit": "ms"
+          },
+          "timingFunction": "{motion.scale.easing.enter}"
+        }
+      }
+    },
+    "hero": {
+      "crossfade": {
+        "$type": "transition",
+        "$value": {
+          "duration": "{motion.scale.duration.scene}",
+          "delay": {
+            "value": 0,
+            "unit": "ms"
+          },
+          "timingFunction": "{motion.scale.easing.standard}"
+        }
+      }
+    },
+    "rail": {
+      "distance": {
+        "$type": "dimension",
+        "$value": {
+          "value": 24,
+          "unit": "px"
+        }
+      }
+    }
+  }
+}

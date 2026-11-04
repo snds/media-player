@@ -1,0 +1,45 @@
+// The same script as main.swift and smoke.ts. Prints one line per check.
+import kotlinx.coroutines.runBlocking
+import uniffi.core_api.*
+import uniffi.core_uniffi.*
+
+class Counter : ChangeListener {
+    var count = 0
+    override fun onChange(changes: List<ScreenChange>) { count += changes.size }
+}
+
+fun play(core: CoreHandle): String {
+    val v = core.snapshot(ScreenId.PlayState("film")) as ViewState.PlayState
+    return "position=${v.positionSecs} watched=${v.watched} continueWatching=${v.inContinueWatching}"
+}
+
+fun main(): Unit = runBlocking {
+    val core = CoreHandle.start(CoreConfig("smoke", "p", "0", "smoke"))
+    val counter = Counter()
+    core.subscribe(counter)
+    println("abi=${core.abiVersion()}")
+    core.dispatch(Action.ReportProgress("film", 3000u))
+    println("progress ${play(core)}")
+    core.dispatch(Action.ReportProgress("film", 1200u))
+    println("rewind ${play(core)}")
+    core.dispatch(Action.MarkUnwatched("film"))
+    println("unwatched ${play(core)}")
+    println("changes=${counter.count}")
+    val s = core.snapshot(ScreenId.SyncStatus) as ViewState.SyncStatus
+    println("queued=${s.queuedEvents} nearlyFull=${s.queueNearlyFull}")
+    val ok = core.call(DirectCall.ValidateServerAddress("media.local:8096")) as DirectReply.ServerAddress
+    println("address host=${ok.host} port=${ok.port}")
+    try {
+        core.call(DirectCall.ValidateServerAddress("nope"))
+    } catch (e: CoreException.Failed) {
+        val fix = e.fix.toString().replaceFirstChar { it.lowercase() }.let { f ->
+            f.split("_").mapIndexed { i, p -> if (i == 0) p.lowercase() else p.lowercase().replaceFirstChar { c -> c.uppercase() } }.joinToString("")
+        }
+        val code = e.code.toString().split("_").mapIndexed { i, p -> if (i == 0) p.lowercase() else p.lowercase().replaceFirstChar { c -> c.uppercase() } }.joinToString("")
+        println("error code=$code fix=$fix")
+    }
+    val requestJson = java.io.File("scripts/smoke/plan-request.json").readText()
+    val p = (core.call(DirectCall.PlanPlayback(requestJson)) as DirectReply.PlaybackPlan).plan
+    val status = p.status.toString().lowercase()
+    println("plan status=$status delivery=${p.delivery} video=${p.video} step=${p.ladderStep} first=${p.reasons[0].code} alternatives=${p.alternatives.size}")
+}

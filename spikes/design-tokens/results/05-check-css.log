@@ -1,0 +1,4 @@
+CSS cascade check, run through scripts/check-css.html in the Claude desktop Browser pane
+User agent: Chrome/152.0.7977.167 (Electron-based pane; Playwright browsers could not start inside the sandbox)
+checks: 1056 (33 tokens x 16 combinations x 2 ways of setting attributes: all set, and defaults omitted)
+mismatches: 0

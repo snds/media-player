@@ -1,0 +1,7 @@
+# Spectral's standard OpenAPI rules. The style guide's own rules (section 12) run as Rust tests in
+# crates/api/tests/spec.rs, so they need no Node. Moving them here is a proposed ticket.
+extends: ["spectral:oas"]
+rules:
+  # No contact details or server list until the product has a name and domain (DR-03).
+  info-contact: off
+  oas3-api-servers: off

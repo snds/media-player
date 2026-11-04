@@ -1,0 +1,75 @@
+{
+  "$description": "PLACEHOLDER. Neutral stand-in values, not a design decision. Real values come from DS-003 to DS-006. See tokens/README.md.",
+  "motion": {
+    "scale": {
+      "duration": {
+        "$type": "duration",
+        "instant": {
+          "$value": {
+            "value": 0,
+            "unit": "ms"
+          }
+        },
+        "fast": {
+          "$value": {
+            "value": 120,
+            "unit": "ms"
+          }
+        },
+        "base": {
+          "$value": {
+            "value": 200,
+            "unit": "ms"
+          }
+        },
+        "slow": {
+          "$value": {
+            "value": 320,
+            "unit": "ms"
+          }
+        },
+        "scene": {
+          "$value": {
+            "value": 480,
+            "unit": "ms"
+          }
+        }
+      },
+      "easing": {
+        "$type": "cubicBezier",
+        "standard": {
+          "$value": [
+            0.2,
+            0,
+            0,
+            1
+          ]
+        },
+        "enter": {
+          "$value": [
+            0,
+            0,
+            0.2,
+            1
+          ]
+        },
+        "exit": {
+          "$value": [
+            0.4,
+            0,
+            1,
+            1
+          ]
+        },
+        "emphasised": {
+          "$value": [
+            0.2,
+            0,
+            0,
+            1.2
+          ]
+        }
+      }
+    }
+  }
+}

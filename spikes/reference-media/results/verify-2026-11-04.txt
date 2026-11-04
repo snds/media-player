@@ -1,0 +1,58 @@
+ok       V-H264-8  584 KB  v.codec_name=h264;v.pix_fmt=yuv420p;v.profile=High
+ok       V-H264-10  585 KB  v.codec_name=h264;v.pix_fmt=yuv420p10le;v.profile=High 10
+ok       V-HEVC-MAIN  407 KB  v.codec_name=hevc;v.pix_fmt=yuv420p;v.profile=Main
+ok       V-HEVC-MAIN10  404 KB  v.codec_name=hevc;v.pix_fmt=yuv420p10le;v.profile=Main 10
+ok       V-AV1-8  632 KB  v.codec_name=av1;v.pix_fmt=yuv420p
+ok       V-AV1-10  617 KB  v.codec_name=av1;v.pix_fmt=yuv420p10le
+ok       V-VP9-P0  870 KB  v.codec_name=vp9;v.pix_fmt=yuv420p;v.profile=Profile 0
+ok       V-VP9-P2  838 KB  v.codec_name=vp9;v.pix_fmt=yuv420p10le;v.profile=Profile 2
+ok       V-MPEG2  1149 KB  v.codec_name=mpeg2video;f.format_name=mpegts
+ok       H-HDR10  409 KB  v.codec_name=hevc;v.pix_fmt=yuv420p10le;v.color_transfer=smpte2084;v.color_primaries=bt2020
+ok       H-HLG  404 KB  v.codec_name=hevc;v.pix_fmt=yuv420p10le;v.color_transfer=arib-std-b67;v.color_primaries=bt2020
+ok       H-HDR10P  410 KB  v.codec_name=hevc;v.pix_fmt=yuv420p10le;v.color_transfer=smpte2084
+ok       DV-P5  422 KB  v.codec_name=hevc;v.dv_profile=5;v.dv_bl_signal_compatibility_id=0
+ok       DV-P5-MP4  418 KB  v.codec_name=hevc;v.dv_profile=5
+ok       DV-P81  422 KB  v.codec_name=hevc;v.dv_profile=8;v.dv_bl_signal_compatibility_id=1
+ok       DV-P81-MP4  418 KB  v.codec_tag_string=hvc1;v.dv_profile=8;v.dv_bl_signal_compatibility_id=1
+ok       DV-P84  433 KB  v.codec_name=hevc;v.dv_profile=8;v.dv_bl_signal_compatibility_id=4;v.color_transfer=arib-std-b67
+ok       DV-P7-FEL-PLUMB  561 KB  v.codec_name=hevc;v.dv_profile=7;v.el_present_flag=1
+ok       DV-P7-MEL-PLUMB  552 KB  v.codec_name=hevc;v.dv_profile=7;v.el_present_flag=1
+ok       A-AAC  187 KB  a.codec_name=aac;a.channels=6
+ok       A-AC3  254 KB  a.codec_name=ac3;a.channels=6
+ok       A-EAC3  254 KB  a.codec_name=eac3;a.channels=6
+ok       A-TRUEHD  251 KB  a.codec_name=truehd;a.channels=6
+ok       A-DTS  490 KB  a.codec_name=dts;a.channels=6
+ok       A-FLAC  179 KB  a.codec_name=flac;a.channels=8
+ok       A-OPUS  172 KB  a.codec_name=opus;a.channels=6
+ok       A-MP3  175 KB  a.codec_name=mp3;a.channels=2
+ok       A-PCM  2394 KB  a.codec_name=pcm_s24le;a.channels=8
+ok       A-ALAC  180 KB  a.codec_name=alac;a.channels=2
+ok       S-SRT  617 KB  s.codec_name=subrip
+ok       S-VTT  617 KB  s.codec_name=webvtt
+ok       S-ASS  1161 KB  s.codec_name=ass;t.codec_type=attachment
+ok       S-PGS  617 KB  s.codec_name=hdmv_pgs_subtitle
+ok       S-VOBSUB  617 KB  s.codec_name=dvd_subtitle
+ok       S-DVB  646 KB  s.codec_name=dvb_subtitle;f.format_name=mpegts
+ok       S-MOVTEXT  618 KB  s.codec_name=mov_text
+ok       S-CEA608-SCC  0 KB  nofacts
+ok       S-FORCED  617 KB  s.codec_name=subrip;s.disp_forced=1
+ok       S-SDH  617 KB  s.codec_name=subrip;s.disp_hearing_impaired=1
+ok       C-MKV  617 KB  f.format_name=matroska,webm
+ok       C-MP4  618 KB  f.format_name=mov,mp4,m4a,3gp,3g2,mj2
+ok       C-TS  659 KB  f.format_name=mpegts
+ok       C-FPS-23976  597 KB  v.r_frame_rate=24000/1001
+ok       C-FPS-24  596 KB  v.r_frame_rate=24/1
+ok       C-FPS-25  623 KB  v.r_frame_rate=25/1
+ok       C-FPS-2997  688 KB  v.r_frame_rate=30000/1001
+ok       C-FPS-50  881 KB  v.r_frame_rate=50/1
+ok       C-FPS-5994  912 KB  v.r_frame_rate=60000/1001
+ok       C-VFR  660 KB  v.codec_name=h264
+ok       C-BROKEN-MOOV  618 KB  nofacts
+ok       C-TRUNCATED  432 KB  v.codec_name=h264
+ok       C-NO-CUES  622 KB  v.codec_name=h264
+ok       C-HIGH-BITRATE  21738 KB  v.codec_name=h264
+ok       C-VER-4K  1541 KB  v.width=3840
+ok       C-VER-1080  609 KB  v.width=1920
+ok       C-PART-1  617 KB  v.codec_name=h264
+ok       C-PART-2  617 KB  v.codec_name=h264
+ok 57, failed 0, missing 0

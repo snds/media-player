@@ -1,0 +1,554 @@
+//! Walks library folders and probes each media file, with back-pressure (SRV-041).
+//!
+//! The walker can only run ahead of the probe workers by a bounded queue. There is a fixed number
+//! of workers, so a slow disk or slow probes slow the walk, and memory stays flat. Rescans skip
+//! files whose size and time are unchanged, which also makes it cheap to restart a scan that gave
+//! way to other work. A scan logs IDs and counts, never file names.
+//!
+//! File watching, fingerprints and matching come with SRV-042, SRV-043 and later tickets.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use mp_db::{Db, DbError, NewStream, ProbedFile, new_id, now_ms};
+use mp_jobs::{JobContext, JobError, JobHandler, Priority, Queue};
+use serde::{Deserialize, Serialize};
+use tokio::sync::{Mutex, mpsc, watch};
+use tokio_util::sync::CancellationToken;
+
+mod ffprobe;
+pub use ffprobe::FfprobeProbe;
+
+/// The job kind for a library scan.
+pub const SCAN_JOB_KIND: &str = "library.scan";
+
+/// Facts about one media file. The shared `mediainfo` crate will replace these types when the
+/// core workspace provides it, so that server and apps read tracks the same way.
+#[derive(Debug, Clone, Default, PartialEq)]
+#[allow(missing_docs)]
+pub struct ProbeReport {
+    pub container: Option<String>,
+    pub duration_ms: Option<i64>,
+    pub bit_rate_kbps: Option<i64>,
+    pub streams: Vec<NewStream>,
+}
+
+/// Why a probe failed.
+#[derive(Debug, thiserror::Error)]
+pub enum ProbeError {
+    /// The file was rejected or couldn't be read. The scan records this and carries on.
+    /// The code is stored and shown to admins, so it can't hold file names.
+    #[error("the file could not be probed: {0}")]
+    File(&'static str),
+    /// The probe program itself couldn't run. No file is at fault, so the scan stops.
+    #[error("the probe program could not run")]
+    ToolUnavailable,
+}
+
+/// Reads facts from a media file. Files are untrusted input.
+#[async_trait::async_trait]
+pub trait Probe: Send + Sync {
+    /// Probes one file. Must be safe to drop mid-way, which is how timeouts work.
+    async fn probe(&self, path: &Path) -> Result<ProbeReport, ProbeError>;
+}
+
+/// Shared signal that playback is active, so scans slow right down.
+///
+/// Playback isn't built yet, so nothing in the server starts a session on this today. Only tests
+/// do. The playback crate has to call [`PlaybackGate::session_started`] for it to have any effect.
+#[derive(Clone, Default)]
+pub struct PlaybackGate {
+    active: Arc<watch::Sender<u32>>,
+}
+
+/// Holds a playback session open on the gate until dropped.
+pub struct PlaybackSession {
+    active: Arc<watch::Sender<u32>>,
+}
+
+impl Drop for PlaybackSession {
+    fn drop(&mut self) {
+        self.active.send_modify(|n| *n = n.saturating_sub(1));
+    }
+}
+
+impl PlaybackGate {
+    /// Marks a session as started until the returned guard is dropped.
+    pub fn session_started(&self) -> PlaybackSession {
+        self.active.send_modify(|n| *n += 1);
+        PlaybackSession {
+            active: self.active.clone(),
+        }
+    }
+
+    fn is_active(&self) -> bool {
+        *self.active.borrow() > 0
+    }
+}
+
+/// Tunables for one scan.
+#[derive(Debug, Clone)]
+pub struct ScanSettings {
+    /// How many probes run at once, when nothing is playing.
+    pub probe_workers: usize,
+    /// How many found files can wait for a worker before the walk pauses.
+    pub walk_queue_capacity: usize,
+    /// How long one probe may take.
+    pub probe_timeout: Duration,
+    /// The pause after each file while playback is active.
+    pub playback_cooldown: Duration,
+}
+
+/// Live counters. Readable during a scan.
+#[derive(Debug, Default)]
+pub struct ScanProgress {
+    /// Media files the walker found.
+    pub walked: AtomicU64,
+    /// Files a worker finished with, whatever the result.
+    pub finished: AtomicU64,
+}
+
+/// What a scan did. Stored as the job's result, so it holds only counts.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScanSummary {
+    /// Media files found on disk.
+    pub files_seen: u64,
+    /// Files probed successfully.
+    pub probed: u64,
+    /// Files skipped because they hadn't changed.
+    pub unchanged: u64,
+    /// Files whose probe failed. They are recorded with a code.
+    pub probe_failures: u64,
+    /// Files in the database no longer on disk, flagged and not deleted.
+    pub newly_missing: u64,
+    /// Files skipped because their name isn't valid Unicode.
+    pub unsupported_names: u64,
+    /// Entries the walk couldn't read, such as a folder without permission.
+    pub walk_errors: u64,
+    /// Library folders that couldn't be reached at all.
+    pub folders_unreachable: u64,
+}
+
+/// How a scan ended, other than finishing.
+#[derive(Debug, thiserror::Error)]
+pub enum ScanError {
+    /// The library doesn't exist.
+    #[error("library not found")]
+    LibraryNotFound,
+    /// The stop signal fired, so the scan ended early. Safe to run again.
+    #[error("scan stopped early")]
+    Stopped,
+    /// The probe program couldn't run.
+    #[error("the probe program could not run")]
+    ProbeUnavailable,
+    /// The database failed.
+    #[error(transparent)]
+    Db(#[from] DbError),
+}
+
+struct Candidate {
+    folder_id: String,
+    absolute: PathBuf,
+    relative: String,
+    size_bytes: i64,
+    modified_at_ms: i64,
+}
+
+struct FolderWalk {
+    folder_id: String,
+    is_complete: bool,
+}
+
+#[derive(Default)]
+struct Counters {
+    probed: AtomicU64,
+    unchanged: AtomicU64,
+    probe_failures: AtomicU64,
+    unsupported_names: AtomicU64,
+    walk_errors: AtomicU64,
+    folders_unreachable: AtomicU64,
+}
+
+/// Scans one library until done or until `stop` fires.
+pub async fn scan_library(
+    db: &Db,
+    probe: Arc<dyn Probe>,
+    gate: PlaybackGate,
+    settings: &ScanSettings,
+    library_id: &str,
+    stop: &CancellationToken,
+    progress: Arc<ScanProgress>,
+) -> Result<ScanSummary, ScanError> {
+    if db.library(library_id).await?.is_none() {
+        return Err(ScanError::LibraryNotFound);
+    }
+    let folders = db.library_folders(library_id).await?;
+    let scan_id = new_id("scan");
+    let counters = Arc::new(Counters::default());
+    // An inner token, so a worker hitting a fatal error can stop the others and the walk
+    // without pretending the caller asked for it.
+    let halt = stop.child_token();
+
+    let (sender, receiver) = mpsc::channel::<Candidate>(settings.walk_queue_capacity.max(1));
+    let walk = {
+        let roots: Vec<(String, PathBuf)> = folders
+            .iter()
+            .map(|f| (f.id.clone(), PathBuf::from(&f.path)))
+            .collect();
+        let (progress, counters, halt) = (progress.clone(), counters.clone(), halt.clone());
+        tokio::task::spawn_blocking(move || {
+            walk_folders(roots, sender, &progress, &counters, &halt)
+        })
+    };
+
+    let receiver = Arc::new(Mutex::new(receiver));
+    let slow_lane = Arc::new(Mutex::new(()));
+    let mut workers = tokio::task::JoinSet::new();
+    for _ in 0..settings.probe_workers.max(1) {
+        let context = WorkerContext {
+            db: db.clone(),
+            probe: probe.clone(),
+            gate: gate.clone(),
+            library_id: library_id.to_string(),
+            scan_id: scan_id.clone(),
+            receiver: receiver.clone(),
+            slow_lane: slow_lane.clone(),
+            halt: halt.clone(),
+            counters: counters.clone(),
+            progress: progress.clone(),
+            probe_timeout: settings.probe_timeout,
+            cooldown: settings.playback_cooldown,
+        };
+        workers.spawn(context.run());
+    }
+
+    let mut failure = None;
+    while let Some(joined) = workers.join_next().await {
+        let outcome = match joined {
+            Ok(outcome) => outcome,
+            Err(_) => Err(ScanError::ProbeUnavailable),
+        };
+        if let Err(error) = outcome {
+            halt.cancel();
+            failure.get_or_insert(error);
+        }
+    }
+    // Workers are done, so close the queue. A walk blocked on a full queue then ends.
+    drop(receiver);
+    let walks = walk.await.map_err(|_| ScanError::Stopped)?;
+
+    if let Some(error) = failure {
+        return Err(error);
+    }
+    if stop.is_cancelled() {
+        return Err(ScanError::Stopped);
+    }
+
+    // Only a walk that saw everything can say a file has gone. An unplugged disk or a folder
+    // without permission must not flag a whole library as missing.
+    let mut newly_missing = 0;
+    for folder in walks.iter().filter(|w| w.is_complete) {
+        newly_missing += db
+            .mark_files_missing(&folder.folder_id, &scan_id, now_ms())
+            .await?;
+    }
+    Ok(ScanSummary {
+        files_seen: progress.walked.load(Ordering::Relaxed),
+        probed: counters.probed.load(Ordering::Relaxed),
+        unchanged: counters.unchanged.load(Ordering::Relaxed),
+        probe_failures: counters.probe_failures.load(Ordering::Relaxed),
+        newly_missing,
+        unsupported_names: counters.unsupported_names.load(Ordering::Relaxed),
+        walk_errors: counters.walk_errors.load(Ordering::Relaxed),
+        folders_unreachable: counters.folders_unreachable.load(Ordering::Relaxed),
+    })
+}
+
+fn walk_folders(
+    roots: Vec<(String, PathBuf)>,
+    sender: mpsc::Sender<Candidate>,
+    progress: &ScanProgress,
+    counters: &Counters,
+    halt: &CancellationToken,
+) -> Vec<FolderWalk> {
+    let mut results = Vec::new();
+    for (folder_id, root) in roots {
+        if !root.is_dir() {
+            counters.folders_unreachable.fetch_add(1, Ordering::Relaxed);
+            results.push(FolderWalk {
+                folder_id,
+                is_complete: false,
+            });
+            continue;
+        }
+        let mut is_complete = true;
+        // Symlinks aren't followed, so a link can't lead a scan outside the folder the admin
+        // chose (threat model section 8, path traversal).
+        let walker = walkdir::WalkDir::new(&root)
+            .follow_links(false)
+            .into_iter()
+            .filter_entry(|e| {
+                e.depth() == 0
+                    || !e
+                        .file_name()
+                        .to_str()
+                        .is_some_and(mp_library::is_ignored_name)
+            });
+        for entry in walker {
+            if halt.is_cancelled() {
+                is_complete = false;
+                break;
+            }
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(_) => {
+                    counters.walk_errors.fetch_add(1, Ordering::Relaxed);
+                    is_complete = false;
+                    continue;
+                }
+            };
+            if !entry.file_type().is_file() || mp_library::file_kind(entry.path()).is_none() {
+                continue;
+            }
+            let Some(relative) = entry
+                .path()
+                .strip_prefix(&root)
+                .ok()
+                .and_then(Path::to_str)
+                .map(str::to_string)
+            else {
+                counters.unsupported_names.fetch_add(1, Ordering::Relaxed);
+                continue;
+            };
+            let Ok(metadata) = entry.metadata() else {
+                counters.walk_errors.fetch_add(1, Ordering::Relaxed);
+                is_complete = false;
+                continue;
+            };
+            let candidate = Candidate {
+                folder_id: folder_id.clone(),
+                absolute: entry.path().to_path_buf(),
+                relative,
+                size_bytes: i64::try_from(metadata.len()).unwrap_or(i64::MAX),
+                modified_at_ms: metadata
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map_or(0, |d| d.as_millis() as i64),
+            };
+            progress.walked.fetch_add(1, Ordering::Relaxed);
+            // This is the back-pressure: the walk waits here while the queue is full.
+            if sender.blocking_send(candidate).is_err() {
+                is_complete = false;
+                break;
+            }
+        }
+        results.push(FolderWalk {
+            folder_id,
+            is_complete,
+        });
+    }
+    results
+}
+
+struct WorkerContext {
+    db: Db,
+    probe: Arc<dyn Probe>,
+    gate: PlaybackGate,
+    library_id: String,
+    scan_id: String,
+    receiver: Arc<Mutex<mpsc::Receiver<Candidate>>>,
+    slow_lane: Arc<Mutex<()>>,
+    halt: CancellationToken,
+    counters: Arc<Counters>,
+    progress: Arc<ScanProgress>,
+    probe_timeout: Duration,
+    cooldown: Duration,
+}
+
+impl WorkerContext {
+    async fn run(self) -> Result<(), ScanError> {
+        loop {
+            // While playback runs, one worker at a time goes through the slow lane. A full stop
+            // would leave a first scan frozen for the length of a film.
+            let lane = if self.gate.is_active() {
+                tokio::select! {
+                    guard = self.slow_lane.lock() => Some(guard),
+                    () = self.halt.cancelled() => return Ok(()),
+                }
+            } else {
+                None
+            };
+            let next = {
+                let mut receiver = tokio::select! {
+                    guard = self.receiver.lock() => guard,
+                    () = self.halt.cancelled() => return Ok(()),
+                };
+                tokio::select! {
+                    item = receiver.recv() => item,
+                    () = self.halt.cancelled() => None,
+                }
+            };
+            let Some(candidate) = next else { return Ok(()) };
+            let outcome = self.handle(candidate).await;
+            self.progress.finished.fetch_add(1, Ordering::Relaxed);
+            outcome?;
+            if lane.is_some() {
+                tokio::select! {
+                    () = tokio::time::sleep(self.cooldown) => {}
+                    () = self.halt.cancelled() => {}
+                }
+            }
+        }
+    }
+
+    async fn handle(&self, candidate: Candidate) -> Result<(), ScanError> {
+        let known = self
+            .db
+            .file_state(&candidate.folder_id, &candidate.relative)
+            .await?;
+        if let Some(known) = &known {
+            let is_same = known.size_bytes == candidate.size_bytes
+                && known.modified_at_ms == candidate.modified_at_ms;
+            // A timeout might be the machine being busy, so that one earns another try.
+            let is_settled = known.probe_error_code.as_deref() != Some(ffprobe::TIMEOUT_CODE);
+            if is_same && is_settled {
+                self.db.mark_file_seen(&known.id, &self.scan_id).await?;
+                self.counters.unchanged.fetch_add(1, Ordering::Relaxed);
+                return Ok(());
+            }
+        }
+        let probed =
+            tokio::time::timeout(self.probe_timeout, self.probe.probe(&candidate.absolute)).await;
+        let (report, error_code) = match probed {
+            Ok(Ok(report)) => (report, None),
+            Ok(Err(ProbeError::File(code))) => (ProbeReport::default(), Some(code.to_string())),
+            Ok(Err(ProbeError::ToolUnavailable)) => return Err(ScanError::ProbeUnavailable),
+            Err(_) => (
+                ProbeReport::default(),
+                Some(ffprobe::TIMEOUT_CODE.to_string()),
+            ),
+        };
+        let failed = error_code.is_some();
+        let file_id = self
+            .db
+            .upsert_probed_file(ProbedFile {
+                library_id: self.library_id.clone(),
+                folder_id: candidate.folder_id,
+                relative_path: candidate.relative,
+                size_bytes: candidate.size_bytes,
+                modified_at_ms: candidate.modified_at_ms,
+                scan_id: self.scan_id.clone(),
+                probed_at_ms: now_ms(),
+                probe_error_code: error_code,
+                container: report.container,
+                duration_ms: report.duration_ms,
+                bit_rate_kbps: report.bit_rate_kbps,
+                streams: report.streams,
+            })
+            .await?;
+        if failed {
+            self.counters.probe_failures.fetch_add(1, Ordering::Relaxed);
+            tracing::warn!(file_id = %file_id, "probe failed");
+        } else {
+            self.counters.probed.fetch_add(1, Ordering::Relaxed);
+            tracing::debug!(file_id = %file_id, "probed");
+        }
+        Ok(())
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct ScanPayload {
+    library_id: String,
+}
+
+/// Queues a scan of a library. If one is already queued or running, returns that job.
+pub async fn enqueue_scan(queue: &Queue, library_id: &str) -> Result<mp_db::JobRow, DbError> {
+    let payload = serde_json::json!(ScanPayload {
+        library_id: library_id.to_string()
+    });
+    queue
+        .enqueue(
+            SCAN_JOB_KIND,
+            Priority::Scan,
+            payload,
+            Some(format!("scan:{library_id}")),
+        )
+        .await
+}
+
+/// Runs scan jobs from the queue.
+pub struct ScanJobHandler {
+    db: Db,
+    config: mp_config::ConfigHandle,
+    probe: Option<Arc<dyn Probe>>,
+    gate: PlaybackGate,
+}
+
+impl ScanJobHandler {
+    /// `probe` is `None` when no probe program is configured, and scans then fail with a code
+    /// that says so.
+    pub fn new(
+        db: Db,
+        config: mp_config::ConfigHandle,
+        probe: Option<Arc<dyn Probe>>,
+        gate: PlaybackGate,
+    ) -> Self {
+        Self {
+            db,
+            config,
+            probe,
+            gate,
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl JobHandler for ScanJobHandler {
+    async fn run(&self, job: &mp_db::JobRow, ctx: &JobContext) -> Result<Option<String>, JobError> {
+        let payload: ScanPayload = serde_json::from_str(&job.payload_json)
+            .map_err(|_| JobError::Permanent("SCAN.BAD_PAYLOAD".into()))?;
+        let Some(probe) = self.probe.clone() else {
+            return Err(JobError::Permanent("SCAN.PROBE_NOT_CONFIGURED".into()));
+        };
+        let config = self.config.get();
+        let settings = ScanSettings {
+            probe_workers: config.probe_workers,
+            walk_queue_capacity: config.walk_queue_capacity,
+            probe_timeout: Duration::from_secs(config.probe_timeout_secs),
+            playback_cooldown: Duration::from_millis(250),
+        };
+        let summary = scan_library(
+            &self.db,
+            probe,
+            self.gate.clone(),
+            &settings,
+            &payload.library_id,
+            &ctx.stop_token(),
+            Arc::new(ScanProgress::default()),
+        )
+        .await
+        .map_err(|error| match error {
+            ScanError::Stopped => JobError::Yielded,
+            ScanError::LibraryNotFound => JobError::Permanent("LIBRARY.NOT_FOUND".into()),
+            ScanError::ProbeUnavailable => JobError::Retryable("SCAN.PROBE_UNAVAILABLE".into()),
+            ScanError::Db(error) => {
+                tracing::error!(%error, "scan database error");
+                JobError::Retryable("SCAN.DATABASE_ERROR".into())
+            }
+        })?;
+        tracing::info!(
+            job_id = %job.id,
+            files_seen = summary.files_seen,
+            probed = summary.probed,
+            unchanged = summary.unchanged,
+            probe_failures = summary.probe_failures,
+            newly_missing = summary.newly_missing,
+            "scan finished"
+        );
+        Ok(serde_json::to_string(&summary).ok())
+    }
+}

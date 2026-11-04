@@ -1,0 +1,34 @@
+{
+  "$description": "PLACEHOLDER. Neutral stand-in values, not a design decision. Real values come from DS-003 to DS-006. See tokens/README.md.",
+  "size": {
+    "$type": "dimension",
+    "hit": {
+      "min": {
+        "$value": {
+          "value": 24,
+          "unit": "px"
+        }
+      }
+    },
+    "type": {
+      "body": {
+        "$value": {
+          "value": 0.875,
+          "unit": "rem"
+        }
+      },
+      "label": {
+        "$value": {
+          "value": 0.8125,
+          "unit": "rem"
+        }
+      },
+      "caption": {
+        "$value": {
+          "value": 0.75,
+          "unit": "rem"
+        }
+      }
+    }
+  }
+}

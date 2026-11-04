@@ -1,0 +1,1718 @@
+{
+ "label": "claude-pane-chromium-152",
+ "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Claude/4.16336.0 Chrome/152.0.7977.167 Safari/537.36",
+ "when": "2026-11-04T16:04:31.552Z",
+ "audioContextRate": 48000,
+ "rows": [
+  {
+   "file": "a-h264-aac.mp4",
+   "video": "h264",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"avc1.640020, mp4a.40.2\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 3,
+    "colours": 107,
+    "currentTime": 2.22,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 38246,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 0,
+    "rvfcFrames": 3,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "a-h264-10bit-aac.mp4",
+   "video": "h264-10bit",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"avc1.6E0020, mp4a.40.2\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": false
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 2,
+    "colours": 116,
+    "currentTime": 2.21,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 38246,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 16,
+    "rvfcFrames": 2,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "a-hevc-aac.mp4",
+   "video": "hevc",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"hvc1.1.6.L93.B0, mp4a.40.2\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 4,
+    "colours": 112,
+    "currentTime": 2.21,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 38246,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 13,
+    "rvfcFrames": 4,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "a-hevc-10bit-aac.mp4",
+   "video": "hevc-10bit",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"hvc1.2.4.L93.B0, mp4a.40.2\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 2,
+    "colours": 122,
+    "currentTime": 2.21,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 38246,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 11,
+    "rvfcFrames": 2,
+    "totalVideoFrames": 57,
+    "decoded": 57,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "a-hevc-hdr10-aac.mp4",
+   "video": "hevc-hdr10",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"hvc1.2.4.L93.B0, mp4a.40.2\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 3,
+    "colours": 60,
+    "currentTime": 2.22,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 38246,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 8,
+    "rvfcFrames": 3,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "a-vp9-aac.mp4",
+   "video": "vp9",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"vp09.00.31.08, mp4a.40.2\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 3,
+    "colours": 135,
+    "currentTime": 2.21,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 38246,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 3,
+    "rvfcFrames": 3,
+    "totalVideoFrames": 57,
+    "decoded": 57,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "a-vp9-10bit-aac.mp4",
+   "video": "vp9-10bit",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"vp09.02.31.10, mp4a.40.2\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 3,
+    "colours": 134,
+    "currentTime": 2.21,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 38246,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 1,
+    "rvfcFrames": 3,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "a-av1-aac.mp4",
+   "video": "av1",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"av01.0.05M.08, mp4a.40.2\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 2,
+    "colours": 114,
+    "currentTime": 2.22,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 38246,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 18,
+    "rvfcFrames": 2,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "a-av1-10bit-aac.mp4",
+   "video": "av1-10bit",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"av01.0.05M.10, mp4a.40.2\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 2,
+    "colours": 113,
+    "currentTime": 2.21,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 38246,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 13,
+    "rvfcFrames": 2,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "a-mpeg2-aac.mp4",
+   "video": "mpeg2",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"mp4v.61, mp4a.40.2\"",
+    "canPlayType": "",
+    "mseIsTypeSupported": false,
+    "mcFile": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    },
+    "mcMse": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "audio-only",
+    "error": null,
+    "width": 0,
+    "frames": 0,
+    "colours": 0,
+    "currentTime": 2.24,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 38612,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 0,
+    "rvfcFrames": 0,
+    "totalVideoFrames": 0,
+    "decoded": 0,
+    "distinctPictures": 0,
+    "visibility": "visible",
+    "videoOk": false,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "a-mpeg4asp-aac.mp4",
+   "video": "mpeg4asp",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"mp4v.20.9, mp4a.40.2\"",
+    "canPlayType": "",
+    "mseIsTypeSupported": false,
+    "mcFile": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    },
+    "mcMse": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "audio-only",
+    "error": null,
+    "width": 0,
+    "frames": 0,
+    "colours": 0,
+    "currentTime": 2.25,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 38612,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 0,
+    "rvfcFrames": 0,
+    "totalVideoFrames": 0,
+    "decoded": 0,
+    "distinctPictures": 0,
+    "visibility": "visible",
+    "videoOk": false,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "b-h264-mp3.mp4",
+   "video": "h264",
+   "audio": "mp3",
+   "caps": {
+    "mime": "video/mp4; codecs=\"avc1.640020, mp4a.6B\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": false,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 4,
+    "colours": 117,
+    "currentTime": 2.22,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00119,
+     "decodedBytes": 39936,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 1,
+    "rvfcFrames": 4,
+    "totalVideoFrames": 57,
+    "decoded": 57,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "b-h264-opus.mp4",
+   "video": "h264",
+   "audio": "opus",
+   "caps": {
+    "mime": "video/mp4; codecs=\"avc1.640020, opus\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 2,
+    "colours": 107,
+    "currentTime": 2.23,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00126,
+     "decodedBytes": 51678,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 19,
+    "rvfcFrames": 2,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "b-h264-flac.mp4",
+   "video": "h264",
+   "audio": "flac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"avc1.640020, flac\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 2,
+    "colours": 107,
+    "currentTime": 2.22,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00125,
+     "decodedBytes": 44513,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 14,
+    "rvfcFrames": 2,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "b-h264-ac3.mp4",
+   "video": "h264",
+   "audio": "ac3",
+   "caps": {
+    "mime": "video/mp4; codecs=\"avc1.640020, ac-3\"",
+    "canPlayType": "",
+    "mseIsTypeSupported": false,
+    "mcFile": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    },
+    "mcMse": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "video-only",
+    "error": null,
+    "width": 1280,
+    "frames": 3,
+    "colours": 107,
+    "currentTime": 2.22,
+    "audio": {
+     "ctx": "running",
+     "peak": 0,
+     "decodedBytes": 0,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 10,
+    "rvfcFrames": 3,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": false
+   },
+   "path": "src"
+  },
+  {
+   "file": "b-h264-eac3.mp4",
+   "video": "h264",
+   "audio": "eac3",
+   "caps": {
+    "mime": "video/mp4; codecs=\"avc1.640020, ec-3\"",
+    "canPlayType": "",
+    "mseIsTypeSupported": false,
+    "mcFile": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    },
+    "mcMse": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "video-only",
+    "error": null,
+    "width": 1280,
+    "frames": 2,
+    "colours": 107,
+    "currentTime": 2.23,
+    "audio": {
+     "ctx": "running",
+     "peak": 0,
+     "decodedBytes": 0,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 6,
+    "rvfcFrames": 2,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": false
+   },
+   "path": "src"
+  },
+  {
+   "file": "b-h264-aac51.mp4",
+   "video": "h264",
+   "audio": "aac51",
+   "caps": {
+    "mime": "video/mp4; codecs=\"avc1.640020, mp4a.40.2\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 3,
+    "colours": 107,
+    "currentTime": 2.21,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00499,
+     "decodedBytes": 118230,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 2,
+    "rvfcFrames": 3,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "c-h264-aac.mkv",
+   "video": "h264",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/x-matroska; codecs=\"avc1.640020, mp4a.40.2\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": false,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 2,
+    "colours": 117,
+    "currentTime": 2.21,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 37897,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 19,
+    "rvfcFrames": 2,
+    "totalVideoFrames": 57,
+    "decoded": 57,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "c-h264-ac3.mkv",
+   "video": "h264",
+   "audio": "ac3",
+   "caps": {
+    "mime": "video/x-matroska; codecs=\"avc1.640020, ac-3\"",
+    "canPlayType": "",
+    "mseIsTypeSupported": false,
+    "mcFile": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    },
+    "mcMse": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "video-only",
+    "error": null,
+    "width": 1280,
+    "frames": 3,
+    "colours": 107,
+    "currentTime": 2.23,
+    "audio": {
+     "ctx": "running",
+     "peak": 0,
+     "decodedBytes": 0,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 16,
+    "rvfcFrames": 3,
+    "totalVideoFrames": 59,
+    "decoded": 59,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": false
+   },
+   "path": "src"
+  },
+  {
+   "file": "c-h264-dts.mkv",
+   "video": "h264",
+   "audio": "dts",
+   "caps": {
+    "mime": "video/x-matroska; codecs=\"avc1.640020, dtsc\"",
+    "canPlayType": "",
+    "mseIsTypeSupported": false,
+    "mcFile": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    },
+    "mcMse": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "video-only",
+    "error": null,
+    "width": 1280,
+    "frames": 2,
+    "colours": 117,
+    "currentTime": 2.22,
+    "audio": {
+     "ctx": "running",
+     "peak": 0,
+     "decodedBytes": 0,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 15,
+    "rvfcFrames": 2,
+    "totalVideoFrames": 57,
+    "decoded": 57,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": false
+   },
+   "path": "src"
+  },
+  {
+   "file": "c-h264-flac.mkv",
+   "video": "h264",
+   "audio": "flac",
+   "caps": {
+    "mime": "video/x-matroska; codecs=\"avc1.640020, flac\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": false,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 2,
+    "colours": 107,
+    "currentTime": 2.21,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00125,
+     "decodedBytes": 44513,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 13,
+    "rvfcFrames": 2,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "c-hevc-10bit-eac3.mkv",
+   "video": "hevc-10bit",
+   "audio": "eac3",
+   "caps": {
+    "mime": "video/x-matroska; codecs=\"hvc1.2.4.L93.B0, ec-3\"",
+    "canPlayType": "",
+    "mseIsTypeSupported": false,
+    "mcFile": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    },
+    "mcMse": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "video-only",
+    "error": null,
+    "width": 1280,
+    "frames": 4,
+    "colours": 117,
+    "currentTime": 2.22,
+    "audio": {
+     "ctx": "running",
+     "peak": 0,
+     "decodedBytes": 0,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 7,
+    "rvfcFrames": 4,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": false
+   },
+   "path": "src"
+  },
+  {
+   "file": "c-hevc-10bit-truehd.mkv",
+   "video": "hevc-10bit",
+   "audio": "truehd",
+   "caps": {
+    "mime": "video/x-matroska; codecs=\"hvc1.2.4.L93.B0, mlpa\"",
+    "canPlayType": "",
+    "mseIsTypeSupported": false,
+    "mcFile": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    },
+    "mcMse": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "video-only",
+    "error": null,
+    "width": 1280,
+    "frames": 2,
+    "colours": 117,
+    "currentTime": 2.22,
+    "audio": {
+     "ctx": "running",
+     "peak": 0,
+     "decodedBytes": 0,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 11,
+    "rvfcFrames": 2,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": false
+   },
+   "path": "src"
+  },
+  {
+   "file": "c-vp9-opus.mkv",
+   "video": "vp9",
+   "audio": "opus",
+   "caps": {
+    "mime": "video/x-matroska; codecs=\"vp09.00.31.08, opus\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": false,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 2,
+    "colours": 133,
+    "currentTime": 2.21,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00126,
+     "decodedBytes": 50846,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 6,
+    "rvfcFrames": 2,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "c-av1-opus.mkv",
+   "video": "av1",
+   "audio": "opus",
+   "caps": {
+    "mime": "video/x-matroska; codecs=\"av01.0.05M.08, opus\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": false,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 3,
+    "colours": 114,
+    "currentTime": 2.21,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00126,
+     "decodedBytes": 50846,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 2,
+    "rvfcFrames": 3,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "d-vp8-vorbis.webm",
+   "video": "vp8",
+   "audio": "vorbis",
+   "caps": {
+    "mime": "video/webm; codecs=\"vp8, vorbis\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": false
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 2,
+    "colours": 131,
+    "currentTime": 2.21,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00089,
+     "decodedBytes": 11303,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 19,
+    "rvfcFrames": 2,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "d-vp9-opus.webm",
+   "video": "vp9",
+   "audio": "opus",
+   "caps": {
+    "mime": "video/webm; codecs=\"vp09.00.31.08, opus\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 3,
+    "colours": 140,
+    "currentTime": 2.22,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00126,
+     "decodedBytes": 51262,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 14,
+    "rvfcFrames": 3,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "d-vp9-10bit-opus.webm",
+   "video": "vp9-10bit",
+   "audio": "opus",
+   "caps": {
+    "mime": "video/webm; codecs=\"vp09.02.31.10, opus\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 2,
+    "colours": 134,
+    "currentTime": 2.21,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00126,
+     "decodedBytes": 50846,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 12,
+    "rvfcFrames": 2,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "d-av1-opus.webm",
+   "video": "av1",
+   "audio": "opus",
+   "caps": {
+    "mime": "video/webm; codecs=\"av01.0.05M.08, opus\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 2,
+    "colours": 117,
+    "currentTime": 2.22,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00126,
+     "decodedBytes": 51262,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 7,
+    "rvfcFrames": 2,
+    "totalVideoFrames": 58,
+    "decoded": 58,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "src"
+  },
+  {
+   "file": "e-h264-aac.ts",
+   "video": "h264",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp2t; codecs=\"avc1.640020, mp4a.40.2\"",
+    "canPlayType": "",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    },
+    "mcMse": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "fails",
+    "error": "4 PipelineStatus::DEMUXER_ERROR_COULD_NOT_OPEN: FFmpegDemuxer: open context failed",
+    "width": 0,
+    "frames": 0,
+    "colours": 0,
+    "currentTime": 0,
+    "audio": {
+     "ctx": "running",
+     "peak": 0,
+     "decodedBytes": 0,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 0,
+    "rvfcFrames": 0,
+    "totalVideoFrames": 0,
+    "decoded": 0,
+    "distinctPictures": 0,
+    "visibility": "visible",
+    "videoOk": false,
+    "audioOk": false
+   },
+   "path": "src"
+  },
+  {
+   "file": "e-mpeg2-ac3.ts",
+   "video": "mpeg2",
+   "audio": "ac3",
+   "caps": {
+    "mime": "video/mp2t; codecs=\"mp4v.61, ac-3\"",
+    "canPlayType": "",
+    "mseIsTypeSupported": false,
+    "mcFile": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    },
+    "mcMse": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "fails",
+    "error": "4 PipelineStatus::DEMUXER_ERROR_COULD_NOT_OPEN: FFmpegDemuxer: open context failed",
+    "width": 0,
+    "frames": 0,
+    "colours": 0,
+    "currentTime": 0,
+    "audio": {
+     "ctx": "running",
+     "peak": 0,
+     "decodedBytes": 0,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 0,
+    "rvfcFrames": 0,
+    "totalVideoFrames": 0,
+    "decoded": 0,
+    "distinctPictures": 0,
+    "visibility": "visible",
+    "videoOk": false,
+    "audioOk": false
+   },
+   "path": "src"
+  },
+  {
+   "file": "e-mpeg4asp-mp3.avi",
+   "video": "mpeg4asp",
+   "audio": "mp3",
+   "caps": {
+    "mime": "video/x-msvideo; codecs=\"mp4v.20.9, mp4a.6B\"",
+    "canPlayType": "",
+    "mseIsTypeSupported": false,
+    "mcFile": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    },
+    "mcMse": {
+     "supported": false,
+     "smooth": false,
+     "powerEfficient": false
+    }
+   },
+   "play": {
+    "state": "fails",
+    "error": "4 PipelineStatus::DEMUXER_ERROR_COULD_NOT_OPEN: FFmpegDemuxer: open context failed",
+    "width": 0,
+    "frames": 0,
+    "colours": 0,
+    "currentTime": 0,
+    "audio": {
+     "ctx": "running",
+     "peak": 0,
+     "decodedBytes": 0,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 0,
+    "rvfcFrames": 0,
+    "totalVideoFrames": 0,
+    "decoded": 0,
+    "distinctPictures": 0,
+    "visibility": "visible",
+    "videoOk": false,
+    "audioOk": false
+   },
+   "path": "src"
+  },
+  {
+   "file": "f-h264-aac.fmp4.mp4",
+   "video": "h264",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"avc1.640020, mp4a.40.2\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 3,
+    "colours": 111,
+    "currentTime": 2.21,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 38702,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 0,
+    "rvfcFrames": 3,
+    "totalVideoFrames": 55,
+    "decoded": 55,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "mse"
+  },
+  {
+   "file": "f-hevc-10bit-aac.fmp4.mp4",
+   "video": "hevc-10bit",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"hvc1.2.4.L93.B0, mp4a.40.2\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 3,
+    "colours": 108,
+    "currentTime": 2.22,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 38702,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 17,
+    "rvfcFrames": 3,
+    "totalVideoFrames": 56,
+    "decoded": 56,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "mse"
+  },
+  {
+   "file": "f-hevc-hdr10-aac.fmp4.mp4",
+   "video": "hevc-hdr10",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"hvc1.2.4.L93.B0, mp4a.40.2\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 3,
+    "colours": 56,
+    "currentTime": 2.21,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 38702,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 17,
+    "rvfcFrames": 3,
+    "totalVideoFrames": 55,
+    "decoded": 55,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "mse"
+  },
+  {
+   "file": "f-vp9-aac.fmp4.mp4",
+   "video": "vp9",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"vp09.00.31.08, mp4a.40.2\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 2,
+    "colours": 135,
+    "currentTime": 2.22,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 38702,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 16,
+    "rvfcFrames": 2,
+    "totalVideoFrames": 57,
+    "decoded": 57,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "mse"
+  },
+  {
+   "file": "f-av1-aac.fmp4.mp4",
+   "video": "av1",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"av01.0.05M.08, mp4a.40.2\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 4,
+    "colours": 117,
+    "currentTime": 2.21,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 38702,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 12,
+    "rvfcFrames": 4,
+    "totalVideoFrames": 57,
+    "decoded": 57,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "mse"
+  },
+  {
+   "file": "f-av1-10bit-aac.fmp4.mp4",
+   "video": "av1-10bit",
+   "audio": "aac",
+   "caps": {
+    "mime": "video/mp4; codecs=\"av01.0.05M.10, mp4a.40.2\"",
+    "canPlayType": "probably",
+    "mseIsTypeSupported": true,
+    "mcFile": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    },
+    "mcMse": {
+     "supported": true,
+     "smooth": true,
+     "powerEfficient": true
+    }
+   },
+   "play": {
+    "state": "plays",
+    "error": null,
+    "width": 1280,
+    "frames": 3,
+    "colours": 115,
+    "currentTime": 2.2,
+    "audio": {
+     "ctx": "running",
+     "peak": 0.00129,
+     "decodedBytes": 38384,
+     "mozHasAudio": null,
+     "tracks": null
+    },
+    "frameApi": "rvfc",
+    "dropped": 14,
+    "rvfcFrames": 3,
+    "totalVideoFrames": 56,
+    "decoded": 56,
+    "distinctPictures": 7,
+    "visibility": "visible",
+    "videoOk": true,
+    "audioOk": true
+   },
+   "path": "mse"
+  }
+ ]
+}

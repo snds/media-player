@@ -1,0 +1,20 @@
+4:Build dir: /Users/snds/Projects/media-player/spikes/mpv-android/build/host/mpv
+5:Build type: native build
+14:Run-time dependency libavcodec found: YES 63.1.102
+15:Run-time dependency libavfilter found: YES 12.1.102
+16:Run-time dependency libavformat found: YES 63.1.102
+17:Run-time dependency libavutil found: YES 61.1.102
+18:Run-time dependency libswresample found: YES 7.1.102
+19:Run-time dependency libswscale found: YES 10.1.102
+20:Run-time dependency libplacebo found: YES 7.351.0
+21:Run-time dependency libass found: YES 0.17.5
+48:Run-time dependency dl found: YES
+51:Run-time dependency threads found: YES
+77:Run-time dependency lcms2 found: NO (tried pkgconfig, framework and cmake)
+80:Run-time dependency libbluray found: NO (tried pkgconfig, framework and cmake)
+83:Run-time dependency rubberband found: NO (tried pkgconfig, framework and cmake)
+85:Run-time dependency sdl2 found: YES 2.32.74
+87:Run-time dependency vapoursynth found: NO (tried pkgconfig, framework and cmake)
+88:Run-time dependency vapoursynth-script found: NO (tried pkgconfig, framework and cmake)
+89:Run-time dependency xfixes found: NO (tried pkgconfig, framework and cmake)
+91:Run-time dependency x11 found: NO (tried pkgconfig, framework and cmake)

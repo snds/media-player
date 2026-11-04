@@ -1,0 +1,18 @@
+online in 3079 ms
+advertises relay https://usw1-1.relay.n0.iroh.link./
+advertises direct-lan 10.42.1.156:52956
+advertises direct-public-v4 (address hidden)
+net report: udp_v4=true udp_v6=false mapping_varies_v4=Some(false) mapping_varies_v6=None preferred_relay=Some("https://usw1-1.relay.n0.iroh.link./") has_global_v4=true has_global_v6=false captive=None
+SERVER-READY
+  21580 ms  conn 38299730544 accepted, path direct-lan 10.42.1.156:64375
+  45855 ms  conn 38299730544 selected relay https://usw1-1.relay.n0.iroh.link./
+  72750 ms  conn 38299730544 selected direct-lan 10.42.1.156:64375
+  81718 ms  conn 38299730544 closed
+  82627 ms  conn 38299731632 accepted, path direct-lan 10.42.1.156:62934
+ 107196 ms  conn 38299731632 selected relay https://usw1-1.relay.n0.iroh.link./
+ 133992 ms  conn 38299731632 selected direct-lan 10.42.1.156:62934
+ 142747 ms  conn 38299731632 closed
+ 143907 ms  conn 38299730384 accepted, path direct-lan 10.42.1.156:55261
+ 168015 ms  conn 38299730384 selected relay https://usw1-1.relay.n0.iroh.link./
+ 191397 ms  conn 38299730384 selected direct-lan 10.42.1.156:55261
+ 204089 ms  conn 38299730384 closed
