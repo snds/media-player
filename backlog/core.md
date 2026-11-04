@@ -210,3 +210,12 @@ Goal: the core owns the shared behaviours the experience set asks for, so every 
 | CORE-143 | Download rules per device + profile with "copy rule" offer | feature | P0 | 3 | S | CORE-070 | J7, X5, experience/04-journeys-by-surface.md | Tablet offers, never auto-applies, a rule set on the phone. |
 | CORE-144 | "Progress not yet synced from [device]" indicator | feature | P2 | 3 | S | CORE-033, SRV-160 | D8, X5, experience/04-journeys-by-surface.md | Indicator appears when a device holds a download but has sent no events for 24 h. |
 | CORE-145 | Profile switch from phone to TV ("Put the TV on…") | feature | P2 | 3 | S | SRV-023 | X6, J10, experience/04-journeys-by-surface.md | Parent switches the TV to a child profile from the phone in ≤ 2 s on LAN. |
+
+### CORE-E16 — Spike findings (2026-11-03): UniFFI bindings
+Goal: carry the CORE-002 findings into the real core.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| CORE-146 | Generate a Swift cancel wrapper for every cancellable core call | feature | P0 | 1 | S | CORE-096 | spikes/core-bindings/RESULT.md | Cancelling a Swift task stops the Rust work on every cancellable call; a test fails if UniFFI behaviour changes. |
+| CORE-147 | Panic hook that sends Rust panics to the core's logs | feature | P1 | 1 | S | CORE-001 | spikes/core-bindings/RESULT.md | A deliberate panic appears in the diagnostics log with its location on every surface. |
+

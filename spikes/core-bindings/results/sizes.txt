@@ -1,0 +1,2 @@
+ios: harness+core 1084560 bytes, baseline 53120 bytes, added 1007 KiB
+tvos: harness+core 1084464 bytes, baseline 53072 bytes, added 1007 KiB

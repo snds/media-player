@@ -1,0 +1,18 @@
+CHECK PASS async-record: Title for abc, 2 tags
+CHECK PASS error-with-field: NotFound(id=missing)
+CHECK PASS error-no-field: Offline
+CHECK PASS error-many-fields: Server(503)
+CHECK PASS callback-stream: 100 ordered, item true, done true
+CHECK PASS flow-cancel-stops-rust: stopped at 14, still 14 later
+CHECK PASS pull-stream: 1000 ordered, ended with null
+CHECK PASS coroutine-cancel-reaches-rust: future dropped after 0 ms
+
+thread '<unnamed>' (14573435) panicked at src/lib.rs:208:9:
+deliberate spike panic
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+CHECK PASS panic-is-error: caught: InternalException
+CHECK PASS alive-after-panic: core still answers
+CHECK PASS concurrent-async: 500/500 in 50 ms
+CHECK PASS stream-throughput: 10002 events in 799 ms, 12511 per s
+CHECK PASS sync-call-cost: 4839 ns per call
+SPIKE-DONE failed=0 total=13

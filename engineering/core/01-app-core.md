@@ -307,6 +307,7 @@ Details of surface-level acceptance tests are in [core/06](06-conformance-and-qu
 | The core becomes a bottleneck for UI teams | Slower feature delivery | Interface-first with fakes (CORE-007); view-state reviewed with design before implementation |
 | Over-centralising UI decisions | Surfaces feel generic | View-state is semantic only; layout, density and motion stay native; [experience/03-surface-variances.md](../../experience/03-surface-variances.md) defines deliberate differences |
 | UniFFI breaking changes | Binding churn | Pin (CORE-005), quarterly upgrade ticket, conformance suite |
+| Swift cancel does not reach Rust; Android calls cost 16–31 µs on emulators (spike, [RESULT](../../spikes/core-bindings/RESULT.md)) | Runaway work; slow lists if logic crosses per row | Generated cancel wrapper (CORE-146); one call per screen update; measure on hardware (AND-155) |
 | Debugging across worker/FFI | Slow fixes | Correlation IDs on every action and effect; `diagnostics` ring buffer readable from every surface |
 
 ## 12. Changes to existing plans

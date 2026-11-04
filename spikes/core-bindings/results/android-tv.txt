@@ -1,0 +1,19 @@
+--------- beginning of main
+11-03 19:48:22.486  3051  3051 I SPIKE   : STALL control, no Rust: worst 14.2 ms
+11-03 19:48:24.256  3051  3051 I SPIKE   : CHECK PASS compose-live-updates: 300/300 state updates
+11-03 19:48:24.256  3051  3051 I SPIKE   : STALL during stream to Compose: worst 18.1 ms
+11-03 19:48:24.267  3051  3245 I SPIKE   : CHECK PASS async-record: Title for abc, 2 tags
+11-03 19:48:24.277  3051  3245 I SPIKE   : CHECK PASS error-with-field: NotFound(id=missing)
+11-03 19:48:24.285  3051  3245 I SPIKE   : CHECK PASS error-no-field: Offline
+11-03 19:48:24.295  3051  3245 I SPIKE   : CHECK PASS error-many-fields: Server(503)
+11-03 19:48:24.610  3051  3253 I SPIKE   : CHECK PASS callback-stream: 100 ordered, item true, done true
+11-03 19:48:25.014  3051  3244 I SPIKE   : CHECK PASS flow-cancel-stops-rust: stopped at 14, still 14 later
+11-03 19:48:25.237  3051  3244 I SPIKE   : CHECK PASS pull-stream: 1000 ordered, ended with null
+11-03 19:48:25.300  3051  3244 I SPIKE   : CHECK PASS coroutine-cancel-reaches-rust: future dropped after 5 ms
+11-03 19:48:25.301  3051  3244 I SPIKE   : CHECK PASS panic-is-error: caught: InternalException
+11-03 19:48:25.301  3051  3244 I SPIKE   : CHECK PASS alive-after-panic: core still answers
+11-03 19:48:25.465  3051  3245 I SPIKE   : CHECK PASS concurrent-async: 500/500 in 163 ms
+11-03 19:48:26.273  3051  3245 I SPIKE   : CHECK PASS stream-throughput: 10002 events in 808 ms, 12376 per s
+11-03 19:48:28.002  3051  3245 I SPIKE   : CHECK PASS sync-call-cost: 17264 ns per call
+11-03 19:48:28.003  3051  3051 I SPIKE   : STALL over all checks (run off main): worst 59.0 ms
+11-03 19:48:28.003  3051  3051 I SPIKE   : SPIKE-DONE failed=0 total=14

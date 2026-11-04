@@ -1,0 +1,23 @@
+
+thread '<unnamed>' (14561942) panicked at src/lib.rs:208:9:
+deliberate spike panic
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+CHECK PASS swiftui-live-updates: 300/300 @Published updates
+STALL during stream to SwiftUI: worst 2.1 ms
+CHECK PASS async-record: Title for abc, 2 tags
+CHECK PASS error-with-field: NotFound(id: missing)
+CHECK PASS error-no-field: Offline
+CHECK PASS error-many-fields: Server(503, busy)
+CHECK PASS callback-stream: 100 ordered, item true, done true
+CHECK PASS callback-cancel: stopped at 15, still 15 later
+CHECK PASS pull-stream: 1000 ordered, ended with nil
+LIMIT swift-task-cancel-alone: does not reach Rust
+CHECK PASS async-cancel-with-token: stopped in 0.1 ms
+CHECK PASS panic-is-error: caught: rustPanic("deliberate spike panic")
+CHECK PASS alive-after-panic: core still answers
+CHECK PASS concurrent-async: 500/500 in 8 ms
+CHECK PASS stream-throughput: 10002 events in 26 ms, 383433 per s
+CHECK PASS sync-call-cost: 10 ns per call
+STALL over all checks (run off main): worst 2.1 ms
+SPIKE-DONE failed=0 total=14
+design.snds.spike.spike: 24603

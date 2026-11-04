@@ -296,3 +296,11 @@ Goal: the amazon build passes Fire TV review and works with Fire OS networking a
 | AND-152 | Add a Fire OS 14 TV set to the lab | infra | P1 | 1 | S | AND-116 | engineering/surfaces/fire-os.md | Device in the nightly playback and focus runs. |
 | AND-153 | Test ACCESS_LOCAL_NETWORK behaviour on Fire OS at target API 37 | test | P1 | 3 | S | AND-134 | GP-1, engineering/surfaces/fire-os.md | Written result on Fire OS 7, 8 and 14 devices; discovery works or the fallback path is documented. |
 | AND-154 | Spike: Alexa voice search and playback route for third-party video apps | spike | P1 | 2 | S | AND-103 | J14, engineering/surfaces/fire-os.md | Written result naming the supported Alexa/Alexa+ integration and its requirements. |
+
+### AND-E24 — Spike findings (2026-11-03): UniFFI bindings
+Goal: replace emulator numbers from CORE-002 with real ones.
+
+| ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
+|---|---|---|---|---|---|---|---|---|
+| AND-155 | Measure boundary cost and main-thread stall on real phone and TV hardware | test | P0 | 1 | S | AND-003, PGM-049 | spikes/core-bindings/RESULT.md | Call cost, stream throughput and stall recorded on a low-end TV and a phone, with an R8 build; per-screen call budget set from the result. |
+

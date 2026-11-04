@@ -446,3 +446,4 @@ CP-2.1,cast-receiver,"Store readiness (Google Cast Developer Console): Cast medi
 CP-5.2,cast-receiver,Store readiness (Google Cast Developer Console): Versioned sender ↔ receiver message contract; Cast design checklist review,WEB-100; WEB-102,Web lead,todo,engineering/surfaces/cast-receiver.md
 CP-0.1,program,DR-49 and DR-50 opened in the decision log,PGM-050; PGM-013,Program lead,todo,product/00-product-plan.md
 CP-0.3,program,Month windows re-based from real spike durations; tier table reviewed for the two-member team,PGM-048; PGM-036,Sean,todo,product/01-roadmap.md
+CP-0.3,core,"CORE-002 gate passed on iOS, tvOS, Android phone and Android TV simulators and emulators; hardware runs still open",CORE-002,Claude,done,spikes/core-bindings/RESULT.md

@@ -1,0 +1,23 @@
+[package]
+name = "core_spike"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+uniffi = { version = "=0.32.2", features = ["cli", "tokio"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "macros"] }
+thiserror = "2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
