@@ -338,7 +338,7 @@ The business model ([PGM-001](../backlog/program.md#pgm-e01--decisions-that-shap
 | K-7 | Vega: 1 GB RAM, unproven linking | Medium | Fire TV reach shrinks over time | Spikes at CP-0.3; RN fallback ([TVW-091](../backlog/web.md)); Tier 2 | CP-0.3, CP-3.4 |
 | K-8 | Business model or name decided late | Medium | Blocks licences, Partner Seller, stores, brand | CP-0.2 hard date; §9 | CP-0.2 |
 | K-9 | TV web ships last although TV is the golden surface | High (by design) | Late discovery of LG/Samsung issues | Phase 0 TV spikes; lab from Phase 2 ([TVW-006](../backlog/web.md)); optional LG dev-mode alpha at CP-4.2 | CP-4.2 |
-| K-10 | Scope vs team (16 Tier 1–2 surfaces, ~19–23 people) | High | 1.0 slips past M22 | Logic in the core once; cut list in [01-roadmap §6](01-roadmap.md#6-cut-list-if-the-date-is-at-risk) | Every CP |
+| K-10 | Scope vs team (16 Tier 1–2 surfaces, written for ~19–23 people; the real team is Sean and Claude, DR-47) | High | 1.0 slips past M22 | Logic in the core once; cut list in [01-roadmap §6](01-roadmap.md#6-cut-list-if-the-date-is-at-risk) | Every CP |
 | K-11 | "Cloud optional" promise vs TLS-by-default (E9) | Low–Medium | Trust damage if over-promised | Honest "what won't work" copy ([CORE-123](../backlog/core.md)); charter wording (DR-18) | CP-1.3 |
 | K-12 | Security incident in remote access or invites | Low | Severe trust damage | Threat model ([PGM-030](../backlog/program.md#pgm-e04--security-and-launch)); audit and pen test ([PGM-031](../backlog/program.md#pgm-e04--security-and-launch), [SRV-183](../backlog/server.md)) | CP-1.1, CP-5.2 |
 | K-13 | Dolby/DTS licensing blocks Atmos claims | Medium | Atmos on Apple TV defaults to 7.1 PCM | Option A default; counsel on B/C ([PGM-012](../backlog/program.md#pgm-e02--legal-and-licensing), [PGM-038](../backlog/program.md)) | CP-2.2 |
@@ -376,11 +376,12 @@ None of these files is edited by this plan. Each row is a recommendation to the 
 
 | Date | ID | Decided by Sean | Consequence |
 |---|---|---|---|
-| 2026-11-03 | DR-45 | **M0 = Mon 9 Nov 2026.** Every date after CP-0.3 is provisional until staffing is known (DR-47). | Device lab and company accounts are separate approvals, not part of starting. |
+| 2026-11-03 | DR-45 | **M0 = tonight, Tue 3 Nov 2026** (changed from 9 Nov the same day). The roadmap's month windows now show order, not calendar dates, until they are re-based at CP-0.3. | Device lab and company accounts are separate approvals, not part of starting. |
 | 2026-11-03 | DR-01 | **Open core.** Server, shared core and protocol open source; first-party apps closed source and free at 1.0. Counsel picks the licence (PGM-010). | Charter, cloud scope and licence work can proceed. |
-| 2026-11-03 | DR-02 | **Household supporter licence + optional relay at cost.** Nothing sold inside store apps at 1.0. | Money to build the product is still open (DR-47). What the licence unlocks must respect Apple 3.1.1 (DR-49). |
+| 2026-11-03 | DR-02 | **Household supporter licence + optional relay at cost.** Nothing sold inside store apps at 1.0. | The team is Sean and Claude (DR-47), so build costs are accounts, devices and counsel, each approved separately. What the licence unlocks must respect Apple 3.1.1 (DR-49). |
 | 2026-11-03 | DR-26 | **Tier table in §6.3 confirmed**, with a review at CP-0.3. | Windows and macOS stay Tier 1 unless the review changes it. |
 | 2026-11-03 | DR-27 | **Vega in Phase 3 if TVW-108 passes:** developer alpha at CP-2.3, conditional beta at CP-3.4; otherwise Phase 5. | Depends on LAN TLS (DR via E9). AND-010 must pick an app ID that fits both Fire OS and Vega. |
+| 2026-11-03 | DR-47 | **The dev team is Sean and Claude.** | The ~19–23 team and the July 2028 date no longer apply. Sean does anything needing a person, a legal identity or physical hands. Tier table review at CP-0.3 now has to fit this team. |
 
 ### 12.1 Sean's original five (plans/00 §3)
 
@@ -454,9 +455,10 @@ All are recorded by [PGM-035](../backlog/program.md). Options are "adopt" versus
 | DR-42 | **QNAP: ask before opening a router port** | Ask, default peer-to-peer · auto | Ask, default peer-to-peer | exp/05 Q5 | CP-6.1 (QNAP package) |
 | DR-43 | **Raspberry Pi** ([SRV-242](../backlog/server.md)) | Official "direct play tier" · community only | Official direct-play tier with clear copy | exp/05 Q6 | CP-5.2 (M18.5) |
 | DR-46 | **Retention measurement under A12** **Sean** | Beta cohorts only · plus aggregate DNS-renewal counts · plus opt-in counters in apps | Beta cohorts + aggregate DNS-renewal counts; publish what we count | This plan (§8.5) | CP-3.3 (M13) |
-| DR-47 | **Staffing and money to build** ([PGM-048](../backlog/program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking)) **Sean** | Full team (~19–23) · small team with a cut surface list · solo/agent-led at a slower pace | Name who does the work before the CP-0.3 tier review; re-date the roadmap from the answer. Rough check: 20 people ≈ $3M a year ≈ 75,000 households at $40 a year (assumption, not a forecast). | This plan (2026-11-03) | CP-0.3 (M2) |
+| DR-47 | **Staffing and money to build** ([PGM-048](../backlog/program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking)) **Sean** | Full team (~19–23) · small team with a cut surface list · solo/agent-led at a slower pace | Name who does the work before the CP-0.3 tier review; re-date the roadmap from the answer. Rough check: 20 people ≈ $3M a year ≈ 75,000 households at $40 a year (assumption, not a forecast). | This plan (2026-11-03) | **Decided 2026-11-03** (§12.0) |
 | DR-48 | **Device lab purchase** ([PGM-049](../backlog/program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking)) **Sean** | Full list · only the devices the spikes need · none yet | Buy only what the Phase 0 spikes need, once a priced list is in front of Sean | This plan (2026-11-03) | CP-0.1 (M0.5) |
 | DR-49 | **What the supporter licence unlocks** ([PGM-050](../backlog/program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking)) **Sean** | Paid features live on the server · also offer in-app purchase · apps unlock nothing | Paid features live on the server and the apps unlock nothing at 1.0. Apple 3.1.1 bars licence keys from unlocking app features, and 3.1.3(b) requires web-bought features to also be sold in-app. Counsel confirms. | This plan (2026-11-03) | CP-0.2 (M1.5) |
+| DR-50 | **Clean-room separation with a two-member team** ([PGM-013](../backlog/program.md#pgm-e02--legal-and-licensing)) **Sean** | Coding sessions never open decompiled output, GPL source or raw teardown reports, and work from our plans · no separation · counsel-designed separation | First option now, and ask counsel whether it is enough. The same team did the decompile, so separate people are not possible. | This plan (2026-11-03) | Before the first line of product code |
 
 ### 12.6 Decisions by deadline
 
@@ -464,7 +466,7 @@ All are recorded by [PGM-035](../backlog/program.md). Options are "adopt" versus
 |---|---|
 | CP-0.1 (M0.5) | DR-45 (decided), DR-48 |
 | CP-0.2 (M1.5) | DR-01, DR-02, DR-26 (all decided), DR-03 (shortlist), DR-05 (route), DR-06, DR-19, DR-49 |
-| CP-0.3 (M2) | DR-07, DR-08, DR-09, DR-10, DR-11, DR-12, DR-20, DR-27 (decided), DR-47 |
+| CP-0.3 (M2) | DR-07, DR-08, DR-09, DR-10, DR-11, DR-12, DR-20, DR-27, DR-47 (both decided), tier review for the two-member team |
 | CP-1.1 (M4) | DR-13, DR-14, DR-16, DR-23, DR-25, DR-41 |
 | CP-1.2 (M5.5) | DR-28, DR-29, DR-18, DR-24, DR-35, DR-36, DR-40 |
 | CP-1.3 (M7) | DR-03 (final), DR-22 |

@@ -444,4 +444,5 @@ CP-6.1,server,"Store readiness (NAS stores (Synology, QNAP, Unraid, TrueNAS)): Q
 CP-2.1,cast-receiver,Store readiness (Google Cast Developer Console): Registration ($5) and application ID; receiver hosted at a fixed HTTPS URL; lab serials registered,WEB-098,Web lead,todo,engineering/surfaces/cast-receiver.md
 CP-2.1,cast-receiver,"Store readiness (Google Cast Developer Console): Cast media over our TLS, self-signed and plain HTTP tested",WEB-099,Web lead,todo,engineering/surfaces/cast-receiver.md
 CP-5.2,cast-receiver,Store readiness (Google Cast Developer Console): Versioned sender ↔ receiver message contract; Cast design checklist review,WEB-100; WEB-102,Web lead,todo,engineering/surfaces/cast-receiver.md
-CP-0.1,program,DR-47 and DR-49 opened in the decision log,PGM-048; PGM-050,Program lead,todo,product/00-product-plan.md
+CP-0.1,program,DR-49 and DR-50 opened in the decision log,PGM-050; PGM-013,Program lead,todo,product/00-product-plan.md
+CP-0.3,program,Month windows re-based from real spike durations; tier table reviewed for the two-member team,PGM-048; PGM-036,Sean,todo,product/01-roadmap.md

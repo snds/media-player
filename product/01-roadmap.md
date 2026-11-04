@@ -6,8 +6,10 @@ _Parent: [00-product-plan.md](00-product-plan.md). Phase numbers are the program
 ## 1. The answer first
 
 - **Eight phases, 22 checkpoints.** Phases 0–7 keep the program plan's numbers and exit tests. Each phase now ends in one or more **checkpoints (gates)** with an ID, a month window, an owner, entry criteria and measurable exit criteria.
-- **Months are counted from the start of Phase 0 (M0).** Sean set **M0 = 9 November 2026** (DR-45, decided 2026-11-03). With the full team of ~19–23, 1.0 lands around **July 2028**. **Every date after CP-0.3 is provisional until staffing is known (DR-47).**
-- **1.0 = CP-5.3 at M20**, inside the program plan's 18–22 month window.
+- **Months are counted from the start of Phase 0 (M0).** Sean set **M0 = 3 November 2026** (DR-45). The team is Sean and Claude (DR-47).
+- **The month windows now show order, not dates.** They were sized for ~19–23 people. No calendar date for 1.0 stands until the windows are re-based at CP-0.3, using how long the spikes really took ([PGM-048](../backlog/program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking)).
+- **Owner roles are hats.** Claude writes code, tests and documents. Only Sean can form the legal entity, hold store accounts, sign contracts, spend money, handle physical devices and judge picture and sound. Usability tests and alpha households still need other people.
+- **1.0 = CP-5.3 at M20** in the full-team sizing (18–22 months). That is not a date for this team.
 - **Launch order:** browser alpha (M7) → TV betas (M10) → phone betas (M13) → desktop betas (M15) → LG/Samsung betas (M17) → 1.0 (M20) → Tier 2 complete (≈M23).
 - **Critical path to 1.0:** Phase 0 spikes → core v0 in WASM → server MVP → TV playback gate → … → **TV-web playback and the LG/Samsung store reviews**, which have no service-level promise. Samsung's Partner Seller approval runs in parallel from M7 and is the single longest external wait (§8).
 - **Changes reconciled from the engineering and experience sets:** Vega earlier (conditional, M13), Samsung Partner Seller filed in Phase 1, CarPlay entitlement and Engage application in Phase 0, signing from the first public download, demo server built in Phase 1 and live in Phase 2 (§3).
@@ -40,7 +42,7 @@ Phase 5                                 ███████▲███▲█�
 Phase 6                                                ██████▲ (CP-6.1 M24–26)
 ```
 
-**Indicative calendar**, M0 = 9 Nov 2026, assuming the full team (provisional, DR-47): CP-0.3 ≈ early Jan 2027 · CP-1.3 ≈ Jun 2027 · CP-2.3 ≈ Sep 2027 · CP-3.3 ≈ Dec 2027 · CP-4.2 ≈ Feb 2028 · CP-5.1 ≈ Apr 2028 · CP-5.3 ≈ Jul 2028.
+**Calendar.** The old indicative calendar (1.0 around July 2028) assumed the full team and no longer applies. It returns after the CP-0.3 re-base.
 
 **Team load.** Phases 1–3 overlap as plans/00 intends: server and TV teams start together once Phase 0 passes. Design runs one phase ahead of engineering for each app family ([plans/00 §6](../plans/00-program-plan.md#6-design-plan-whole-product)).
 
@@ -75,7 +77,7 @@ Each checkpoint lists: window, owner, entry criteria, exit criteria (measurable)
 ### CP-0.1 — Start-up
 
 - **Window:** M0–M0.5 · **Owner:** Program lead
-- **Entry:** Sean approves this planning set as the basis for Phase 0. M0 is 9 Nov 2026 (DR-45).
+- **Entry:** Sean approves this planning set as the basis for Phase 0. M0 is 3 Nov 2026 (DR-45).
 - **Exit (measurable):**
   - Decision log exists with every DR row in [00 §12](00-product-plan.md#12-decision-register) ([PGM-035](../backlog/program.md)).
   - A priced device list is in front of Sean and DR-48 is decided. Starting does not depend on the answer: until then, spikes use the devices on hand.

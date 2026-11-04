@@ -42,7 +42,8 @@ Limits we hold to:
 
 Jellyfin, Kodi and mpv are GPL. VLC is mostly LGPL.
 Engineers who read GPL source should write findings as plain-language notes, not code.
-Product code is written from our own specs. Library use (for example linking libmpv under LGPL) is a separate, deliberate licensing decision. See the tech-stack evaluation.
+Product code is written from our own specs.
+The dev team is Sean and Claude, so the team that read this material also writes the code (DR-50, recommended, pending Sean and counsel). Until that is settled: sessions writing product code do not open `_teardown-cache/` or the raw teardown reports, and work from `plans/`, `engineering/` and `experience/`. Those plans cite teardown findings as concepts, and counsel should confirm this is enough. Library use (for example linking libmpv under LGPL) is a separate, deliberate licensing decision. See the tech-stack evaluation.
 
 ## Document map
 

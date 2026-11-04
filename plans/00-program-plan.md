@@ -101,9 +101,11 @@ Phases follow two rules. Prove the hardest playback paths first. Then ship where
 | **7** | **Later** | Live TV/DVR, Roku, Xbox, Vision Pro. | Business case per item. | — |
 
 Phases 1–3 overlap: server and TV teams start together once Phase 0 passes.
-**Realistic path to a public 1.0: about 18–22 months** with the team below. Staffing is not settled (product/00 DR-47), so treat this as the full-team case.
+**Realistic path to a public 1.0: about 18–22 months** with the team below. That was the full-team case. The team is now Sean and Claude (product/00 DR-47), so this estimate no longer applies.
 
 ## 5. Team shape (for planning, not hiring advice)
+
+_Superseded 2026-11-03: the dev team is Sean and Claude (product/00 DR-47). The table shows the skills the work needs, not a hiring plan._
 
 | Group | People at peak | Notes |
 |---|---|---|
