@@ -163,6 +163,12 @@ api_enum! {
         },
         /// Nothing connected can help, so point to subtitle settings.
         ConnectService,
+        /// Go without subtitles. Every subtitle error offers this. Picking it changes nothing about
+        /// the picture or the sound. The words and where it goes are up to each app.
+        TurnSubtitlesOff {
+            /// Goes back as the `choice` of the next request, to get that plan.
+            choice_json: String,
+        },
     }
 }
 

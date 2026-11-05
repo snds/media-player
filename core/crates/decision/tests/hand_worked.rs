@@ -2263,7 +2263,7 @@ pub fn dr58_forced_subtitles_with_transcoding_off() {
     .has(&[ReasonCode::SubsNotShown])
     .presents(&[])
     .subtitle_error(50, SubtitleProblem::TranscodingOff)
-    .next_steps(&["connect"]));
+    .next_steps(&["connect", "off"]));
 }
 
 /// A burn-in that failed on its own, and one that failed because every encoder did.
@@ -2281,7 +2281,7 @@ pub fn dr58_burn_in_failed() {
     .subs("off")
     .presents(&[])
     .subtitle_error(50, SubtitleProblem::BurnInFailed)
-    .next_steps(&["connect"]));
+    .next_steps(&["connect", "off"]));
     run(&case(
         "dr58-encoders-failed",
         DR58,
@@ -2317,7 +2317,7 @@ pub fn dr58_unsupported_format_on_cast() {
     .subs("off")
     .presents(&[])
     .subtitle_error(50, SubtitleProblem::FormatUnsupported)
-    .next_steps(&["connect"]));
+    .next_steps(&["connect", "off"]));
     // With an encoder there's a way, so there's no error.
     run(&case(
         "dr58-cast-pgs-full-server",
@@ -2397,7 +2397,7 @@ pub fn dr58_retry_also_fails() {
     .has(&[ReasonCode::SubsNotShown, ReasonCode::RouteFallback])
     .presents(&[])
     .subtitle_error(50, SubtitleProblem::BurnInFailed)
-    .next_steps(&["connect"]));
+    .next_steps(&["connect", "off"]));
     // No encoder to try, so the failure to load is what's left to say.
     run(&case(
         "dr58-load-failed",
@@ -2450,18 +2450,24 @@ pub fn dr58_next_steps_follow_what_is_connected() {
     .transcoding_off()
     .subs("off")
     .subtitle_error(50, SubtitleProblem::TranscodingOff)
-    .next_steps(&["track:51", "connect"]));
+    .next_steps(&["track:51", "connect", "off"]));
     run(&case("dr58-library", DR58, two_tracks(), "chromecast-gtv")
         .transcoding_off()
         .connected(library())
         .subs("off")
-        .next_steps(&["track:51", "lib:Search"]));
+        .next_steps(&["track:51", "lib:Search", "off"]));
     run(&case("dr58-both", DR58, two_tracks(), "chromecast-gtv")
         .transcoding_off()
         .connected(library())
         .connected(generator())
         .subs("off")
-        .next_steps(&["track:51", "lib:Search", "ai:GenerateNow", "ai:AddToQueue"]));
+        .next_steps(&[
+            "track:51",
+            "lib:Search",
+            "ai:GenerateNow",
+            "ai:AddToQueue",
+            "off",
+        ]));
     // A service with nothing to offer doesn't count as a way forward.
     let mut empty = library();
     empty.abilities.clear();
@@ -2470,7 +2476,7 @@ pub fn dr58_next_steps_follow_what_is_connected() {
             .transcoding_off()
             .connected(empty)
             .subs("off")
-            .next_steps(&["track:51", "connect"]),
+            .next_steps(&["track:51", "connect", "off"]),
     );
     // A second track that can't show either isn't offered.
     run(&case(
@@ -2485,7 +2491,7 @@ pub fn dr58_next_steps_follow_what_is_connected() {
     )
     .transcoding_off()
     .subs("off")
-    .next_steps(&["connect"]));
+    .next_steps(&["connect", "off"]));
     // No server in reach: no service, and nowhere to connect one.
     run(&case(
         "dr58-offline",
@@ -2498,7 +2504,7 @@ pub fn dr58_next_steps_follow_what_is_connected() {
     .status(PlanStatus::Ready)
     .subs("off")
     .subtitle_error(50, SubtitleProblem::Offline)
-    .next_steps(&[]));
+    .next_steps(&["off"]));
 }
 
 /// Generating is the only step that sends the film's sound anywhere, and the plan says so.
@@ -2519,8 +2525,10 @@ pub fn dr58_only_generating_says_it_sends_audio() {
     }
     let plan = built.plan();
     let steps = plan.subtitle_error.unwrap().next_steps;
-    assert_eq!(steps.len(), 3);
-    for step in steps {
+    assert_eq!(steps.len(), 4);
+    let (off, services) = steps.split_last().unwrap();
+    assert!(matches!(off, SubtitleNextStep::TurnSubtitlesOff { .. }));
+    for step in services {
         let SubtitleNextStep::UseService {
             ability,
             sends_audio,
@@ -2529,8 +2537,126 @@ pub fn dr58_only_generating_says_it_sends_audio() {
         else {
             panic!("{step:?}");
         };
-        assert_eq!(sends_audio, ability != SubtitleServiceAbility::Search);
+        assert_eq!(*sends_audio, *ability != SubtitleServiceAbility::Search);
     }
+}
+
+/// Worked by hand. The file has one subtitle track, Cast can't draw it, transcoding is off so it
+/// can't be burned in, and nothing is connected. Sean, 2026-11-05: that must not be a dead end. The
+/// film plays with its H.264 and AAC untouched, and turning subtitles off is on offer. Online there
+/// is also a way to connect a service. Offline, with no server in reach, it's the only thing left.
+#[test]
+pub fn dr58_no_other_tracks_and_no_services_is_not_a_dead_end() {
+    run(&case(
+        "dr58-one-track-online",
+        DR58,
+        with_subs(mp4(h264_1080(), [aac_51()]), forced_pgs()),
+        "chromecast-gtv",
+    )
+    .transcoding_off()
+    .status(PlanStatus::Ready)
+    .video("copy")
+    .audio("copy")
+    .delivery("direct-play")
+    .subs("off")
+    .presents(&[])
+    .subtitle_error(50, SubtitleProblem::TranscodingOff)
+    .next_steps(&["connect", "off"]));
+    run(&case(
+        "dr58-one-track-offline",
+        DR58,
+        with_subs(mp4(h264_1080(), [aac_51()]), forced_pgs()),
+        "chromecast-gtv",
+    )
+    .offline()
+    .status(PlanStatus::Ready)
+    .video("copy")
+    .audio("copy")
+    .subs("off")
+    .presents(&[])
+    .subtitle_error(50, SubtitleProblem::Offline)
+    .next_steps(&["off"]));
+    // Asked for a track the file doesn't have, and the file has no subtitles at all.
+    run(&case(
+        "dr58-no-tracks-at-all",
+        DR58,
+        mp4(h264_1080(), [aac_51()]),
+        "chromecast-gtv",
+    )
+    .choose_subtitle(99)
+    .offline()
+    .status(PlanStatus::Ready)
+    .subs("off")
+    .subtitle_error(99, SubtitleProblem::NotInFile)
+    .next_steps(&["off"]));
+}
+
+/// Picking "off" asks for what `SubtitleChoice::Off` always meant, so no error comes back, and the
+/// film carries on as it was: the error plan already had subtitles off.
+#[test]
+pub fn dr58_turning_subtitles_off_clears_the_error_and_nothing_else() {
+    let film = || with_subs(mp4(h264_1080(), [aac_51()]), forced_pgs());
+    run(&case("dr58-off-asked-for", DR58, film(), "chromecast-gtv")
+        .transcoding_off()
+        .change(|r| r.choice.subtitles = SubtitleChoice::Off)
+        .status(PlanStatus::Ready)
+        .video("copy")
+        .audio("copy")
+        .delivery("direct-play")
+        .subs("off")
+        .no_subtitle_error()
+        .lacks(&[ReasonCode::SubsNotShown])
+        .presents(&[]));
+    if CONTROL.with(|c| c.borrow().is_some()) {
+        return;
+    }
+    let off_choice = |plan: &PlaybackPlan| {
+        let error = plan.subtitle_error.as_ref().expect("a subtitle error");
+        error
+            .next_steps
+            .iter()
+            .find_map(|step| match step {
+                SubtitleNextStep::TurnSubtitlesOff { choice } => Some(choice.clone()),
+                _ => None,
+            })
+            .expect("turning subtitles off")
+    };
+    let same_film = |a: &PlaybackPlan, b: &PlaybackPlan| {
+        assert_eq!(a.video, b.video);
+        assert_eq!(a.audio, b.audio);
+        assert_eq!(a.delivery, b.delivery);
+        assert_eq!(a.engine, b.engine);
+        assert_eq!(a.version, b.version);
+        assert_eq!(a.expected, b.expected);
+    };
+    let build = || case("dr58-off-sent-back", DR58, film(), "chromecast-gtv").transcoding_off();
+    let error_plan = build().plan();
+    let choice = off_choice(&error_plan);
+    assert_eq!(choice.subtitles, SubtitleChoice::Off);
+    let off = build().change(|r| r.choice = choice).plan();
+    assert_eq!(off.subtitle_error, None);
+    same_film(&error_plan, &off);
+
+    // The first version can't play, so the second does, with the error. Off stays on the second.
+    let build = || {
+        case("dr58-off-keeps-version", DR58, film(), "chromecast-gtv")
+            .transcoding_off()
+            .change(|r| {
+                r.versions.insert(
+                    0,
+                    Version {
+                        id: "cannot-play".to_owned(),
+                        media: mkv(vc1_1080(), [aac_51()]),
+                    },
+                );
+            })
+    };
+    let error_plan = build().plan();
+    assert_ne!(error_plan.version.as_deref(), Some("cannot-play"));
+    let choice = off_choice(&error_plan);
+    let off = build().change(|r| r.choice = choice).plan();
+    assert_eq!(off.subtitle_error, None);
+    same_film(&error_plan, &off);
 }
 
 /// A way of showing a subtitle that would stop the film isn't a way at all.
@@ -2776,6 +2902,14 @@ pub const SECTIONS: &[(&str, fn())] = &[
     (
         "dr58_only_generating_says_it_sends_audio",
         dr58_only_generating_says_it_sends_audio,
+    ),
+    (
+        "dr58_no_other_tracks_and_no_services_is_not_a_dead_end",
+        dr58_no_other_tracks_and_no_services_is_not_a_dead_end,
+    ),
+    (
+        "dr58_turning_subtitles_off_clears_the_error_and_nothing_else",
+        dr58_turning_subtitles_off_clears_the_error_and_nothing_else,
     ),
     (
         "dr58_a_subtitle_never_stops_a_film",

@@ -3,863 +3,863 @@ S-SRT,apple-tv-4k,server-today,Ready,inproc-remux,client,copy,-,-,
 S-SRT,apple-tv-4k,transcoding-off,Ready,inproc-remux,client,copy,-,-,
 S-SRT,apple-tv-4k,offline,Ready,inproc-remux,client,copy,-,-,
 S-SRT,apple-tv-4k,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-SRT,apple-tv-4k,every-way-failed,Ready,inproc-remux,off,copy,2,burn-in-failed,connect
-S-SRT,apple-tv-4k,every-way-failed-services,Ready,inproc-remux,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SRT,apple-tv-4k,every-way-failed,Ready,inproc-remux,off,copy,2,burn-in-failed,connect off
+S-SRT,apple-tv-4k,every-way-failed-services,Ready,inproc-remux,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SRT,airplay-apple-tv,server-today,Ready,avplayer,webvtt,copy,-,-,
 S-SRT,airplay-apple-tv,transcoding-off,Ready,avplayer,webvtt,copy,-,-,
 S-SRT,airplay-apple-tv,offline,Unplayable,avplayer,off,none,-,-,
 S-SRT,airplay-apple-tv,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-SRT,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect
-S-SRT,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SRT,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect off
+S-SRT,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SRT,iphone-app,server-today,Ready,native-pipeline,client,copy,-,-,
 S-SRT,iphone-app,transcoding-off,Ready,native-pipeline,client,copy,-,-,
 S-SRT,iphone-app,offline,Ready,native-pipeline,client,copy,-,-,
 S-SRT,iphone-app,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-SRT,iphone-app,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect
-S-SRT,iphone-app,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SRT,iphone-app,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect off
+S-SRT,iphone-app,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SRT,safari-iphone,server-today,Ready,native-hls,webvtt,copy,-,-,
 S-SRT,safari-iphone,transcoding-off,Ready,native-hls,webvtt,copy,-,-,
 S-SRT,safari-iphone,offline,Unplayable,native-hls,off,none,-,-,
 S-SRT,safari-iphone,drawing-failed,Ready,native-hls,webvtt,copy,-,-,
-S-SRT,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect
-S-SRT,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SRT,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect off
+S-SRT,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SRT,shield,server-today,Ready,media3,client,copy,-,-,
 S-SRT,shield,transcoding-off,Ready,media3,client,copy,-,-,
 S-SRT,shield,offline,Ready,media3,client,copy,-,-,
 S-SRT,shield,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-SRT,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-SRT,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SRT,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-SRT,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SRT,google-tv-streamer,server-today,Ready,media3,client,copy,-,-,
 S-SRT,google-tv-streamer,transcoding-off,Ready,media3,client,copy,-,-,
 S-SRT,google-tv-streamer,offline,Ready,media3,client,copy,-,-,
 S-SRT,google-tv-streamer,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-SRT,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-SRT,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SRT,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-SRT,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SRT,fire-tv-4k-max,server-today,Ready,media3,client,copy,-,-,
 S-SRT,fire-tv-4k-max,transcoding-off,Ready,media3,client,copy,-,-,
 S-SRT,fire-tv-4k-max,offline,Ready,media3,client,copy,-,-,
 S-SRT,fire-tv-4k-max,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-SRT,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-SRT,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SRT,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-SRT,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SRT,vega-fire-tv,server-today,Ready,vega-url,webvtt,copy,-,-,
 S-SRT,vega-fire-tv,transcoding-off,Ready,vega-url,webvtt,copy,-,-,
-S-SRT,vega-fire-tv,offline,Ready,vega-url,off,copy,2,offline,
+S-SRT,vega-fire-tv,offline,Ready,vega-url,off,copy,2,offline,off
 S-SRT,vega-fire-tv,drawing-failed,Ready,vega-url,webvtt,copy,-,-,
-S-SRT,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect
-S-SRT,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SRT,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect off
+S-SRT,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SRT,chromecast-gtv,server-today,Ready,cast,webvtt,copy,-,-,
 S-SRT,chromecast-gtv,transcoding-off,Ready,cast,webvtt,copy,-,-,
 S-SRT,chromecast-gtv,offline,Unplayable,cast,off,none,-,-,
 S-SRT,chromecast-gtv,drawing-failed,Ready,cast,webvtt,copy,-,-,
-S-SRT,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect
-S-SRT,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SRT,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect off
+S-SRT,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SRT,android-phone,server-today,Ready,media3,client,copy,-,-,
 S-SRT,android-phone,transcoding-off,Ready,media3,client,copy,-,-,
 S-SRT,android-phone,offline,Ready,media3,client,copy,-,-,
 S-SRT,android-phone,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-SRT,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-SRT,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SRT,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-SRT,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SRT,lg-c-2023,server-today,Ready,html5,webvtt,copy,-,-,
 S-SRT,lg-c-2023,transcoding-off,Ready,html5,webvtt,copy,-,-,
-S-SRT,lg-c-2023,offline,Ready,html5,off,copy,2,offline,
+S-SRT,lg-c-2023,offline,Ready,html5,off,copy,2,offline,off
 S-SRT,lg-c-2023,drawing-failed,Ready,html5,webvtt,copy,-,-,
-S-SRT,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect
-S-SRT,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SRT,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect off
+S-SRT,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SRT,samsung-2025,server-today,Ready,avplay,client,copy,-,-,
 S-SRT,samsung-2025,transcoding-off,Ready,avplay,client,copy,-,-,
 S-SRT,samsung-2025,offline,Ready,avplay,client,copy,-,-,
 S-SRT,samsung-2025,drawing-failed,Ready,avplay,webvtt,copy,-,-,
-S-SRT,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect
-S-SRT,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SRT,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect off
+S-SRT,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SRT,chrome-windows,server-today,Ready,mse,webvtt,copy,-,-,
 S-SRT,chrome-windows,transcoding-off,Ready,mse,webvtt,copy,-,-,
 S-SRT,chrome-windows,offline,Unplayable,mse,off,none,-,-,
 S-SRT,chrome-windows,drawing-failed,Ready,mse,webvtt,copy,-,-,
-S-SRT,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect
-S-SRT,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SRT,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect off
+S-SRT,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SRT,windows-mpv,server-today,Ready,mpv,client,copy,-,-,
 S-SRT,windows-mpv,transcoding-off,Ready,mpv,client,copy,-,-,
 S-SRT,windows-mpv,offline,Ready,mpv,client,copy,-,-,
 S-SRT,windows-mpv,drawing-failed,Ready,mpv,webvtt,copy,-,-,
-S-SRT,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect
-S-SRT,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SRT,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect off
+S-SRT,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SRT,sdr-android-stick,server-today,Ready,media3,client,copy,-,-,
 S-SRT,sdr-android-stick,transcoding-off,Ready,media3,client,copy,-,-,
 S-SRT,sdr-android-stick,offline,Ready,media3,client,copy,-,-,
 S-SRT,sdr-android-stick,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-SRT,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-SRT,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SRT,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-SRT,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SRT,unknown-everything,server-today,Ready,unknown-player,webvtt,copy,-,-,
 S-SRT,unknown-everything,transcoding-off,Ready,unknown-player,webvtt,copy,-,-,
 S-SRT,unknown-everything,offline,Ready,unknown-player,client,copy,-,-,
 S-SRT,unknown-everything,drawing-failed,Ready,unknown-player,webvtt,copy,-,-,
-S-SRT,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect
-S-SRT,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SRT,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect off
+S-SRT,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VTT,apple-tv-4k,server-today,Ready,inproc-remux,client,copy,-,-,
 S-VTT,apple-tv-4k,transcoding-off,Ready,inproc-remux,client,copy,-,-,
 S-VTT,apple-tv-4k,offline,Ready,inproc-remux,client,copy,-,-,
 S-VTT,apple-tv-4k,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-VTT,apple-tv-4k,every-way-failed,Ready,inproc-remux,off,copy,2,burn-in-failed,connect
-S-VTT,apple-tv-4k,every-way-failed-services,Ready,inproc-remux,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VTT,apple-tv-4k,every-way-failed,Ready,inproc-remux,off,copy,2,burn-in-failed,connect off
+S-VTT,apple-tv-4k,every-way-failed-services,Ready,inproc-remux,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VTT,airplay-apple-tv,server-today,Ready,avplayer,client,copy,-,-,
 S-VTT,airplay-apple-tv,transcoding-off,Ready,avplayer,client,copy,-,-,
 S-VTT,airplay-apple-tv,offline,Unplayable,avplayer,off,none,-,-,
 S-VTT,airplay-apple-tv,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-VTT,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect
-S-VTT,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VTT,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect off
+S-VTT,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VTT,iphone-app,server-today,Ready,native-pipeline,client,copy,-,-,
 S-VTT,iphone-app,transcoding-off,Ready,native-pipeline,client,copy,-,-,
 S-VTT,iphone-app,offline,Ready,native-pipeline,client,copy,-,-,
 S-VTT,iphone-app,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-VTT,iphone-app,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect
-S-VTT,iphone-app,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VTT,iphone-app,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect off
+S-VTT,iphone-app,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VTT,safari-iphone,server-today,Ready,native-hls,client,copy,-,-,
 S-VTT,safari-iphone,transcoding-off,Ready,native-hls,client,copy,-,-,
 S-VTT,safari-iphone,offline,Unplayable,native-hls,off,none,-,-,
 S-VTT,safari-iphone,drawing-failed,Ready,native-hls,webvtt,copy,-,-,
-S-VTT,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect
-S-VTT,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VTT,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect off
+S-VTT,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VTT,shield,server-today,Ready,media3,client,copy,-,-,
 S-VTT,shield,transcoding-off,Ready,media3,client,copy,-,-,
 S-VTT,shield,offline,Ready,media3,client,copy,-,-,
 S-VTT,shield,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-VTT,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-VTT,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VTT,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-VTT,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VTT,google-tv-streamer,server-today,Ready,media3,client,copy,-,-,
 S-VTT,google-tv-streamer,transcoding-off,Ready,media3,client,copy,-,-,
 S-VTT,google-tv-streamer,offline,Ready,media3,client,copy,-,-,
 S-VTT,google-tv-streamer,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-VTT,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-VTT,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VTT,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-VTT,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VTT,fire-tv-4k-max,server-today,Ready,media3,client,copy,-,-,
 S-VTT,fire-tv-4k-max,transcoding-off,Ready,media3,client,copy,-,-,
 S-VTT,fire-tv-4k-max,offline,Ready,media3,client,copy,-,-,
 S-VTT,fire-tv-4k-max,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-VTT,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-VTT,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VTT,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-VTT,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VTT,vega-fire-tv,server-today,Ready,vega-url,client,copy,-,-,
 S-VTT,vega-fire-tv,transcoding-off,Ready,vega-url,client,copy,-,-,
 S-VTT,vega-fire-tv,offline,Ready,vega-url,client,copy,-,-,
 S-VTT,vega-fire-tv,drawing-failed,Ready,vega-url,webvtt,copy,-,-,
-S-VTT,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect
-S-VTT,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VTT,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect off
+S-VTT,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VTT,chromecast-gtv,server-today,Ready,cast,client,copy,-,-,
 S-VTT,chromecast-gtv,transcoding-off,Ready,cast,client,copy,-,-,
 S-VTT,chromecast-gtv,offline,Unplayable,cast,off,none,-,-,
 S-VTT,chromecast-gtv,drawing-failed,Ready,cast,webvtt,copy,-,-,
-S-VTT,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect
-S-VTT,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VTT,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect off
+S-VTT,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VTT,android-phone,server-today,Ready,media3,client,copy,-,-,
 S-VTT,android-phone,transcoding-off,Ready,media3,client,copy,-,-,
 S-VTT,android-phone,offline,Ready,media3,client,copy,-,-,
 S-VTT,android-phone,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-VTT,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-VTT,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VTT,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-VTT,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VTT,lg-c-2023,server-today,Ready,html5,client,copy,-,-,
 S-VTT,lg-c-2023,transcoding-off,Ready,html5,client,copy,-,-,
 S-VTT,lg-c-2023,offline,Ready,html5,client,copy,-,-,
 S-VTT,lg-c-2023,drawing-failed,Ready,html5,webvtt,copy,-,-,
-S-VTT,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect
-S-VTT,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VTT,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect off
+S-VTT,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VTT,samsung-2025,server-today,Ready,avplay,client,copy,-,-,
 S-VTT,samsung-2025,transcoding-off,Ready,avplay,client,copy,-,-,
 S-VTT,samsung-2025,offline,Ready,avplay,client,copy,-,-,
 S-VTT,samsung-2025,drawing-failed,Ready,avplay,webvtt,copy,-,-,
-S-VTT,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect
-S-VTT,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VTT,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect off
+S-VTT,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VTT,chrome-windows,server-today,Ready,mse,client,copy,-,-,
 S-VTT,chrome-windows,transcoding-off,Ready,mse,client,copy,-,-,
 S-VTT,chrome-windows,offline,Unplayable,mse,off,none,-,-,
 S-VTT,chrome-windows,drawing-failed,Ready,mse,webvtt,copy,-,-,
-S-VTT,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect
-S-VTT,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VTT,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect off
+S-VTT,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VTT,windows-mpv,server-today,Ready,mpv,client,copy,-,-,
 S-VTT,windows-mpv,transcoding-off,Ready,mpv,client,copy,-,-,
 S-VTT,windows-mpv,offline,Ready,mpv,client,copy,-,-,
 S-VTT,windows-mpv,drawing-failed,Ready,mpv,webvtt,copy,-,-,
-S-VTT,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect
-S-VTT,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VTT,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect off
+S-VTT,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VTT,sdr-android-stick,server-today,Ready,media3,client,copy,-,-,
 S-VTT,sdr-android-stick,transcoding-off,Ready,media3,client,copy,-,-,
 S-VTT,sdr-android-stick,offline,Ready,media3,client,copy,-,-,
 S-VTT,sdr-android-stick,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-VTT,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-VTT,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VTT,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-VTT,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VTT,unknown-everything,server-today,Ready,unknown-player,webvtt,copy,-,-,
 S-VTT,unknown-everything,transcoding-off,Ready,unknown-player,webvtt,copy,-,-,
 S-VTT,unknown-everything,offline,Ready,unknown-player,client,copy,-,-,
 S-VTT,unknown-everything,drawing-failed,Ready,unknown-player,webvtt,copy,-,-,
-S-VTT,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect
-S-VTT,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VTT,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect off
+S-VTT,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-ASS,apple-tv-4k,server-today,Ready,inproc-remux,client,copy,-,-,
 S-ASS,apple-tv-4k,transcoding-off,Ready,inproc-remux,client,copy,-,-,
 S-ASS,apple-tv-4k,offline,Ready,inproc-remux,client,copy,-,-,
 S-ASS,apple-tv-4k,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-ASS,apple-tv-4k,every-way-failed,Ready,inproc-remux,off,copy,2,burn-in-failed,connect
-S-ASS,apple-tv-4k,every-way-failed-services,Ready,inproc-remux,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-ASS,apple-tv-4k,every-way-failed,Ready,inproc-remux,off,copy,2,burn-in-failed,connect off
+S-ASS,apple-tv-4k,every-way-failed-services,Ready,inproc-remux,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-ASS,airplay-apple-tv,server-today,Ready,avplayer,webvtt,copy,-,-,
 S-ASS,airplay-apple-tv,transcoding-off,Ready,avplayer,webvtt,copy,-,-,
 S-ASS,airplay-apple-tv,offline,Unplayable,avplayer,off,none,-,-,
 S-ASS,airplay-apple-tv,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-ASS,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect
-S-ASS,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-ASS,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect off
+S-ASS,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-ASS,iphone-app,server-today,Ready,native-pipeline,client,copy,-,-,
 S-ASS,iphone-app,transcoding-off,Ready,native-pipeline,client,copy,-,-,
 S-ASS,iphone-app,offline,Ready,native-pipeline,client,copy,-,-,
 S-ASS,iphone-app,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-ASS,iphone-app,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect
-S-ASS,iphone-app,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-ASS,iphone-app,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect off
+S-ASS,iphone-app,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-ASS,safari-iphone,server-today,Ready,native-hls,webvtt,copy,-,-,
 S-ASS,safari-iphone,transcoding-off,Ready,native-hls,webvtt,copy,-,-,
 S-ASS,safari-iphone,offline,Unplayable,native-hls,off,none,-,-,
 S-ASS,safari-iphone,drawing-failed,Ready,native-hls,webvtt,copy,-,-,
-S-ASS,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect
-S-ASS,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-ASS,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect off
+S-ASS,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-ASS,shield,server-today,Ready,media3,client,copy,-,-,
 S-ASS,shield,transcoding-off,Ready,media3,client,copy,-,-,
 S-ASS,shield,offline,Ready,media3,client,copy,-,-,
 S-ASS,shield,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-ASS,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-ASS,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-ASS,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-ASS,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-ASS,google-tv-streamer,server-today,Ready,media3,client,copy,-,-,
 S-ASS,google-tv-streamer,transcoding-off,Ready,media3,client,copy,-,-,
 S-ASS,google-tv-streamer,offline,Ready,media3,client,copy,-,-,
 S-ASS,google-tv-streamer,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-ASS,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-ASS,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-ASS,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-ASS,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-ASS,fire-tv-4k-max,server-today,Ready,media3,client,copy,-,-,
 S-ASS,fire-tv-4k-max,transcoding-off,Ready,media3,client,copy,-,-,
 S-ASS,fire-tv-4k-max,offline,Ready,media3,client,copy,-,-,
 S-ASS,fire-tv-4k-max,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-ASS,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-ASS,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-ASS,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-ASS,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-ASS,vega-fire-tv,server-today,Ready,vega-url,webvtt,copy,-,-,
 S-ASS,vega-fire-tv,transcoding-off,Ready,vega-url,webvtt,copy,-,-,
-S-ASS,vega-fire-tv,offline,Ready,vega-url,off,copy,2,offline,
+S-ASS,vega-fire-tv,offline,Ready,vega-url,off,copy,2,offline,off
 S-ASS,vega-fire-tv,drawing-failed,Ready,vega-url,webvtt,copy,-,-,
-S-ASS,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect
-S-ASS,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-ASS,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect off
+S-ASS,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-ASS,chromecast-gtv,server-today,Ready,cast,webvtt,copy,-,-,
 S-ASS,chromecast-gtv,transcoding-off,Ready,cast,webvtt,copy,-,-,
 S-ASS,chromecast-gtv,offline,Unplayable,cast,off,none,-,-,
 S-ASS,chromecast-gtv,drawing-failed,Ready,cast,webvtt,copy,-,-,
-S-ASS,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect
-S-ASS,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-ASS,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect off
+S-ASS,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-ASS,android-phone,server-today,Ready,media3,client,copy,-,-,
 S-ASS,android-phone,transcoding-off,Ready,media3,client,copy,-,-,
 S-ASS,android-phone,offline,Ready,media3,client,copy,-,-,
 S-ASS,android-phone,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-ASS,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-ASS,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-ASS,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-ASS,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-ASS,lg-c-2023,server-today,Ready,html5,client,copy,-,-,
 S-ASS,lg-c-2023,transcoding-off,Ready,html5,client,copy,-,-,
 S-ASS,lg-c-2023,offline,Ready,html5,client,copy,-,-,
 S-ASS,lg-c-2023,drawing-failed,Ready,html5,webvtt,copy,-,-,
-S-ASS,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect
-S-ASS,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-ASS,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect off
+S-ASS,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-ASS,samsung-2025,server-today,Ready,avplay,client,copy,-,-,
 S-ASS,samsung-2025,transcoding-off,Ready,avplay,client,copy,-,-,
 S-ASS,samsung-2025,offline,Ready,avplay,client,copy,-,-,
 S-ASS,samsung-2025,drawing-failed,Ready,avplay,webvtt,copy,-,-,
-S-ASS,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect
-S-ASS,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-ASS,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect off
+S-ASS,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-ASS,chrome-windows,server-today,Ready,mse,client,copy,-,-,
 S-ASS,chrome-windows,transcoding-off,Ready,mse,client,copy,-,-,
 S-ASS,chrome-windows,offline,Unplayable,mse,off,none,-,-,
 S-ASS,chrome-windows,drawing-failed,Ready,mse,webvtt,copy,-,-,
-S-ASS,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect
-S-ASS,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-ASS,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect off
+S-ASS,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-ASS,windows-mpv,server-today,Ready,mpv,client,copy,-,-,
 S-ASS,windows-mpv,transcoding-off,Ready,mpv,client,copy,-,-,
 S-ASS,windows-mpv,offline,Ready,mpv,client,copy,-,-,
 S-ASS,windows-mpv,drawing-failed,Ready,mpv,webvtt,copy,-,-,
-S-ASS,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect
-S-ASS,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-ASS,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect off
+S-ASS,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-ASS,sdr-android-stick,server-today,Ready,media3,client,copy,-,-,
 S-ASS,sdr-android-stick,transcoding-off,Ready,media3,client,copy,-,-,
 S-ASS,sdr-android-stick,offline,Ready,media3,client,copy,-,-,
 S-ASS,sdr-android-stick,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-ASS,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-ASS,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-ASS,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-ASS,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-ASS,unknown-everything,server-today,Ready,unknown-player,webvtt,copy,-,-,
 S-ASS,unknown-everything,transcoding-off,Ready,unknown-player,webvtt,copy,-,-,
-S-ASS,unknown-everything,offline,Ready,unknown-player,off,copy,2,offline,
+S-ASS,unknown-everything,offline,Ready,unknown-player,off,copy,2,offline,off
 S-ASS,unknown-everything,drawing-failed,Ready,unknown-player,webvtt,copy,-,-,
-S-ASS,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect
-S-ASS,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-ASS,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect off
+S-ASS,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-PGS,apple-tv-4k,server-today,Ready,inproc-remux,client,copy,-,-,
 S-PGS,apple-tv-4k,transcoding-off,Ready,inproc-remux,client,copy,-,-,
 S-PGS,apple-tv-4k,offline,Ready,inproc-remux,client,copy,-,-,
 S-PGS,apple-tv-4k,drawing-failed,Ready,avplayer,burn-in,transcode,-,-,
-S-PGS,apple-tv-4k,every-way-failed,Ready,inproc-remux,off,copy,2,burn-in-failed,connect
-S-PGS,apple-tv-4k,every-way-failed-services,Ready,inproc-remux,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-PGS,airplay-apple-tv,server-today,Ready,avplayer,off,copy,2,format-unsupported,connect
-S-PGS,airplay-apple-tv,transcoding-off,Ready,avplayer,off,copy,2,transcoding-off,connect
+S-PGS,apple-tv-4k,every-way-failed,Ready,inproc-remux,off,copy,2,burn-in-failed,connect off
+S-PGS,apple-tv-4k,every-way-failed-services,Ready,inproc-remux,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-PGS,airplay-apple-tv,server-today,Ready,avplayer,off,copy,2,format-unsupported,connect off
+S-PGS,airplay-apple-tv,transcoding-off,Ready,avplayer,off,copy,2,transcoding-off,connect off
 S-PGS,airplay-apple-tv,offline,Unplayable,avplayer,off,none,-,-,
 S-PGS,airplay-apple-tv,drawing-failed,Ready,avplayer,burn-in,transcode,-,-,
-S-PGS,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect
-S-PGS,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-PGS,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect off
+S-PGS,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-PGS,iphone-app,server-today,Ready,native-pipeline,client,copy,-,-,
 S-PGS,iphone-app,transcoding-off,Ready,native-pipeline,client,copy,-,-,
 S-PGS,iphone-app,offline,Ready,native-pipeline,client,copy,-,-,
 S-PGS,iphone-app,drawing-failed,Ready,avplayer,burn-in,transcode,-,-,
-S-PGS,iphone-app,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect
-S-PGS,iphone-app,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-PGS,safari-iphone,server-today,Ready,native-hls,off,copy,2,format-unsupported,connect
-S-PGS,safari-iphone,transcoding-off,Ready,native-hls,off,copy,2,transcoding-off,connect
+S-PGS,iphone-app,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect off
+S-PGS,iphone-app,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-PGS,safari-iphone,server-today,Ready,native-hls,off,copy,2,format-unsupported,connect off
+S-PGS,safari-iphone,transcoding-off,Ready,native-hls,off,copy,2,transcoding-off,connect off
 S-PGS,safari-iphone,offline,Unplayable,native-hls,off,none,-,-,
 S-PGS,safari-iphone,drawing-failed,Ready,native-hls,burn-in,transcode,-,-,
-S-PGS,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect
-S-PGS,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-PGS,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect off
+S-PGS,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-PGS,shield,server-today,Ready,media3,client,copy,-,-,
 S-PGS,shield,transcoding-off,Ready,media3,client,copy,-,-,
 S-PGS,shield,offline,Ready,media3,client,copy,-,-,
 S-PGS,shield,drawing-failed,Ready,media3,burn-in,transcode,-,-,
-S-PGS,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-PGS,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-PGS,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-PGS,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-PGS,google-tv-streamer,server-today,Ready,media3,client,copy,-,-,
 S-PGS,google-tv-streamer,transcoding-off,Ready,media3,client,copy,-,-,
 S-PGS,google-tv-streamer,offline,Ready,media3,client,copy,-,-,
 S-PGS,google-tv-streamer,drawing-failed,Ready,media3,burn-in,transcode,-,-,
-S-PGS,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-PGS,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-PGS,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-PGS,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-PGS,fire-tv-4k-max,server-today,Ready,media3,client,copy,-,-,
 S-PGS,fire-tv-4k-max,transcoding-off,Ready,media3,client,copy,-,-,
 S-PGS,fire-tv-4k-max,offline,Ready,media3,client,copy,-,-,
 S-PGS,fire-tv-4k-max,drawing-failed,Ready,media3,burn-in,transcode,-,-,
-S-PGS,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-PGS,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-PGS,vega-fire-tv,server-today,Ready,vega-url,off,copy,2,format-unsupported,connect
-S-PGS,vega-fire-tv,transcoding-off,Ready,vega-url,off,copy,2,transcoding-off,connect
-S-PGS,vega-fire-tv,offline,Ready,vega-url,off,copy,2,offline,
+S-PGS,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-PGS,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-PGS,vega-fire-tv,server-today,Ready,vega-url,off,copy,2,format-unsupported,connect off
+S-PGS,vega-fire-tv,transcoding-off,Ready,vega-url,off,copy,2,transcoding-off,connect off
+S-PGS,vega-fire-tv,offline,Ready,vega-url,off,copy,2,offline,off
 S-PGS,vega-fire-tv,drawing-failed,Ready,vega-url,burn-in,transcode,-,-,
-S-PGS,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect
-S-PGS,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-PGS,chromecast-gtv,server-today,Ready,cast,off,copy,2,format-unsupported,connect
-S-PGS,chromecast-gtv,transcoding-off,Ready,cast,off,copy,2,transcoding-off,connect
+S-PGS,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect off
+S-PGS,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-PGS,chromecast-gtv,server-today,Ready,cast,off,copy,2,format-unsupported,connect off
+S-PGS,chromecast-gtv,transcoding-off,Ready,cast,off,copy,2,transcoding-off,connect off
 S-PGS,chromecast-gtv,offline,Unplayable,cast,off,none,-,-,
 S-PGS,chromecast-gtv,drawing-failed,Ready,cast,burn-in,transcode,-,-,
-S-PGS,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect
-S-PGS,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-PGS,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect off
+S-PGS,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-PGS,android-phone,server-today,Ready,media3,client,copy,-,-,
 S-PGS,android-phone,transcoding-off,Ready,media3,client,copy,-,-,
 S-PGS,android-phone,offline,Ready,media3,client,copy,-,-,
 S-PGS,android-phone,drawing-failed,Ready,media3,burn-in,transcode,-,-,
-S-PGS,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-PGS,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-PGS,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-PGS,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-PGS,lg-c-2023,server-today,Ready,html5,client,copy,-,-,
 S-PGS,lg-c-2023,transcoding-off,Ready,html5,client,copy,-,-,
 S-PGS,lg-c-2023,offline,Ready,html5,client,copy,-,-,
 S-PGS,lg-c-2023,drawing-failed,Ready,html5,burn-in,transcode,-,-,
-S-PGS,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect
-S-PGS,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-PGS,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect off
+S-PGS,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-PGS,samsung-2025,server-today,Ready,avplay,client,copy,-,-,
 S-PGS,samsung-2025,transcoding-off,Ready,avplay,client,copy,-,-,
 S-PGS,samsung-2025,offline,Ready,avplay,client,copy,-,-,
 S-PGS,samsung-2025,drawing-failed,Ready,avplay,burn-in,transcode,-,-,
-S-PGS,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect
-S-PGS,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-PGS,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect off
+S-PGS,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-PGS,chrome-windows,server-today,Ready,mse,client,copy,-,-,
 S-PGS,chrome-windows,transcoding-off,Ready,mse,client,copy,-,-,
 S-PGS,chrome-windows,offline,Unplayable,mse,off,none,-,-,
 S-PGS,chrome-windows,drawing-failed,Ready,mse,burn-in,transcode,-,-,
-S-PGS,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect
-S-PGS,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-PGS,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect off
+S-PGS,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-PGS,windows-mpv,server-today,Ready,mpv,client,copy,-,-,
 S-PGS,windows-mpv,transcoding-off,Ready,mpv,client,copy,-,-,
 S-PGS,windows-mpv,offline,Ready,mpv,client,copy,-,-,
 S-PGS,windows-mpv,drawing-failed,Ready,mpv,burn-in,transcode,-,-,
-S-PGS,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect
-S-PGS,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-PGS,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect off
+S-PGS,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-PGS,sdr-android-stick,server-today,Ready,media3,client,copy,-,-,
 S-PGS,sdr-android-stick,transcoding-off,Ready,media3,client,copy,-,-,
 S-PGS,sdr-android-stick,offline,Ready,media3,client,copy,-,-,
 S-PGS,sdr-android-stick,drawing-failed,Ready,media3,burn-in,transcode,-,-,
-S-PGS,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-PGS,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-PGS,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-PGS,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-PGS,unknown-everything,server-today,Ready,unknown-player,client,copy,-,-,
 S-PGS,unknown-everything,transcoding-off,Ready,unknown-player,client,copy,-,-,
 S-PGS,unknown-everything,offline,Ready,unknown-player,client,copy,-,-,
 S-PGS,unknown-everything,drawing-failed,Ready,unknown-player,burn-in,transcode,-,-,
-S-PGS,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect
-S-PGS,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-PGS,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect off
+S-PGS,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VOBSUB,apple-tv-4k,server-today,Ready,inproc-remux,client,copy,-,-,
 S-VOBSUB,apple-tv-4k,transcoding-off,Ready,inproc-remux,client,copy,-,-,
 S-VOBSUB,apple-tv-4k,offline,Ready,inproc-remux,client,copy,-,-,
 S-VOBSUB,apple-tv-4k,drawing-failed,Ready,avplayer,burn-in,transcode,-,-,
-S-VOBSUB,apple-tv-4k,every-way-failed,Ready,inproc-remux,off,copy,2,burn-in-failed,connect
-S-VOBSUB,apple-tv-4k,every-way-failed-services,Ready,inproc-remux,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-VOBSUB,airplay-apple-tv,server-today,Ready,avplayer,off,copy,2,format-unsupported,connect
-S-VOBSUB,airplay-apple-tv,transcoding-off,Ready,avplayer,off,copy,2,transcoding-off,connect
+S-VOBSUB,apple-tv-4k,every-way-failed,Ready,inproc-remux,off,copy,2,burn-in-failed,connect off
+S-VOBSUB,apple-tv-4k,every-way-failed-services,Ready,inproc-remux,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-VOBSUB,airplay-apple-tv,server-today,Ready,avplayer,off,copy,2,format-unsupported,connect off
+S-VOBSUB,airplay-apple-tv,transcoding-off,Ready,avplayer,off,copy,2,transcoding-off,connect off
 S-VOBSUB,airplay-apple-tv,offline,Unplayable,avplayer,off,none,-,-,
 S-VOBSUB,airplay-apple-tv,drawing-failed,Ready,avplayer,burn-in,transcode,-,-,
-S-VOBSUB,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect
-S-VOBSUB,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VOBSUB,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect off
+S-VOBSUB,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VOBSUB,iphone-app,server-today,Ready,native-pipeline,client,copy,-,-,
 S-VOBSUB,iphone-app,transcoding-off,Ready,native-pipeline,client,copy,-,-,
 S-VOBSUB,iphone-app,offline,Ready,native-pipeline,client,copy,-,-,
 S-VOBSUB,iphone-app,drawing-failed,Ready,avplayer,burn-in,transcode,-,-,
-S-VOBSUB,iphone-app,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect
-S-VOBSUB,iphone-app,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-VOBSUB,safari-iphone,server-today,Ready,native-hls,off,copy,2,format-unsupported,connect
-S-VOBSUB,safari-iphone,transcoding-off,Ready,native-hls,off,copy,2,transcoding-off,connect
+S-VOBSUB,iphone-app,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect off
+S-VOBSUB,iphone-app,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-VOBSUB,safari-iphone,server-today,Ready,native-hls,off,copy,2,format-unsupported,connect off
+S-VOBSUB,safari-iphone,transcoding-off,Ready,native-hls,off,copy,2,transcoding-off,connect off
 S-VOBSUB,safari-iphone,offline,Unplayable,native-hls,off,none,-,-,
 S-VOBSUB,safari-iphone,drawing-failed,Ready,native-hls,burn-in,transcode,-,-,
-S-VOBSUB,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect
-S-VOBSUB,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VOBSUB,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect off
+S-VOBSUB,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VOBSUB,shield,server-today,Ready,media3,client,copy,-,-,
 S-VOBSUB,shield,transcoding-off,Ready,media3,client,copy,-,-,
 S-VOBSUB,shield,offline,Ready,media3,client,copy,-,-,
 S-VOBSUB,shield,drawing-failed,Ready,media3,burn-in,transcode,-,-,
-S-VOBSUB,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-VOBSUB,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VOBSUB,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-VOBSUB,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VOBSUB,google-tv-streamer,server-today,Ready,media3,client,copy,-,-,
 S-VOBSUB,google-tv-streamer,transcoding-off,Ready,media3,client,copy,-,-,
 S-VOBSUB,google-tv-streamer,offline,Ready,media3,client,copy,-,-,
 S-VOBSUB,google-tv-streamer,drawing-failed,Ready,media3,burn-in,transcode,-,-,
-S-VOBSUB,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-VOBSUB,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VOBSUB,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-VOBSUB,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VOBSUB,fire-tv-4k-max,server-today,Ready,media3,client,copy,-,-,
 S-VOBSUB,fire-tv-4k-max,transcoding-off,Ready,media3,client,copy,-,-,
 S-VOBSUB,fire-tv-4k-max,offline,Ready,media3,client,copy,-,-,
 S-VOBSUB,fire-tv-4k-max,drawing-failed,Ready,media3,burn-in,transcode,-,-,
-S-VOBSUB,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-VOBSUB,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-VOBSUB,vega-fire-tv,server-today,Ready,vega-url,off,copy,2,format-unsupported,connect
-S-VOBSUB,vega-fire-tv,transcoding-off,Ready,vega-url,off,copy,2,transcoding-off,connect
-S-VOBSUB,vega-fire-tv,offline,Ready,vega-url,off,copy,2,offline,
+S-VOBSUB,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-VOBSUB,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-VOBSUB,vega-fire-tv,server-today,Ready,vega-url,off,copy,2,format-unsupported,connect off
+S-VOBSUB,vega-fire-tv,transcoding-off,Ready,vega-url,off,copy,2,transcoding-off,connect off
+S-VOBSUB,vega-fire-tv,offline,Ready,vega-url,off,copy,2,offline,off
 S-VOBSUB,vega-fire-tv,drawing-failed,Ready,vega-url,burn-in,transcode,-,-,
-S-VOBSUB,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect
-S-VOBSUB,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-VOBSUB,chromecast-gtv,server-today,Ready,cast,off,copy,2,format-unsupported,connect
-S-VOBSUB,chromecast-gtv,transcoding-off,Ready,cast,off,copy,2,transcoding-off,connect
+S-VOBSUB,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect off
+S-VOBSUB,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-VOBSUB,chromecast-gtv,server-today,Ready,cast,off,copy,2,format-unsupported,connect off
+S-VOBSUB,chromecast-gtv,transcoding-off,Ready,cast,off,copy,2,transcoding-off,connect off
 S-VOBSUB,chromecast-gtv,offline,Unplayable,cast,off,none,-,-,
 S-VOBSUB,chromecast-gtv,drawing-failed,Ready,cast,burn-in,transcode,-,-,
-S-VOBSUB,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect
-S-VOBSUB,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VOBSUB,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect off
+S-VOBSUB,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VOBSUB,android-phone,server-today,Ready,media3,client,copy,-,-,
 S-VOBSUB,android-phone,transcoding-off,Ready,media3,client,copy,-,-,
 S-VOBSUB,android-phone,offline,Ready,media3,client,copy,-,-,
 S-VOBSUB,android-phone,drawing-failed,Ready,media3,burn-in,transcode,-,-,
-S-VOBSUB,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-VOBSUB,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-VOBSUB,lg-c-2023,server-today,Ready,html5,off,copy,2,format-unsupported,connect
-S-VOBSUB,lg-c-2023,transcoding-off,Ready,html5,off,copy,2,transcoding-off,connect
-S-VOBSUB,lg-c-2023,offline,Ready,html5,off,copy,2,offline,
+S-VOBSUB,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-VOBSUB,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-VOBSUB,lg-c-2023,server-today,Ready,html5,off,copy,2,format-unsupported,connect off
+S-VOBSUB,lg-c-2023,transcoding-off,Ready,html5,off,copy,2,transcoding-off,connect off
+S-VOBSUB,lg-c-2023,offline,Ready,html5,off,copy,2,offline,off
 S-VOBSUB,lg-c-2023,drawing-failed,Ready,html5,burn-in,transcode,-,-,
-S-VOBSUB,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect
-S-VOBSUB,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-VOBSUB,samsung-2025,server-today,Ready,avplay,off,copy,2,format-unsupported,connect
-S-VOBSUB,samsung-2025,transcoding-off,Ready,avplay,off,copy,2,transcoding-off,connect
-S-VOBSUB,samsung-2025,offline,Ready,avplay,off,copy,2,offline,
+S-VOBSUB,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect off
+S-VOBSUB,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-VOBSUB,samsung-2025,server-today,Ready,avplay,off,copy,2,format-unsupported,connect off
+S-VOBSUB,samsung-2025,transcoding-off,Ready,avplay,off,copy,2,transcoding-off,connect off
+S-VOBSUB,samsung-2025,offline,Ready,avplay,off,copy,2,offline,off
 S-VOBSUB,samsung-2025,drawing-failed,Ready,avplay,burn-in,transcode,-,-,
-S-VOBSUB,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect
-S-VOBSUB,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-VOBSUB,chrome-windows,server-today,Ready,mse,off,copy,2,format-unsupported,connect
-S-VOBSUB,chrome-windows,transcoding-off,Ready,mse,off,copy,2,transcoding-off,connect
+S-VOBSUB,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect off
+S-VOBSUB,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-VOBSUB,chrome-windows,server-today,Ready,mse,off,copy,2,format-unsupported,connect off
+S-VOBSUB,chrome-windows,transcoding-off,Ready,mse,off,copy,2,transcoding-off,connect off
 S-VOBSUB,chrome-windows,offline,Unplayable,mse,off,none,-,-,
 S-VOBSUB,chrome-windows,drawing-failed,Ready,mse,burn-in,transcode,-,-,
-S-VOBSUB,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect
-S-VOBSUB,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VOBSUB,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect off
+S-VOBSUB,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-VOBSUB,windows-mpv,server-today,Ready,mpv,client,copy,-,-,
 S-VOBSUB,windows-mpv,transcoding-off,Ready,mpv,client,copy,-,-,
 S-VOBSUB,windows-mpv,offline,Ready,mpv,client,copy,-,-,
 S-VOBSUB,windows-mpv,drawing-failed,Ready,mpv,burn-in,transcode,-,-,
-S-VOBSUB,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect
-S-VOBSUB,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-VOBSUB,sdr-android-stick,server-today,Ready,media3,off,copy,2,format-unsupported,connect
-S-VOBSUB,sdr-android-stick,transcoding-off,Ready,media3,off,copy,2,transcoding-off,connect
-S-VOBSUB,sdr-android-stick,offline,Ready,media3,off,copy,2,offline,
+S-VOBSUB,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect off
+S-VOBSUB,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-VOBSUB,sdr-android-stick,server-today,Ready,media3,off,copy,2,format-unsupported,connect off
+S-VOBSUB,sdr-android-stick,transcoding-off,Ready,media3,off,copy,2,transcoding-off,connect off
+S-VOBSUB,sdr-android-stick,offline,Ready,media3,off,copy,2,offline,off
 S-VOBSUB,sdr-android-stick,drawing-failed,Ready,media3,burn-in,transcode,-,-,
-S-VOBSUB,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-VOBSUB,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-VOBSUB,unknown-everything,server-today,Ready,unknown-player,off,copy,2,format-unsupported,connect
-S-VOBSUB,unknown-everything,transcoding-off,Ready,unknown-player,off,copy,2,transcoding-off,connect
-S-VOBSUB,unknown-everything,offline,Ready,unknown-player,off,copy,2,offline,
+S-VOBSUB,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-VOBSUB,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-VOBSUB,unknown-everything,server-today,Ready,unknown-player,off,copy,2,format-unsupported,connect off
+S-VOBSUB,unknown-everything,transcoding-off,Ready,unknown-player,off,copy,2,transcoding-off,connect off
+S-VOBSUB,unknown-everything,offline,Ready,unknown-player,off,copy,2,offline,off
 S-VOBSUB,unknown-everything,drawing-failed,Ready,unknown-player,burn-in,transcode,-,-,
-S-VOBSUB,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect
-S-VOBSUB,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-VOBSUB,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect off
+S-VOBSUB,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-DVB,apple-tv-4k,server-today,Ready,native-pipeline,client,copy,-,-,
 S-DVB,apple-tv-4k,transcoding-off,Ready,native-pipeline,client,copy,-,-,
 S-DVB,apple-tv-4k,offline,Ready,native-pipeline,client,copy,-,-,
 S-DVB,apple-tv-4k,drawing-failed,Ready,avplayer,burn-in,transcode,-,-,
-S-DVB,apple-tv-4k,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect
-S-DVB,apple-tv-4k,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-DVB,airplay-apple-tv,server-today,Ready,avplayer,off,copy,2,format-unsupported,connect
-S-DVB,airplay-apple-tv,transcoding-off,Ready,avplayer,off,copy,2,transcoding-off,connect
+S-DVB,apple-tv-4k,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect off
+S-DVB,apple-tv-4k,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-DVB,airplay-apple-tv,server-today,Ready,avplayer,off,copy,2,format-unsupported,connect off
+S-DVB,airplay-apple-tv,transcoding-off,Ready,avplayer,off,copy,2,transcoding-off,connect off
 S-DVB,airplay-apple-tv,offline,Unplayable,avplayer,off,none,-,-,
 S-DVB,airplay-apple-tv,drawing-failed,Ready,avplayer,burn-in,transcode,-,-,
-S-DVB,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect
-S-DVB,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-DVB,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect off
+S-DVB,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-DVB,iphone-app,server-today,Ready,native-pipeline,client,copy,-,-,
 S-DVB,iphone-app,transcoding-off,Ready,native-pipeline,client,copy,-,-,
 S-DVB,iphone-app,offline,Ready,native-pipeline,client,copy,-,-,
 S-DVB,iphone-app,drawing-failed,Ready,avplayer,burn-in,transcode,-,-,
-S-DVB,iphone-app,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect
-S-DVB,iphone-app,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-DVB,safari-iphone,server-today,Ready,native-hls,off,copy,2,format-unsupported,connect
-S-DVB,safari-iphone,transcoding-off,Ready,native-hls,off,copy,2,transcoding-off,connect
+S-DVB,iphone-app,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect off
+S-DVB,iphone-app,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-DVB,safari-iphone,server-today,Ready,native-hls,off,copy,2,format-unsupported,connect off
+S-DVB,safari-iphone,transcoding-off,Ready,native-hls,off,copy,2,transcoding-off,connect off
 S-DVB,safari-iphone,offline,Unplayable,native-hls,off,none,-,-,
 S-DVB,safari-iphone,drawing-failed,Ready,native-hls,burn-in,transcode,-,-,
-S-DVB,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect
-S-DVB,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-DVB,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect off
+S-DVB,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-DVB,shield,server-today,Ready,media3,client,copy,-,-,
 S-DVB,shield,transcoding-off,Ready,media3,client,copy,-,-,
 S-DVB,shield,offline,Ready,media3,client,copy,-,-,
 S-DVB,shield,drawing-failed,Ready,media3,burn-in,transcode,-,-,
-S-DVB,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-DVB,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-DVB,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-DVB,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-DVB,google-tv-streamer,server-today,Ready,media3,client,copy,-,-,
 S-DVB,google-tv-streamer,transcoding-off,Ready,media3,client,copy,-,-,
 S-DVB,google-tv-streamer,offline,Ready,media3,client,copy,-,-,
 S-DVB,google-tv-streamer,drawing-failed,Ready,media3,burn-in,transcode,-,-,
-S-DVB,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-DVB,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-DVB,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-DVB,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-DVB,fire-tv-4k-max,server-today,Ready,media3,client,copy,-,-,
 S-DVB,fire-tv-4k-max,transcoding-off,Ready,media3,client,copy,-,-,
 S-DVB,fire-tv-4k-max,offline,Ready,media3,client,copy,-,-,
 S-DVB,fire-tv-4k-max,drawing-failed,Ready,media3,burn-in,transcode,-,-,
-S-DVB,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-DVB,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-DVB,vega-fire-tv,server-today,Ready,vega-url,off,copy,2,format-unsupported,connect
-S-DVB,vega-fire-tv,transcoding-off,Ready,vega-url,off,copy,2,transcoding-off,connect
-S-DVB,vega-fire-tv,offline,Ready,vega-url,off,copy,2,offline,
+S-DVB,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-DVB,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-DVB,vega-fire-tv,server-today,Ready,vega-url,off,copy,2,format-unsupported,connect off
+S-DVB,vega-fire-tv,transcoding-off,Ready,vega-url,off,copy,2,transcoding-off,connect off
+S-DVB,vega-fire-tv,offline,Ready,vega-url,off,copy,2,offline,off
 S-DVB,vega-fire-tv,drawing-failed,Ready,vega-url,burn-in,transcode,-,-,
-S-DVB,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect
-S-DVB,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-DVB,chromecast-gtv,server-today,Ready,cast,off,copy,2,format-unsupported,connect
-S-DVB,chromecast-gtv,transcoding-off,Ready,cast,off,copy,2,transcoding-off,connect
-S-DVB,chromecast-gtv,offline,Ready,cast,off,copy,2,offline,
+S-DVB,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect off
+S-DVB,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-DVB,chromecast-gtv,server-today,Ready,cast,off,copy,2,format-unsupported,connect off
+S-DVB,chromecast-gtv,transcoding-off,Ready,cast,off,copy,2,transcoding-off,connect off
+S-DVB,chromecast-gtv,offline,Ready,cast,off,copy,2,offline,off
 S-DVB,chromecast-gtv,drawing-failed,Ready,cast,burn-in,transcode,-,-,
-S-DVB,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect
-S-DVB,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-DVB,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect off
+S-DVB,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-DVB,android-phone,server-today,Ready,media3,client,copy,-,-,
 S-DVB,android-phone,transcoding-off,Ready,media3,client,copy,-,-,
 S-DVB,android-phone,offline,Ready,media3,client,copy,-,-,
 S-DVB,android-phone,drawing-failed,Ready,media3,burn-in,transcode,-,-,
-S-DVB,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-DVB,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-DVB,lg-c-2023,server-today,Ready,html5,off,copy,2,format-unsupported,connect
-S-DVB,lg-c-2023,transcoding-off,Ready,html5,off,copy,2,transcoding-off,connect
-S-DVB,lg-c-2023,offline,Ready,html5,off,copy,2,offline,
+S-DVB,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-DVB,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-DVB,lg-c-2023,server-today,Ready,html5,off,copy,2,format-unsupported,connect off
+S-DVB,lg-c-2023,transcoding-off,Ready,html5,off,copy,2,transcoding-off,connect off
+S-DVB,lg-c-2023,offline,Ready,html5,off,copy,2,offline,off
 S-DVB,lg-c-2023,drawing-failed,Ready,html5,burn-in,transcode,-,-,
-S-DVB,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect
-S-DVB,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-DVB,samsung-2025,server-today,Ready,avplay,off,copy,2,format-unsupported,connect
-S-DVB,samsung-2025,transcoding-off,Ready,avplay,off,copy,2,transcoding-off,connect
-S-DVB,samsung-2025,offline,Ready,avplay,off,copy,2,offline,
+S-DVB,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect off
+S-DVB,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-DVB,samsung-2025,server-today,Ready,avplay,off,copy,2,format-unsupported,connect off
+S-DVB,samsung-2025,transcoding-off,Ready,avplay,off,copy,2,transcoding-off,connect off
+S-DVB,samsung-2025,offline,Ready,avplay,off,copy,2,offline,off
 S-DVB,samsung-2025,drawing-failed,Ready,avplay,burn-in,transcode,-,-,
-S-DVB,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect
-S-DVB,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-DVB,chrome-windows,server-today,Ready,mse,off,copy,2,format-unsupported,connect
-S-DVB,chrome-windows,transcoding-off,Ready,mse,off,copy,2,transcoding-off,connect
+S-DVB,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect off
+S-DVB,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-DVB,chrome-windows,server-today,Ready,mse,off,copy,2,format-unsupported,connect off
+S-DVB,chrome-windows,transcoding-off,Ready,mse,off,copy,2,transcoding-off,connect off
 S-DVB,chrome-windows,offline,Unplayable,mse,off,none,-,-,
 S-DVB,chrome-windows,drawing-failed,Ready,mse,burn-in,transcode,-,-,
-S-DVB,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect
-S-DVB,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-DVB,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect off
+S-DVB,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-DVB,windows-mpv,server-today,Ready,mpv,client,copy,-,-,
 S-DVB,windows-mpv,transcoding-off,Ready,mpv,client,copy,-,-,
 S-DVB,windows-mpv,offline,Ready,mpv,client,copy,-,-,
 S-DVB,windows-mpv,drawing-failed,Ready,mpv,burn-in,transcode,-,-,
-S-DVB,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect
-S-DVB,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-DVB,sdr-android-stick,server-today,Ready,media3,off,copy,2,format-unsupported,connect
-S-DVB,sdr-android-stick,transcoding-off,Ready,media3,off,copy,2,transcoding-off,connect
-S-DVB,sdr-android-stick,offline,Ready,media3,off,copy,2,offline,
+S-DVB,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect off
+S-DVB,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-DVB,sdr-android-stick,server-today,Ready,media3,off,copy,2,format-unsupported,connect off
+S-DVB,sdr-android-stick,transcoding-off,Ready,media3,off,copy,2,transcoding-off,connect off
+S-DVB,sdr-android-stick,offline,Ready,media3,off,copy,2,offline,off
 S-DVB,sdr-android-stick,drawing-failed,Ready,media3,burn-in,transcode,-,-,
-S-DVB,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-DVB,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
-S-DVB,unknown-everything,server-today,Ready,unknown-player,off,copy,2,format-unsupported,connect
-S-DVB,unknown-everything,transcoding-off,Ready,unknown-player,off,copy,2,transcoding-off,connect
+S-DVB,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-DVB,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
+S-DVB,unknown-everything,server-today,Ready,unknown-player,off,copy,2,format-unsupported,connect off
+S-DVB,unknown-everything,transcoding-off,Ready,unknown-player,off,copy,2,transcoding-off,connect off
 S-DVB,unknown-everything,offline,Unplayable,unknown-player,off,none,-,-,
 S-DVB,unknown-everything,drawing-failed,Ready,unknown-player,burn-in,transcode,-,-,
-S-DVB,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect
-S-DVB,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-DVB,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect off
+S-DVB,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-MOVTEXT,apple-tv-4k,server-today,Ready,inproc-remux,client,copy,-,-,
 S-MOVTEXT,apple-tv-4k,transcoding-off,Ready,inproc-remux,client,copy,-,-,
 S-MOVTEXT,apple-tv-4k,offline,Ready,inproc-remux,client,copy,-,-,
 S-MOVTEXT,apple-tv-4k,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-MOVTEXT,apple-tv-4k,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect
-S-MOVTEXT,apple-tv-4k,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-MOVTEXT,apple-tv-4k,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect off
+S-MOVTEXT,apple-tv-4k,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-MOVTEXT,airplay-apple-tv,server-today,Ready,avplayer,webvtt,copy,-,-,
 S-MOVTEXT,airplay-apple-tv,transcoding-off,Ready,avplayer,webvtt,copy,-,-,
 S-MOVTEXT,airplay-apple-tv,offline,Unplayable,avplayer,off,none,-,-,
 S-MOVTEXT,airplay-apple-tv,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-MOVTEXT,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect
-S-MOVTEXT,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-MOVTEXT,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect off
+S-MOVTEXT,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-MOVTEXT,iphone-app,server-today,Ready,native-pipeline,client,copy,-,-,
 S-MOVTEXT,iphone-app,transcoding-off,Ready,native-pipeline,client,copy,-,-,
 S-MOVTEXT,iphone-app,offline,Ready,native-pipeline,client,copy,-,-,
 S-MOVTEXT,iphone-app,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-MOVTEXT,iphone-app,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect
-S-MOVTEXT,iphone-app,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-MOVTEXT,iphone-app,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect off
+S-MOVTEXT,iphone-app,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-MOVTEXT,safari-iphone,server-today,Ready,native-hls,webvtt,copy,-,-,
 S-MOVTEXT,safari-iphone,transcoding-off,Ready,native-hls,webvtt,copy,-,-,
-S-MOVTEXT,safari-iphone,offline,Ready,native-hls,off,copy,2,offline,
+S-MOVTEXT,safari-iphone,offline,Ready,native-hls,off,copy,2,offline,off
 S-MOVTEXT,safari-iphone,drawing-failed,Ready,native-hls,webvtt,copy,-,-,
-S-MOVTEXT,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect
-S-MOVTEXT,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-MOVTEXT,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect off
+S-MOVTEXT,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-MOVTEXT,shield,server-today,Ready,media3,client,copy,-,-,
 S-MOVTEXT,shield,transcoding-off,Ready,media3,client,copy,-,-,
 S-MOVTEXT,shield,offline,Ready,media3,client,copy,-,-,
 S-MOVTEXT,shield,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-MOVTEXT,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-MOVTEXT,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-MOVTEXT,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-MOVTEXT,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-MOVTEXT,google-tv-streamer,server-today,Ready,media3,client,copy,-,-,
 S-MOVTEXT,google-tv-streamer,transcoding-off,Ready,media3,client,copy,-,-,
 S-MOVTEXT,google-tv-streamer,offline,Ready,media3,client,copy,-,-,
 S-MOVTEXT,google-tv-streamer,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-MOVTEXT,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-MOVTEXT,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-MOVTEXT,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-MOVTEXT,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-MOVTEXT,fire-tv-4k-max,server-today,Ready,media3,client,copy,-,-,
 S-MOVTEXT,fire-tv-4k-max,transcoding-off,Ready,media3,client,copy,-,-,
 S-MOVTEXT,fire-tv-4k-max,offline,Ready,media3,client,copy,-,-,
 S-MOVTEXT,fire-tv-4k-max,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-MOVTEXT,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-MOVTEXT,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-MOVTEXT,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-MOVTEXT,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-MOVTEXT,vega-fire-tv,server-today,Ready,vega-url,webvtt,copy,-,-,
 S-MOVTEXT,vega-fire-tv,transcoding-off,Ready,vega-url,webvtt,copy,-,-,
-S-MOVTEXT,vega-fire-tv,offline,Ready,vega-url,off,copy,2,offline,
+S-MOVTEXT,vega-fire-tv,offline,Ready,vega-url,off,copy,2,offline,off
 S-MOVTEXT,vega-fire-tv,drawing-failed,Ready,vega-url,webvtt,copy,-,-,
-S-MOVTEXT,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect
-S-MOVTEXT,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-MOVTEXT,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect off
+S-MOVTEXT,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-MOVTEXT,chromecast-gtv,server-today,Ready,cast,webvtt,copy,-,-,
 S-MOVTEXT,chromecast-gtv,transcoding-off,Ready,cast,webvtt,copy,-,-,
-S-MOVTEXT,chromecast-gtv,offline,Ready,cast,off,copy,2,offline,
+S-MOVTEXT,chromecast-gtv,offline,Ready,cast,off,copy,2,offline,off
 S-MOVTEXT,chromecast-gtv,drawing-failed,Ready,cast,webvtt,copy,-,-,
-S-MOVTEXT,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect
-S-MOVTEXT,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-MOVTEXT,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect off
+S-MOVTEXT,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-MOVTEXT,android-phone,server-today,Ready,media3,client,copy,-,-,
 S-MOVTEXT,android-phone,transcoding-off,Ready,media3,client,copy,-,-,
 S-MOVTEXT,android-phone,offline,Ready,media3,client,copy,-,-,
 S-MOVTEXT,android-phone,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-MOVTEXT,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-MOVTEXT,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-MOVTEXT,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-MOVTEXT,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-MOVTEXT,lg-c-2023,server-today,Ready,html5,webvtt,copy,-,-,
 S-MOVTEXT,lg-c-2023,transcoding-off,Ready,html5,webvtt,copy,-,-,
-S-MOVTEXT,lg-c-2023,offline,Ready,html5,off,copy,2,offline,
+S-MOVTEXT,lg-c-2023,offline,Ready,html5,off,copy,2,offline,off
 S-MOVTEXT,lg-c-2023,drawing-failed,Ready,html5,webvtt,copy,-,-,
-S-MOVTEXT,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect
-S-MOVTEXT,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-MOVTEXT,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect off
+S-MOVTEXT,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-MOVTEXT,samsung-2025,server-today,Ready,avplay,webvtt,copy,-,-,
 S-MOVTEXT,samsung-2025,transcoding-off,Ready,avplay,webvtt,copy,-,-,
-S-MOVTEXT,samsung-2025,offline,Ready,avplay,off,copy,2,offline,
+S-MOVTEXT,samsung-2025,offline,Ready,avplay,off,copy,2,offline,off
 S-MOVTEXT,samsung-2025,drawing-failed,Ready,avplay,webvtt,copy,-,-,
-S-MOVTEXT,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect
-S-MOVTEXT,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-MOVTEXT,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect off
+S-MOVTEXT,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-MOVTEXT,chrome-windows,server-today,Ready,mse,webvtt,copy,-,-,
 S-MOVTEXT,chrome-windows,transcoding-off,Ready,mse,webvtt,copy,-,-,
-S-MOVTEXT,chrome-windows,offline,Ready,mse,off,copy,2,offline,
+S-MOVTEXT,chrome-windows,offline,Ready,mse,off,copy,2,offline,off
 S-MOVTEXT,chrome-windows,drawing-failed,Ready,mse,webvtt,copy,-,-,
-S-MOVTEXT,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect
-S-MOVTEXT,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-MOVTEXT,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect off
+S-MOVTEXT,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-MOVTEXT,windows-mpv,server-today,Ready,mpv,client,copy,-,-,
 S-MOVTEXT,windows-mpv,transcoding-off,Ready,mpv,client,copy,-,-,
 S-MOVTEXT,windows-mpv,offline,Ready,mpv,client,copy,-,-,
 S-MOVTEXT,windows-mpv,drawing-failed,Ready,mpv,webvtt,copy,-,-,
-S-MOVTEXT,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect
-S-MOVTEXT,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-MOVTEXT,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect off
+S-MOVTEXT,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-MOVTEXT,sdr-android-stick,server-today,Ready,media3,webvtt,copy,-,-,
 S-MOVTEXT,sdr-android-stick,transcoding-off,Ready,media3,webvtt,copy,-,-,
-S-MOVTEXT,sdr-android-stick,offline,Ready,media3,off,copy,2,offline,
+S-MOVTEXT,sdr-android-stick,offline,Ready,media3,off,copy,2,offline,off
 S-MOVTEXT,sdr-android-stick,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-MOVTEXT,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-MOVTEXT,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-MOVTEXT,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-MOVTEXT,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-MOVTEXT,unknown-everything,server-today,Ready,unknown-player,webvtt,copy,-,-,
 S-MOVTEXT,unknown-everything,transcoding-off,Ready,unknown-player,webvtt,copy,-,-,
-S-MOVTEXT,unknown-everything,offline,Ready,unknown-player,off,copy,2,offline,
+S-MOVTEXT,unknown-everything,offline,Ready,unknown-player,off,copy,2,offline,off
 S-MOVTEXT,unknown-everything,drawing-failed,Ready,unknown-player,webvtt,copy,-,-,
-S-MOVTEXT,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect
-S-MOVTEXT,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-MOVTEXT,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect off
+S-MOVTEXT,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-FORCED,apple-tv-4k,server-today,Ready,inproc-remux,client,copy,-,-,
 S-FORCED,apple-tv-4k,transcoding-off,Ready,inproc-remux,client,copy,-,-,
 S-FORCED,apple-tv-4k,offline,Ready,inproc-remux,client,copy,-,-,
 S-FORCED,apple-tv-4k,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-FORCED,apple-tv-4k,every-way-failed,Ready,inproc-remux,off,copy,2,burn-in-failed,connect
-S-FORCED,apple-tv-4k,every-way-failed-services,Ready,inproc-remux,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-FORCED,apple-tv-4k,every-way-failed,Ready,inproc-remux,off,copy,2,burn-in-failed,connect off
+S-FORCED,apple-tv-4k,every-way-failed-services,Ready,inproc-remux,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-FORCED,airplay-apple-tv,server-today,Ready,avplayer,webvtt,copy,-,-,
 S-FORCED,airplay-apple-tv,transcoding-off,Ready,avplayer,webvtt,copy,-,-,
 S-FORCED,airplay-apple-tv,offline,Unplayable,avplayer,off,none,-,-,
 S-FORCED,airplay-apple-tv,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-FORCED,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect
-S-FORCED,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-FORCED,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect off
+S-FORCED,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-FORCED,iphone-app,server-today,Ready,native-pipeline,client,copy,-,-,
 S-FORCED,iphone-app,transcoding-off,Ready,native-pipeline,client,copy,-,-,
 S-FORCED,iphone-app,offline,Ready,native-pipeline,client,copy,-,-,
 S-FORCED,iphone-app,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-FORCED,iphone-app,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect
-S-FORCED,iphone-app,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-FORCED,iphone-app,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect off
+S-FORCED,iphone-app,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-FORCED,safari-iphone,server-today,Ready,native-hls,webvtt,copy,-,-,
 S-FORCED,safari-iphone,transcoding-off,Ready,native-hls,webvtt,copy,-,-,
 S-FORCED,safari-iphone,offline,Unplayable,native-hls,off,none,-,-,
 S-FORCED,safari-iphone,drawing-failed,Ready,native-hls,webvtt,copy,-,-,
-S-FORCED,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect
-S-FORCED,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-FORCED,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect off
+S-FORCED,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-FORCED,shield,server-today,Ready,media3,client,copy,-,-,
 S-FORCED,shield,transcoding-off,Ready,media3,client,copy,-,-,
 S-FORCED,shield,offline,Ready,media3,client,copy,-,-,
 S-FORCED,shield,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-FORCED,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-FORCED,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-FORCED,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-FORCED,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-FORCED,google-tv-streamer,server-today,Ready,media3,client,copy,-,-,
 S-FORCED,google-tv-streamer,transcoding-off,Ready,media3,client,copy,-,-,
 S-FORCED,google-tv-streamer,offline,Ready,media3,client,copy,-,-,
 S-FORCED,google-tv-streamer,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-FORCED,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-FORCED,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-FORCED,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-FORCED,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-FORCED,fire-tv-4k-max,server-today,Ready,media3,client,copy,-,-,
 S-FORCED,fire-tv-4k-max,transcoding-off,Ready,media3,client,copy,-,-,
 S-FORCED,fire-tv-4k-max,offline,Ready,media3,client,copy,-,-,
 S-FORCED,fire-tv-4k-max,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-FORCED,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-FORCED,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-FORCED,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-FORCED,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-FORCED,vega-fire-tv,server-today,Ready,vega-url,webvtt,copy,-,-,
 S-FORCED,vega-fire-tv,transcoding-off,Ready,vega-url,webvtt,copy,-,-,
-S-FORCED,vega-fire-tv,offline,Ready,vega-url,off,copy,2,offline,
+S-FORCED,vega-fire-tv,offline,Ready,vega-url,off,copy,2,offline,off
 S-FORCED,vega-fire-tv,drawing-failed,Ready,vega-url,webvtt,copy,-,-,
-S-FORCED,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect
-S-FORCED,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-FORCED,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect off
+S-FORCED,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-FORCED,chromecast-gtv,server-today,Ready,cast,webvtt,copy,-,-,
 S-FORCED,chromecast-gtv,transcoding-off,Ready,cast,webvtt,copy,-,-,
 S-FORCED,chromecast-gtv,offline,Unplayable,cast,off,none,-,-,
 S-FORCED,chromecast-gtv,drawing-failed,Ready,cast,webvtt,copy,-,-,
-S-FORCED,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect
-S-FORCED,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-FORCED,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect off
+S-FORCED,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-FORCED,android-phone,server-today,Ready,media3,client,copy,-,-,
 S-FORCED,android-phone,transcoding-off,Ready,media3,client,copy,-,-,
 S-FORCED,android-phone,offline,Ready,media3,client,copy,-,-,
 S-FORCED,android-phone,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-FORCED,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-FORCED,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-FORCED,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-FORCED,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-FORCED,lg-c-2023,server-today,Ready,html5,webvtt,copy,-,-,
 S-FORCED,lg-c-2023,transcoding-off,Ready,html5,webvtt,copy,-,-,
-S-FORCED,lg-c-2023,offline,Ready,html5,off,copy,2,offline,
+S-FORCED,lg-c-2023,offline,Ready,html5,off,copy,2,offline,off
 S-FORCED,lg-c-2023,drawing-failed,Ready,html5,webvtt,copy,-,-,
-S-FORCED,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect
-S-FORCED,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-FORCED,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect off
+S-FORCED,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-FORCED,samsung-2025,server-today,Ready,avplay,client,copy,-,-,
 S-FORCED,samsung-2025,transcoding-off,Ready,avplay,client,copy,-,-,
 S-FORCED,samsung-2025,offline,Ready,avplay,client,copy,-,-,
 S-FORCED,samsung-2025,drawing-failed,Ready,avplay,webvtt,copy,-,-,
-S-FORCED,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect
-S-FORCED,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-FORCED,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect off
+S-FORCED,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-FORCED,chrome-windows,server-today,Ready,mse,webvtt,copy,-,-,
 S-FORCED,chrome-windows,transcoding-off,Ready,mse,webvtt,copy,-,-,
 S-FORCED,chrome-windows,offline,Unplayable,mse,off,none,-,-,
 S-FORCED,chrome-windows,drawing-failed,Ready,mse,webvtt,copy,-,-,
-S-FORCED,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect
-S-FORCED,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-FORCED,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect off
+S-FORCED,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-FORCED,windows-mpv,server-today,Ready,mpv,client,copy,-,-,
 S-FORCED,windows-mpv,transcoding-off,Ready,mpv,client,copy,-,-,
 S-FORCED,windows-mpv,offline,Ready,mpv,client,copy,-,-,
 S-FORCED,windows-mpv,drawing-failed,Ready,mpv,webvtt,copy,-,-,
-S-FORCED,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect
-S-FORCED,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-FORCED,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect off
+S-FORCED,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-FORCED,sdr-android-stick,server-today,Ready,media3,client,copy,-,-,
 S-FORCED,sdr-android-stick,transcoding-off,Ready,media3,client,copy,-,-,
 S-FORCED,sdr-android-stick,offline,Ready,media3,client,copy,-,-,
 S-FORCED,sdr-android-stick,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-FORCED,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-FORCED,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-FORCED,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-FORCED,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-FORCED,unknown-everything,server-today,Ready,unknown-player,webvtt,copy,-,-,
 S-FORCED,unknown-everything,transcoding-off,Ready,unknown-player,webvtt,copy,-,-,
 S-FORCED,unknown-everything,offline,Ready,unknown-player,client,copy,-,-,
 S-FORCED,unknown-everything,drawing-failed,Ready,unknown-player,webvtt,copy,-,-,
-S-FORCED,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect
-S-FORCED,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-FORCED,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect off
+S-FORCED,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SDH,apple-tv-4k,server-today,Ready,inproc-remux,client,copy,-,-,
 S-SDH,apple-tv-4k,transcoding-off,Ready,inproc-remux,client,copy,-,-,
 S-SDH,apple-tv-4k,offline,Ready,inproc-remux,client,copy,-,-,
 S-SDH,apple-tv-4k,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-SDH,apple-tv-4k,every-way-failed,Ready,inproc-remux,off,copy,2,burn-in-failed,connect
-S-SDH,apple-tv-4k,every-way-failed-services,Ready,inproc-remux,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SDH,apple-tv-4k,every-way-failed,Ready,inproc-remux,off,copy,2,burn-in-failed,connect off
+S-SDH,apple-tv-4k,every-way-failed-services,Ready,inproc-remux,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SDH,airplay-apple-tv,server-today,Ready,avplayer,webvtt,copy,-,-,
 S-SDH,airplay-apple-tv,transcoding-off,Ready,avplayer,webvtt,copy,-,-,
 S-SDH,airplay-apple-tv,offline,Unplayable,avplayer,off,none,-,-,
 S-SDH,airplay-apple-tv,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-SDH,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect
-S-SDH,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SDH,airplay-apple-tv,every-way-failed,Ready,avplayer,off,copy,2,burn-in-failed,connect off
+S-SDH,airplay-apple-tv,every-way-failed-services,Ready,avplayer,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SDH,iphone-app,server-today,Ready,native-pipeline,client,copy,-,-,
 S-SDH,iphone-app,transcoding-off,Ready,native-pipeline,client,copy,-,-,
 S-SDH,iphone-app,offline,Ready,native-pipeline,client,copy,-,-,
 S-SDH,iphone-app,drawing-failed,Ready,avplayer,webvtt,copy,-,-,
-S-SDH,iphone-app,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect
-S-SDH,iphone-app,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SDH,iphone-app,every-way-failed,Ready,native-pipeline,off,copy,2,burn-in-failed,connect off
+S-SDH,iphone-app,every-way-failed-services,Ready,native-pipeline,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SDH,safari-iphone,server-today,Ready,native-hls,webvtt,copy,-,-,
 S-SDH,safari-iphone,transcoding-off,Ready,native-hls,webvtt,copy,-,-,
 S-SDH,safari-iphone,offline,Unplayable,native-hls,off,none,-,-,
 S-SDH,safari-iphone,drawing-failed,Ready,native-hls,webvtt,copy,-,-,
-S-SDH,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect
-S-SDH,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SDH,safari-iphone,every-way-failed,Ready,native-hls,off,copy,2,burn-in-failed,connect off
+S-SDH,safari-iphone,every-way-failed-services,Ready,native-hls,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SDH,shield,server-today,Ready,media3,client,copy,-,-,
 S-SDH,shield,transcoding-off,Ready,media3,client,copy,-,-,
 S-SDH,shield,offline,Ready,media3,client,copy,-,-,
 S-SDH,shield,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-SDH,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-SDH,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SDH,shield,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-SDH,shield,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SDH,google-tv-streamer,server-today,Ready,media3,client,copy,-,-,
 S-SDH,google-tv-streamer,transcoding-off,Ready,media3,client,copy,-,-,
 S-SDH,google-tv-streamer,offline,Ready,media3,client,copy,-,-,
 S-SDH,google-tv-streamer,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-SDH,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-SDH,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SDH,google-tv-streamer,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-SDH,google-tv-streamer,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SDH,fire-tv-4k-max,server-today,Ready,media3,client,copy,-,-,
 S-SDH,fire-tv-4k-max,transcoding-off,Ready,media3,client,copy,-,-,
 S-SDH,fire-tv-4k-max,offline,Ready,media3,client,copy,-,-,
 S-SDH,fire-tv-4k-max,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-SDH,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-SDH,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SDH,fire-tv-4k-max,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-SDH,fire-tv-4k-max,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SDH,vega-fire-tv,server-today,Ready,vega-url,webvtt,copy,-,-,
 S-SDH,vega-fire-tv,transcoding-off,Ready,vega-url,webvtt,copy,-,-,
-S-SDH,vega-fire-tv,offline,Ready,vega-url,off,copy,2,offline,
+S-SDH,vega-fire-tv,offline,Ready,vega-url,off,copy,2,offline,off
 S-SDH,vega-fire-tv,drawing-failed,Ready,vega-url,webvtt,copy,-,-,
-S-SDH,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect
-S-SDH,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SDH,vega-fire-tv,every-way-failed,Ready,vega-url,off,copy,2,burn-in-failed,connect off
+S-SDH,vega-fire-tv,every-way-failed-services,Ready,vega-url,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SDH,chromecast-gtv,server-today,Ready,cast,webvtt,copy,-,-,
 S-SDH,chromecast-gtv,transcoding-off,Ready,cast,webvtt,copy,-,-,
 S-SDH,chromecast-gtv,offline,Unplayable,cast,off,none,-,-,
 S-SDH,chromecast-gtv,drawing-failed,Ready,cast,webvtt,copy,-,-,
-S-SDH,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect
-S-SDH,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SDH,chromecast-gtv,every-way-failed,Ready,cast,off,copy,2,burn-in-failed,connect off
+S-SDH,chromecast-gtv,every-way-failed-services,Ready,cast,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SDH,android-phone,server-today,Ready,media3,client,copy,-,-,
 S-SDH,android-phone,transcoding-off,Ready,media3,client,copy,-,-,
 S-SDH,android-phone,offline,Ready,media3,client,copy,-,-,
 S-SDH,android-phone,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-SDH,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-SDH,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SDH,android-phone,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-SDH,android-phone,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SDH,lg-c-2023,server-today,Ready,html5,webvtt,copy,-,-,
 S-SDH,lg-c-2023,transcoding-off,Ready,html5,webvtt,copy,-,-,
-S-SDH,lg-c-2023,offline,Ready,html5,off,copy,2,offline,
+S-SDH,lg-c-2023,offline,Ready,html5,off,copy,2,offline,off
 S-SDH,lg-c-2023,drawing-failed,Ready,html5,webvtt,copy,-,-,
-S-SDH,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect
-S-SDH,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SDH,lg-c-2023,every-way-failed,Ready,html5,off,copy,2,burn-in-failed,connect off
+S-SDH,lg-c-2023,every-way-failed-services,Ready,html5,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SDH,samsung-2025,server-today,Ready,avplay,client,copy,-,-,
 S-SDH,samsung-2025,transcoding-off,Ready,avplay,client,copy,-,-,
 S-SDH,samsung-2025,offline,Ready,avplay,client,copy,-,-,
 S-SDH,samsung-2025,drawing-failed,Ready,avplay,webvtt,copy,-,-,
-S-SDH,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect
-S-SDH,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SDH,samsung-2025,every-way-failed,Ready,avplay,off,copy,2,burn-in-failed,connect off
+S-SDH,samsung-2025,every-way-failed-services,Ready,avplay,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SDH,chrome-windows,server-today,Ready,mse,webvtt,copy,-,-,
 S-SDH,chrome-windows,transcoding-off,Ready,mse,webvtt,copy,-,-,
 S-SDH,chrome-windows,offline,Unplayable,mse,off,none,-,-,
 S-SDH,chrome-windows,drawing-failed,Ready,mse,webvtt,copy,-,-,
-S-SDH,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect
-S-SDH,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SDH,chrome-windows,every-way-failed,Ready,mse,off,copy,2,burn-in-failed,connect off
+S-SDH,chrome-windows,every-way-failed-services,Ready,mse,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SDH,windows-mpv,server-today,Ready,mpv,client,copy,-,-,
 S-SDH,windows-mpv,transcoding-off,Ready,mpv,client,copy,-,-,
 S-SDH,windows-mpv,offline,Ready,mpv,client,copy,-,-,
 S-SDH,windows-mpv,drawing-failed,Ready,mpv,webvtt,copy,-,-,
-S-SDH,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect
-S-SDH,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SDH,windows-mpv,every-way-failed,Ready,mpv,off,copy,2,burn-in-failed,connect off
+S-SDH,windows-mpv,every-way-failed-services,Ready,mpv,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SDH,sdr-android-stick,server-today,Ready,media3,client,copy,-,-,
 S-SDH,sdr-android-stick,transcoding-off,Ready,media3,client,copy,-,-,
 S-SDH,sdr-android-stick,offline,Ready,media3,client,copy,-,-,
 S-SDH,sdr-android-stick,drawing-failed,Ready,media3,webvtt,copy,-,-,
-S-SDH,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect
-S-SDH,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SDH,sdr-android-stick,every-way-failed,Ready,media3,off,copy,2,burn-in-failed,connect off
+S-SDH,sdr-android-stick,every-way-failed-services,Ready,media3,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off
 S-SDH,unknown-everything,server-today,Ready,unknown-player,webvtt,copy,-,-,
 S-SDH,unknown-everything,transcoding-off,Ready,unknown-player,webvtt,copy,-,-,
 S-SDH,unknown-everything,offline,Ready,unknown-player,client,copy,-,-,
 S-SDH,unknown-everything,drawing-failed,Ready,unknown-player,webvtt,copy,-,-,
-S-SDH,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect
-S-SDH,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue
+S-SDH,unknown-everything,every-way-failed,Ready,unknown-player,off,copy,2,burn-in-failed,connect off
+S-SDH,unknown-everything,every-way-failed-services,Ready,unknown-player,off,copy,2,burn-in-failed,lib:Search ai:GenerateNow ai:AddToQueue off

@@ -256,6 +256,54 @@ fn a_wanted_subtitle_is_shown_or_has_an_error_and_never_stops_the_film() {
     }
 }
 
+/// Every subtitle error offers turning subtitles off (Sean, 2026-11-05), on all the sweep's plans and
+/// also on files with no other track and nothing connected, or asking for a track that isn't there.
+/// `subtitle_problems` says what picking it must do: no error, and the same picture and sound.
+#[test]
+fn every_subtitle_error_offers_turning_subtitles_off() {
+    let sweep = common::subtitle_sweep(decide);
+    assert_eq!(sweep.with_off_offer, sweep.errors);
+    assert!(sweep.errors > 100, "only {} errors", sweep.errors);
+
+    let (mut errors, mut only_way_out) = (0, 0);
+    for row in golden_rows() {
+        for profile in matrix() {
+            let mut base = common::golden_request(&row, profile.caps.clone());
+            base.subtitle_settings.services.clear();
+            let tracks: Vec<u32> = row.media.subtitles.iter().map(|s| s.index).collect();
+            // A track the file has when it has just the one, otherwise one it doesn't.
+            base.choice.subtitles = match tracks.as_slice() {
+                [only] => SubtitleChoice::Track(*only),
+                _ => SubtitleChoice::Track(99),
+            };
+            let SubtitleChoice::Track(wanted) = base.choice.subtitles else {
+                unreachable!();
+            };
+            for (name, r) in common::subtitle_variants(&base, wanted) {
+                let plan = decide(&r);
+                let Some(error) = &plan.subtitle_error else {
+                    continue;
+                };
+                errors += 1;
+                let where_ = format!("{} on {}, {name}", row.id, profile.id);
+                let last = error.next_steps.last();
+                assert!(
+                    matches!(last, Some(SubtitleNextStep::TurnSubtitlesOff { .. })),
+                    "{where_}: {:?}",
+                    error.next_steps
+                );
+                only_way_out += usize::from(error.next_steps.len() == 1);
+                let problems = common::subtitle_problems(&r, &plan, &decide);
+                assert_eq!(problems, Vec::<String>::new(), "{where_}");
+            }
+        }
+    }
+    // Don't let the property go quiet, and be sure the dead end was really reached.
+    assert!(errors > 100, "only {errors} errors");
+    assert!(only_way_out > 10, "only {only_way_out} had nothing else");
+    eprintln!("{errors} errors with no other track or service, {only_way_out} with only this");
+}
+
 /// Connecting a service changes what the error state offers, and nothing about how the film plays.
 /// No plan acts on a service, so nothing leaves the server because one is connected.
 #[test]

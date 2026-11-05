@@ -61,6 +61,9 @@ pub enum Mutant {
     SubtitleFailureStopsFilm,
     /// Offer a service nobody connected. DR-58: nothing implies sound leaves the server until then.
     OfferUnconnectedService,
+    /// Leave turning subtitles off out of the error state. With nothing else to offer, that's a dead
+    /// end (Sean, 2026-11-05).
+    NoWayToTurnSubtitlesOff,
 }
 
 #[derive(Clone, Copy, Debug)]

@@ -22,7 +22,7 @@ pub use subtitles::*;
 
 /// Sent by client and server, so a mismatch is seen (core/02 section 3.5). Bump it when the same
 /// inputs would give a different plan.
-pub const DECISION_RULES_VERSION: u32 = 4;
+pub const DECISION_RULES_VERSION: u32 = 5;
 
 /// Decide with the rules that ship.
 pub fn decide(request: &Request) -> PlaybackPlan {

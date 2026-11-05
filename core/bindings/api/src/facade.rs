@@ -233,6 +233,10 @@ fn subtitle_error_view(e: &core_decision::SubtitleError) -> SubtitleErrorView {
                     sends_audio: *sends_audio,
                 },
                 N::ConnectService => SubtitleNextStepView::ConnectService,
+                N::TurnSubtitlesOff { choice } => SubtitleNextStepView::TurnSubtitlesOff {
+                    choice_json: serde_json::to_string(choice)
+                        .expect("plain data always serialises"),
+                },
             })
             .collect(),
     }
@@ -557,13 +561,31 @@ mod tests {
         let error = plan.subtitle_error.expect("an error state");
         assert_eq!(error.track, 3);
         assert_eq!(error.why, "transcoding-off");
-        assert_eq!(error.next_steps, vec![SubtitleNextStepView::ConnectService]);
+        let [connect, off] = error.next_steps.as_slice() else {
+            panic!("{:?}", error.next_steps);
+        };
+        assert_eq!(*connect, SubtitleNextStepView::ConnectService);
+        let SubtitleNextStepView::TurnSubtitlesOff { choice_json } = off else {
+            panic!("{off:?}");
+        };
         let reason = plan
             .reasons
             .iter()
             .find(|r| r.code == "SUBS.NOT_SHOWN")
             .unwrap();
         assert!(reason.subtitle_error && !reason.presented);
+
+        // What the option says to send back gives the same film, with no error.
+        let mut again: serde_json::Value = serde_json::from_str(&none).unwrap();
+        again["choice"] = serde_json::from_str(choice_json).unwrap();
+        let Ok(DirectReply::PlaybackPlan { plan: off }) = plan_playback(&again.to_string()) else {
+            panic!("no plan");
+        };
+        assert_eq!(off.status, PlanStatusView::Ready);
+        assert_eq!(off.subtitle_error, None);
+        assert_eq!(off.subtitles, "off");
+        assert_eq!((&off.video, &off.audio), (&plan.video, &plan.audio));
+        assert!(off.reasons.iter().all(|r| r.code != "SUBS.NOT_SHOWN"));
 
         let one = subtitle_error_request(
             r#"{"services":[{"id":"ai","name":"Generator","kind":"AiGenerator",
@@ -572,14 +594,20 @@ mod tests {
         let Ok(DirectReply::PlaybackPlan { plan }) = plan_playback(&one) else {
             panic!("no plan");
         };
+        let steps = plan.subtitle_error.unwrap().next_steps;
+        assert_eq!(steps.len(), 2, "{steps:?}");
         assert_eq!(
-            plan.subtitle_error.unwrap().next_steps,
-            vec![SubtitleNextStepView::UseService {
+            steps[0],
+            SubtitleNextStepView::UseService {
                 service_id: "ai".to_owned(),
                 ability: SubtitleServiceAbilityView::GenerateNow,
                 sends_audio: true,
-            }]
+            }
         );
+        assert!(matches!(
+            steps[1],
+            SubtitleNextStepView::TurnSubtitlesOff { .. }
+        ));
     }
 
     #[test]

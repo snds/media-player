@@ -126,7 +126,7 @@ The playback decision in the core returns one of three levels with every play ([
 | Level | When | What the viewer sees | Examples |
 |---|---|---|---|
 | **Recorded** | The stream plays, however it got there | Nothing during play. The stream details panel records what happened and why. | Container remux; audio or video transcode; Dolby Vision played as HDR10; TrueHD Atmos played as 7.1 PCM on Apple TV; resolution cap for remote guests; HDR tone-mapped to SDR; subtitles burned in |
-| **Subtitle error** | A wanted subtitle track can't be shown ([DR-58](../product/00-product-plan.md#120-decision-log)) | The film keeps playing. An error state names the track and why, and offers another track or a connected subtitle service, or a way to connect one | Forced subtitles with transcoding off; burn-in failed; format unsupported |
+| **Subtitle error** | A wanted subtitle track can't be shown ([DR-58](../product/00-product-plan.md#120-decision-log)) | The film keeps playing. An error state names the track and why, and offers another track or a connected subtitle service, or a way to connect one. It always offers turning subtitles off, even with nothing else to offer, so it's never a dead end. Choosing off clears the error and leaves the picture and sound as they were | Forced subtitles with transcoding off; burn-in failed; format unsupported |
 | **Stop** | It can't play, or a rule blocks it | A dialog with one recommended action focused | Every way to play it failed, including transcoding; transcoding needed but turned off in settings; stream limit reached; rating above the profile ceiling (PIN); file missing |
 
 Stream limits, PINs and missing files aren't quality changes, so they stay in Stop. No per-profile "tell me" setting exists.

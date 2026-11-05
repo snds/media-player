@@ -3,6 +3,7 @@
  * usage: mpvprobe FILE OUT_PREFIX MODE [sid]
  *   MODE play  : play to the end, count frames
  *   MODE still=T : pause at T seconds, render one frame, write OUT_PREFIX.ppm
+ *   MODE exact : no clock and no audio, nothing may be dropped. Tests decoding on its own, so a busy machine can't change the result.
  *   sid: "auto" or "no" (default auto)
  * Prints KEY=VALUE lines. Exit 0 if the file ended without an error. */
 #include <mpv/client.h>
@@ -52,6 +53,7 @@ int main(int argc, char **argv) {
     mpv_set_option_string(m, "embeddedfonts", "yes");
     mpv_set_option_string(m, "sub-font-provider", "none");
     if (still) { mpv_set_option_string(m, "start", mode + 6); mpv_set_option_string(m, "pause", "yes"); mpv_set_option_string(m, "hr-seek", "yes"); }
+    if (!strcmp(mode, "exact")) { mpv_set_option_string(m, "untimed", "yes"); mpv_set_option_string(m, "framedrop", "no"); mpv_set_option_string(m, "aid", "no"); }
     int rc = mpv_initialize(m);
     if (rc < 0) { printf("ERROR=init %s\n", mpv_error_string(rc)); return 1; }
     mpv_request_log_messages(m, "warn");
@@ -70,8 +72,9 @@ int main(int argc, char **argv) {
     int size[2] = {W, H}; const char *fmt = "rgb0";
     mpv_render_param rp[] = {{MPV_RENDER_PARAM_SW_SIZE, size}, {MPV_RENDER_PARAM_SW_FORMAT, (void *)fmt},
         {MPV_RENDER_PARAM_SW_STRIDE, &stride}, {MPV_RENDER_PARAM_SW_POINTER, buf}, {MPV_RENDER_PARAM_INVALID, NULL}};
+    double fdrop = -1, vodrop = -1;
     long frames = 0, rerr = 0; int nh = 0, warn = 0, err = 0, done = 0, end_err = 0, ended = 0;
-    uint64_t hashes[MAXH]; int props_done = 0; double t0 = 0;
+    uint64_t hashes[MAXH]; uint64_t order[MAXH]; int props_done = 0; double t0 = 0;
     struct timespec st; clock_gettime(CLOCK_MONOTONIC, &st);
     while (!done) {
         waitpoke();
@@ -90,7 +93,11 @@ int main(int argc, char **argv) {
             rc = mpv_render_context_render(rcx, rp);
             if (rc < 0) { rerr++; continue; }
             frames++;
+            /* Read while playing: these properties are gone once the file has ended. */
+            mpv_get_property(m, "decoder-frame-drop-count", MPV_FORMAT_DOUBLE, &fdrop);
+            mpv_get_property(m, "frame-drop-count", MPV_FORMAT_DOUBLE, &vodrop);
             uint64_t h = fnv(buf, stride); int seen = 0;
+            if (frames <= MAXH) order[frames - 1] = h;
             for (int i = 0; i < nh; i++) if (hashes[i] == h) { seen = 1; break; }
             if (!seen && nh < MAXH) hashes[nh++] = h;
             if (!props_done) { props_done = 1;
@@ -109,12 +116,13 @@ int main(int argc, char **argv) {
         struct timespec now; clock_gettime(CLOCK_MONOTONIC, &now);
         if (now.tv_sec - st.tv_sec > 120) { puts("ERROR=timeout"); err++; break; }
     }
-    double fdrop = -1, vodrop = -1;
-    mpv_get_property(m, "decoder-frame-drop-count", MPV_FORMAT_DOUBLE, &fdrop);
-    mpv_get_property(m, "frame-drop-count", MPV_FORMAT_DOUBLE, &vodrop);
+    printf("DECODER_DROPS=%.0f\nVO_DROPS=%.0f\n", fdrop, vodrop);
     printf("FRAMES_RENDERED=%ld\nDISTINCT_HASHES=%d\nRENDER_ERRORS=%ld\nLOG_WARN=%d\nLOG_ERROR=%d\nENDED=%d\nEND_ERROR_CODE=%d\n", frames, nh, rerr, warn, err, ended, end_err);
     uint64_t combo = 14695981039346656037ULL; for (int i = 0; i < nh; i++) { combo ^= hashes[i]; combo *= 1099511628211ULL; }
     printf("HASH_OF_DISTINCT=%016llx\n", (unsigned long long)combo);
+    printf("FRAME_HASHES=");
+    for (long i = 0; i < frames && i < MAXH; i++) printf("%016llx%s", (unsigned long long)order[i], i + 1 < frames ? "," : "");
+    printf("\n");
     mpv_render_context_free(rcx);
     mpv_terminate_destroy(m);
     free(buf);

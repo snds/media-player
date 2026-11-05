@@ -1,0 +1,85 @@
+DEVICE sdk=36 model=sdk_gphone16k_arm64 abi=arm64-v8a abilist=arm64-v8a pagesize=16384 nativeLibDir=/data/app/.../lib/arm64
+MEDIA3 isAvailable=true version=Lavc63.1.102 padding=64
+LICENCE libavutil 3998054: LGPL version 2.1 or later
+LICENCE libavcodec 4129126: LGPL version 2.1 or later
+LICENCE libavformat 4129126: LGPL version 2.1 or later
+LICENCE libavfilter 786790: LGPL version 2.1 or later
+LICENCE libswscale 655718: LGPL version 2.1 or later
+LICENCE libswresample 459110: LGPL version 2.1 or later
+CONFIGURATION --prefix=build/arm64-v8a/prefix --enable-shared --disable-static --disable-programs --disable-doc --disable-debug --disable-autodetect --disable-network --disable-avdevice --disable-encoders --disable-muxers --enable-zlib --enable-pic --enable-cross-compile --target-os=android --arch=aarch64 --cpu=armv8a --sysroot=ANDROID_HOME/ndk/30.0.16248370/toolchains/llvm/prebuilt/darwin-x86_64/sysroot --cc=ANDROID_HOME/ndk/30.0.16248370/toolchains/llvm/prebuilt/darwin-x86_64/bin/aarch64-linux-android28-clang --cxx=ANDROID_HOME/ndk/30.0.16248370/toolchains/llvm/prebuilt/darwin-x86_64/bin/aarch64-linux-android28-clang++ --ar=ANDROID_HOME/ndk/30.0.16248370/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-ar --nm=ANDROID_HOME/ndk/30.0.16248370/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-nm --ranlib=ANDROID_HOME/ndk/30.0.16248370/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-ranlib --strip=ANDROID_HOME/ndk/30.0.16248370/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-strip --pkg-config=build/tools/bin/pkg-config --enable-jni --enable-mediacodec --disable-vulkan --extra-ldflags='-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384'
+FFMPEG_VERSION 9.0.2
+MPV_API 131077
+DECODERS vc1=present wmv3=present mpeg2video=present h264=present ac3=present eac3=present truehd=present dca=present
+MAPPED_AFTER_LOAD
+DL /data/app/.../base.apk!/lib/arm64-v8a/libffmpegJNI.so base=0x7c4d14554000
+DL /data/app/.../base.apk!/lib/arm64-v8a/libswresample.so base=0x7c4d1450c000
+DL /data/app/.../base.apk!/lib/arm64-v8a/libavcodec.so base=0x7c4c83820000
+DL /data/app/.../base.apk!/lib/arm64-v8a/libavutil.so base=0x7c4c88608000
+DL /data/app/.../base.apk!/lib/arm64-v8a/libmpvprobe.so base=0x7c4d144d0000
+DL /data/app/.../base.apk!/lib/arm64-v8a/libmpv.so base=0x7c4c80e7c000
+DL /data/app/.../base.apk!/lib/arm64-v8a/libavfilter.so base=0x7c4c7dc9c000
+DL /data/app/.../base.apk!/lib/arm64-v8a/libavformat.so base=0x7c4c7d880000
+DL /data/app/.../base.apk!/lib/arm64-v8a/libswscale.so base=0x7c4c7f28c000
+MAP 7c4c7d880000-7c4c7d9c4000 r-xp 014a0000 fe:35 163969                     /data/app/.../base.apk
+MAP 7c4c7dc9c000-7c4c7df80000 r-xp 0114c000 fe:35 163969                     /data/app/.../base.apk
+MAP 7c4c7f28c000-7c4c7f3a8000 r-xp 01b8c000 fe:35 163969                     /data/app/.../base.apk
+MAP 7c4c80e7c000-7c4c812d8000 r-xp 016b4000 fe:35 163969                     /data/app/.../base.apk
+MAP 7c4c83820000-7c4c8425c000 r-xp 006cc000 fe:35 163969                     /data/app/.../base.apk
+MAP 7c4c88608000-7c4c886a0000 r-xp 01604000 fe:35 163969                     /data/app/.../base.apk
+MAP 7c4d144d0000-7c4d144d4000 r-xp 01b6c000 fe:35 163969                     /data/app/.../base.apk
+MAP 7c4d1450c000-7c4d14524000 r-xp 01b74000 fe:35 163969                     /data/app/.../base.apk
+MAP 7c4d14554000-7c4d14558000 r-xp 016b0000 fe:35 163969                     /data/app/.../base.apk
+HANDLE libffmpegJNI.so loaded
+SYM libffmpegJNI.so avcodec_send_packet addr=0x7c4c83c88fe4 file=/data/app/.../base.apk!/lib/arm64-v8a/libavcodec.so
+SYM libffmpegJNI.so avcodec_receive_frame addr=0x7c4c83bb6ccc file=/data/app/.../base.apk!/lib/arm64-v8a/libavcodec.so
+SYM libffmpegJNI.so av_malloc addr=0x7c4c886617e0 file=/data/app/.../base.apk!/lib/arm64-v8a/libavutil.so
+SYM libffmpegJNI.so swr_convert addr=0x7c4d1451cd40 file=/data/app/.../base.apk!/lib/arm64-v8a/libswresample.so
+HANDLE libmpv.so loaded
+SYM libmpv.so avcodec_send_packet addr=0x7c4c83c88fe4 file=/data/app/.../base.apk!/lib/arm64-v8a/libavcodec.so
+SYM libmpv.so avcodec_receive_frame addr=0x7c4c83bb6ccc file=/data/app/.../base.apk!/lib/arm64-v8a/libavcodec.so
+SYM libmpv.so av_malloc addr=0x7c4c886617e0 file=/data/app/.../base.apk!/lib/arm64-v8a/libavutil.so
+SYM libmpv.so swr_convert addr=0x7c4d1451cd40 file=/data/app/.../base.apk!/lib/arm64-v8a/libswresample.so
+
+PROBE mpeg2 rc=0
+PROBE ass_font rc=0
+PROBE styled rc=0
+PROBE still_with rc=0
+PROBE still_without rc=0
+PROBE mpeg2_exact rc=0
+PROBE ass_font_exact rc=0
+PROBE styled_exact rc=0
+MEDIA3 ac3_alone finished=true ended=true decoder=ffmpegLavc63.1.102-ac3 error=null queuedInputBuffers=315 renderedOutputBuffers=315 pcmEncoding=2 channels=6 rate=48000 framesDecoded=483840 seconds=10.080 peak=0.12506103515625 nonZeroSamples=1449736
+MEDIA3 truehd_alone finished=true ended=true decoder=ffmpegLavc63.1.102-truehd error=null queuedInputBuffers=150 renderedOutputBuffers=150 pcmEncoding=2 channels=6 rate=48000 framesDecoded=96000 seconds=2.000 peak=0.124969482421875 nonZeroSamples=95840
+MAPPED_WHILE_BOTH_PLAY
+DL /data/app/.../base.apk!/lib/arm64-v8a/libffmpegJNI.so base=0x7c4d14554000
+DL /data/app/.../base.apk!/lib/arm64-v8a/libswresample.so base=0x7c4d1450c000
+DL /data/app/.../base.apk!/lib/arm64-v8a/libavcodec.so base=0x7c4c83820000
+DL /data/app/.../base.apk!/lib/arm64-v8a/libavutil.so base=0x7c4c88608000
+DL /data/app/.../base.apk!/lib/arm64-v8a/libmpvprobe.so base=0x7c4d144d0000
+DL /data/app/.../base.apk!/lib/arm64-v8a/libmpv.so base=0x7c4c80e7c000
+DL /data/app/.../base.apk!/lib/arm64-v8a/libavfilter.so base=0x7c4c7dc9c000
+DL /data/app/.../base.apk!/lib/arm64-v8a/libavformat.so base=0x7c4c7d880000
+DL /data/app/.../base.apk!/lib/arm64-v8a/libswscale.so base=0x7c4c7f28c000
+MAP 7c4c7d880000-7c4c7d9c4000 r-xp 014a0000 fe:35 163969                     /data/app/.../base.apk
+MAP 7c4c7dc9c000-7c4c7df80000 r-xp 0114c000 fe:35 163969                     /data/app/.../base.apk
+MAP 7c4c7f28c000-7c4c7f3a8000 r-xp 01b8c000 fe:35 163969                     /data/app/.../base.apk
+MAP 7c4c80e7c000-7c4c812d8000 r-xp 016b4000 fe:35 163969                     /data/app/.../base.apk
+MAP 7c4c83820000-7c4c8425c000 r-xp 006cc000 fe:35 163969                     /data/app/.../base.apk
+MAP 7c4c88608000-7c4c886a0000 r-xp 01604000 fe:35 163969                     /data/app/.../base.apk
+MAP 7c4d144d0000-7c4d144d4000 r-xp 01b6c000 fe:35 163969                     /data/app/.../base.apk
+MAP 7c4d1450c000-7c4d14524000 r-xp 01b74000 fe:35 163969                     /data/app/.../base.apk
+MAP 7c4d14554000-7c4d14558000 r-xp 016b0000 fe:35 163969                     /data/app/.../base.apk
+HANDLE libffmpegJNI.so loaded
+SYM libffmpegJNI.so avcodec_send_packet addr=0x7c4c83c88fe4 file=/data/app/.../base.apk!/lib/arm64-v8a/libavcodec.so
+SYM libffmpegJNI.so avcodec_receive_frame addr=0x7c4c83bb6ccc file=/data/app/.../base.apk!/lib/arm64-v8a/libavcodec.so
+SYM libffmpegJNI.so av_malloc addr=0x7c4c886617e0 file=/data/app/.../base.apk!/lib/arm64-v8a/libavutil.so
+SYM libffmpegJNI.so swr_convert addr=0x7c4d1451cd40 file=/data/app/.../base.apk!/lib/arm64-v8a/libswresample.so
+HANDLE libmpv.so loaded
+SYM libmpv.so avcodec_send_packet addr=0x7c4c83c88fe4 file=/data/app/.../base.apk!/lib/arm64-v8a/libavcodec.so
+SYM libmpv.so avcodec_receive_frame addr=0x7c4c83bb6ccc file=/data/app/.../base.apk!/lib/arm64-v8a/libavcodec.so
+SYM libmpv.so av_malloc addr=0x7c4c886617e0 file=/data/app/.../base.apk!/lib/arm64-v8a/libavutil.so
+SYM libmpv.so swr_convert addr=0x7c4d1451cd40 file=/data/app/.../base.apk!/lib/arm64-v8a/libswresample.so
+
+PROBE mpeg2_with_media3 rc=0
+MEDIA3 ac3_with_mpv finished=true ended=true decoder=ffmpegLavc63.1.102-ac3 error=null queuedInputBuffers=315 renderedOutputBuffers=315 pcmEncoding=2 channels=6 rate=48000 framesDecoded=483840 seconds=10.080 peak=0.12506103515625 nonZeroSamples=1449736
+SPIKE-DONE

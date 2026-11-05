@@ -46,6 +46,12 @@ Task {
     if case let .playbackPlan(subs) = try await core.call(request: .planPlayback(requestJson: subsJson)), let e = subs.subtitleError {
         let flagged = subs.reasons.first { $0.code == "SUBS.NOT_SHOWN" }!.subtitleError
         print("subtitle error status=\(subs.status) subtitles=\(subs.subtitles) track=\(e.track) why=\(e.why) steps=\(e.nextSteps.count) flagged=\(flagged)")
+        for case let .turnSubtitlesOff(choiceJson) in e.nextSteps {
+            let before = subsJson.components(separatedBy: "\"choice\":")[0]
+            if case let .playbackPlan(off) = try await core.call(request: .planPlayback(requestJson: before + "\"choice\":" + choiceJson + "}")) {
+                print("subtitles off status=\(off.status) subtitles=\(off.subtitles) video=\(off.video) audio=\(off.audio) error=\(off.subtitleError != nil)")
+            }
+        }
     }
     let settingsJson = try String(contentsOfFile: "scripts/smoke/subtitle-settings.json", encoding: .utf8)
     if case let .subtitleSettings(settings) = try await core.call(request: .readSubtitleSettings(settingsJson: settingsJson)) {

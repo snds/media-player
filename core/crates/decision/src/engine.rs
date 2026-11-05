@@ -1960,7 +1960,8 @@ fn alternatives(request: &Request, rules: Rules, plan: &PlaybackPlan) -> Vec<Alt
 
 /// What the subtitle error state offers. Other tracks have been run through the decision, so one
 /// is only offered if it really shows. Services are only offered, never run, and only if someone
-/// connected them. Settings and services both need the server, so offline there's neither.
+/// connected them. Settings and services both need the server, so offline there's neither. Turning
+/// subtitles off needs nothing, so it's always there, last. Only `subtitles` changes in its choice.
 fn subtitle_next_steps(
     request: &Request,
     rules: Rules,
@@ -1987,9 +1988,20 @@ fn subtitle_next_steps(
             });
         }
     }
-    if request.network.route == Route::Offline {
-        return out;
+    if request.network.route != Route::Offline {
+        out.extend(subtitle_service_steps(request, rules));
     }
+    if !rules.wrong(Mutant::NoWayToTurnSubtitlesOff) {
+        let mut choice = request.choice.clone();
+        choice.subtitles = SubtitleChoice::Off;
+        out.push(SubtitleNextStep::TurnSubtitlesOff { choice });
+    }
+    out
+}
+
+/// Each connected service's abilities, or a way to connect one if there's nothing to offer.
+fn subtitle_service_steps(request: &Request, rules: Rules) -> Vec<SubtitleNextStep> {
+    let mut out = Vec::new();
     let mut offered_service = false;
     for service in &request.subtitle_settings.services {
         let mut seen = Vec::new();

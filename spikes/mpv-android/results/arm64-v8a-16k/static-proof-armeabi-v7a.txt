@@ -1,0 +1,27 @@
+# armeabi-v7a
+libavcodec.so       10640964 align=0x4000  needed=libswresample.so,libavutil.so,libm.so,libz.so,libandroid.so,libmediandk.so,libdl.so,libc.so,
+libavfilter.so       3026572 align=0x4000  needed=libswscale.so,libavformat.so,libavcodec.so,libswresample.so,libavutil.so,libm.so,libc.so,
+libavformat.so       1406104 align=0x4000  needed=libavcodec.so,libavutil.so,libm.so,libz.so,libc.so,
+libavutil.so          635724 align=0x4000  needed=libm.so,libandroid.so,libdl.so,libc.so,
+libffmpegJNI.so        10376 align=0x4000  needed=libswresample.so,libavcodec.so,libavutil.so,libandroid.so,liblog.so,libm.so,libdl.so,libc.so,
+libmpv.so            4559308 align=0x4000  needed=libm.so,libavcodec.so,libavfilter.so,libavformat.so,libavutil.so,libswresample.so,libswscale.so,libandroid.so,libz.so,libOpenSLES.so,libEGL.so,libdl.so,libc.so,
+libmpvprobe.so         16524 align=0x4000  needed=libmpv.so,libavcodec.so,libavfilter.so,libavformat.so,libavutil.so,libswresample.so,libswscale.so,libdl.so,libc.so,
+libswresample.so       87844 align=0x4000  needed=libavutil.so,libm.so,libc.so,
+libswscale.so         816344 align=0x4000  needed=libavutil.so,libm.so,libc.so,
+libffmpegJNI: FFmpeg names defined=0 imported=22
+libmpv: exported=54 not-mpv_=0 FFmpeg names defined=0 imported=225
+static FFmpeg archives in prefix: 0
+libavcodec.so: names not found at API 28: 0  
+libavfilter.so: names not found at API 28: 0  
+libavformat.so: names not found at API 28: 0  
+libavutil.so: names not found at API 28: 0  
+libffmpegJNI.so: names not found at API 28: 0  
+libmpv.so: names not found at API 28: 0  
+libmpvprobe.so: names not found at API 28: 0  
+libswresample.so: names not found at API 28: 0  
+libswscale.so: names not found at API 28: 0  
+zipalign -P 16: Verification successful
+apk bytes: 28465542
+native bytes, all: 21199760
+native bytes without probe, gzip -9 each: 10581153
+classes.dex bytes (unminified test app): 7115324

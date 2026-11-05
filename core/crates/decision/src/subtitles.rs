@@ -4,6 +4,9 @@
 //!
 //! An offer in a plan does nothing by itself. No plan ever runs a service, so nothing leaves the
 //! server until the person has connected a service and picked one of its next steps.
+//!
+//! Every subtitle error offers turning subtitles off, so it's never a dead end (Sean, 2026-11-05).
+//! The core only states the option. The words and the layout belong to each app.
 
 use crate::plan::UserChoice;
 use core_mediainfo::SubFormat;
@@ -103,6 +106,12 @@ pub enum SubtitleNextStep {
     },
     /// Nothing connected can help, so point to subtitle settings.
     ConnectService,
+    /// Go without subtitles. Always offered, whatever else is. The film already plays this way, so
+    /// picking it clears the error and changes nothing about the picture or the sound.
+    TurnSubtitlesOff {
+        /// Send this back in the request to get that plan.
+        choice: UserChoice,
+    },
 }
 
 /// The subtitle error state on a plan that still plays. A screen shows this without stopping the

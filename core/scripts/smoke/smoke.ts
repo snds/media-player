@@ -47,6 +47,15 @@ async function main() {
     const e = subs.plan.subtitleError;
     const flagged = subs.plan.reasons.find((r) => r.code === "SUBS.NOT_SHOWN")?.subtitleError;
     console.log(`subtitle error status=${subs.plan.status} subtitles=${subs.plan.subtitles} track=${e.track} why=${e.why} steps=${e.nextSteps.length} flagged=${flagged}`);
+    const step = e.nextSteps.find((s) => s.type === "turnSubtitlesOff");
+    if (step?.type === "turnSubtitlesOff") {
+      const before = read("scripts/smoke/plan-subtitle-error.json", "utf8").split('"choice":')[0];
+      const off = await core.call({ type: "planPlayback", requestJson: `${before}"choice":${step.choiceJson}}` });
+      if (off.type === "playbackPlan") {
+        const p = off.plan;
+        console.log(`subtitles off status=${p.status} subtitles=${p.subtitles} video=${p.video} audio=${p.audio} error=${p.subtitleError != null}`);
+      }
+    }
   }
   const settings = await core.call({ type: "readSubtitleSettings", settingsJson: read("scripts/smoke/subtitle-settings.json", "utf8") });
   if (settings.type === "subtitleSettings") {

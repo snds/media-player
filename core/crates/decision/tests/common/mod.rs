@@ -79,6 +79,7 @@ pub fn next_step_label(step: &SubtitleNextStep) -> String {
             ..
         } => format!("{service_id}:{ability:?}"),
         SubtitleNextStep::ConnectService => "connect".to_owned(),
+        SubtitleNextStep::TurnSubtitlesOff { .. } => "off".to_owned(),
     }
 }
 
@@ -841,7 +842,8 @@ pub fn wanted_subtitle(request: &Request, plan: &PlaybackPlan) -> Option<u32> {
 
 /// DR-58, written apart from the engine. A wanted track that isn't shown has a subtitle error
 /// naming it. Anything else has none. A subtitle never stops a film that plays without it. What
-/// the error offers is true, and only services someone connected are offered.
+/// the error offers is true, and only services someone connected are offered. Turning subtitles off
+/// is always offered, clears the error, and leaves the picture and the sound as they were.
 pub fn subtitle_problems(
     request: &Request,
     plan: &PlaybackPlan,
@@ -923,6 +925,7 @@ pub fn subtitle_problems(
     let online = request.network.route != Route::Offline;
     let mut service_steps = 0;
     let mut connect_steps = 0;
+    let mut off_steps = 0;
     for step in &error.next_steps {
         match step {
             SubtitleNextStep::OtherTrack { track, choice } => {
@@ -970,7 +973,16 @@ pub fn subtitle_problems(
                 }
             }
             SubtitleNextStep::ConnectService => connect_steps += 1,
+            SubtitleNextStep::TurnSubtitlesOff { choice } => {
+                off_steps += 1;
+                out.extend(turning_off_problems(request, plan, choice, redo));
+            }
         }
+    }
+    if off_steps != 1 {
+        out.push(format!(
+            "no way to turn subtitles off: offered {off_steps} times, wanted once"
+        ));
     }
     let can_offer = online && services.iter().any(|s| !s.abilities.is_empty());
     if can_offer && service_steps == 0 {
@@ -985,12 +997,59 @@ pub fn subtitle_problems(
     out
 }
 
+/// What picking "turn subtitles off" must do: only the subtitle choice changes, the error goes, and
+/// the film plays exactly as it was already playing.
+fn turning_off_problems(
+    request: &Request,
+    plan: &PlaybackPlan,
+    choice: &UserChoice,
+    redo: &impl Fn(&Request) -> PlaybackPlan,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut only_subtitles = request.choice.clone();
+    only_subtitles.subtitles = SubtitleChoice::Off;
+    if *choice != only_subtitles {
+        out.push("turning subtitles off changes more than the subtitles".to_owned());
+    }
+    let mut picked = request.clone();
+    picked.choice = choice.clone();
+    let off = redo(&picked);
+    if off.status != PlanStatus::Ready
+        || off.subtitles != SubAction::Off
+        || off.subtitle_error.is_some()
+    {
+        out.push("turning subtitles off doesn't do what the offer says".to_owned());
+    }
+    let not_about_subtitles = |p: &PlaybackPlan| {
+        p.reasons
+            .iter()
+            .filter(|r| r.code != ReasonCode::SubsNotShown)
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    if off.video != plan.video
+        || off.audio != plan.audio
+        || off.delivery != plan.delivery
+        || off.engine != plan.engine
+        || off.version != plan.version
+        || off.expected != plan.expected
+        || off.display_request != plan.display_request
+        || off.ladder_step != plan.ladder_step
+        || not_about_subtitles(&off) != not_about_subtitles(plan)
+    {
+        out.push("turning subtitles off changes how the film plays".to_owned());
+    }
+    out
+}
+
 /// What [`subtitle_sweep`] found.
 #[derive(Debug, Default)]
 pub struct SubtitleSweep {
     pub plans: usize,
     pub shown: usize,
     pub errors: usize,
+    /// Subtitle errors that offer turning subtitles off.
+    pub with_off_offer: usize,
     /// The film can't play here, with or without subtitles.
     pub stopped: usize,
     pub with_service_offers: usize,
@@ -998,7 +1057,7 @@ pub struct SubtitleSweep {
 }
 
 /// Every way the server, the settings and earlier failures can stand in the way of a subtitle.
-fn subtitle_variants(base: &Request, track: u32) -> Vec<(&'static str, Request)> {
+pub fn subtitle_variants(base: &Request, track: u32) -> Vec<(&'static str, Request)> {
     use core_mediainfo::VideoCodec::{H264, Hevc};
     let changed = |change: &dyn Fn(&mut Request)| {
         let mut r = base.clone();
@@ -1136,6 +1195,10 @@ pub fn subtitle_sweep(redo: impl Fn(&Request) -> PlaybackPlan) -> SubtitleSweep 
                                         matches!(step, SubtitleNextStep::UseService { .. })
                                     });
                                     sweep.with_service_offers += usize::from(offers);
+                                    let off = error.next_steps.iter().any(|step| {
+                                        matches!(step, SubtitleNextStep::TurnSubtitlesOff { .. })
+                                    });
+                                    sweep.with_off_offer += usize::from(off);
                                 }
                                 (_, None) => sweep.shown += 1,
                             }

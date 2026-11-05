@@ -39,6 +39,7 @@ const ALL: &[Mutant] = &[
     Mutant::SilentSubtitleFailure,
     Mutant::SubtitleFailureStopsFilm,
     Mutant::OfferUnconnectedService,
+    Mutant::NoWayToTurnSubtitlesOff,
 ];
 
 fn hand_worked_failures(mutant: Mutant) -> Vec<String> {
@@ -105,6 +106,7 @@ fn every_wrong_rule_is_caught() {
                 | Mutant::SilentSubtitleFailure
                 | Mutant::SubtitleFailureStopsFilm
                 | Mutant::OfferUnconnectedService
+                | Mutant::NoWayToTurnSubtitlesOff
         );
         let (changed, caught) = golden_changes(*mutant);
         eprintln!(
@@ -196,8 +198,9 @@ fn the_colour_properties_notice_the_wrong_rules() {
     }
 }
 
-/// DR-58's property has teeth: going back to silence breaks it, and so does stopping the film or
-/// offering a service nobody connected. The rule that ships doesn't.
+/// DR-58's property has teeth: going back to silence breaks it, and so does stopping the film,
+/// offering a service nobody connected, or leaving out turning subtitles off. The rule that ships
+/// doesn't.
 #[test]
 fn the_subtitle_property_notices_the_wrong_rules() {
     use hand_worked::common::subtitle_sweep;
@@ -209,6 +212,10 @@ fn the_subtitle_property_notices_the_wrong_rules() {
             "stopped a film that plays without them",
         ),
         (Mutant::OfferUnconnectedService, "nobody connected"),
+        (
+            Mutant::NoWayToTurnSubtitlesOff,
+            "no way to turn subtitles off",
+        ),
         (Mutant::IgnoreFailedRoutes, "again after it failed"),
     ] {
         let sweep = subtitle_sweep(|r| decide_with_mutant(r, mutant));

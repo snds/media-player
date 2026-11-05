@@ -1,0 +1,112 @@
+PASS  run 1 getconf PAGE_SIZE is 16384
+PASS  run 1 the app's own sysconf says 16384
+PASS  run 1 no alignment complaint in the system log
+PASS  run 1 app is not in page size compatibility mode
+PASS  run 1 no load failure or crash in the app's log
+PASS  run 1 app finished
+PASS  run 1 Media3 loaded its FFmpeg wrapper
+PASS  run 1 all six FFmpeg libraries report LGPL
+PASS  run 1 mpeg2 played to the end with no errors  frames=237
+PASS  run 1 mpeg2 same distinct frames as the 4 KB run  1c892529bf6dc591 vs 1c892529bf6dc591; of 237 control frames, positions missing here: []; frames not in control: 0
+PASS  run 1 ass_font played to the end with no errors  frames=241
+PASS  run 1 ass_font same distinct frames as the 4 KB run  bd8b776bde3a7cbe vs bd8b776bde3a7cbe; of 241 control frames, positions missing here: []; frames not in control: 0
+PASS  run 1 styled played to the end with no errors  frames=240
+FAIL  run 1 styled same distinct frames as the 4 KB run  9f7fff2d736a8b72 vs 0e84edeebbe8cd54; of 241 control frames, positions missing here: [240]; frames not in control: 0
+PASS  run 1 mpeg2_with_media3 played to the end with no errors  frames=237
+PASS  run 1 mpeg2_with_media3 same distinct frames as the 4 KB run  1c892529bf6dc591 vs 1c892529bf6dc591; of 237 control frames, positions missing here: []; frames not in control: 0
+PASS  run 1 mpeg2_exact played to the end, none dropped, no errors  frames=236
+PASS  run 1 mpeg2_exact identical to the 4 KB control, frame for frame  236 frames vs 236
+PASS  run 1 ass_font_exact played to the end, none dropped, no errors  frames=239
+PASS  run 1 ass_font_exact identical to the 4 KB control, frame for frame  239 frames vs 239
+PASS  run 1 styled_exact played to the end, none dropped, no errors  frames=239
+PASS  run 1 styled_exact identical to the 4 KB control, frame for frame  239 frames vs 239
+PASS  run 1 still_with same frame hash as the 4 KB run  85cc0d55a6db7100
+PASS  run 1 still_without same frame hash as the 4 KB run  e975ec2887d1ab88
+PASS  run 1 nine libraries, each listed once  libavcodec.so,libavfilter.so,libavformat.so,libavutil.so,libffmpegJNI.so,libmpv.so,libmpvprobe.so,libswresample.so,libswscale.so
+PASS  run 1 same libraries at same addresses while both engines play
+PASS  run 1 both engines resolve FFmpeg names to one address, after load
+PASS  run 1 nine executable mappings from the APK, after load  9
+PASS  run 1 both engines resolve FFmpeg names to one address, while both play
+PASS  run 1 nine executable mappings from the APK, while both play  9
+PASS  run 1 Media3 ac3_alone decoded the same PCM as the 4 KB run
+PASS  run 1 Media3 ac3_with_mpv decoded the same PCM as the 4 KB run
+PASS  run 1 Media3 truehd_alone decoded the same PCM as the 4 KB run
+PASS  run 1 styled ASS pixel counts equal the 4 KB run  changed_pixels=12155 pure_red=2765 pure_green=7624
+PASS  run 1 control: 4 KB library refused
+PASS  run 1 control: 16 KB library loaded
+PASS  run 1 all nine shipped libraries load with the linker directly
+PASS  run 2 getconf PAGE_SIZE is 16384
+PASS  run 2 the app's own sysconf says 16384
+PASS  run 2 no alignment complaint in the system log
+PASS  run 2 app is not in page size compatibility mode
+PASS  run 2 no load failure or crash in the app's log
+PASS  run 2 app finished
+PASS  run 2 Media3 loaded its FFmpeg wrapper
+PASS  run 2 all six FFmpeg libraries report LGPL
+PASS  run 2 mpeg2 played to the end with no errors  frames=237
+PASS  run 2 mpeg2 same distinct frames as the 4 KB run  1c892529bf6dc591 vs 1c892529bf6dc591; of 237 control frames, positions missing here: []; frames not in control: 0
+PASS  run 2 ass_font played to the end with no errors  frames=241
+PASS  run 2 ass_font same distinct frames as the 4 KB run  bd8b776bde3a7cbe vs bd8b776bde3a7cbe; of 241 control frames, positions missing here: []; frames not in control: 0
+PASS  run 2 styled played to the end with no errors  frames=241
+PASS  run 2 styled same distinct frames as the 4 KB run  0e84edeebbe8cd54 vs 0e84edeebbe8cd54; of 241 control frames, positions missing here: []; frames not in control: 0
+PASS  run 2 mpeg2_with_media3 played to the end with no errors  frames=237
+PASS  run 2 mpeg2_with_media3 same distinct frames as the 4 KB run  1c892529bf6dc591 vs 1c892529bf6dc591; of 237 control frames, positions missing here: []; frames not in control: 0
+PASS  run 2 mpeg2_exact played to the end, none dropped, no errors  frames=236
+PASS  run 2 mpeg2_exact identical to the 4 KB control, frame for frame  236 frames vs 236
+PASS  run 2 ass_font_exact played to the end, none dropped, no errors  frames=239
+PASS  run 2 ass_font_exact identical to the 4 KB control, frame for frame  239 frames vs 239
+PASS  run 2 styled_exact played to the end, none dropped, no errors  frames=239
+PASS  run 2 styled_exact identical to the 4 KB control, frame for frame  239 frames vs 239
+PASS  run 2 still_with same frame hash as the 4 KB run  85cc0d55a6db7100
+PASS  run 2 still_without same frame hash as the 4 KB run  e975ec2887d1ab88
+PASS  run 2 nine libraries, each listed once  libavcodec.so,libavfilter.so,libavformat.so,libavutil.so,libffmpegJNI.so,libmpv.so,libmpvprobe.so,libswresample.so,libswscale.so
+PASS  run 2 same libraries at same addresses while both engines play
+PASS  run 2 both engines resolve FFmpeg names to one address, after load
+PASS  run 2 nine executable mappings from the APK, after load  9
+PASS  run 2 both engines resolve FFmpeg names to one address, while both play
+PASS  run 2 nine executable mappings from the APK, while both play  9
+PASS  run 2 Media3 ac3_alone decoded the same PCM as the 4 KB run
+PASS  run 2 Media3 ac3_with_mpv decoded the same PCM as the 4 KB run
+PASS  run 2 Media3 truehd_alone decoded the same PCM as the 4 KB run
+PASS  run 2 styled ASS pixel counts equal the 4 KB run  changed_pixels=12155 pure_red=2765 pure_green=7624
+PASS  run 2 control: 4 KB library refused
+PASS  run 2 control: 16 KB library loaded
+PASS  run 2 all nine shipped libraries load with the linker directly
+PASS  run 3 getconf PAGE_SIZE is 16384
+PASS  run 3 the app's own sysconf says 16384
+PASS  run 3 no alignment complaint in the system log
+PASS  run 3 app is not in page size compatibility mode
+PASS  run 3 no load failure or crash in the app's log
+PASS  run 3 app finished
+PASS  run 3 Media3 loaded its FFmpeg wrapper
+PASS  run 3 all six FFmpeg libraries report LGPL
+PASS  run 3 mpeg2 played to the end with no errors  frames=237
+PASS  run 3 mpeg2 same distinct frames as the 4 KB run  1c892529bf6dc591 vs 1c892529bf6dc591; of 237 control frames, positions missing here: []; frames not in control: 0
+PASS  run 3 ass_font played to the end with no errors  frames=241
+PASS  run 3 ass_font same distinct frames as the 4 KB run  bd8b776bde3a7cbe vs bd8b776bde3a7cbe; of 241 control frames, positions missing here: []; frames not in control: 0
+PASS  run 3 styled played to the end with no errors  frames=240
+PASS  run 3 styled same distinct frames as the 4 KB run  0e84edeebbe8cd54 vs 0e84edeebbe8cd54; of 241 control frames, positions missing here: []; frames not in control: 0
+PASS  run 3 mpeg2_with_media3 played to the end with no errors  frames=237
+PASS  run 3 mpeg2_with_media3 same distinct frames as the 4 KB run  1c892529bf6dc591 vs 1c892529bf6dc591; of 237 control frames, positions missing here: []; frames not in control: 0
+PASS  run 3 mpeg2_exact played to the end, none dropped, no errors  frames=236
+PASS  run 3 mpeg2_exact identical to the 4 KB control, frame for frame  236 frames vs 236
+PASS  run 3 ass_font_exact played to the end, none dropped, no errors  frames=239
+PASS  run 3 ass_font_exact identical to the 4 KB control, frame for frame  239 frames vs 239
+PASS  run 3 styled_exact played to the end, none dropped, no errors  frames=239
+PASS  run 3 styled_exact identical to the 4 KB control, frame for frame  239 frames vs 239
+PASS  run 3 still_with same frame hash as the 4 KB run  85cc0d55a6db7100
+PASS  run 3 still_without same frame hash as the 4 KB run  e975ec2887d1ab88
+PASS  run 3 nine libraries, each listed once  libavcodec.so,libavfilter.so,libavformat.so,libavutil.so,libffmpegJNI.so,libmpv.so,libmpvprobe.so,libswresample.so,libswscale.so
+PASS  run 3 same libraries at same addresses while both engines play
+PASS  run 3 both engines resolve FFmpeg names to one address, after load
+PASS  run 3 nine executable mappings from the APK, after load  9
+PASS  run 3 both engines resolve FFmpeg names to one address, while both play
+PASS  run 3 nine executable mappings from the APK, while both play  9
+PASS  run 3 Media3 ac3_alone decoded the same PCM as the 4 KB run
+PASS  run 3 Media3 ac3_with_mpv decoded the same PCM as the 4 KB run
+PASS  run 3 Media3 truehd_alone decoded the same PCM as the 4 KB run
+PASS  run 3 styled ASS pixel counts equal the 4 KB run  changed_pixels=12155 pure_red=2765 pure_green=7624
+PASS  run 3 control: 4 KB library refused
+PASS  run 3 control: 16 KB library loaded
+PASS  run 3 all nine shipped libraries load with the linker directly
+overall: FAIL, 1 checks failed

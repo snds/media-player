@@ -1,0 +1,14 @@
+# Control: a tiny library built with 4 KB alignment must be refused, and the same one at 16 KB must load.
+"/data/local/tmp/mpv16k/libcontrol4k.so" program alignment (4096) cannot be smaller than system page size (16384)
+LOADED /data/local/tmp/mpv16k/libcontrol16k.so
+REFUSED /data/local/tmp/mpv16k/libcontrol4k.so: dlopen failed: "/data/local/tmp/mpv16k/libcontrol4k.so" program alignment (4096) cannot be smaller than system page size (16384)
+# Each library from the APK, loaded by the Android linker in a shell process, without the app.
+LOADED /data/local/tmp/mpv16k/libavcodec.so
+LOADED /data/local/tmp/mpv16k/libavfilter.so
+LOADED /data/local/tmp/mpv16k/libavformat.so
+LOADED /data/local/tmp/mpv16k/libavutil.so
+LOADED /data/local/tmp/mpv16k/libffmpegJNI.so
+LOADED /data/local/tmp/mpv16k/libmpv.so
+LOADED /data/local/tmp/mpv16k/libmpvprobe.so
+LOADED /data/local/tmp/mpv16k/libswresample.so
+LOADED /data/local/tmp/mpv16k/libswscale.so

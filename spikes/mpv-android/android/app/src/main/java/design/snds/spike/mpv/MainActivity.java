@@ -68,6 +68,10 @@ public final class MainActivity extends Activity {
             probe("styled", m + "styled_10s.mkv", o + "x", "play", "1");
             probe("still_with", m + "styled_10s.mkv", o + "with", "still=1.0", "1");
             probe("still_without", m + "styled_10s.mkv", o + "without", "still=1.0", "no");
+            // Added for the 16 KB run: every frame, no clock, so a busy machine can't change the hashes.
+            probe("mpeg2_exact", m + "mpeg2_10s.ts", o + "x", "exact", "auto");
+            probe("ass_font_exact", m + "ass_font_10s.mkv", o + "x", "exact", "1");
+            probe("styled_exact", m + "styled_10s.mkv", o + "x", "exact", "1");
 
             media3("ac3_alone", m + "ac3_10s.mkv");
             media3("truehd_alone", m + "truehd.mkv");

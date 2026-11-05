@@ -1,0 +1,17 @@
+getconf PAGE_SIZE: 16384
+uname -a: Linux localhost 6.6.66-android15-8-gd0c43a640eab-ab13812146 #1 SMP PREEMPT Mon Jul 21 17:41:13 UTC 2025 aarch64 Toybox
+ro.build.version.sdk: 36
+ro.build.version.release: 16
+ro.build.fingerprint: google/sdk_gphone16k_arm64/emu64a16k:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys
+ro.product.cpu.abilist: arm64-v8a
+ro.product.cpu.pagesize.max: 16384
+bionic.linker.16kb.app_compat.enabled: 
+KernelPageSize values in a shell process: 16kB 
+app pid: 2853
+--- dumpsys package, page size and ABI lines
+extractNativeLibs=false
+primaryCpuAbi=arm64-v8a
+versionCode=1 minSdk=28 targetSdk=36
+pageSizeCompat=0
+--- log lines, whole system: alignment or page size complaints
+--- log lines, this app's process only: load failures or crashes

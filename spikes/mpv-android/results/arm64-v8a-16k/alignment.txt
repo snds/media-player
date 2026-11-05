@@ -1,0 +1,23 @@
+# arm64-v8a  9 libraries in the APK
+PASS libavcodec.so      LOAD_align=0x4000  apk_offset=7127040 offset_mod_16384=0 compression=0
+PASS libavfilter.so     LOAD_align=0x4000  apk_offset=18137088 offset_mod_16384=0 compression=0
+PASS libavformat.so     LOAD_align=0x4000  apk_offset=21626880 offset_mod_16384=0 compression=0
+PASS libavutil.so       LOAD_align=0x4000  apk_offset=23085056 offset_mod_16384=0 compression=0
+PASS libffmpegJNI.so    LOAD_align=0x4000  apk_offset=23789568 offset_mod_16384=0 compression=0
+PASS libmpv.so          LOAD_align=0x4000  apk_offset=23805952 offset_mod_16384=0 compression=0
+PASS libmpvprobe.so     LOAD_align=0x4000  apk_offset=28753920 offset_mod_16384=0 compression=0
+PASS libswresample.so   LOAD_align=0x4000  apk_offset=28786688 offset_mod_16384=0 compression=0
+PASS libswscale.so      LOAD_align=0x4000  apk_offset=28884992 offset_mod_16384=0 compression=0
+zipalign -c -P 16: Verification successful
+# armeabi-v7a  9 libraries in the APK
+PASS libavcodec.so      LOAD_align=0x4000  apk_offset=7127040 offset_mod_16384=0 compression=0
+PASS libavfilter.so     LOAD_align=0x4000  apk_offset=17776640 offset_mod_16384=0 compression=0
+PASS libavformat.so     LOAD_align=0x4000  apk_offset=20807680 offset_mod_16384=0 compression=0
+PASS libavutil.so       LOAD_align=0x4000  apk_offset=22216704 offset_mod_16384=0 compression=0
+PASS libffmpegJNI.so    LOAD_align=0x4000  apk_offset=22855680 offset_mod_16384=0 compression=0
+PASS libmpv.so          LOAD_align=0x4000  apk_offset=22872064 offset_mod_16384=0 compression=0
+PASS libmpvprobe.so     LOAD_align=0x4000  apk_offset=27443200 offset_mod_16384=0 compression=0
+PASS libswresample.so   LOAD_align=0x4000  apk_offset=27475968 offset_mod_16384=0 compression=0
+PASS libswscale.so      LOAD_align=0x4000  apk_offset=27574272 offset_mod_16384=0 compression=0
+zipalign -c -P 16: Verification successful
+overall: PASS
