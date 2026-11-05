@@ -1,6 +1,7 @@
 //! The decision's inputs and output (core/02 section 3.1).
 
 use crate::reason::Reason;
+use crate::subtitles::{SubtitleError, SubtitleSettings};
 use core_capabilities::{Bitstream, DeviceCaps, DvProfileCap, DynamicRange};
 use core_mediainfo::{AudioCodec, Container, MediaInfo, Rational, SubFormat, VideoCodec};
 use serde::{Deserialize, Serialize};
@@ -130,6 +131,24 @@ pub enum FailedRoute {
     DvRewrite,
     /// The server couldn't repackage into this, or the engine couldn't play what came out.
     Repackage { container: Container },
+    /// The engine couldn't load or draw this subtitle track as it is.
+    SubtitleRender { track: u32 },
+    /// The server couldn't convert this subtitle track to WebVTT, or what came out didn't load.
+    SubtitleConvert { track: u32 },
+    /// The server couldn't draw this subtitle track into the picture.
+    SubtitleBurnIn { track: u32 },
+}
+
+impl FailedRoute {
+    /// A failure about one subtitle track. The film itself is still fine.
+    pub fn is_subtitle(self) -> bool {
+        matches!(
+            self,
+            FailedRoute::SubtitleRender { .. }
+                | FailedRoute::SubtitleConvert { .. }
+                | FailedRoute::SubtitleBurnIn { .. }
+        )
+    }
 }
 
 /// What the person chose. Each [`Alternative`] carries the choice that gives it.
@@ -159,6 +178,9 @@ pub struct Request {
     pub network: Network,
     pub server: ServerAbilities,
     pub choice: UserChoice,
+    /// What's connected decides what the subtitle error state offers. The plan never runs it.
+    #[serde(default)]
+    pub subtitle_settings: SubtitleSettings,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -333,6 +355,8 @@ pub struct PlaybackPlan {
     pub video: VideoAction,
     pub audio: AudioAction,
     pub subtitles: SubAction,
+    /// Set when a wanted subtitle track can't be shown. The film still plays (DR-58).
+    pub subtitle_error: Option<SubtitleError>,
     pub display_request: Option<DisplayRequest>,
     pub expected: ExpectedOutput,
     /// Which rung of core/02 section 3.2 this reached, 1 to 8. 0 if nothing can play.

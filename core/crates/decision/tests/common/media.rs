@@ -262,6 +262,9 @@ pub fn pgs() -> SubtitleTrack {
 pub fn vobsub() -> SubtitleTrack {
     subtitle(SubFormat::VobSub, false)
 }
+pub fn subtitle_vtt() -> SubtitleTrack {
+    subtitle(SubFormat::WebVtt, false)
+}
 pub fn forced_pgs() -> SubtitleTrack {
     subtitle(SubFormat::Pgs, true)
 }

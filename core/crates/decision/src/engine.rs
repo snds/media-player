@@ -2,8 +2,9 @@
 
 use crate::DECISION_RULES_VERSION;
 use crate::plan::*;
-use crate::reason::{Reason, ReasonCode};
+use crate::reason::{Reason, ReasonCode, Severity};
 use crate::rules::{Mutant, Rules};
+use crate::subtitles::{SubtitleError, SubtitleNextStep, SubtitleProblem, SubtitleServiceAbility};
 use core_capabilities::{
     Bitstream, DeviceCaps, DvProfileCap, DynamicRange, EngineCaps, HdrFormat, SwitchPolicy,
     ToneMapSource, Tri, lookup,
@@ -245,10 +246,16 @@ impl Ctx<'_> {
 
     /// Why nothing can play, once a failed route may be the cause.
     fn no_path(&self) -> ReasonCode {
-        if self.request.choice.excluded_routes.is_empty() {
-            ReasonCode::NoPlayablePath
-        } else {
+        let film_failed = self
+            .request
+            .choice
+            .excluded_routes
+            .iter()
+            .any(|route| !route.is_subtitle());
+        if film_failed {
             ReasonCode::TranscodeFailed
+        } else {
+            ReasonCode::NoPlayablePath
         }
     }
 
@@ -903,44 +910,65 @@ impl Ctx<'_> {
         first.ok_or(())
     }
 
-    fn subtitle_track(&self) -> Option<&SubtitleTrack> {
+    fn wanted_subtitle(&self) -> WantedSubtitle<'_> {
         let subs = &self.media.subtitles;
         match self.request.choice.subtitles {
-            SubtitleChoice::Off => None,
-            SubtitleChoice::Track(index) => subs.iter().find(|s| s.index == index),
-            SubtitleChoice::Automatic => subs.iter().find(|s| s.forced),
+            SubtitleChoice::Off => WantedSubtitle::Nothing,
+            SubtitleChoice::Track(index) => subs
+                .iter()
+                .find(|s| s.index == index)
+                .map_or(WantedSubtitle::Missing(index), WantedSubtitle::Track),
+            SubtitleChoice::Automatic => subs
+                .iter()
+                .find(|s| s.forced)
+                .map_or(WantedSubtitle::Nothing, WantedSubtitle::Track),
         }
     }
 
-    fn subtitles(&self, can_encode: bool) -> SubOutcome {
-        let Some(t) = self.subtitle_track() else {
-            return SubOutcome {
-                action: SubAction::Off,
-                reasons: vec![],
-            };
+    /// Re-encoding this picture would give the wrong colours, so it never comes up.
+    fn wrong_if_re_encoded(&self) -> bool {
+        self.media
+            .main_video()
+            .and_then(|t| t.hdr.dolby_vision)
+            .is_some_and(|dv| dv.base_layer() == DvBaseLayer::None)
+            && !self.can_reshape()
+    }
+
+    /// Every way of showing this track that's left, best first. A failed one isn't tried again.
+    fn subtitle_ways(&self, t: &SubtitleTrack) -> Vec<SubOutcome> {
+        let track = t.index;
+        let client = |reasons| SubOutcome {
+            action: SubAction::ClientRender {
+                track,
+                format: t.format,
+            },
+            reasons,
         };
+        let mut ways = Vec::new();
         let render = lookup(&self.engine.subtitle_render, &t.format).0;
+        let can_draw = !self.already_failed(FailedRoute::SubtitleRender { track });
         let bitmap = !t.format.is_text();
         let burn_anyway = bitmap && self.rules.wrong(Mutant::AlwaysBurnBitmaps);
         let convert_anyway =
             !bitmap && t.format != SubFormat::WebVtt && self.rules.wrong(Mutant::AlwaysConvertSubs);
-        if render == Tri::Yes && !burn_anyway && !convert_anyway {
-            return SubOutcome {
-                action: SubAction::ClientRender {
-                    track: t.index,
-                    format: t.format,
-                },
-                reasons: vec![],
-            };
+        if can_draw && render == Tri::Yes && !burn_anyway && !convert_anyway {
+            ways.push(client(vec![]));
         }
+        let unknown = can_draw && render == Tri::Unknown;
+        let unknown_way = || client(vec![assumed("engine draws this subtitle format")]);
         if self.offline() {
-            return SubOutcome {
-                action: SubAction::Off,
-                reasons: vec![Reason::new(ReasonCode::SubsNotShown)],
-            };
+            // Unknown means try (core/02 section 2.2 rule 1), and drawing it needs no server.
+            if unknown {
+                ways.push(unknown_way());
+            }
+            return ways;
         }
         let vtt = lookup(&self.engine.subtitle_render, &SubFormat::WebVtt).0;
-        if !bitmap && vtt != Tri::No && t.format != SubFormat::Other {
+        if !bitmap
+            && vtt != Tri::No
+            && t.format != SubFormat::Other
+            && !self.already_failed(FailedRoute::SubtitleConvert { track })
+        {
             let mut reasons = vec![
                 Reason::new(ReasonCode::SubsConvertedWebVtt)
                     .with("styling_lost", t.format == SubFormat::Ass),
@@ -948,29 +976,47 @@ impl Ctx<'_> {
             if vtt == Tri::Unknown {
                 reasons.push(assumed("engine draws WebVTT"));
             }
-            return SubOutcome {
-                action: SubAction::ConvertToWebVtt { track: t.index },
+            ways.push(SubOutcome {
+                action: SubAction::ConvertToWebVtt { track },
                 reasons,
-            };
+            });
         }
-        if render == Tri::Unknown {
-            return SubOutcome {
-                action: SubAction::ClientRender {
-                    track: t.index,
-                    format: t.format,
-                },
-                reasons: vec![assumed("engine draws this subtitle format")],
-            };
+        if unknown {
+            ways.push(unknown_way());
         }
-        if can_encode {
-            return SubOutcome {
-                action: SubAction::BurnIn { track: t.index },
+        if self.can_encode()
+            && !self.wrong_if_re_encoded()
+            && !self.already_failed(FailedRoute::SubtitleBurnIn { track })
+        {
+            ways.push(SubOutcome {
+                action: SubAction::BurnIn { track },
                 reasons: vec![Reason::new(ReasonCode::SubsBurnInRequired)],
-            };
+            });
         }
-        SubOutcome {
-            action: SubAction::Off,
-            reasons: vec![Reason::new(ReasonCode::SubsNotShown)],
+        ways
+    }
+
+    /// Why no way of showing this track is left. What the person could change comes first, then
+    /// what was tried and failed, then what was never possible.
+    fn why_not_shown(&self, track: u32) -> SubtitleProblem {
+        let routes = &self.request.choice.excluded_routes;
+        let encoders = &self.request.server.video_encoders;
+        let all_encoders_failed = !encoders.is_empty()
+            && encoders
+                .iter()
+                .all(|codec| routes.contains(&FailedRoute::VideoEncode { codec: *codec }));
+        if self.offline() {
+            SubtitleProblem::Offline
+        } else if self.transcoding_off() {
+            SubtitleProblem::TranscodingOff
+        } else if all_encoders_failed || routes.contains(&FailedRoute::SubtitleBurnIn { track }) {
+            SubtitleProblem::BurnInFailed
+        } else if routes.contains(&FailedRoute::SubtitleRender { track })
+            || routes.contains(&FailedRoute::SubtitleConvert { track })
+        {
+            SubtitleProblem::LoadFailed
+        } else {
+            SubtitleProblem::FormatUnsupported
         }
     }
 
@@ -1113,6 +1159,14 @@ struct SubOutcome {
     reasons: Vec<Reason>,
 }
 
+/// Which subtitle track this play is after, if any.
+enum WantedSubtitle<'a> {
+    Nothing,
+    Track(&'a SubtitleTrack),
+    /// The person chose a track this file doesn't have.
+    Missing(u32),
+}
+
 /// One engine's plan, with what's needed to compare it to another's.
 struct Candidate {
     plan: PlaybackPlan,
@@ -1122,13 +1176,14 @@ struct Candidate {
 }
 
 impl Candidate {
-    /// Smaller is better: playable first, then a picture we don't have to apologise for, then no
-    /// re-encoding, then the best picture and sound, then fewer guesses, then the lowest rung, then
-    /// the engine the surface prefers.
+    /// Smaller is better: playable first, then showing the subtitles that were wanted, then a
+    /// picture we don't have to apologise for, then no re-encoding, then the best picture and sound,
+    /// then fewer guesses, then the lowest rung, then the engine the surface prefers.
     fn score(
         &self,
     ) -> (
         u8,
+        bool,
         bool,
         bool,
         std::cmp::Reverse<Picture>,
@@ -1143,6 +1198,7 @@ impl Candidate {
                 PlanStatus::Ready => 0,
                 PlanStatus::Unplayable => 1,
             },
+            p.subtitle_error.is_some(),
             self.avoidable,
             p.video.re_encodes(),
             std::cmp::Reverse(p.expected.picture),
@@ -1184,6 +1240,9 @@ fn route_label(route: FailedRoute) -> String {
         FailedRoute::AudioEncode { codec } => format!("audio-encode:{codec:?}"),
         FailedRoute::DvRewrite => "dv-rewrite".to_owned(),
         FailedRoute::Repackage { container } => format!("repackage:{container:?}"),
+        FailedRoute::SubtitleRender { track } => format!("subtitle-render:{track}"),
+        FailedRoute::SubtitleConvert { track } => format!("subtitle-convert:{track}"),
+        FailedRoute::SubtitleBurnIn { track } => format!("subtitle-burn-in:{track}"),
     }
 }
 
@@ -1206,6 +1265,7 @@ fn unplayable(code: ReasonCode, version: Option<String>, engine: Option<String>)
         video: VideoAction::None,
         audio: AudioAction::None,
         subtitles: SubAction::Off,
+        subtitle_error: None,
         display_request: None,
         expected: no_expected(),
         ladder_step: 0,
@@ -1215,6 +1275,8 @@ fn unplayable(code: ReasonCode, version: Option<String>, engine: Option<String>)
     }
 }
 
+/// DR-58: the first way of showing the wanted subtitles that lets the film play. A way that would
+/// stop the film isn't a way at all. If none is left, the film plays with a subtitle error.
 fn plan_on_engine(
     media: &MediaInfo,
     version: &str,
@@ -1231,6 +1293,77 @@ fn plan_on_engine(
         request,
         rules,
     };
+    let build = |subtitles| plan_with_subtitles(&ctx, version, engine_rank, subtitles);
+    let error = match ctx.wanted_subtitle() {
+        WantedSubtitle::Nothing => {
+            return build(SubOutcome {
+                action: SubAction::Off,
+                reasons: vec![],
+            });
+        }
+        WantedSubtitle::Track(t) => {
+            for way in ctx.subtitle_ways(t) {
+                let candidate = build(way);
+                if candidate.plan.status == PlanStatus::Ready {
+                    return candidate;
+                }
+            }
+            SubtitleError {
+                track: t.index,
+                format: Some(t.format),
+                language: t.language.clone(),
+                forced: t.forced,
+                problem: ctx.why_not_shown(t.index),
+                next_steps: vec![],
+            }
+        }
+        WantedSubtitle::Missing(track) => SubtitleError {
+            track,
+            format: None,
+            language: None,
+            forced: false,
+            problem: SubtitleProblem::NotInFile,
+            next_steps: vec![],
+        },
+    };
+    let silent = rules.wrong(Mutant::SilentSubtitleFailure);
+    let mut reason = Reason::new(ReasonCode::SubsNotShown)
+        .with("track", error.track)
+        .with("why", error.problem.as_str());
+    if silent {
+        reason.severity = Severity::Diagnostic;
+    }
+    let mut candidate = build(SubOutcome {
+        action: SubAction::Off,
+        reasons: vec![reason],
+    });
+    if candidate.plan.status == PlanStatus::Ready {
+        if rules.wrong(Mutant::SubtitleFailureStopsFilm) {
+            candidate.plan = unplayable(
+                ReasonCode::NoPlayablePath,
+                Some(version.to_owned()),
+                Some(engine.engine.clone()),
+            );
+        } else if !silent {
+            candidate.plan.subtitle_error = Some(error);
+        }
+    }
+    candidate
+}
+
+fn plan_with_subtitles(
+    ctx: &Ctx,
+    version: &str,
+    engine_rank: usize,
+    subtitles: SubOutcome,
+) -> Candidate {
+    let Ctx {
+        media,
+        caps,
+        engine,
+        request,
+        rules,
+    } = *ctx;
     let t = media.main_video();
     // Step one, the picture: what would we like to send, and can this engine take the source?
     let outcome = t.map(|t| ctx.picture(t));
@@ -1317,9 +1450,7 @@ fn plan_on_engine(
             Transfer::Sdr => DvBaseLayer::Sdr,
         },
     });
-    // Without reshaping, re-encoding this gives the wrong colours, so it never comes up.
-    let wrong_if_re_encoded = base == DvBaseLayer::None && !ctx.can_reshape();
-    let subtitles = ctx.subtitles(ctx.can_encode() && !wrong_if_re_encoded);
+    let wrong_if_re_encoded = ctx.wrong_if_re_encoded();
     let is_dv_copy = keeps_dv;
     let container_state = ctx.container_state(t, is_dv_copy);
     if container_state == Tri::Unknown {
@@ -1552,6 +1683,7 @@ fn plan_on_engine(
         video,
         audio: audio_action,
         subtitles: subtitles.action,
+        subtitle_error: None,
         display_request,
         expected: ExpectedOutput {
             picture,
@@ -1826,10 +1958,79 @@ fn alternatives(request: &Request, rules: Rules, plan: &PlaybackPlan) -> Vec<Alt
     out
 }
 
+/// What the subtitle error state offers. Other tracks have been run through the decision, so one
+/// is only offered if it really shows. Services are only offered, never run, and only if someone
+/// connected them. Settings and services both need the server, so offline there's neither.
+fn subtitle_next_steps(
+    request: &Request,
+    rules: Rules,
+    plan: &PlaybackPlan,
+    failed_track: u32,
+) -> Vec<SubtitleNextStep> {
+    let mut out = Vec::new();
+    let version = request
+        .versions
+        .iter()
+        .find(|v| Some(&v.id) == plan.version.as_ref());
+    for other in version.iter().flat_map(|v| &v.media.subtitles) {
+        if other.index == failed_track {
+            continue;
+        }
+        let mut changed = request.clone();
+        changed.choice.subtitles = SubtitleChoice::Track(other.index);
+        changed.choice.version = plan.version.clone();
+        let picked = plan_once(&changed, rules);
+        if picked.status == PlanStatus::Ready && picked.subtitle_error.is_none() {
+            out.push(SubtitleNextStep::OtherTrack {
+                track: other.index,
+                choice: changed.choice,
+            });
+        }
+    }
+    if request.network.route == Route::Offline {
+        return out;
+    }
+    let mut offered_service = false;
+    for service in &request.subtitle_settings.services {
+        let mut seen = Vec::new();
+        for ability in &service.abilities {
+            if seen.contains(ability) {
+                continue;
+            }
+            seen.push(*ability);
+            offered_service = true;
+            out.push(SubtitleNextStep::UseService {
+                service_id: service.id.clone(),
+                ability: *ability,
+                sends_audio: ability.sends_audio(),
+            });
+        }
+    }
+    if rules.wrong(Mutant::OfferUnconnectedService) && !offered_service {
+        offered_service = true;
+        out.push(SubtitleNextStep::UseService {
+            service_id: "not-connected".to_owned(),
+            ability: SubtitleServiceAbility::GenerateNow,
+            sends_audio: true,
+        });
+    }
+    if !offered_service {
+        out.push(SubtitleNextStep::ConnectService);
+    }
+    out
+}
+
 pub(crate) fn decide(request: &Request, rules: Rules, with_alternatives: bool) -> PlaybackPlan {
     let mut plan = plan_once(request, rules);
     if with_alternatives {
         plan.alternatives = alternatives(request, rules, &plan);
+        let steps = plan
+            .subtitle_error
+            .as_ref()
+            .map(|error| subtitle_next_steps(request, rules, &plan, error.track));
+        if let (Some(error), Some(steps)) = (&mut plan.subtitle_error, steps) {
+            error.next_steps = steps;
+        }
     }
     plan
 }

@@ -1,0 +1,8 @@
+License: LGPL version 2.1 or later
+#define CONFIG_GPL 0
+#define CONFIG_NONFREE 0
+#define CONFIG_VERSION3 0
+#define HAVE_GPL 0
+gpl False
+cplayer False
+libmpv True

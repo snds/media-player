@@ -1,6 +1,6 @@
 build/
 downloads/
-src/
+/src/
 *.log
 android/.gradle/
 android/app/build/

@@ -1,0 +1,273 @@
+{
+ "machine": "Apple M3 Max, 14 CPU cores (10 performance, 4 efficiency), macOS 26.5.2",
+ "source": "synthetic 4K 10-bit HEVC, moving detail with film-like noise, 40 Mbit/s",
+ "seconds_each": 5,
+ "output": "1080p SDR through lut3d",
+ "stages": [
+  {
+   "stage": "decode only, software",
+   "fps": 123.0,
+   "cpu_cores": 7.0,
+   "ok": true,
+   "err": ""
+  },
+  {
+   "stage": "decode only, VideoToolbox",
+   "fps": 159.4,
+   "cpu_cores": 0.3,
+   "ok": true,
+   "err": ""
+  },
+  {
+   "stage": "decode + scale + lut3d, software decode",
+   "fps": 63.2,
+   "cpu_cores": 8.1,
+   "ok": true,
+   "err": ""
+  },
+  {
+   "stage": "decode + scale + lut3d, VideoToolbox decode",
+   "fps": 81.8,
+   "cpu_cores": 6.1,
+   "ok": true,
+   "err": ""
+  }
+ ],
+ "encoders": [
+  {
+   "encoder": "h264_videotoolbox",
+   "rate": "8M",
+   "fps": 79.2,
+   "cpu_cores": 5.9,
+   "ok": true,
+   "bytes": 5133446,
+   "vmaf": 78.9,
+   "vmaf_min": 71.7,
+   "psnr_y": 34.3
+  },
+  {
+   "encoder": "hevc_videotoolbox",
+   "rate": "8M",
+   "fps": 65.7,
+   "cpu_cores": 4.9,
+   "ok": true,
+   "bytes": 5075574,
+   "vmaf": 82.3,
+   "vmaf_min": 72.8,
+   "psnr_y": 35.0
+  },
+  {
+   "encoder": "libopenh264",
+   "rate": "8M",
+   "fps": 25.0,
+   "cpu_cores": 3.6,
+   "ok": true,
+   "bytes": 4969129,
+   "vmaf": 82.6,
+   "vmaf_min": 74.9,
+   "psnr_y": 34.8
+  },
+  {
+   "encoder": "libkvazaar ultrafast",
+   "rate": "8M",
+   "fps": 12.9,
+   "cpu_cores": 3.4,
+   "ok": true,
+   "bytes": 5451694,
+   "vmaf": 84.5,
+   "vmaf_min": 74.5,
+   "psnr_y": 36.0
+  },
+  {
+   "encoder": "libvpx-vp9 realtime",
+   "rate": "8M",
+   "fps": 28.8,
+   "cpu_cores": 5.3,
+   "ok": true,
+   "bytes": 5909869,
+   "vmaf": 85.4,
+   "vmaf_min": 71.1,
+   "psnr_y": 35.4
+  },
+  {
+   "encoder": "libsvtav1 preset 12",
+   "rate": "8M",
+   "fps": 35.9,
+   "cpu_cores": 6.6,
+   "ok": true,
+   "bytes": 6027713,
+   "vmaf": 88.1,
+   "vmaf_min": 80.3,
+   "psnr_y": 35.9
+  },
+  {
+   "encoder": "libsvtav1 preset 8",
+   "rate": "8M",
+   "fps": 37.7,
+   "cpu_cores": 7.8,
+   "ok": true,
+   "bytes": 5700528,
+   "vmaf": 87.0,
+   "vmaf_min": 79.1,
+   "psnr_y": 36.4
+  },
+  {
+   "encoder": "h264_videotoolbox",
+   "rate": "4M",
+   "fps": 71.9,
+   "cpu_cores": 5.9,
+   "ok": true,
+   "bytes": 2571277,
+   "vmaf": 72.2,
+   "vmaf_min": 60.8,
+   "psnr_y": 33.2
+  },
+  {
+   "encoder": "hevc_videotoolbox",
+   "rate": "4M",
+   "fps": 68.4,
+   "cpu_cores": 5.7,
+   "ok": true,
+   "bytes": 2556706,
+   "vmaf": 76.6,
+   "vmaf_min": 68.0,
+   "psnr_y": 34.0
+  },
+  {
+   "encoder": "libopenh264",
+   "rate": "4M",
+   "fps": 41.6,
+   "cpu_cores": 5.8,
+   "ok": true,
+   "bytes": 2493173,
+   "vmaf": 76.0,
+   "vmaf_min": 67.2,
+   "psnr_y": 33.6
+  },
+  {
+   "encoder": "libkvazaar ultrafast",
+   "rate": "4M",
+   "fps": 30.6,
+   "cpu_cores": 6.9,
+   "ok": true,
+   "bytes": 2750156,
+   "vmaf": 77.7,
+   "vmaf_min": 66.2,
+   "psnr_y": 34.4
+  },
+  {
+   "encoder": "libvpx-vp9 realtime",
+   "rate": "4M",
+   "fps": 28.6,
+   "cpu_cores": 5.2,
+   "ok": true,
+   "bytes": 3262821,
+   "vmaf": 80.9,
+   "vmaf_min": 64.5,
+   "psnr_y": 34.2
+  },
+  {
+   "encoder": "libsvtav1 preset 12",
+   "rate": "4M",
+   "fps": 33.0,
+   "cpu_cores": 6.0,
+   "ok": true,
+   "bytes": 3019299,
+   "vmaf": 83.7,
+   "vmaf_min": 74.4,
+   "psnr_y": 34.8
+  },
+  {
+   "encoder": "libsvtav1 preset 8",
+   "rate": "4M",
+   "fps": 40.1,
+   "cpu_cores": 8.2,
+   "ok": true,
+   "bytes": 2884846,
+   "vmaf": 83.3,
+   "vmaf_min": 76.3,
+   "psnr_y": 35.2
+  }
+ ],
+ "hdr_keep": {
+  "encoder": "hevc_videotoolbox main10, HDR kept",
+  "fps": 91.6,
+  "cpu_cores": 2.2,
+  "ok": true,
+  "err": ""
+ },
+ "concurrency": [
+  {
+   "encoder": "h264_videotoolbox",
+   "at_once": 1,
+   "slowest_fps": 66.6,
+   "all_ok": true
+  },
+  {
+   "encoder": "h264_videotoolbox",
+   "at_once": 2,
+   "slowest_fps": 43.1,
+   "all_ok": true
+  },
+  {
+   "encoder": "h264_videotoolbox",
+   "at_once": 3,
+   "slowest_fps": 34.5,
+   "all_ok": true
+  },
+  {
+   "encoder": "h264_videotoolbox",
+   "at_once": 4,
+   "slowest_fps": 20.1,
+   "all_ok": true
+  },
+  {
+   "encoder": "hevc_videotoolbox",
+   "at_once": 1,
+   "slowest_fps": 48.1,
+   "all_ok": true
+  },
+  {
+   "encoder": "hevc_videotoolbox",
+   "at_once": 2,
+   "slowest_fps": 33.5,
+   "all_ok": true
+  },
+  {
+   "encoder": "hevc_videotoolbox",
+   "at_once": 3,
+   "slowest_fps": 31.1,
+   "all_ok": true
+  },
+  {
+   "encoder": "hevc_videotoolbox",
+   "at_once": 4,
+   "slowest_fps": 27.9,
+   "all_ok": true
+  },
+  {
+   "encoder": "hevc_videotoolbox",
+   "at_once": 6,
+   "slowest_fps": 19.8,
+   "all_ok": true
+  },
+  {
+   "encoder": "libopenh264",
+   "at_once": 1,
+   "slowest_fps": 44.6,
+   "all_ok": true
+  },
+  {
+   "encoder": "libopenh264",
+   "at_once": 2,
+   "slowest_fps": 29.7,
+   "all_ok": true
+  },
+  {
+   "encoder": "libopenh264",
+   "at_once": 3,
+   "slowest_fps": 22.6,
+   "all_ok": true
+  }
+ ]
+}

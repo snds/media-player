@@ -19,7 +19,13 @@ android {
     }
 }
 
+// The Kotlin compiler tokens/scripts/check-kotlin.mjs runs. Same version as KOTLIN in that script.
+val checkKotlinCompiler = configurations.create("checkKotlinCompiler") {
+    isCanBeConsumed = false
+}
+
 dependencies {
+    checkKotlinCompiler("org.jetbrains.kotlin:kotlin-compiler-embeddable:2.4.21")
     // api: the module's public types are Compose types, so apps need them on their compile path.
     api(platform("androidx.compose:compose-bom:2026.09.00"))
     api("androidx.compose.ui:ui-graphics")
@@ -29,3 +35,13 @@ dependencies {
     // The Compose compiler plugin refuses to run without this. The four above bring it only at run time.
     implementation("androidx.compose.runtime:runtime")
 }
+
+// check-kotlin.mjs takes its jars from the Gradle cache, but building a library only downloads what it
+// compiles against. Libraries it needs only at run time, such as androidx.collection, stay in the cache as
+// metadata with no jar. Reading the files of these two classpaths downloads every jar.
+val fetchCheckKotlinJars = tasks.register("fetchCheckKotlinJars") {
+    val jars = files(checkKotlinCompiler, configurations.named("releaseRuntimeClasspath"))
+    inputs.files(jars)
+    doLast { logger.lifecycle("check:kotlin jars in the Gradle cache: ${jars.files.size}") }
+}
+tasks.matching { it.name == "assembleRelease" }.configureEach { dependsOn(fetchCheckKotlinJars) }

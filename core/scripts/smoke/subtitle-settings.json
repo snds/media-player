@@ -1,0 +1,1 @@
+{"services":[{"id":"os","name":"OpenSubtitles","kind":"Library","abilities":["Search"]},{"id":"ai","name":"Generator","kind":"AiGenerator","abilities":["GenerateNow","AddToQueue"]}]}

@@ -223,6 +223,31 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a6ef517f0926dd24a1582492c791b6a4818a4d94e789a334894aa15b0d12f55c"
 
 [[package]]
+name = "core-capabilities"
+version = "0.0.1"
+dependencies = [
+ "core-mediainfo",
+ "serde",
+]
+
+[[package]]
+name = "core-decision"
+version = "0.0.1"
+dependencies = [
+ "core-capabilities",
+ "core-mediainfo",
+ "serde",
+]
+
+[[package]]
+name = "core-mediainfo"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "core-sync"
 version = "0.0.1"
 dependencies = [
@@ -1106,6 +1131,21 @@ dependencies = [
 [[package]]
 name = "mp-transcode"
 version = "0.1.0"
+dependencies = [
+ "axum",
+ "core-capabilities",
+ "core-decision",
+ "core-mediainfo",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-util",
+ "tower",
+ "tracing",
+ "ulid",
+]
 
 [[package]]
 name = "num-conv"

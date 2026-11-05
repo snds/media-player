@@ -1,0 +1,221 @@
+{
+ "abilities": "abilities: ServerAbilities { remux: true, dv_rewrite: false, matroska_stream: false, video_encoders: [Hevc, H264], audio_encoders: [Eac3, Aac, Ac3], p5_reshape: false, hlg_to_pq: false }",
+ "self_test": [
+  "encoder hevc_videotoolbox: Working { fps: 182.0, psnr_db: 29.263323 } ten_bit=true",
+  "encoder h264_videotoolbox: Working { fps: 216.7, psnr_db: 29.244538 } ten_bit=false",
+  "encoder libopenh264: Working { fps: 580.0, psnr_db: 29.240596 } ten_bit=false"
+ ],
+ "runs": [
+  {
+   "label": "patches SDR H.264 VT, 2 s",
+   "encoder": "h264_videotoolbox",
+   "segment_secs": 2,
+   "status": "readyToPlay",
+   "firstFrameMs": 371,
+   "tags": {
+    "cll": "absent",
+    "matrix": "ITU_R_709_2",
+    "primaries": "ITU_R_709_2",
+    "st2086": "absent",
+    "transfer": "ITU_R_709_2"
+   },
+   "codec": "avc1",
+   "size": "1920x1080",
+   "containsHDRVideo": false,
+   "seekMs": 664,
+   "seekLandedAt": 30.000309292,
+   "playedSecondsIn8": 8.011997417,
+   "stalls": 0,
+   "error": null,
+   "folder_gone_after_stop": true,
+   "exit": 0,
+   "colour": {
+    "mean": 1.16,
+    "worst": 6.8,
+    "grey_203_shows_as": 63.3
+   }
+  },
+  {
+   "label": "patches SDR HEVC VT, 2 s",
+   "encoder": "hevc_videotoolbox",
+   "segment_secs": 2,
+   "status": "readyToPlay",
+   "firstFrameMs": 707,
+   "tags": {
+    "cll": "absent",
+    "matrix": "ITU_R_709_2",
+    "primaries": "ITU_R_709_2",
+    "st2086": "absent",
+    "transfer": "ITU_R_709_2"
+   },
+   "codec": "hvc1",
+   "size": "1920x1080",
+   "containsHDRVideo": false,
+   "seekMs": 690,
+   "seekLandedAt": 30.000301834,
+   "playedSecondsIn8": 8.045718999999998,
+   "stalls": 0,
+   "error": null,
+   "folder_gone_after_stop": true,
+   "exit": 0,
+   "colour": {
+    "mean": 0.91,
+    "worst": 6.8,
+    "grey_203_shows_as": 63.3
+   }
+  },
+  {
+   "label": "patches SDR OpenH264, 2 s",
+   "encoder": "libopenh264",
+   "segment_secs": 2,
+   "status": "readyToPlay",
+   "firstFrameMs": 604,
+   "tags": {
+    "cll": "absent",
+    "matrix": "ITU_R_709_2",
+    "primaries": "ITU_R_709_2",
+    "st2086": "absent",
+    "transfer": "ITU_R_709_2"
+   },
+   "codec": "avc1",
+   "size": "1920x1080",
+   "containsHDRVideo": false,
+   "seekMs": 550,
+   "seekLandedAt": 30,
+   "playedSecondsIn8": 7.710620124999998,
+   "stalls": 0,
+   "error": null,
+   "folder_gone_after_stop": true,
+   "exit": 0,
+   "colour": {
+    "mean": 0.97,
+    "worst": 6.8,
+    "grey_203_shows_as": 63.3
+   }
+  },
+  {
+   "label": "patches HDR kept HEVC VT, 2 s",
+   "encoder": "hevc_videotoolbox",
+   "segment_secs": 2,
+   "status": "readyToPlay",
+   "firstFrameMs": 544,
+   "tags": {
+    "cll": "present",
+    "matrix": "ITU_R_2020",
+    "primaries": "ITU_R_2020",
+    "st2086": "present",
+    "transfer": "SMPTE_ST_2084_PQ"
+   },
+   "codec": "hvc1",
+   "size": "1920x1080",
+   "containsHDRVideo": true,
+   "seekMs": 552,
+   "seekLandedAt": 30,
+   "playedSecondsIn8": 7.840387,
+   "stalls": 0,
+   "error": null,
+   "folder_gone_after_stop": true,
+   "exit": 0,
+   "colour": {
+    "mean": 0.52,
+    "worst": 2.6
+   }
+  },
+  {
+   "label": "moving 4K SDR H.264 VT, 2 s",
+   "encoder": "h264_videotoolbox",
+   "segment_secs": 2,
+   "status": "readyToPlay",
+   "firstFrameMs": 986,
+   "tags": {
+    "cll": "absent",
+    "matrix": "ITU_R_709_2",
+    "primaries": "ITU_R_709_2",
+    "st2086": "absent",
+    "transfer": "ITU_R_709_2"
+   },
+   "codec": "avc1",
+   "size": "1920x1080",
+   "containsHDRVideo": false,
+   "seekMs": 1151,
+   "seekLandedAt": 30.001070792,
+   "playedSecondsIn8": 8.039407250000004,
+   "stalls": 0,
+   "error": null,
+   "folder_gone_after_stop": true,
+   "exit": 0
+  },
+  {
+   "label": "moving 4K SDR H.264 VT, 4 s",
+   "encoder": "h264_videotoolbox",
+   "segment_secs": 4,
+   "status": "readyToPlay",
+   "firstFrameMs": 1378,
+   "tags": {
+    "cll": "absent",
+    "matrix": "ITU_R_709_2",
+    "primaries": "ITU_R_709_2",
+    "st2086": "absent",
+    "transfer": "ITU_R_709_2"
+   },
+   "codec": "avc1",
+   "size": "1920x1080",
+   "containsHDRVideo": false,
+   "seekMs": 1539,
+   "seekLandedAt": 30.000318584,
+   "playedSecondsIn8": 8.032945292,
+   "stalls": 0,
+   "error": null,
+   "folder_gone_after_stop": true,
+   "exit": 0
+  },
+  {
+   "label": "moving 4K SDR OpenH264, 2 s",
+   "encoder": "libopenh264",
+   "segment_secs": 2,
+   "status": "readyToPlay",
+   "firstFrameMs": 1391,
+   "tags": {
+    "cll": "absent",
+    "matrix": "ITU_R_709_2",
+    "primaries": "ITU_R_709_2",
+    "st2086": "absent",
+    "transfer": "ITU_R_709_2"
+   },
+   "codec": "avc1",
+   "size": "1920x1080",
+   "containsHDRVideo": false,
+   "seekMs": 1587,
+   "seekLandedAt": 30.000383708,
+   "playedSecondsIn8": 8.062542833000002,
+   "stalls": 0,
+   "error": null,
+   "folder_gone_after_stop": true,
+   "exit": 0
+  },
+  {
+   "label": "auto choice, what the server reports",
+   "encoder": "auto",
+   "segment_secs": 2,
+   "status": "readyToPlay",
+   "firstFrameMs": 724,
+   "tags": {
+    "cll": "absent",
+    "matrix": "ITU_R_709_2",
+    "primaries": "ITU_R_709_2",
+    "st2086": "absent",
+    "transfer": "ITU_R_709_2"
+   },
+   "codec": "hvc1",
+   "size": "1920x1080",
+   "containsHDRVideo": false,
+   "seekMs": null,
+   "seekLandedAt": null,
+   "playedSecondsIn8": null,
+   "stalls": null,
+   "error": null,
+   "folder_gone_after_stop": true,
+   "exit": 0
+  }
+ ]
+}

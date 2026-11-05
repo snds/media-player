@@ -1,0 +1,17 @@
+mpv-version=mpv v0.41.0
+ffmpeg-version=9.0.2
+video-codec=MPEG-2 video
+current-tracks/video/decoder-desc=MPEG-2 video
+hwdec-current=no
+video-params/pixelformat=yuv420p
+track-list/count=1
+current-tracks/sub/codec=(unavailable)
+current-vo=libmpv
+FRAMES_RENDERED=237
+DISTINCT_HASHES=59
+RENDER_ERRORS=0
+LOG_WARN=0
+LOG_ERROR=0
+ENDED=1
+END_ERROR_CODE=0
+HASH_OF_DISTINCT=1c892529bf6dc591

@@ -55,6 +55,12 @@ pub enum Mutant {
     HlgToPqWithoutAbility,
     /// Send HLG as SDR to a screen that takes HDR10. The rule the colour spike's 2d replaced.
     KeepHlgAsSdrOnPqScreen,
+    /// Drop a wanted subtitle with no error state. The rule DR-58 replaced.
+    SilentSubtitleFailure,
+    /// Stop the film because a subtitle can't be shown. DR-58: the film keeps playing.
+    SubtitleFailureStopsFilm,
+    /// Offer a service nobody connected. DR-58: nothing implies sound leaves the server until then.
+    OfferUnconnectedService,
 }
 
 #[derive(Clone, Copy, Debug)]

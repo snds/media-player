@@ -2,8 +2,8 @@
 // with generated/table.json. It needs no Android SDK, so it runs where the SDK licence hasn't been accepted.
 // It proves the Kotlin compiles against Compose. It doesn't prove the Gradle module builds; CI does that.
 //
-// Needs: a JDK 21 (DS_JAVA_HOME, else JAVA_HOME) and these jars in the Gradle cache (~/.gradle), which any
-// Gradle build of the Android apps fills.
+// Needs: a JDK 21 (DS_JAVA_HOME, else JAVA_HOME) and these jars in the Gradle cache (GRADLE_USER_HOME, else
+// ~/.gradle). `gradle assembleRelease` in kotlin/ds-tokens fills it, through its fetchCheckKotlinJars task.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -27,9 +27,11 @@ function fail(msg) {
   process.exit(2);
 }
 
+const FILL_CACHE = 'Run `gradle assembleRelease` in tokens/kotlin/ds-tokens first, with the same GRADLE_USER_HOME.';
+
 function findArtifact(group, name, version, exts = ['jar', 'aar']) {
   const dir = path.join(cache, group, name);
-  if (!fs.existsSync(dir)) fail(`${group}:${name} is not in the Gradle cache at ${cache}.`);
+  if (!fs.existsSync(dir)) fail(`${group}:${name} is not in the Gradle cache at ${cache}. ${FILL_CACHE}`);
   const versions = version ? [version] : fs.readdirSync(dir).sort();
   for (const v of versions.reverse()) {
     const vDir = path.join(dir, v);
@@ -40,7 +42,7 @@ function findArtifact(group, name, version, exts = ['jar', 'aar']) {
       }
     }
   }
-  fail(`${group}:${name}:${version ?? 'any'} is not in the Gradle cache at ${cache}.`);
+  fail(`${group}:${name}:${version ?? 'any'} has no jar or aar in the Gradle cache at ${cache}. ${FILL_CACHE}`);
 }
 
 function classesOf(file, name) {

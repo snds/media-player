@@ -33,7 +33,7 @@ Run from this folder after `pnpm install`.
 | `pnpm run test` | Runs generator and output tests |
 | `pnpm run check` | Runs validate, drift and test |
 | `pnpm run check:swift` | Compiles for macOS, iOS and tvOS and runs value tests. Needs Xcode. |
-| `pnpm run check:kotlin` | Compiles against Compose and compares values on a JVM. Needs `DS_JAVA_HOME` set to a JDK 21 and Compose in the Gradle cache. |
+| `pnpm run check:kotlin` | Compiles against Compose and compares values on a JVM. Needs `DS_JAVA_HOME` set to a JDK 21 and its jars in the Gradle cache: run `gradle assembleRelease` in `kotlin/ds-tokens` first. |
 
 To build the Kotlin module with Gradle, use JDK 21, Gradle 9.8.2 and an Android SDK whose licences you've accepted.
 

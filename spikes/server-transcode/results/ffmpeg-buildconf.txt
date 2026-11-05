@@ -1,0 +1,39 @@
+ffmpeg version 9.0.2 Copyright (c) 2000-2026 the FFmpeg developers
+built with gcc 21.0.0 (clang-2100.1.1.101)
+configuration: --prefix=build/ffmpeg --pkg-config=/Users/snds/Projects/media-player/spikes/server-transcode/build/src/ffmpeg/../../../scripts/pkg-config-shim.py --pkg-config-flags=--static --extra-cflags=-I/Users/snds/Projects/media-player/spikes/server-transcode/build/prefix/include --extra-ldflags=-L/Users/snds/Projects/media-player/spikes/server-transcode/build/prefix/lib --disable-doc --disable-debug --disable-shared --enable-static --disable-autodetect --disable-network --disable-ffplay --disable-indevs --disable-outdevs --disable-devices --enable-videotoolbox --enable-audiotoolbox --enable-libopenh264 --enable-libkvazaar --enable-libvpx --enable-libsvtav1 --disable-encoders --enable-encoder='aac,ac3,eac3,flac,pcm_s16le,pcm_s24le,mov_text,webvtt,ffv1,rawvideo,wrapped_avframe,h264_videotoolbox,hevc_videotoolbox,libopenh264,libkvazaar,libvpx_vp8,libvpx_vp9,libsvtav1'
+libavutil      61.  1.102 / 61.  1.102
+libavcodec     63.  1.102 / 63.  1.102
+libavformat    63.  1.102 / 63.  1.102
+libavdevice    63.  1.102 / 63.  1.102
+libavfilter    12.  1.102 / 12.  1.102
+libswscale     10.  1.102 / 10.  1.102
+libswresample   7.  1.102 /  7.  1.102
+
+Exiting with exit code 0
+
+  configuration:
+    --prefix=build/ffmpeg
+    --pkg-config=build/src/ffmpeg/../../../scripts/pkg-config-shim.py
+    --pkg-config-flags=--static
+    --extra-cflags=-Ibuild/prefix/include
+    --extra-ldflags=-Lbuild/prefix/lib
+    --disable-doc
+    --disable-debug
+    --disable-shared
+    --enable-static
+    --disable-autodetect
+    --disable-network
+    --disable-ffplay
+    --disable-indevs
+    --disable-outdevs
+    --disable-devices
+    --enable-videotoolbox
+    --enable-audiotoolbox
+    --enable-libopenh264
+    --enable-libkvazaar
+    --enable-libvpx
+    --enable-libsvtav1
+    --disable-encoders
+    --enable-encoder='aac,ac3,eac3,flac,pcm_s16le,pcm_s24le,mov_text,webvtt,ffv1,rawvideo,wrapped_avframe,h264_videotoolbox,hevc_videotoolbox,libopenh264,libkvazaar,libvpx_vp8,libvpx_vp9,libsvtav1'
+
+Exiting with exit code 0

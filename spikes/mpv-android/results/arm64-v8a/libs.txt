@@ -1,0 +1,7 @@
+ 10M	build/arm64-v8a/prefix/lib/libavcodec.so
+3.3M	build/arm64-v8a/prefix/lib/libavfilter.so
+1.4M	build/arm64-v8a/prefix/lib/libavformat.so
+680K	build/arm64-v8a/prefix/lib/libavutil.so
+4.7M	build/arm64-v8a/prefix/lib/libmpv.so
+ 92K	build/arm64-v8a/prefix/lib/libswresample.so
+1.1M	build/arm64-v8a/prefix/lib/libswscale.so

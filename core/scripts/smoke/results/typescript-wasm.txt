@@ -1,4 +1,4 @@
-abi=1.1
+abi=1.2
 progress position=3000 watched=null continueWatching=true
 rewind position=3000 watched=null continueWatching=true
 unwatched position=0 watched=false continueWatching=true
@@ -7,3 +7,5 @@ queued=4 nearlyFull=false
 address host=media.local port=8096
 error code=badServerAddress fix=checkAddress
 plan status=ready delivery=remux video=copy step=3 first=CONTAINER.UNSUPPORTED alternatives=1
+subtitle error status=ready subtitles=off track=3 why=transcoding-off steps=1 flagged=true
+settings services=2 first=os audio=false second=ai audio=true

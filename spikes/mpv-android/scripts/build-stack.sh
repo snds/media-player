@@ -1,6 +1,6 @@
 #!/bin/zsh
 # usage: build-stack.sh host|arm64-v8a|armeabi-v7a|x86_64
-# The Mac (host) path has run. The Android paths have NEVER run: no NDK on this Mac when written. Expect fixes.
+# The Mac (host) and Android arm64-v8a and armeabi-v7a paths have run. x86_64 has not: the Mac emulator runs arm64-v8a.
 # Builds LGPL FFmpeg (shared), then libass and libplacebo (static), then libmpv (shared, -Dgpl=false).
 # Android targets need NDK=<path to NDK>. Output: build/<target>/prefix
 set -euo pipefail
@@ -38,8 +38,8 @@ ar = '$TC/bin/llvm-ar'
 strip = '$TC/bin/llvm-strip'
 pkg-config = '$TOOLS/bin/pkg-config'
 [built-in options]
-c_link_args = ['-Wl,-z,max-page-size=16384','-Wl,-z,common-page-size=16384']
-cpp_link_args = ['-Wl,-z,max-page-size=16384','-Wl,-z,common-page-size=16384','-static-libstdc++']
+c_link_args = ['-Wl,-z,max-page-size=16384','-Wl,-z,common-page-size=16384','-Wl,--exclude-libs,ALL','-lc++_static','-lc++abi']
+cpp_link_args = ['-Wl,-z,max-page-size=16384','-Wl,-z,common-page-size=16384','-Wl,--exclude-libs,ALL','-static-libstdc++']
 [host_machine]
 system = 'android'
 cpu_family = '$MC'
@@ -86,7 +86,14 @@ msetup mpv $ROOT/src/mpv --default-library=shared -Dgpl=false -Dlibmpv=true -Dcp
   -Dlua=disabled -Djavascript=disabled -Dmanpage-build=disabled -Dhtml-build=disabled -Dlibarchive=disabled \
   -Dlibavdevice=disabled -Duchardet=disabled -Dvulkan=disabled -Diconv=disabled ${HOSTOPTS[@]}
 
+# Android only: the link allows undefined names, and the failure shows only at load time. Static libplacebo needs C++ code.
+if [[ $T != host ]]; then
+  U=$($TC/bin/llvm-nm -D --undefined-only $P/lib/libmpv.so | awk '{print $NF}' | grep -E '^_Z|^__cxa_(throw|begin)' || true)
+  if [[ -n $U ]]; then echo "libmpv has unresolved C++ names:"; echo $U | head; exit 1; fi
+fi
+
 # Evidence
 grep -nE 'gpl|License|Run-time|libplacebo|Build|licen' $B/mpv-setup.log | head -20 > results/$T/mpv-setup-licence.txt || true
 ${MESON[@]} introspect $B/mpv --buildoptions 2>/dev/null | /usr/bin/python3 -I -c 'import json,sys;[print(o["name"],o["value"]) for o in json.load(sys.stdin) if o["name"] in("gpl","libmpv","cplayer")]' > results/$T/mpv-options.txt
+{ grep -E '^License:' results/$T/ffmpeg-configure.txt; grep -E 'CONFIG_(GPL|NONFREE|VERSION3) ' $B/ffmpeg/config.h; grep -E 'HAVE_GPL ' $B/mpv/config.h; cat results/$T/mpv-options.txt; } > results/$T/licence-flags.txt
 setopt null_glob; du -sh $P/lib/*.so* $P/lib/*.dylib | tee results/$T/libs.txt

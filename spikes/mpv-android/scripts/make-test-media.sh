@@ -21,3 +21,7 @@ Dialogue: 0,0:00:00.00,0:00:09.00,Default,,0,0,0,,{\frz20}Styled ASS
 ASS
 $FF -v error -y -i $O/ass_font_10s.mkv -i $O/styled.ass -map 0:v -map 0:a -map 1:s -map 0:t -c copy -metadata:s:s:0 title=styled $O/styled_10s.mkv
 ls -l $O
+# For Media3's FFmpeg audio renderer (AND-002 Android run).
+$FF -v error -y -stream_loop 4 -i $R/audio/ac3.mkv -map 0:a -c copy $O/ac3_10s.mkv
+$FF -v error -y -i $R/audio/truehd.mkv -map 0:a -c copy $O/truehd.mkv
+ls -l $O

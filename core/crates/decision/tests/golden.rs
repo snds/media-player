@@ -130,6 +130,103 @@ fn today_table() -> Vec<String> {
     lines
 }
 
+/// DR-58: what each subtitle row does when something stands in the way. The other tables hardly reach
+/// this: their server has every ability. Written by this code too, so it only spots changes.
+fn subtitle_errors_table() -> Vec<String> {
+    let mut lines =
+        vec!["media,device,case,status,engine,subs,video,error_track,why,next_steps".to_owned()];
+    let connected = vec![
+        ConnectedSubtitleService {
+            id: "lib".to_owned(),
+            name: "Library".to_owned(),
+            kind: SubtitleServiceKind::Library,
+            abilities: vec![SubtitleServiceAbility::Search],
+        },
+        ConnectedSubtitleService {
+            id: "ai".to_owned(),
+            name: "Generator".to_owned(),
+            kind: SubtitleServiceKind::AiGenerator,
+            abilities: vec![
+                SubtitleServiceAbility::GenerateNow,
+                SubtitleServiceAbility::AddToQueue,
+            ],
+        },
+    ];
+    for row in common::media::golden_rows() {
+        if !row.id.starts_with("S-") {
+            continue;
+        }
+        let track = row.media.subtitles.first().map_or(0, |s| s.index);
+        for profile in matrix() {
+            let base = common::golden_request(&row, profile.caps.clone());
+            let changed = |change: &dyn Fn(&mut Request)| {
+                let mut r = base.clone();
+                change(&mut r);
+                r
+            };
+            let cases = [
+                (
+                    "server-today",
+                    changed(&|r| r.server = ServerAbilities::today()),
+                ),
+                (
+                    "transcoding-off",
+                    changed(&|r| r.policy.transcode = TranscodeSetting::Off),
+                ),
+                ("offline", changed(&|r| r.network.route = Route::Offline)),
+                (
+                    "drawing-failed",
+                    changed(&|r| {
+                        r.choice.excluded_routes = vec![FailedRoute::SubtitleRender { track }]
+                    }),
+                ),
+                (
+                    "every-way-failed",
+                    changed(&|r| {
+                        r.choice.excluded_routes = vec![
+                            FailedRoute::SubtitleRender { track },
+                            FailedRoute::SubtitleConvert { track },
+                            FailedRoute::SubtitleBurnIn { track },
+                        ]
+                    }),
+                ),
+                (
+                    "every-way-failed-services",
+                    changed(&|r| {
+                        r.choice.excluded_routes = vec![
+                            FailedRoute::SubtitleRender { track },
+                            FailedRoute::SubtitleConvert { track },
+                            FailedRoute::SubtitleBurnIn { track },
+                        ];
+                        r.subtitle_settings.services.clone_from(&connected);
+                    }),
+                ),
+            ];
+            for (name, request) in cases {
+                let plan = decide(&request);
+                let error = plan.subtitle_error.as_ref();
+                let steps: Vec<String> = error
+                    .iter()
+                    .flat_map(|e| e.next_steps.iter().map(common::next_step_label))
+                    .collect();
+                lines.push(format!(
+                    "{},{},{name},{:?},{},{},{},{},{},{}",
+                    row.id,
+                    profile.id,
+                    plan.status,
+                    plan.engine.as_deref().unwrap_or("-"),
+                    subs_label(plan.subtitles),
+                    video_label(plan.video),
+                    error.map_or("-".to_owned(), |e| e.track.to_string()),
+                    error.map_or("-", |e| e.problem.as_str()),
+                    steps.join(" "),
+                ));
+            }
+        }
+    }
+    lines
+}
+
 fn compare_or_update(name: &str, lines: &[String]) {
     let path = golden_dir().join(name);
     let text = lines.join("\n") + "\n";
@@ -160,6 +257,7 @@ fn table_matches_what_is_saved() {
     compare_or_update("decisions.csv", &table());
     compare_or_update("devices.csv", &devices_table());
     compare_or_update("today.csv", &today_table());
+    compare_or_update("subtitle_errors.csv", &subtitle_errors_table());
 }
 
 /// Rules written apart from the engine, on every row of the cross.

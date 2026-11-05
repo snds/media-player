@@ -305,4 +305,7 @@ Goal: replace emulator numbers from CORE-002 with real ones.
 | AND-155 | Measure boundary cost and main-thread stall on real phone and TV hardware | test | P0 | 1 | S | AND-003, PGM-049 | spikes/core-bindings/RESULT.md | Call cost, stream throughput and stall recorded on a low-end TV and a phone, with an R8 build; per-screen call budget set from the result. |
 | AND-156 | Lab-check Dolby Vision with TrueHD in streamed Matroska on Shield | test | P0 | 1 | S | SRV-264, PGM-049 | DR-56 | Confirms read, Dolby Vision and TrueHD passthrough facts, and the 2-channel TrueHD question. |
 | AND-157 | Map overlays correctly over HDR on Android | test | P1 | 2 | S | AND-001 | spikes/colour-scenarios/RESULT.md | UI and subtitles show at SDR reference white over PQ and HLG on a device. |
+| AND-158 | Package libmpv cleanly: libc++ choice, hidden exports, no missing names | infra | P0 | 2 | S | AND-056 | spikes/mpv-android/RESULT.md | One `libc++_shared.so`, `--exclude-libs` keeps exports to `mpv_`, and a check fails on unresolved names on each ABI. |
+| AND-159 | Relinking materials for static LGPL parts of libmpv | infra | P1 | 2 | S | AND-056, PGM-010 | spikes/mpv-android/RESULT.md | libplacebo and FriBidi are shared, or their object files are published. |
+| AND-160 | Run the libmpv stack on real 32-bit and 16 KB devices | test | P0 | 2 | S | PGM-049 | spikes/mpv-android/RESULT.md | armeabi-v7a and a 16 KB system play the test set; investigate the short styled-subtitle run. |
 

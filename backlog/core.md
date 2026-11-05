@@ -200,7 +200,7 @@ Goal: the core owns the shared behaviours the experience set asks for, so every 
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| CORE-136 | Return a level (Recorded or Stop) and reason with every playback decision | feature | P0 | 1 | M | CORE-040 | J5, D4, experience/01-golden-path-tv.md | Every decision in the reference-library test carries a level and a plain-language reason key. |
+| CORE-136 | Return a level (Recorded, Subtitle error or Stop) and reason with every playback decision | feature | P0 | 1 | M | CORE-040 | J5, D4, experience/01-golden-path-tv.md | Every decision in the reference-library test carries a level and a plain-language reason key. |
 | CORE-137 | "Ask who's watching on launch" rule per device | feature | P1 | 2 | S | CORE-125 | J4, experience/01-golden-path-tv.md | Default on for 3+ profiles, off otherwise; overridable per device. |
 | CORE-138 | Device "shared" flag that turns on the profile picker on phones, tablets and computers | feature | P1 | 3 | S | CORE-137 | J4, J10, experience/03-surface-variances.md | Picker and child locks behave as on TV when the flag is on; off by default on phones. |
 | CORE-139 | "Hide mature artwork on this TV" device setting | feature | P2 | 2 | S | SRV-036 | J10, R6, experience/01-golden-path-tv.md | Items above the chosen rating show a title card on Home and rows. |
@@ -245,3 +245,4 @@ Goal: carry the CORE-003, CORE-095 and CORE-097 findings into the real core.
 | CORE-165 | Mediainfo records primaries, matrix and range | feature | P0 | 1 | S | CORE-041 | spikes/colour-scenarios/RESULT.md | Colour fields reach the decision; profile 5 is decided from the Dolby Vision profile, never frame tags. |
 | CORE-166 | Run the colour checks in CI | test | P1 | 1 | S | CORE-001 | spikes/colour-scenarios/RESULT.md | Published-value maths, controls and verdicts run in CI with no real media. |
 | CORE-167 | Subtitle settings model with connected services | feature | P1 | 3 | M | CORE-053, CORE-162 | DR-58 | Settings list connected subtitle services and their abilities; every surface reads one model. |
+| CORE-168 | Teach the engine what encoders really do | feature | P0 | 1 | S | CORE-042, SRV-071 | spikes/server-transcode/RESULT.md | Per-encoder bit depth, a tone-map field and a real-time size limit; `today()` is a test floor; HLG tone-maps on SDR screens. |

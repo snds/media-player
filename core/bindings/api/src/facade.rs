@@ -151,6 +151,9 @@ impl Core {
         match request {
             DirectCall::ValidateServerAddress { address } => validate_address(&address),
             DirectCall::PlanPlayback { request_json } => plan_playback(&request_json),
+            DirectCall::ReadSubtitleSettings { settings_json } => {
+                read_subtitle_settings(&settings_json)
+            }
         }
     }
 
@@ -160,15 +163,84 @@ impl Core {
     }
 }
 
+fn bad_request(e: &serde_json::Error) -> CoreError {
+    CoreError::Failed {
+        code: ErrorCode::BadRequest,
+        severity: Severity::Blocking,
+        retryable: false,
+        user_text: format!("The app and its core do not match. ({e})"),
+        fix: Some(FixAction::Restart),
+    }
+}
+
+fn read_subtitle_settings(settings_json: &str) -> Result<DirectReply, CoreError> {
+    let settings: core_decision::SubtitleSettings =
+        serde_json::from_str(settings_json).map_err(|e| bad_request(&e))?;
+    Ok(DirectReply::SubtitleSettings {
+        settings: SubtitleSettingsView {
+            services: settings.services.iter().map(service_view).collect(),
+        },
+    })
+}
+
+fn ability_view(a: core_decision::SubtitleServiceAbility) -> SubtitleServiceAbilityView {
+    use core_decision::SubtitleServiceAbility as A;
+    match a {
+        A::Search => SubtitleServiceAbilityView::Search,
+        A::GenerateNow => SubtitleServiceAbilityView::GenerateNow,
+        A::AddToQueue => SubtitleServiceAbilityView::AddToQueue,
+    }
+}
+
+fn service_view(s: &core_decision::ConnectedSubtitleService) -> ConnectedSubtitleServiceView {
+    use core_decision::SubtitleServiceKind as K;
+    ConnectedSubtitleServiceView {
+        id: s.id.clone(),
+        name: s.name.clone(),
+        kind: match s.kind {
+            K::Library => SubtitleServiceKindView::Library,
+            K::AiGenerator => SubtitleServiceKindView::AiGenerator,
+        },
+        abilities: s.abilities.iter().copied().map(ability_view).collect(),
+        can_send_audio: s.abilities.iter().any(|a| a.sends_audio()),
+    }
+}
+
+fn subtitle_error_view(e: &core_decision::SubtitleError) -> SubtitleErrorView {
+    use core_decision::SubtitleNextStep as N;
+    SubtitleErrorView {
+        track: e.track,
+        format: e.format.map(|f| format!("{f:?}")),
+        language: e.language.clone(),
+        forced: e.forced,
+        why: e.problem.as_str().to_owned(),
+        next_steps: e
+            .next_steps
+            .iter()
+            .map(|step| match step {
+                N::OtherTrack { track, choice } => SubtitleNextStepView::OtherTrack {
+                    track: *track,
+                    choice_json: serde_json::to_string(choice)
+                        .expect("plain data always serialises"),
+                },
+                N::UseService {
+                    service_id,
+                    ability,
+                    sends_audio,
+                } => SubtitleNextStepView::UseService {
+                    service_id: service_id.clone(),
+                    ability: ability_view(*ability),
+                    sends_audio: *sends_audio,
+                },
+                N::ConnectService => SubtitleNextStepView::ConnectService,
+            })
+            .collect(),
+    }
+}
+
 fn plan_playback(request_json: &str) -> Result<DirectReply, CoreError> {
     let request: core_decision::Request =
-        serde_json::from_str(request_json).map_err(|e| CoreError::Failed {
-            code: ErrorCode::BadRequest,
-            severity: Severity::Blocking,
-            retryable: false,
-            user_text: format!("The app and its core do not match. ({e})"),
-            fix: Some(FixAction::Restart),
-        })?;
+        serde_json::from_str(request_json).map_err(|e| bad_request(&e))?;
     Ok(DirectReply::PlaybackPlan {
         plan: plan_view(&core_decision::decide(&request)),
     })
@@ -194,6 +266,7 @@ fn plan_view(plan: &core_decision::PlaybackPlan) -> PlanView {
         code: r.code.as_str().to_owned(),
         presented: r.severity.presented(),
         admin_only: r.severity == S::Admin,
+        subtitle_error: r.severity.subtitle_error_state(),
         params: r.params.iter().map(|(k, v)| format!("{k}={v}")).collect(),
     };
     let alternative = |a: &core_decision::Alternative| AlternativeView {
@@ -243,6 +316,7 @@ fn plan_view(plan: &core_decision::PlaybackPlan) -> PlanView {
             Sub::ConvertToWebVtt { .. } => "webvtt".to_owned(),
             Sub::BurnIn { .. } => "burn-in".to_owned(),
         },
+        subtitle_error: plan.subtitle_error.as_ref().map(subtitle_error_view),
         picture: format!("{:?}", plan.expected.picture),
         atmos: plan.expected.atmos,
         channels: plan.expected.channels,
@@ -435,6 +509,7 @@ mod tests {
             },
             server: ServerAbilities::full(),
             choice: UserChoice::default(),
+            subtitle_settings: SubtitleSettings::default(),
         };
         let json = serde_json::to_string(&request).unwrap();
         let Ok(DirectReply::PlaybackPlan { plan }) = plan_playback(&json) else {
@@ -456,6 +531,78 @@ mod tests {
         // What an alternative says to send back is a real choice.
         let choice: UserChoice = serde_json::from_str(&plan.alternatives[0].choice_json).unwrap();
         assert!(choice.convert_video);
+    }
+
+    /// A request and a PGS track that this engine can't draw and has no way to burn in.
+    fn subtitle_error_request(settings: &str) -> String {
+        let request = include_str!("../../../scripts/smoke/plan-request.json");
+        let mut json: serde_json::Value = serde_json::from_str(request).unwrap();
+        json["versions"][0]["media"]["subtitles"] = serde_json::json!([
+            {"index": 3, "format": "Pgs", "language": "eng", "default": false, "forced": true,
+             "hearing_impaired": false}
+        ]);
+        json["policy"]["transcode"] = "Off".into();
+        json["subtitle_settings"] = serde_json::from_str(settings).unwrap();
+        json.to_string()
+    }
+
+    #[test]
+    fn a_subtitle_error_crosses_the_boundary_and_the_film_still_plays() {
+        let none = subtitle_error_request(r#"{"services":[]}"#);
+        let Ok(DirectReply::PlaybackPlan { plan }) = plan_playback(&none) else {
+            panic!("no plan");
+        };
+        assert_eq!(plan.status, PlanStatusView::Ready);
+        assert_eq!(plan.subtitles, "off");
+        let error = plan.subtitle_error.expect("an error state");
+        assert_eq!(error.track, 3);
+        assert_eq!(error.why, "transcoding-off");
+        assert_eq!(error.next_steps, vec![SubtitleNextStepView::ConnectService]);
+        let reason = plan
+            .reasons
+            .iter()
+            .find(|r| r.code == "SUBS.NOT_SHOWN")
+            .unwrap();
+        assert!(reason.subtitle_error && !reason.presented);
+
+        let one = subtitle_error_request(
+            r#"{"services":[{"id":"ai","name":"Generator","kind":"AiGenerator",
+                "abilities":["GenerateNow"]}]}"#,
+        );
+        let Ok(DirectReply::PlaybackPlan { plan }) = plan_playback(&one) else {
+            panic!("no plan");
+        };
+        assert_eq!(
+            plan.subtitle_error.unwrap().next_steps,
+            vec![SubtitleNextStepView::UseService {
+                service_id: "ai".to_owned(),
+                ability: SubtitleServiceAbilityView::GenerateNow,
+                sends_audio: true,
+            }]
+        );
+    }
+
+    #[test]
+    fn subtitle_settings_read_as_one_model() {
+        let json = r#"{"services":[
+            {"id":"os","name":"OpenSubtitles","kind":"Library","abilities":["Search"]},
+            {"id":"ai","name":"Generator","kind":"AiGenerator",
+             "abilities":["GenerateNow","AddToQueue"]}]}"#;
+        let Ok(DirectReply::SubtitleSettings { settings }) = read_subtitle_settings(json) else {
+            panic!("no settings");
+        };
+        assert_eq!(settings.services.len(), 2);
+        assert_eq!(settings.services[0].kind, SubtitleServiceKindView::Library);
+        assert!(!settings.services[0].can_send_audio);
+        assert_eq!(
+            settings.services[1].abilities,
+            vec![
+                SubtitleServiceAbilityView::GenerateNow,
+                SubtitleServiceAbilityView::AddToQueue,
+            ]
+        );
+        assert!(settings.services[1].can_send_audio);
+        assert!(read_subtitle_settings("{not json").is_err());
     }
 
     #[test]

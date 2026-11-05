@@ -42,4 +42,12 @@ fun main(): Unit = runBlocking {
     val p = (core.call(DirectCall.PlanPlayback(requestJson)) as DirectReply.PlaybackPlan).plan
     val status = p.status.toString().lowercase()
     println("plan status=$status delivery=${p.delivery} video=${p.video} step=${p.ladderStep} first=${p.reasons[0].code} alternatives=${p.alternatives.size}")
+    val subsJson = java.io.File("scripts/smoke/plan-subtitle-error.json").readText()
+    val subs = (core.call(DirectCall.PlanPlayback(subsJson)) as DirectReply.PlaybackPlan).plan
+    val e = subs.subtitleError!!
+    val flagged = subs.reasons.first { it.code == "SUBS.NOT_SHOWN" }.subtitleError
+    println("subtitle error status=${subs.status.toString().lowercase()} subtitles=${subs.subtitles} track=${e.track} why=${e.why} steps=${e.nextSteps.size} flagged=$flagged")
+    val settingsJson = java.io.File("scripts/smoke/subtitle-settings.json").readText()
+    val services = (core.call(DirectCall.ReadSubtitleSettings(settingsJson)) as DirectReply.SubtitleSettings).settings.services
+    println("settings services=${services.size} first=${services[0].id} audio=${services[0].canSendAudio} second=${services[1].id} audio=${services[1].canSendAudio}")
 }

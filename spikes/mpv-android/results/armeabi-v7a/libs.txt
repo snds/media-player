@@ -1,0 +1,7 @@
+ 10M	build/armeabi-v7a/prefix/lib/libavcodec.so
+2.9M	build/armeabi-v7a/prefix/lib/libavfilter.so
+1.3M	build/armeabi-v7a/prefix/lib/libavformat.so
+624K	build/armeabi-v7a/prefix/lib/libavutil.so
+4.4M	build/armeabi-v7a/prefix/lib/libmpv.so
+ 88K	build/armeabi-v7a/prefix/lib/libswresample.so
+800K	build/armeabi-v7a/prefix/lib/libswscale.so

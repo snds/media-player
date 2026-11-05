@@ -9,15 +9,23 @@ pub enum Severity {
     Admin,
     /// For the session timeline and Stats. Support needs it. No screen shows it as a message.
     Diagnostic,
-    /// Playback stopped. Only these are presented (Sean, 2026-11-04: "The only time anything
-    /// should be presented to the user is if a stream fails to transcode").
+    /// A subtitle track that was wanted can't be shown, and the film keeps playing. DR-58's one
+    /// exception to DR-55's silence. A screen shows it as a subtitle error state, never as a stop.
+    SubtitleError,
+    /// Playback stopped. Only these are presented as a stop (Sean, 2026-11-04: "The only time
+    /// anything should be presented to the user is if a stream fails to transcode").
     Blocking,
 }
 
 impl Severity {
-    /// Does a screen show this to the person watching?
+    /// Does this stop playback, so that a screen shows it as a stop?
     pub fn presented(self) -> bool {
         self == Severity::Blocking
+    }
+
+    /// Does a screen show this as a subtitle error state, with the film still playing?
+    pub fn subtitle_error_state(self) -> bool {
+        self == Severity::SubtitleError
     }
 }
 
@@ -70,7 +78,8 @@ codes! {
     VideoLimitsExceeded = "VIDEO.LIMITS_EXCEEDED", Diagnostic;
     DvEnhancementLayerUnknown = "DV.ENHANCEMENT_LAYER_UNKNOWN", Diagnostic;
     PolicyQualityLimit = "POLICY.QUALITY_LIMIT", Diagnostic;
-    SubsNotShown = "SUBS.NOT_SHOWN", Diagnostic;
+    // DR-58: a wanted subtitle track can't be shown. Params name the track and why.
+    SubsNotShown = "SUBS.NOT_SHOWN", SubtitleError;
     UserRequested = "USER.REQUESTED", Diagnostic;
     // A way of playing this file failed and a retry found another.
     RouteFallback = "ROUTE.FALLBACK", Diagnostic;

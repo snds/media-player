@@ -72,6 +72,10 @@ api_enum! {
         /// Plan one playback. The request is JSON in `core_decision::Request`'s form. Hosts
         /// won't write it by hand: the capability adapters (CORE-107) fill it in.
         PlanPlayback { request_json: String },
+        /// Read subtitle settings for a settings screen. The JSON is in
+        /// `core_decision::SubtitleSettings`'s form, the same as `subtitle_settings` in a plan
+        /// request. Reads only: connecting a service is SRV-269 and SRV-270.
+        ReadSubtitleSettings { settings_json: String },
     }
 }
 
@@ -81,6 +85,7 @@ api_enum! {
     pub enum DirectReply {
         ServerAddress { host: String, port: u16 },
         PlaybackPlan { plan: PlanView },
+        SubtitleSettings { settings: SubtitleSettingsView },
     }
 }
 
@@ -97,11 +102,14 @@ api_record! {
     /// words for it come from design (CORE-047).
     pub struct ReasonView {
         pub code: String,
-        /// This one stopped playback, so a screen shows it. Everything else is for the session
-        /// timeline and Stats, and no screen shows it as a message.
+        /// This one stopped playback, so a screen shows it as a stop. `subtitle_error` is the one
+        /// other thing a screen shows. Everything else is for the session timeline and Stats.
         pub presented: bool,
         /// For admins and the support bundle only.
         pub admin_only: bool,
+        /// A subtitle error state with the film still playing, never a stop (DR-58). The plan's
+        /// `subtitle_error` has the details.
+        pub subtitle_error: bool,
         /// Details as `name=value`, such as `limit_kbps=8000`.
         pub params: Vec<String>,
     }
@@ -120,6 +128,78 @@ api_record! {
     }
 }
 
+api_names! {
+    pub enum SubtitleServiceKindView {
+        /// Existing subtitles, such as OpenSubtitles.
+        Library,
+        /// New subtitles written from the film's sound.
+        AiGenerator,
+    }
+}
+
+api_names! {
+    pub enum SubtitleServiceAbilityView {
+        Search,
+        GenerateNow,
+        AddToQueue,
+    }
+}
+
+api_enum! {
+    /// Something the person can do about a subtitle error. Each is only an offer: nothing runs
+    /// until they pick it.
+    pub enum SubtitleNextStepView {
+        /// Another track in this file, which does show.
+        OtherTrack {
+            track: u32,
+            /// Goes back as the `choice` of the next request, to get that plan.
+            choice_json: String,
+        },
+        /// Use a connected service. Say first if this sends the film's sound to it.
+        UseService {
+            service_id: String,
+            ability: SubtitleServiceAbilityView,
+            sends_audio: bool,
+        },
+        /// Nothing connected can help, so point to subtitle settings.
+        ConnectService,
+    }
+}
+
+api_record! {
+    /// A wanted subtitle track that can't be shown (DR-58). The film keeps playing, so a screen
+    /// shows this without stopping anything.
+    pub struct SubtitleErrorView {
+        pub track: u32,
+        /// `Pgs`, `Srt` and so on. None if the file has no such track.
+        pub format: Option<String>,
+        pub language: Option<String>,
+        pub forced: bool,
+        /// A stable id, such as `transcoding-off`. The words come from design (CORE-047).
+        pub why: String,
+        pub next_steps: Vec<SubtitleNextStepView>,
+    }
+}
+
+api_record! {
+    /// One service someone connected in subtitle settings (CORE-167).
+    pub struct ConnectedSubtitleServiceView {
+        pub id: String,
+        pub name: String,
+        pub kind: SubtitleServiceKindView,
+        pub abilities: Vec<SubtitleServiceAbilityView>,
+        /// One of its abilities would send the film's sound to it, once someone picks that.
+        pub can_send_audio: bool,
+    }
+}
+
+api_record! {
+    /// What subtitle settings hold. Every surface reads this one model.
+    pub struct SubtitleSettingsView {
+        pub services: Vec<ConnectedSubtitleServiceView>,
+    }
+}
+
 api_record! {
     /// What a playback plan says, for the stream panel and the player.
     pub struct PlanView {
@@ -134,6 +214,8 @@ api_record! {
         pub video: String,
         pub audio: String,
         pub subtitles: String,
+        /// Set when a wanted subtitle track can't be shown. The film still plays.
+        pub subtitle_error: Option<SubtitleErrorView>,
         /// What the screen will show. Never FEL (E7).
         pub picture: String,
         pub atmos: bool,

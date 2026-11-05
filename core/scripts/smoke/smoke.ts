@@ -41,6 +41,18 @@ async function main() {
     const p = planned.plan;
     console.log(`plan status=${p.status} delivery=${p.delivery} video=${p.video} step=${p.ladderStep} first=${p.reasons[0].code} alternatives=${p.alternatives.length}`);
   }
+  const read = (require("fs") as unknown as { readFileSync: typeof readFile }).readFileSync;
+  const subs = await core.call({ type: "planPlayback", requestJson: read("scripts/smoke/plan-subtitle-error.json", "utf8") });
+  if (subs.type === "playbackPlan" && subs.plan.subtitleError) {
+    const e = subs.plan.subtitleError;
+    const flagged = subs.plan.reasons.find((r) => r.code === "SUBS.NOT_SHOWN")?.subtitleError;
+    console.log(`subtitle error status=${subs.plan.status} subtitles=${subs.plan.subtitles} track=${e.track} why=${e.why} steps=${e.nextSteps.length} flagged=${flagged}`);
+  }
+  const settings = await core.call({ type: "readSubtitleSettings", settingsJson: read("scripts/smoke/subtitle-settings.json", "utf8") });
+  if (settings.type === "subtitleSettings") {
+    const [a, b] = settings.settings.services;
+    console.log(`settings services=${settings.settings.services.length} first=${a.id} audio=${a.canSendAudio} second=${b.id} audio=${b.canSendAudio}`);
+  }
 }
 
 main();

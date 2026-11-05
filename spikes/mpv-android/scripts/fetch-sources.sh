@@ -37,3 +37,9 @@ mkdir -p $d; [[ -s $d/$f ]] || curl -sSLf -o $d/$f "https://github.com/adoptium/
 echo "bf036b35b071bfb2f54f2c0af8ee8d88afa95ee6eb3dce02c0f94cfc2524d04a  $d/$f" | shasum -a 256 -c -
 grep -q "jdk/$f" $LOCK || echo "bf036b35b071bfb2f54f2c0af8ee8d88afa95ee6eb3dce02c0f94cfc2524d04a  jdk/$f" >> $LOCK
 mkdir -p src/jdk; [[ -n "$(ls -A src/jdk)" ]] || tar -xf $d/$f -C src/jdk --strip-components=1
+# Gradle for the Android test app and tokens/kotlin/ds-tokens. Checksum as published by Gradle.
+d=downloads/gradle; f=gradle-9.8.2-bin.zip
+mkdir -p $d build/tools; [[ -s $d/$f ]] || curl -sSLf -o $d/$f "https://services.gradle.org/distributions/$f"
+echo "21bd5da2de49b642904077f38c0efdc7778e92b3ed0889392dca61b97e389607  $d/$f" | shasum -a 256 -c -
+grep -q "gradle/$f" $LOCK || echo "21bd5da2de49b642904077f38c0efdc7778e92b3ed0889392dca61b97e389607  gradle/$f" >> $LOCK
+[[ -d build/tools/gradle-9.8.2 ]] || unzip -q $d/$f -d build/tools

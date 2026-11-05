@@ -1,0 +1,176 @@
+{
+ "load_before": [
+  22.7470703125,
+  24.1728515625,
+  17.4169921875
+ ],
+ "chains": [
+  {
+   "chain": "bicubic accurate (first pass)",
+   "ok": true,
+   "runs": [
+    {
+     "fps": 77.4,
+     "cpu_cores": 5.9
+    },
+    {
+     "fps": 74.3,
+     "cpu_cores": 5.7
+    }
+   ],
+   "err": "",
+   "colour": {
+    "mean": 0.81,
+    "worst": 6.8,
+    "worst_patch": "P3 red 203"
+   }
+  },
+  {
+   "chain": "bilinear",
+   "ok": true,
+   "runs": [
+    {
+     "fps": 84.9,
+     "cpu_cores": 5.8
+    },
+    {
+     "fps": 83.9,
+     "cpu_cores": 5.7
+    }
+   ],
+   "err": "",
+   "colour": {
+    "mean": 0.81,
+    "worst": 6.8,
+    "worst_patch": "P3 red 203"
+   }
+  },
+  {
+   "chain": "bilinear, cheap RGB back",
+   "ok": true,
+   "runs": [
+    {
+     "fps": 84.4,
+     "cpu_cores": 5.7
+    },
+    {
+     "fps": 84.6,
+     "cpu_cores": 5.6
+    }
+   ],
+   "err": "",
+   "colour": {
+    "mean": 0.8,
+    "worst": 6.8,
+    "worst_patch": "P3 red 203"
+   }
+  },
+  {
+   "chain": "scale_vt then lut3d",
+   "ok": true,
+   "runs": [
+    {
+     "fps": 70.1,
+     "cpu_cores": 4.2
+    },
+    {
+     "fps": 68.6,
+     "cpu_cores": 4.2
+    }
+   ],
+   "err": "",
+   "colour": {
+    "mean": 0.8,
+    "worst": 6.8,
+    "worst_patch": "P3 red 203"
+   }
+  }
+ ],
+ "ecore": [
+  {
+   "case": "4K to 1080p, OpenH264, all cores",
+   "fps": 51.5,
+   "cpu_cores": 6.2,
+   "ok": true
+  },
+  {
+   "case": "4K to 1080p, OpenH264, 4 efficiency cores",
+   "fps": 9.7,
+   "cpu_cores": 2.7,
+   "ok": true
+  },
+  {
+   "case": "1080p to 1080p, OpenH264, all cores",
+   "fps": 76.1,
+   "cpu_cores": 4.9,
+   "ok": true
+  },
+  {
+   "case": "1080p to 1080p, OpenH264, 4 efficiency cores",
+   "fps": 17.5,
+   "cpu_cores": 2.7,
+   "ok": true
+  }
+ ],
+ "x264": [
+  {
+   "case": "x264 veryfast, 4K to 1080p, all cores, Homebrew's GPL FFmpeg",
+   "fps": 46.8,
+   "cpu_cores": 9.5,
+   "ok": true,
+   "err": "",
+   "vmaf": 82.6,
+   "psnr_y": 35.3
+  },
+  {
+   "case": "x264 veryfast, 4K to 1080p, 4 efficiency cores, Homebrew's GPL FFmpeg",
+   "fps": 6.7,
+   "cpu_cores": 2.7,
+   "ok": true,
+   "err": ""
+  },
+  {
+   "case": "x264 ultrafast, 4K to 1080p, all cores, Homebrew's GPL FFmpeg",
+   "fps": 50.2,
+   "cpu_cores": 9.0,
+   "ok": true,
+   "err": "",
+   "vmaf": 82.4,
+   "psnr_y": 34.8
+  },
+  {
+   "case": "x264 ultrafast, 4K to 1080p, 4 efficiency cores, Homebrew's GPL FFmpeg",
+   "fps": 7.6,
+   "cpu_cores": 2.8,
+   "ok": true,
+   "err": ""
+  }
+ ],
+ "load_after": [
+  16.3896484375,
+  21.56591796875,
+  17.0439453125
+ ],
+ "ecore_720": [
+  {
+   "case": "4K to 720p, OpenH264, 4 Mbit/s, all cores",
+   "fps": 74.1,
+   "ok": true
+  },
+  {
+   "case": "4K to 720p, OpenH264, 4 Mbit/s, 4 efficiency cores",
+   "fps": 7.6,
+   "ok": true
+  },
+  {
+   "case": "1080p to 720p, OpenH264, 4 Mbit/s, all cores",
+   "fps": 117.1,
+   "ok": true
+  },
+  {
+   "case": "1080p to 720p, OpenH264, 4 Mbit/s, 4 efficiency cores",
+   "fps": 20.7,
+   "ok": true
+  }
+ ]
+}

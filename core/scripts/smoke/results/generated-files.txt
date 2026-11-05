@@ -8,6 +8,7 @@
 ./swift/core_uniffiFFI.modulemap
 ./ts/Action.ts
 ./ts/AlternativeView.ts
+./ts/ConnectedSubtitleServiceView.ts
 ./ts/CoreConfig.ts
 ./ts/CoreError.ts
 ./ts/DirectCall.ts
@@ -20,6 +21,11 @@
 ./ts/ScreenChange.ts
 ./ts/ScreenId.ts
 ./ts/Severity.ts
+./ts/SubtitleErrorView.ts
+./ts/SubtitleNextStepView.ts
+./ts/SubtitleServiceAbilityView.ts
+./ts/SubtitleServiceKindView.ts
+./ts/SubtitleSettingsView.ts
 ./ts/ViewState.ts
 ./ts/client.ts
 ./ts/index.ts

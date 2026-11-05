@@ -1,0 +1,117 @@
+#!/bin/sh
+# Builds the FFmpeg the server ships: LGPL only, from pinned source, as a separate program.
+# Output goes to target/ffmpeg-lgpl (bin/ffmpeg, bin/ffprobe, BUILD-INFO.txt).
+#
+# Never adds --enable-gpl or --enable-nonfree, and stops if either appears. No x264, no x265.
+# Hardware: VideoToolbox on macOS, tested. VA-API and Quick Sync on Linux are only attempted if
+# their libraries are found. **Nobody has run this on Linux yet**, and x86 builds of OpenH264 also
+# need nasm. See spikes/server-transcode/RESULT.md.
+#
+# OpenH264 is BSD-licensed. Cisco's patent cover applies only to Cisco's own binary, and this builds
+# from source. Working assumption while the legal check list is open: fine to build and test, not to
+# publish. SKIP_OPENH264=1 builds without it.
+set -eu
+
+FFMPEG_VERSION=9.0.2
+FFMPEG_SHA256=8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e
+OPENH264_VERSION=2.6.0
+OPENH264_SHA256=558544ad358283a7ab2930d69a9ceddf913f4a51ee9bf1bfb9e377322af81a69
+
+here=$(cd "$(dirname "$0")" && pwd)
+server=$(dirname "$here")
+work=$server/target/ffmpeg-build
+out=$server/target/ffmpeg-lgpl
+prefix=$work/prefix
+jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
+uname_s=$(uname -s)
+uname_m=$(uname -m)
+
+die() { echo "build-ffmpeg-lgpl: $*" >&2; exit 1; }
+
+sha256() { if command -v shasum >/dev/null; then shasum -a 256 "$1"; else sha256sum "$1"; fi | cut -d' ' -f1; }
+
+# Each download gets its own new folder, and nothing runs until its checksum matches.
+fetch() { # name url checksum
+  dir=$work/dl/$1
+  file=$dir/$(basename "$2")
+  mkdir -p "$dir"
+  [ -f "$file" ] || curl -sSLf --retry 3 -o "$file" "$2"
+  got=$(sha256 "$file")
+  [ "$got" = "$3" ] || die "checksum mismatch for $file: got $got, pinned $3"
+  rm -rf "$work/src/$1"
+  mkdir -p "$work/src/$1"
+  tar -xf "$file" -C "$work/src/$1" --strip-components=1
+}
+
+mkdir -p "$work/logs" "$prefix"
+rm -rf "$out"
+
+extra=""
+# rawvideo, wrapped_avframe and ffv1 do no real encoding: the self-test and tests read pixels with them.
+encoders="aac,ac3,eac3,flac,pcm_s16le,pcm_s24le,mov_text,webvtt,ffv1,rawvideo,wrapped_avframe"
+
+if [ "${SKIP_OPENH264:-0}" != 1 ]; then
+  fetch openh264 "https://github.com/cisco/openh264/archive/refs/tags/v$OPENH264_VERSION.tar.gz" "$OPENH264_SHA256"
+  case "$uname_s" in Darwin) o_os=darwin; cxx=-lc++ ;; *) o_os=linux; cxx=-lstdc++ ;; esac
+  case "$uname_m" in arm64|aarch64) o_arch=arm64 ;; *) o_arch=$uname_m; command -v nasm >/dev/null || die "OpenH264 on x86 needs nasm" ;; esac
+  (cd "$work/src/openh264" && make -j"$jobs" OS=$o_os ARCH=$o_arch PREFIX="$prefix" BUILDTYPE=Release install-static) > "$work/logs/openh264.log" 2>&1 || die "OpenH264 build failed: see $work/logs/openh264.log"
+  # Its .pc file names the wrong C++ library on macOS.
+  sed "s/-lstdc++/$cxx/" "$prefix/lib/pkgconfig/openh264.pc" > "$prefix/lib/pkgconfig/openh264.pc.new"
+  mv "$prefix/lib/pkgconfig/openh264.pc.new" "$prefix/lib/pkgconfig/openh264.pc"
+  extra="$extra --enable-libopenh264"
+  encoders="$encoders,libopenh264"
+fi
+
+case "$uname_s" in
+  Darwin)
+    extra="$extra --enable-videotoolbox --enable-audiotoolbox"
+    encoders="$encoders,h264_videotoolbox,hevc_videotoolbox"
+    ;;
+  Linux)
+    # Unverified. Enabled only if the system has these development files.
+    if command -v pkg-config >/dev/null && pkg-config --exists libva libdrm 2>/dev/null; then
+      extra="$extra --enable-vaapi --enable-libdrm"
+      encoders="$encoders,h264_vaapi,hevc_vaapi"
+    fi
+    if command -v pkg-config >/dev/null && pkg-config --exists vpl 2>/dev/null; then
+      extra="$extra --enable-libvpl"
+      encoders="$encoders,h264_qsv,hevc_qsv"
+    fi
+    ;;
+esac
+
+fetch ffmpeg "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz" "$FFMPEG_SHA256"
+
+# shellcheck disable=SC2086
+(
+  cd "$work/src/ffmpeg"
+  PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig" ./configure --prefix="$out" \
+    --pkg-config="$here/pkg-config-shim.py" --pkg-config-flags=--static \
+    --extra-cflags="-I$prefix/include" --extra-ldflags="-L$prefix/lib" \
+    --disable-doc --disable-debug --disable-shared --enable-static --disable-autodetect \
+    --disable-network --disable-ffplay --disable-indevs --disable-outdevs --disable-devices \
+    --disable-encoders --enable-encoder="$encoders" $extra
+  make -j"$jobs"
+  make install
+) > "$work/logs/ffmpeg.log" 2>&1 || die "FFmpeg build failed: see $work/logs/ffmpeg.log"
+
+# The licence gate (ADR SRV-004, rule 5). A forbidden flag fails the build here.
+conf=$("$out/bin/ffmpeg" -hide_banner -buildconf 2>&1)
+for flag in --enable-gpl --enable-nonfree; do
+  if printf '%s' "$conf" | grep -q -- "$flag"; then die "forbidden flag $flag in the build"; fi
+done
+"$out/bin/ffmpeg" -hide_banner -L 2>&1 | grep -q "GNU Lesser General Public" || die "ffmpeg -L doesn't report the LGPL"
+
+{
+  echo "FFmpeg $FFMPEG_VERSION sha256 $FFMPEG_SHA256 https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz"
+  if [ "${SKIP_OPENH264:-0}" != 1 ]; then
+    echo "OpenH264 $OPENH264_VERSION sha256 $OPENH264_SHA256 https://github.com/cisco/openh264/archive/refs/tags/v$OPENH264_VERSION.tar.gz"
+  fi
+  echo "Licence check: passed. No --enable-gpl, no --enable-nonfree."
+  printf '%s\n' "$conf"
+} > "$out/BUILD-INFO.txt"
+
+# Only the programs are needed from here on. Delete the intermediates by hand if space matters:
+# rm -rf target/ffmpeg-build
+du -sh "$out/bin/ffmpeg" "$out/bin/ffprobe"
+echo "Built $out"

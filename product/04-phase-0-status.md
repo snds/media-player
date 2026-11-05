@@ -4,7 +4,7 @@ _As of 2026-11-04, after product code started. Legal answers and Dolby files cou
 
 ## Short answer
 
-**Product code has started and passes its checks on this Mac, but CI has never run.** Spikes that could run without a device have run. The biggest remaining blocker is real hardware, then the Android SDK licence, which Sean has to accept.
+**Product code has started, and core, server and web pass CI on Linux, macOS and Windows.** Spikes that could run without a device have run. The biggest remaining blocker is real hardware.
 
 **No device gate closed.** Spike results come from simulators, emulators, one browser and one network, so real hardware can still change them.
 
@@ -44,7 +44,7 @@ Real code, verified on this Mac only.
 | [DS-010](../backlog/design-system.md#ds-e02--token-pipeline-one-token-source-builds-swift-kotlin-css-and-figma) Set up token repo structure in DTCG 2025.10 format | Met here; CI has never run |
 | [DS-012](../backlog/design-system.md#ds-e02--token-pipeline-one-token-source-builds-swift-kotlin-css-and-figma) Build CSS custom properties and TS constants output | Met |
 | [DS-013](../backlog/design-system.md#ds-e02--token-pipeline-one-token-source-builds-swift-kotlin-css-and-figma) Build Swift package output (`DSTokens`) | Compiles for macOS, iOS and tvOS; values tested on macOS |
-| [DS-014](../backlog/design-system.md#ds-e02--token-pipeline-one-token-source-builds-swift-kotlin-css-and-figma) Build Kotlin module output (`ds-tokens`) | Compiles against Compose directly; Gradle module stops at the Android SDK licence |
+| [DS-014](../backlog/design-system.md#ds-e02--token-pipeline-one-token-source-builds-swift-kotlin-css-and-figma) Build Kotlin module output (`ds-tokens`) | Gradle build passes locally and in CI; the value check in CI has a dependency gap |
 | [WEB-001](../backlog/web.md#epic-web-e01--foundations-and-spikes) Create web monorepo (Solid, TypeScript, Vite) with apps and packages l | Hello screen builds; no deploy, as no host is chosen |
 | [WEB-005](../backlog/web.md#epic-web-e01--foundations-and-spikes) Decision: lint rule banning a second UI paradigm | Met here; CI has never run |
 | [WEB-006](../backlog/web.md#epic-web-e01--foundations-and-spikes) Wire generated CSS-variable tokens from the design system | Met |
@@ -72,7 +72,7 @@ Everything possible here ran. What's missing is named.
 | [CORE-004](../backlog/core.md#epic-core-e01--foundations-and-spikes) Spike: decision + mediainfo WASM on 2020–2021 webOS/Tizen | Size fine; load time needs a TV |
 | [CORE-097](../backlog/core.md#core-e11--planning-set-v2-2026-10-29-runtime-bindings-and-shared-crates) Spike: full and `tv-lite` WASM core on webOS 6, Tizen 6 and Vega stick | Same; 50,000 items is over the memory limit in the stand-in |
 | [PGM-021](../backlog/program.md#pgm-e03--device-lab-and-reference-media) Build the legal reference media library | Manifest of 77 cases; 57 synthetic pass; 9 have no legal source |
-| [AND-002](../backlog/android.md#epic-and-e01--phase-0-spikes-and-decisions) Spike: libmpv LGPL fallback sharing one FFmpeg build with Media3 | Nothing ran on Android: needs the Android SDK licence. Mac dry run only. No legal VC-1 clip |
+| [AND-002](../backlog/android.md#epic-and-e01--phase-0-spikes-and-decisions) Spike: libmpv LGPL fallback sharing one FFmpeg build with Media3 | MPEG-2, styled ASS and the shared FFmpeg set pass on an emulator. VC-1 not run: no legal clip. Real devices and 32-bit not run |
 | [APL-005](../backlog/apple.md#epic-apl-e01--phase-0-spikes-and-decisions) Spike: MPVKit LGPL build on tvOS and iOS | MPEG-2 passes on simulators. VC-1 and App Store validation not run. MPVKit frameworks are static |
 
 ## Drafts awaiting your review

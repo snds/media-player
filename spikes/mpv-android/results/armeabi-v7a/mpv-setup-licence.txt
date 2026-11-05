@@ -1,0 +1,20 @@
+4:Build dir: build/armeabi-v7a/mpv
+5:Build type: cross build
+12:Build machine cpu family: aarch64
+13:Build machine cpu: aarch64
+20:Run-time dependency libavcodec found: YES 63.1.102
+21:Run-time dependency libavfilter found: YES 12.1.102
+22:Run-time dependency libavformat found: YES 63.1.102
+23:Run-time dependency libavutil found: YES 61.1.102
+24:Run-time dependency libswresample found: YES 7.1.102
+25:Run-time dependency libswscale found: YES 10.1.102
+26:Run-time dependency libplacebo found: YES 7.351.0
+27:Run-time dependency libass found: YES 0.17.5
+54:Run-time dependency dl found: YES
+57:Run-time dependency threads found: YES
+59:Run-time dependency appleframeworks found: NO (tried framework)
+84:Run-time dependency lcms2 found: NO (tried pkgconfig and cmake)
+87:Run-time dependency libbluray found: NO (tried pkgconfig and cmake)
+90:Run-time dependency rubberband found: NO (tried pkgconfig and cmake)
+92:Run-time dependency sdl2 found: NO (tried pkgconfig, config-tool and cmake)
+94:Run-time dependency vapoursynth found: NO (tried pkgconfig and cmake)

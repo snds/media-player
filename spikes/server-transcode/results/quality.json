@@ -1,0 +1,222 @@
+[
+ {
+  "clip": "noisy",
+  "encoder": "h264_videotoolbox",
+  "rate": "8M",
+  "fps": 62.4,
+  "ok": true,
+  "mbps": 8.21,
+  "vmaf": 78.9,
+  "vmaf_min": 71.7,
+  "psnr_y": 34.3
+ },
+ {
+  "clip": "noisy",
+  "encoder": "hevc_videotoolbox",
+  "rate": "8M",
+  "fps": 60.7,
+  "ok": true,
+  "mbps": 8.12,
+  "vmaf": 82.3,
+  "vmaf_min": 72.8,
+  "psnr_y": 35.0
+ },
+ {
+  "clip": "noisy",
+  "encoder": "libopenh264",
+  "rate": "8M",
+  "fps": 49.0,
+  "ok": true,
+  "mbps": 7.95,
+  "vmaf": 82.6,
+  "vmaf_min": 74.9,
+  "psnr_y": 34.8
+ },
+ {
+  "clip": "noisy",
+  "encoder": "x264 veryfast (Homebrew's GPL FFmpeg)",
+  "rate": "8M",
+  "fps": 45.4,
+  "ok": true,
+  "mbps": 10.93,
+  "vmaf": 77.3,
+  "vmaf_min": 61.0,
+  "psnr_y": 35.2
+ },
+ {
+  "clip": "noisy",
+  "encoder": "x265 veryfast (Homebrew's GPL FFmpeg)",
+  "rate": "8M",
+  "fps": 31.7,
+  "ok": true,
+  "mbps": 7.83,
+  "vmaf": 85.7,
+  "vmaf_min": 79.2,
+  "psnr_y": 36.0
+ },
+ {
+  "clip": "noisy",
+  "encoder": "h264_videotoolbox",
+  "rate": "4M",
+  "fps": 59.1,
+  "ok": true,
+  "mbps": 4.11,
+  "vmaf": 72.2,
+  "vmaf_min": 60.8,
+  "psnr_y": 33.2
+ },
+ {
+  "clip": "noisy",
+  "encoder": "hevc_videotoolbox",
+  "rate": "4M",
+  "fps": 58.6,
+  "ok": true,
+  "mbps": 4.09,
+  "vmaf": 76.6,
+  "vmaf_min": 68.0,
+  "psnr_y": 34.0
+ },
+ {
+  "clip": "noisy",
+  "encoder": "libopenh264",
+  "rate": "4M",
+  "fps": 48.0,
+  "ok": true,
+  "mbps": 3.99,
+  "vmaf": 76.0,
+  "vmaf_min": 67.2,
+  "psnr_y": 33.6
+ },
+ {
+  "clip": "noisy",
+  "encoder": "x264 veryfast (Homebrew's GPL FFmpeg)",
+  "rate": "4M",
+  "fps": 46.1,
+  "ok": true,
+  "mbps": 4.67,
+  "vmaf": 69.3,
+  "vmaf_min": 50.8,
+  "psnr_y": 33.5
+ },
+ {
+  "clip": "noisy",
+  "encoder": "x265 veryfast (Homebrew's GPL FFmpeg)",
+  "rate": "4M",
+  "fps": 34.4,
+  "ok": true,
+  "mbps": 3.88,
+  "vmaf": 81.3,
+  "vmaf_min": 68.9,
+  "psnr_y": 34.7
+ },
+ {
+  "clip": "clean",
+  "encoder": "h264_videotoolbox",
+  "rate": "8M",
+  "fps": 88.3,
+  "ok": true,
+  "mbps": 8.17,
+  "vmaf": 95.6,
+  "vmaf_min": 92.6,
+  "psnr_y": 43.9
+ },
+ {
+  "clip": "clean",
+  "encoder": "hevc_videotoolbox",
+  "rate": "8M",
+  "fps": 90.7,
+  "ok": true,
+  "mbps": 8.04,
+  "vmaf": 96.0,
+  "vmaf_min": 93.2,
+  "psnr_y": 44.4
+ },
+ {
+  "clip": "clean",
+  "encoder": "libopenh264",
+  "rate": "8M",
+  "fps": 69.2,
+  "ok": true,
+  "mbps": 7.88,
+  "vmaf": 95.5,
+  "vmaf_min": 93.4,
+  "psnr_y": 44.0
+ },
+ {
+  "clip": "clean",
+  "encoder": "x264 veryfast (Homebrew's GPL FFmpeg)",
+  "rate": "8M",
+  "fps": 76.4,
+  "ok": true,
+  "mbps": 8.41,
+  "vmaf": 96.4,
+  "vmaf_min": 94.6,
+  "psnr_y": 45.5
+ },
+ {
+  "clip": "clean",
+  "encoder": "x265 veryfast (Homebrew's GPL FFmpeg)",
+  "rate": "8M",
+  "fps": 49.1,
+  "ok": true,
+  "mbps": 8.16,
+  "vmaf": 96.4,
+  "vmaf_min": 91.8,
+  "psnr_y": 45.4
+ },
+ {
+  "clip": "clean",
+  "encoder": "h264_videotoolbox",
+  "rate": "4M",
+  "fps": 90.0,
+  "ok": true,
+  "mbps": 4.1,
+  "vmaf": 92.7,
+  "vmaf_min": 89.6,
+  "psnr_y": 41.2
+ },
+ {
+  "clip": "clean",
+  "encoder": "hevc_videotoolbox",
+  "rate": "4M",
+  "fps": 89.5,
+  "ok": true,
+  "mbps": 4.05,
+  "vmaf": 93.5,
+  "vmaf_min": 90.9,
+  "psnr_y": 41.4
+ },
+ {
+  "clip": "clean",
+  "encoder": "libopenh264",
+  "rate": "4M",
+  "fps": 70.9,
+  "ok": true,
+  "mbps": 3.95,
+  "vmaf": 91.4,
+  "vmaf_min": 87.8,
+  "psnr_y": 40.8
+ },
+ {
+  "clip": "clean",
+  "encoder": "x264 veryfast (Homebrew's GPL FFmpeg)",
+  "rate": "4M",
+  "fps": 75.9,
+  "ok": true,
+  "mbps": 4.17,
+  "vmaf": 93.5,
+  "vmaf_min": 89.6,
+  "psnr_y": 42.1
+ },
+ {
+  "clip": "clean",
+  "encoder": "x265 veryfast (Homebrew's GPL FFmpeg)",
+  "rate": "4M",
+  "fps": 53.3,
+  "ok": true,
+  "mbps": 4.12,
+  "vmaf": 93.4,
+  "vmaf_min": 86.3,
+  "psnr_y": 42.1
+ }
+]

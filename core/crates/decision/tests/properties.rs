@@ -178,6 +178,13 @@ fn only_codes_that_stop_playback_are_presented() {
                 | ReasonCode::DvP5NoConverter
         );
         assert_eq!(code.severity().presented(), stops, "{}", code.as_str());
+        // DR-58's one exception to DR-55's silence, and it isn't a stop.
+        assert_eq!(
+            code.severity().subtitle_error_state(),
+            *code == ReasonCode::SubsNotShown,
+            "{}",
+            code.as_str()
+        );
         assert_eq!(
             code.severity() == Severity::Admin,
             *code == ReasonCode::CapsAssumed,
@@ -220,6 +227,81 @@ fn only_a_stop_presents_anything() {
         }
     }
     assert!(stops > 100, "only {stops} stops");
+}
+
+/// DR-58, for every combination tried: a wanted track that isn't shown has a subtitle error naming
+/// it, and playback never stops because of it. A plan is presented as a stop exactly when it can't
+/// play (the rule above), and a subtitle error is a different thing.
+#[test]
+fn a_wanted_subtitle_is_shown_or_has_an_error_and_never_stops_the_film() {
+    let sweep = common::subtitle_sweep(decide);
+    eprintln!(
+        "{} plans: {} shown, {} with a subtitle error ({} offering a service), {} stopped for the film's own reasons",
+        sweep.plans, sweep.shown, sweep.errors, sweep.with_service_offers, sweep.stopped
+    );
+    assert!(
+        sweep.problems.is_empty(),
+        "{}:\n{}",
+        sweep.problems.len(),
+        sweep.problems[..sweep.problems.len().min(30)].join("\n")
+    );
+    // Don't let the property go quiet.
+    for (what, seen) in [
+        ("shown", sweep.shown),
+        ("subtitle errors", sweep.errors),
+        ("service offers", sweep.with_service_offers),
+        ("stops", sweep.stopped),
+    ] {
+        assert!(seen > 100, "{what} only happened {seen} times");
+    }
+}
+
+/// Connecting a service changes what the error state offers, and nothing about how the film plays.
+/// No plan acts on a service, so nothing leaves the server because one is connected.
+#[test]
+fn connecting_a_service_changes_only_the_offers() {
+    let services = vec![ConnectedSubtitleService {
+        id: "ai".to_owned(),
+        name: "Generator".to_owned(),
+        kind: SubtitleServiceKind::AiGenerator,
+        abilities: vec![SubtitleServiceAbility::GenerateNow],
+    }];
+    let mut errors = 0;
+    for row in golden_rows() {
+        for profile in matrix() {
+            let mut plain = common::golden_request(&row, profile.caps.clone());
+            plain.server = ServerAbilities::today();
+            let mut connected = plain.clone();
+            connected.subtitle_settings.services.clone_from(&services);
+            let (a, mut b) = (decide(&plain), decide(&connected));
+            errors += usize::from(a.subtitle_error.is_some());
+            // Without an error there's nothing to offer, whatever is connected.
+            if a.subtitle_error.is_none() {
+                assert_eq!(a, b, "{} on {}", row.id, profile.id);
+                continue;
+            }
+            b.subtitle_error
+                .as_mut()
+                .unwrap()
+                .next_steps
+                .clone_from(&a.subtitle_error.as_ref().unwrap().next_steps);
+            assert_eq!(a, b, "{} on {}", row.id, profile.id);
+        }
+    }
+    assert!(errors > 10, "only {errors} errors");
+}
+
+/// A request from before DR-58, with no settings in it, still reads.
+#[test]
+fn a_request_without_subtitle_settings_still_reads() {
+    let r = request(
+        mkv(h264_1080(), [aac_51()]),
+        common::devices::device("shield"),
+    );
+    let mut json = serde_json::to_value(&r).unwrap();
+    json.as_object_mut().unwrap().remove("subtitle_settings");
+    let back: Request = serde_json::from_value(json).unwrap();
+    assert_eq!(back, r);
 }
 
 /// Rule 1: however the receiver is reported, an Unknown never becomes a bitstream.

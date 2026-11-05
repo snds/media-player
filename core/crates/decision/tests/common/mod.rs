@@ -22,6 +22,7 @@ pub fn request(media: MediaInfo, caps: DeviceCaps) -> Request {
         },
         server: ServerAbilities::full(),
         choice: UserChoice::default(),
+        subtitle_settings: SubtitleSettings::default(),
     }
 }
 
@@ -69,6 +70,18 @@ pub fn delivery_label(d: Delivery) -> &'static str {
     }
 }
 
+pub fn next_step_label(step: &SubtitleNextStep) -> String {
+    match step {
+        SubtitleNextStep::OtherTrack { track, .. } => format!("track:{track}"),
+        SubtitleNextStep::UseService {
+            service_id,
+            ability,
+            ..
+        } => format!("{service_id}:{ability:?}"),
+        SubtitleNextStep::ConnectService => "connect".to_owned(),
+    }
+}
+
 /// One hand-worked expectation, as a small builder. Unset parts aren't checked.
 #[derive(Debug)]
 pub struct Case {
@@ -89,6 +102,9 @@ pub struct Case {
     lacks: Vec<ReasonCode>,
     offers: Vec<AlternativeKind>,
     presents: Option<Vec<ReasonCode>>,
+    subtitle_error: Option<(u32, SubtitleProblem)>,
+    no_subtitle_error: bool,
+    next_steps: Option<Vec<&'static str>>,
 }
 
 impl Case {
@@ -111,6 +127,9 @@ impl Case {
             lacks: vec![],
             offers: vec![],
             presents: None,
+            subtitle_error: None,
+            no_subtitle_error: false,
+            next_steps: None,
         }
     }
 
@@ -194,6 +213,32 @@ impl Case {
     /// Exactly what a screen shows. Empty means it shows nothing at all.
     pub fn presents(mut self, v: &[ReasonCode]) -> Self {
         self.presents = Some(v.to_vec());
+        self
+    }
+    /// The plan carries a subtitle error, on this track, for this reason.
+    pub fn subtitle_error(mut self, track: u32, why: SubtitleProblem) -> Self {
+        self.subtitle_error = Some((track, why));
+        self
+    }
+    pub fn no_subtitle_error(mut self) -> Self {
+        self.no_subtitle_error = true;
+        self
+    }
+    /// Exactly what the error state offers, in order, written as [`next_step_label`] writes it.
+    pub fn next_steps(mut self, v: &[&'static str]) -> Self {
+        self.next_steps = Some(v.to_vec());
+        self
+    }
+    pub fn connected(mut self, service: ConnectedSubtitleService) -> Self {
+        self.req.subtitle_settings.services.push(service);
+        self
+    }
+    pub fn choose_subtitle(mut self, track: u32) -> Self {
+        self.req.choice.subtitles = SubtitleChoice::Track(track);
+        self
+    }
+    pub fn change(mut self, f: impl FnOnce(&mut Request)) -> Self {
+        f(&mut self.req);
         self
     }
     pub fn on_lan(mut self) -> Self {
@@ -339,6 +384,38 @@ impl Case {
                 out.push(format!("presents {shown:?}, wanted {want:?}"));
             }
         }
+        if let Some((track, why)) = self.subtitle_error {
+            match &plan.subtitle_error {
+                Some(e) if e.track == track && e.problem == why => {}
+                other => out.push(format!(
+                    "wanted a subtitle error on {track} for {why:?}, got {other:?}"
+                )),
+            }
+            let reason = plan
+                .reasons
+                .iter()
+                .find(|r| r.code == ReasonCode::SubsNotShown);
+            match reason {
+                Some(r) if r.severity.subtitle_error_state() && !r.severity.presented() => {}
+                other => out.push(format!("wrong subtitle reason: {other:?}")),
+            }
+        }
+        if self.no_subtitle_error && plan.subtitle_error.is_some() {
+            out.push(format!(
+                "unexpected subtitle error {:?}",
+                plan.subtitle_error
+            ));
+        }
+        if let Some(want) = &self.next_steps {
+            let got: Vec<String> = plan
+                .subtitle_error
+                .iter()
+                .flat_map(|e| e.next_steps.iter().map(next_step_label))
+                .collect();
+            if &got != want {
+                out.push(format!("next steps {got:?}, wanted {want:?}"));
+            }
+        }
         for kind in &self.offers {
             if !plan.alternatives.iter().any(|a| a.kind == *kind) {
                 out.push(format!("missing alternative {kind:?}"));
@@ -420,6 +497,8 @@ pub fn plan_checks(
             plan.status
         ));
     }
+    // DR-58, the separate rule: subtitles have their own error state, which never stops the film.
+    out.extend(subtitle_problems(request, plan, &redo));
     if plan.status == PlanStatus::Unplayable {
         return out;
     }
@@ -696,7 +775,11 @@ pub fn plan_checks(
             if !t.format.is_text() {
                 out.push("converts a bitmap subtitle to text".to_owned());
             }
-            if lookup(&engine.subtitle_render, &t.format).0 == Tri::Yes {
+            let drawing_failed = request
+                .choice
+                .excluded_routes
+                .contains(&FailedRoute::SubtitleRender { track });
+            if lookup(&engine.subtitle_render, &t.format).0 == Tri::Yes && !drawing_failed {
                 out.push(format!(
                     "converts {:?}, which the engine can draw",
                     t.format
@@ -705,7 +788,11 @@ pub fn plan_checks(
         }
         SubAction::BurnIn { track } => {
             let t = media.subtitles.iter().find(|s| s.index == track).unwrap();
-            if lookup(&engine.subtitle_render, &t.format).0 == Tri::Yes {
+            let drawing_failed = request
+                .choice
+                .excluded_routes
+                .contains(&FailedRoute::SubtitleRender { track });
+            if lookup(&engine.subtitle_render, &t.format).0 == Tri::Yes && !drawing_failed {
                 out.push(format!(
                     "burns in {:?}, which the engine can draw",
                     t.format
@@ -731,6 +818,334 @@ pub fn plan_checks(
         }
     }
     out
+}
+
+/// The track this request wants on this plan's file, if any: a chosen one, or the first forced one.
+pub fn wanted_subtitle(request: &Request, plan: &PlaybackPlan) -> Option<u32> {
+    let version = request
+        .versions
+        .iter()
+        .find(|v| Some(&v.id) == plan.version.as_ref())
+        .or(request.versions.first())?;
+    match request.choice.subtitles {
+        SubtitleChoice::Off => None,
+        SubtitleChoice::Track(track) => Some(track),
+        SubtitleChoice::Automatic => version
+            .media
+            .subtitles
+            .iter()
+            .find(|s| s.forced)
+            .map(|s| s.index),
+    }
+}
+
+/// DR-58, written apart from the engine. A wanted track that isn't shown has a subtitle error
+/// naming it. Anything else has none. A subtitle never stops a film that plays without it. What
+/// the error offers is true, and only services someone connected are offered.
+pub fn subtitle_problems(
+    request: &Request,
+    plan: &PlaybackPlan,
+    redo: &impl Fn(&Request) -> PlaybackPlan,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    let wanted = wanted_subtitle(request, plan);
+    let routes = &request.choice.excluded_routes;
+    let not_shown: Vec<&Reason> = plan
+        .reasons
+        .iter()
+        .filter(|r| r.code == ReasonCode::SubsNotShown)
+        .collect();
+    for reason in &plan.reasons {
+        if reason.severity.subtitle_error_state() != (reason.code == ReasonCode::SubsNotShown) {
+            out.push(format!("{} has the wrong severity", reason.code.as_str()));
+        }
+    }
+    if plan.status == PlanStatus::Unplayable {
+        if plan.subtitle_error.is_some() || !not_shown.is_empty() {
+            out.push("a stopped plan has a subtitle error".to_owned());
+        }
+        if wanted.is_some() {
+            let mut off = request.clone();
+            off.choice.subtitles = SubtitleChoice::Off;
+            if redo(&off).status == PlanStatus::Ready {
+                out.push("subtitles stopped a film that plays without them".to_owned());
+            }
+        }
+        return out;
+    }
+    let shown = match plan.subtitles {
+        SubAction::Off => None,
+        SubAction::ClientRender { track, .. }
+        | SubAction::ConvertToWebVtt { track }
+        | SubAction::BurnIn { track } => Some(track),
+    };
+    let failed_way = match plan.subtitles {
+        SubAction::Off => None,
+        SubAction::ClientRender { track, .. } => Some(FailedRoute::SubtitleRender { track }),
+        SubAction::ConvertToWebVtt { track } => Some(FailedRoute::SubtitleConvert { track }),
+        SubAction::BurnIn { track } => Some(FailedRoute::SubtitleBurnIn { track }),
+    };
+    if failed_way.is_some_and(|way| routes.contains(&way)) {
+        out.push(format!("tries {failed_way:?} again after it failed"));
+    }
+    if shown != wanted && shown.is_some() {
+        out.push(format!("wanted {wanted:?}, shows {shown:?}"));
+    }
+    let Some(error) = &plan.subtitle_error else {
+        if let (Some(track), None) = (wanted, shown) {
+            out.push(format!("track {track} isn't shown, and nothing says so"));
+        }
+        if !not_shown.is_empty() {
+            out.push("SUBS.NOT_SHOWN with no subtitle error".to_owned());
+        }
+        return out;
+    };
+    if wanted != Some(error.track) || shown.is_some() {
+        out.push(format!(
+            "error on {}, with {wanted:?} wanted and {shown:?} shown",
+            error.track
+        ));
+    }
+    let names_it = not_shown.iter().any(|r| {
+        r.params.get("track") == Some(&error.track.to_string())
+            && r.params.get("why").map(String::as_str) == Some(error.problem.as_str())
+    });
+    if !names_it {
+        out.push("no SUBS.NOT_SHOWN names the track and why".to_owned());
+    }
+
+    let media = request
+        .versions
+        .iter()
+        .find(|v| Some(&v.id) == plan.version.as_ref())
+        .map(|v| &v.media);
+    let services = &request.subtitle_settings.services;
+    let online = request.network.route != Route::Offline;
+    let mut service_steps = 0;
+    let mut connect_steps = 0;
+    for step in &error.next_steps {
+        match step {
+            SubtitleNextStep::OtherTrack { track, choice } => {
+                let exists = media.is_some_and(|m| m.subtitles.iter().any(|s| s.index == *track));
+                if !exists || *track == error.track {
+                    out.push(format!("offers track {track}, which it can't"));
+                }
+                let mut picked = request.clone();
+                picked.choice = choice.clone();
+                let result = redo(&picked);
+                let keeps_it = matches!(
+                    result.subtitles,
+                    SubAction::ClientRender { track: t, .. }
+                    | SubAction::ConvertToWebVtt { track: t }
+                    | SubAction::BurnIn { track: t } if t == *track
+                );
+                if result.status != PlanStatus::Ready
+                    || !keeps_it
+                    || result.subtitle_error.is_some()
+                {
+                    out.push(format!("track {track} doesn't do what the offer says"));
+                }
+            }
+            SubtitleNextStep::UseService {
+                service_id,
+                ability,
+                sends_audio,
+            } => {
+                service_steps += 1;
+                let connected = services
+                    .iter()
+                    .any(|s| &s.id == service_id && s.abilities.contains(ability));
+                if !connected {
+                    out.push(format!("offers {service_id}, which nobody connected"));
+                }
+                let generating = matches!(
+                    ability,
+                    SubtitleServiceAbility::GenerateNow | SubtitleServiceAbility::AddToQueue
+                );
+                if *sends_audio != generating {
+                    out.push(format!("{ability:?} is wrong about sending the sound"));
+                }
+                if !online {
+                    out.push("offers a service with no server in reach".to_owned());
+                }
+            }
+            SubtitleNextStep::ConnectService => connect_steps += 1,
+        }
+    }
+    let can_offer = online && services.iter().any(|s| !s.abilities.is_empty());
+    if can_offer && service_steps == 0 {
+        out.push("connected services aren't offered".to_owned());
+    }
+    let want_connect = usize::from(online && !can_offer);
+    if connect_steps != want_connect {
+        out.push(format!(
+            "offers connecting {connect_steps} times, wanted {want_connect}"
+        ));
+    }
+    out
+}
+
+/// What [`subtitle_sweep`] found.
+#[derive(Debug, Default)]
+pub struct SubtitleSweep {
+    pub plans: usize,
+    pub shown: usize,
+    pub errors: usize,
+    /// The film can't play here, with or without subtitles.
+    pub stopped: usize,
+    pub with_service_offers: usize,
+    pub problems: Vec<String>,
+}
+
+/// Every way the server, the settings and earlier failures can stand in the way of a subtitle.
+fn subtitle_variants(base: &Request, track: u32) -> Vec<(&'static str, Request)> {
+    use core_mediainfo::VideoCodec::{H264, Hevc};
+    let changed = |change: &dyn Fn(&mut Request)| {
+        let mut r = base.clone();
+        change(&mut r);
+        r
+    };
+    let render = FailedRoute::SubtitleRender { track };
+    let convert = FailedRoute::SubtitleConvert { track };
+    let burn = FailedRoute::SubtitleBurnIn { track };
+    let encoders = [
+        FailedRoute::VideoEncode { codec: Hevc },
+        FailedRoute::VideoEncode { codec: H264 },
+    ];
+    vec![
+        ("full", base.clone()),
+        ("today", changed(&|r| r.server = ServerAbilities::today())),
+        ("no-encoder", changed(&|r| r.server.video_encoders.clear())),
+        ("no-remux", changed(&|r| r.server.remux = false)),
+        (
+            "no-remux-no-encoder",
+            changed(&|r| {
+                r.server.remux = false;
+                r.server.video_encoders.clear();
+            }),
+        ),
+        (
+            "no-audio-encoder",
+            changed(&|r| r.server.audio_encoders.clear()),
+        ),
+        (
+            "transcoding-off",
+            changed(&|r| r.policy.transcode = TranscodeSetting::Off),
+        ),
+        ("offline", changed(&|r| r.network.route = Route::Offline)),
+        (
+            "encoders-failed",
+            changed(&|r| r.choice.excluded_routes = encoders.to_vec()),
+        ),
+        (
+            "render-failed",
+            changed(&|r| r.choice.excluded_routes = vec![render]),
+        ),
+        (
+            "convert-failed",
+            changed(&|r| r.choice.excluded_routes = vec![convert]),
+        ),
+        (
+            "burn-failed",
+            changed(&|r| r.choice.excluded_routes = vec![burn]),
+        ),
+        (
+            "every-way-failed",
+            changed(&|r| r.choice.excluded_routes = vec![render, convert, burn]),
+        ),
+        (
+            "every-way-failed-off",
+            changed(&|r| {
+                r.choice.excluded_routes = vec![render, convert, burn];
+                r.policy.transcode = TranscodeSetting::Off;
+            }),
+        ),
+    ]
+}
+
+/// Every wanted track, in every format, forced or chosen, on every device. Half the runs have
+/// services connected.
+pub fn subtitle_sweep(redo: impl Fn(&Request) -> PlaybackPlan) -> SubtitleSweep {
+    use core_mediainfo::SubFormat as F;
+    use media::*;
+    let mut sweep = SubtitleSweep::default();
+    let formats = [
+        F::Srt,
+        F::Ass,
+        F::WebVtt,
+        F::Pgs,
+        F::VobSub,
+        F::Dvb,
+        F::Cea608,
+        F::Other,
+    ];
+    let services = [
+        ConnectedSubtitleService {
+            id: "lib".to_owned(),
+            name: "Library".to_owned(),
+            kind: SubtitleServiceKind::Library,
+            abilities: vec![SubtitleServiceAbility::Search],
+        },
+        ConnectedSubtitleService {
+            id: "ai".to_owned(),
+            name: "Generator".to_owned(),
+            kind: SubtitleServiceKind::AiGenerator,
+            abilities: vec![
+                SubtitleServiceAbility::GenerateNow,
+                SubtitleServiceAbility::AddToQueue,
+            ],
+        },
+    ];
+    let videos = [h264_1080(), hdr10_4k(), dv_5(), vc1_1080()];
+    for video in &videos {
+        for format in formats {
+            for forced in [false, true] {
+                let mut track = srt();
+                track.format = format;
+                track.forced = forced;
+                for mut media in [
+                    with_subs(mkv(video.clone(), [truehd_71()]), track.clone()),
+                    with_subs(mp4(video.clone(), [aac_51()]), track.clone()),
+                ] {
+                    let mut second = srt();
+                    second.index = 51;
+                    second.format = if format == F::Srt { F::Pgs } else { F::Srt };
+                    media.subtitles.push(second);
+                    for profile in devices::matrix() {
+                        let mut base = self::request(media.clone(), profile.caps);
+                        if !forced {
+                            base.choice.subtitles = SubtitleChoice::Track(50);
+                        }
+                        for (name, mut r) in subtitle_variants(&base, 50) {
+                            if sweep.plans % 2 == 0 {
+                                r.subtitle_settings.services = services.to_vec();
+                            }
+                            let plan = redo(&r);
+                            sweep.plans += 1;
+                            for problem in subtitle_problems(&r, &plan, &redo) {
+                                sweep.problems.push(format!(
+                                    "{format:?} forced={forced} {:?} on {}, {name}: {problem}",
+                                    video.codec, profile.id
+                                ));
+                            }
+                            match (&plan.status, &plan.subtitle_error) {
+                                (PlanStatus::Unplayable, _) => sweep.stopped += 1,
+                                (_, Some(error)) => {
+                                    sweep.errors += 1;
+                                    let offers = error.next_steps.iter().any(|step| {
+                                        matches!(step, SubtitleNextStep::UseService { .. })
+                                    });
+                                    sweep.with_service_offers += usize::from(offers);
+                                }
+                                (_, None) => sweep.shown += 1,
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    sweep
 }
 
 /// Written apart from the engine, from the facts alone: is there anything that could turn HDR10 into

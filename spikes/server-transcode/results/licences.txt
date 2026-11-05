@@ -1,0 +1,10 @@
+libavutil: LGPL version 2.1 or later
+libavcodec: LGPL version 2.1 or later
+libavformat: LGPL version 2.1 or later
+libavfilter: LGPL version 2.1 or later
+libavdevice: LGPL version 2.1 or later
+libswscale: LGPL version 2.1 or later
+libswresample: LGPL version 2.1 or later
+contains --enable-gpl: no
+contains --enable-nonfree: no
+contains --enable-version3: no

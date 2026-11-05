@@ -36,6 +36,9 @@ const ALL: &[Mutant] = &[
     Mutant::P5ToneMapWithoutReshaper,
     Mutant::HlgToPqWithoutAbility,
     Mutant::KeepHlgAsSdrOnPqScreen,
+    Mutant::SilentSubtitleFailure,
+    Mutant::SubtitleFailureStopsFilm,
+    Mutant::OfferUnconnectedService,
 ];
 
 fn hand_worked_failures(mutant: Mutant) -> Vec<String> {
@@ -85,7 +88,7 @@ fn every_wrong_rule_is_caught() {
         // What the golden table can't show. It sets no policy, reports no failure, no file in the
         // library has two audio tracks that spare a conversion, and every matrix engine with DV
         // can signal it. Its server has every ability, no device there takes HDR10 and not HLG, and
-        // none has a chain known to convert.
+        // none has a chain known to convert. Nothing there stops a subtitle being shown.
         let hand_only = matches!(
             mutant,
             Mutant::IgnoreRemoteCap
@@ -99,6 +102,9 @@ fn every_wrong_rule_is_caught() {
                 | Mutant::P5ToneMapWithoutReshaper
                 | Mutant::HlgToPqWithoutAbility
                 | Mutant::KeepHlgAsSdrOnPqScreen
+                | Mutant::SilentSubtitleFailure
+                | Mutant::SubtitleFailureStopsFilm
+                | Mutant::OfferUnconnectedService
         );
         let (changed, caught) = golden_changes(*mutant);
         eprintln!(
@@ -187,5 +193,27 @@ fn the_colour_properties_notice_the_wrong_rules() {
         let hits = sweep.problems.iter().filter(|p| p.contains(says)).count();
         eprintln!("{mutant:?} breaks the properties on {hits} plans");
         assert!(hits > 10, "{mutant:?} got past the properties: {hits}");
+    }
+}
+
+/// DR-58's property has teeth: going back to silence breaks it, and so does stopping the film or
+/// offering a service nobody connected. The rule that ships doesn't.
+#[test]
+fn the_subtitle_property_notices_the_wrong_rules() {
+    use hand_worked::common::subtitle_sweep;
+    assert_eq!(subtitle_sweep(decide).problems, Vec::<String>::new());
+    for (mutant, says) in [
+        (Mutant::SilentSubtitleFailure, "nothing says so"),
+        (
+            Mutant::SubtitleFailureStopsFilm,
+            "stopped a film that plays without them",
+        ),
+        (Mutant::OfferUnconnectedService, "nobody connected"),
+        (Mutant::IgnoreFailedRoutes, "again after it failed"),
+    ] {
+        let sweep = subtitle_sweep(|r| decide_with_mutant(r, mutant));
+        let hits = sweep.problems.iter().filter(|p| p.contains(says)).count();
+        eprintln!("{mutant:?} breaks the property on {hits} plans");
+        assert!(hits > 10, "{mutant:?} got past the property: {hits}");
     }
 }

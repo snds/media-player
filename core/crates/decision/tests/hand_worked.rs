@@ -9,7 +9,7 @@ pub mod common;
 
 use common::devices::{device, device_with};
 use common::media::*;
-use common::{Case, run};
+use common::{CONTROL, Case, run};
 use core_capabilities::{Bitstream, DvProfileCap, Fact, HdrFormat, Provenance, ToneMapSource, Tri};
 use core_decision::*;
 
@@ -2200,6 +2200,455 @@ pub fn pq_read_from_metadata_is_recorded() {
     );
 }
 
+const DR58: &str = "DR-58, CORE-162";
+
+fn render_failed(track: u32) -> FailedRoute {
+    FailedRoute::SubtitleRender { track }
+}
+
+fn convert_failed(track: u32) -> FailedRoute {
+    FailedRoute::SubtitleConvert { track }
+}
+
+fn burn_in_failed(track: u32) -> FailedRoute {
+    FailedRoute::SubtitleBurnIn { track }
+}
+
+fn plus_track(
+    mut media: core_mediainfo::MediaInfo,
+    mut track: core_mediainfo::SubtitleTrack,
+    index: u32,
+) -> core_mediainfo::MediaInfo {
+    track.index = index;
+    media.subtitles.push(track);
+    media
+}
+
+fn library() -> ConnectedSubtitleService {
+    ConnectedSubtitleService {
+        id: "lib".to_owned(),
+        name: "A library".to_owned(),
+        kind: SubtitleServiceKind::Library,
+        abilities: vec![SubtitleServiceAbility::Search],
+    }
+}
+
+fn generator() -> ConnectedSubtitleService {
+    ConnectedSubtitleService {
+        id: "ai".to_owned(),
+        name: "A generator".to_owned(),
+        kind: SubtitleServiceKind::AiGenerator,
+        abilities: vec![
+            SubtitleServiceAbility::GenerateNow,
+            SubtitleServiceAbility::AddToQueue,
+        ],
+    }
+}
+
+/// Forced subtitles with transcoding off. Only a burn-in could show them on Cast. The film plays
+/// untouched, and the plan names the track and why.
+#[test]
+pub fn dr58_forced_subtitles_with_transcoding_off() {
+    run(&case(
+        "dr58-forced-off",
+        DR58,
+        with_subs(mp4(h264_1080(), [aac_51()]), forced_pgs()),
+        "chromecast-gtv",
+    )
+    .transcoding_off()
+    .status(PlanStatus::Ready)
+    .video("copy")
+    .delivery("direct-play")
+    .subs("off")
+    .has(&[ReasonCode::SubsNotShown])
+    .presents(&[])
+    .subtitle_error(50, SubtitleProblem::TranscodingOff)
+    .next_steps(&["connect"]));
+}
+
+/// A burn-in that failed on its own, and one that failed because every encoder did.
+#[test]
+pub fn dr58_burn_in_failed() {
+    run(&case(
+        "dr58-burn-in-failed",
+        DR58,
+        with_subs(mp4(h264_1080(), [aac_51()]), forced_pgs()),
+        "chromecast-gtv",
+    )
+    .route_failed(burn_in_failed(50))
+    .status(PlanStatus::Ready)
+    .video("copy")
+    .subs("off")
+    .presents(&[])
+    .subtitle_error(50, SubtitleProblem::BurnInFailed)
+    .next_steps(&["connect"]));
+    run(&case(
+        "dr58-encoders-failed",
+        DR58,
+        with_subs(mp4(h264_1080(), [aac_51()]), forced_pgs()),
+        "chromecast-gtv",
+    )
+    .route_failed(FailedRoute::VideoEncode {
+        codec: VideoCodec::Hevc,
+    })
+    .route_failed(FailedRoute::VideoEncode {
+        codec: VideoCodec::H264,
+    })
+    .status(PlanStatus::Ready)
+    .video("copy")
+    .subs("off")
+    .presents(&[])
+    .subtitle_error(50, SubtitleProblem::BurnInFailed));
+}
+
+/// Cast can't draw PGS, and the server has nothing to burn it in with. A real server today.
+#[test]
+pub fn dr58_unsupported_format_on_cast() {
+    run(&case(
+        "dr58-cast-pgs",
+        DR58,
+        with_subs(mp4(h264_1080(), [aac_51()]), pgs()),
+        "chromecast-gtv",
+    )
+    .choose_first_subtitle()
+    .server(ServerAbilities::today())
+    .status(PlanStatus::Ready)
+    .video("copy")
+    .subs("off")
+    .presents(&[])
+    .subtitle_error(50, SubtitleProblem::FormatUnsupported)
+    .next_steps(&["connect"]));
+    // With an encoder there's a way, so there's no error.
+    run(&case(
+        "dr58-cast-pgs-full-server",
+        DR58,
+        with_subs(mp4(h264_1080(), [aac_51()]), pgs()),
+        "chromecast-gtv",
+    )
+    .choose_first_subtitle()
+    .subs("burn-in")
+    .no_subtitle_error()
+    .lacks(&[ReasonCode::SubsNotShown]));
+}
+
+/// The chosen track failed at run time. The retry finds the next way, and says nothing.
+#[test]
+pub fn dr58_chosen_track_fails_and_retry_succeeds() {
+    run(&case(
+        "dr58-retry-text",
+        DR58,
+        with_subs(mp4(h264_1080(), [aac_51()]), srt()),
+        "chromecast-gtv",
+    )
+    .choose_first_subtitle()
+    .route_failed(convert_failed(50))
+    .status(PlanStatus::Ready)
+    .subs("burn-in")
+    .video("transcode")
+    .no_subtitle_error()
+    .has(&[ReasonCode::RouteFallback])
+    .lacks(&[ReasonCode::SubsNotShown])
+    .presents(&[]));
+    run(&case(
+        "dr58-retry-client-text",
+        DR58,
+        with_subs(mkv(h264_1080(), [aac_51()]), srt()),
+        "shield",
+    )
+    .choose_first_subtitle()
+    .route_failed(render_failed(50))
+    .status(PlanStatus::Ready)
+    .subs("webvtt")
+    .video("copy")
+    .no_subtitle_error()
+    .has(&[ReasonCode::RouteFallback])
+    .presents(&[]));
+    run(&case(
+        "dr58-retry-client-bitmap",
+        DR58,
+        with_subs(mkv(h264_1080(), [aac_51()]), pgs()),
+        "shield",
+    )
+    .choose_first_subtitle()
+    .route_failed(render_failed(50))
+    .status(PlanStatus::Ready)
+    .subs("burn-in")
+    .no_subtitle_error()
+    .presents(&[]));
+}
+
+/// Every way failed. Only then is there an error, and the film still plays.
+#[test]
+pub fn dr58_retry_also_fails() {
+    run(&case(
+        "dr58-every-way-failed",
+        DR58,
+        with_subs(mkv(h264_1080(), [aac_51()]), srt()),
+        "shield",
+    )
+    .choose_first_subtitle()
+    .route_failed(render_failed(50))
+    .route_failed(convert_failed(50))
+    .route_failed(burn_in_failed(50))
+    .status(PlanStatus::Ready)
+    .subs("off")
+    .video("copy")
+    .delivery("direct-play")
+    .has(&[ReasonCode::SubsNotShown, ReasonCode::RouteFallback])
+    .presents(&[])
+    .subtitle_error(50, SubtitleProblem::BurnInFailed)
+    .next_steps(&["connect"]));
+    // No encoder to try, so the failure to load is what's left to say.
+    run(&case(
+        "dr58-load-failed",
+        DR58,
+        with_subs(mkv(h264_1080(), [aac_51()]), srt()),
+        "shield",
+    )
+    .choose_first_subtitle()
+    .server(ServerAbilities::today())
+    .route_failed(render_failed(50))
+    .route_failed(convert_failed(50))
+    .status(PlanStatus::Ready)
+    .subs("off")
+    .video("copy")
+    .presents(&[])
+    .subtitle_error(50, SubtitleProblem::LoadFailed));
+    // A subtitle failure says nothing about the film, so it's never called a transcoding failure.
+    run(&case(
+        "dr58-film-stop-keeps-its-own-reason",
+        DR58,
+        with_subs(mkv(vc1_1080(), [aac_51()]), srt()),
+        "chromecast-gtv",
+    )
+    .choose_first_subtitle()
+    .server(ServerAbilities::today())
+    .route_failed(render_failed(50))
+    .route_failed(convert_failed(50))
+    .status(PlanStatus::Unplayable)
+    .no_subtitle_error()
+    .has(&[ReasonCode::NoPlayablePath])
+    .lacks(&[ReasonCode::TranscodeFailed, ReasonCode::SubsNotShown]));
+}
+
+/// What the error state offers follows what's connected, and only what shows gets offered.
+#[test]
+pub fn dr58_next_steps_follow_what_is_connected() {
+    let two_tracks = || {
+        plus_track(
+            with_subs(mp4(h264_1080(), [aac_51()]), forced_pgs()),
+            subtitle_vtt(),
+            51,
+        )
+    };
+    run(&case(
+        "dr58-nothing-connected",
+        DR58,
+        two_tracks(),
+        "chromecast-gtv",
+    )
+    .transcoding_off()
+    .subs("off")
+    .subtitle_error(50, SubtitleProblem::TranscodingOff)
+    .next_steps(&["track:51", "connect"]));
+    run(&case("dr58-library", DR58, two_tracks(), "chromecast-gtv")
+        .transcoding_off()
+        .connected(library())
+        .subs("off")
+        .next_steps(&["track:51", "lib:Search"]));
+    run(&case("dr58-both", DR58, two_tracks(), "chromecast-gtv")
+        .transcoding_off()
+        .connected(library())
+        .connected(generator())
+        .subs("off")
+        .next_steps(&["track:51", "lib:Search", "ai:GenerateNow", "ai:AddToQueue"]));
+    // A service with nothing to offer doesn't count as a way forward.
+    let mut empty = library();
+    empty.abilities.clear();
+    run(
+        &case("dr58-no-abilities", DR58, two_tracks(), "chromecast-gtv")
+            .transcoding_off()
+            .connected(empty)
+            .subs("off")
+            .next_steps(&["track:51", "connect"]),
+    );
+    // A second track that can't show either isn't offered.
+    run(&case(
+        "dr58-other-track-cannot-show",
+        DR58,
+        plus_track(
+            with_subs(mp4(h264_1080(), [aac_51()]), forced_pgs()),
+            pgs(),
+            51,
+        ),
+        "chromecast-gtv",
+    )
+    .transcoding_off()
+    .subs("off")
+    .next_steps(&["connect"]));
+    // No server in reach: no service, and nowhere to connect one.
+    run(&case(
+        "dr58-offline",
+        DR58,
+        with_subs(mp4(h264_1080(), [aac_51()]), forced_pgs()),
+        "chromecast-gtv",
+    )
+    .offline()
+    .connected(generator())
+    .status(PlanStatus::Ready)
+    .subs("off")
+    .subtitle_error(50, SubtitleProblem::Offline)
+    .next_steps(&[]));
+}
+
+/// Generating is the only step that sends the film's sound anywhere, and the plan says so.
+#[test]
+pub fn dr58_only_generating_says_it_sends_audio() {
+    let built = case(
+        "dr58-sends-audio",
+        DR58,
+        with_subs(mp4(h264_1080(), [aac_51()]), forced_pgs()),
+        "chromecast-gtv",
+    )
+    .transcoding_off()
+    .connected(library())
+    .connected(generator());
+    run(&built);
+    if CONTROL.with(|c| c.borrow().is_some()) {
+        return;
+    }
+    let plan = built.plan();
+    let steps = plan.subtitle_error.unwrap().next_steps;
+    assert_eq!(steps.len(), 3);
+    for step in steps {
+        let SubtitleNextStep::UseService {
+            ability,
+            sends_audio,
+            ..
+        } = step
+        else {
+            panic!("{step:?}");
+        };
+        assert_eq!(sends_audio, ability != SubtitleServiceAbility::Search);
+    }
+}
+
+/// A way of showing a subtitle that would stop the film isn't a way at all.
+#[test]
+pub fn dr58_a_subtitle_never_stops_a_film() {
+    // Converting needs a remux this server can't do. Burning in works, because it re-encodes.
+    run(&case(
+        "dr58-no-remux",
+        DR58,
+        with_subs(mp4(h264_1080(), [aac_51()]), srt()),
+        "chromecast-gtv",
+    )
+    .choose_first_subtitle()
+    .change(|r| r.server.remux = false)
+    .status(PlanStatus::Ready)
+    .subs("burn-in")
+    .no_subtitle_error());
+    // With no encoder either, the film plays as it is.
+    run(&case(
+        "dr58-no-remux-no-encoder",
+        DR58,
+        with_subs(mp4(h264_1080(), [aac_51()]), srt()),
+        "chromecast-gtv",
+    )
+    .choose_first_subtitle()
+    .change(|r| {
+        r.server.remux = false;
+        r.server.video_encoders.clear();
+    })
+    .status(PlanStatus::Ready)
+    .delivery("direct-play")
+    .subs("off")
+    .subtitle_error(50, SubtitleProblem::FormatUnsupported));
+    // The encoder this engine can't decode: burn-in has nothing to send, so it isn't tried.
+    run(&case(
+        "dr58-encoder-no-decoder",
+        DR58,
+        with_subs(mp4(h264_1080(), [aac_51()]), forced_pgs()),
+        "chromecast-gtv",
+    )
+    .change(|r| r.server.video_encoders = vec![VideoCodec::Mpeg2])
+    .status(PlanStatus::Ready)
+    .delivery("direct-play")
+    .subs("off")
+    .subtitle_error(50, SubtitleProblem::FormatUnsupported));
+}
+
+/// A file that can't play here stops for its own reason, and there's no subtitle error on top.
+#[test]
+pub fn dr58_a_film_that_cannot_play_has_no_subtitle_error() {
+    run(&case(
+        "dr58-film-stops",
+        DR58,
+        with_subs(mkv(vc1_1080(), [aac_51()]), forced_pgs()),
+        "chromecast-gtv",
+    )
+    .transcoding_off()
+    .status(PlanStatus::Unplayable)
+    .no_subtitle_error()
+    .presents(&[ReasonCode::PolicyTranscodeOff])
+    .lacks(&[ReasonCode::SubsNotShown]));
+}
+
+/// A chosen track this file doesn't have was dropped with nothing said. That's an error too.
+#[test]
+pub fn dr58_chosen_track_not_in_the_file() {
+    run(&case(
+        "dr58-no-such-track",
+        DR58,
+        mp4(h264_1080(), [aac_51()]),
+        "shield",
+    )
+    .choose_subtitle(99)
+    .status(PlanStatus::Ready)
+    .subs("off")
+    .presents(&[])
+    .subtitle_error(99, SubtitleProblem::NotInFile));
+}
+
+/// If another engine on this device can draw it, that engine plays the film.
+#[test]
+pub fn dr58_an_engine_that_can_draw_it_wins() {
+    run(&case(
+        "dr58-other-engine",
+        DR58,
+        with_subs(mp4(h264_1080(), [aac_51()]), forced_pgs()),
+        "apple-tv-4k",
+    )
+    .transcoding_off()
+    .status(PlanStatus::Ready)
+    .subs("client")
+    .no_subtitle_error());
+}
+
+/// Unknown means try (core/02 section 2.2 rule 1), and that needs no server.
+#[test]
+pub fn dr58_offline_still_tries_an_unknown_format() {
+    let caps = device_with("shield", |d| {
+        d.engines.truncate(1);
+        d.engines[0].subtitle_render = vec![Fact::new(
+            core_mediainfo::SubFormat::Pgs,
+            Tri::Unknown,
+            Provenance::Probe,
+        )];
+    });
+    run(&Case::new(
+        "dr58-offline-unknown",
+        DR58,
+        with_subs(mp4(h264_1080(), [aac_51()]), forced_pgs()),
+        caps,
+    )
+    .offline()
+    .status(PlanStatus::Ready)
+    .subs("client")
+    .no_subtitle_error()
+    .has(&[ReasonCode::CapsAssumed]));
+}
+
 /// Every test above, for tests/negative_controls.rs to run against wrong rules.
 pub const SECTIONS: &[(&str, fn())] = &[
     (
@@ -2305,5 +2754,47 @@ pub const SECTIONS: &[(&str, fn())] = &[
     (
         "when_the_matroska_route_is_not_there",
         when_the_matroska_route_is_not_there,
+    ),
+    (
+        "dr58_forced_subtitles_with_transcoding_off",
+        dr58_forced_subtitles_with_transcoding_off,
+    ),
+    ("dr58_burn_in_failed", dr58_burn_in_failed),
+    (
+        "dr58_unsupported_format_on_cast",
+        dr58_unsupported_format_on_cast,
+    ),
+    (
+        "dr58_chosen_track_fails_and_retry_succeeds",
+        dr58_chosen_track_fails_and_retry_succeeds,
+    ),
+    ("dr58_retry_also_fails", dr58_retry_also_fails),
+    (
+        "dr58_next_steps_follow_what_is_connected",
+        dr58_next_steps_follow_what_is_connected,
+    ),
+    (
+        "dr58_only_generating_says_it_sends_audio",
+        dr58_only_generating_says_it_sends_audio,
+    ),
+    (
+        "dr58_a_subtitle_never_stops_a_film",
+        dr58_a_subtitle_never_stops_a_film,
+    ),
+    (
+        "dr58_a_film_that_cannot_play_has_no_subtitle_error",
+        dr58_a_film_that_cannot_play_has_no_subtitle_error,
+    ),
+    (
+        "dr58_chosen_track_not_in_the_file",
+        dr58_chosen_track_not_in_the_file,
+    ),
+    (
+        "dr58_an_engine_that_can_draw_it_wins",
+        dr58_an_engine_that_can_draw_it_wins,
+    ),
+    (
+        "dr58_offline_still_tries_an_unknown_format",
+        dr58_offline_still_tries_an_unknown_format,
     ),
 ];

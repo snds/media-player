@@ -168,6 +168,7 @@ Codes are stable identifiers. Copy for each (user and admin text) is owned by de
 | `POLICY.TRANSCODE_OFF` | Transcoding setting is off and only a transcode would work | "This needs converting to play here, and converting is turned off in settings." |
 | `TRANSCODE.FAILED` | Every way to play it failed | "This couldn't be converted to play here." |
 | `ROUTE.FALLBACK` | A retry worked after a route failed | Diagnostics only |
+| `SUBS.NOT_SHOWN` | A wanted subtitle track can't be shown | Subtitle error state, naming the track and why ([DR-58](../../product/00-product-plan.md#120-decision-log)). The film keeps playing. Retry order first: draw, convert, try an Unknown format, burn in |
 
 Only `POLICY.TRANSCODE_OFF`, `TRANSCODE.FAILED`, `SERVER.UNAVAILABLE` and `PLAN.NO_PLAYABLE_PATH` are presented during play ([DR-55](../../product/00-product-plan.md#120-decision-log)). All other text above appears only in the stream details panel. After a failure the order is: next encoder or engine, then the same file's base layer, then the item's other files.
 

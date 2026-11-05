@@ -27,8 +27,13 @@ mp-jobs = { path = "crates/jobs" }
 mp-library = { path = "crates/library" }
 mp-scanner = { path = "crates/scanner" }
 mp-sync = { path = "crates/sync" }
+mp-transcode = { path = "crates/transcode" }
 # The shared core's merge rules. One copy of them, used by the apps and this server (plan 01 section 5.1).
 core-sync = { path = "../core/crates/sync" }
+# The playback decision, the same crate the apps run (plan 01 section 5.5).
+core-capabilities = { path = "../core/crates/capabilities" }
+core-decision = { path = "../core/crates/decision" }
+core-mediainfo = { path = "../core/crates/mediainfo" }
 
 # Third party, crates.io only. Licences are enforced by deny.toml.
 argon2 = "0.6"
