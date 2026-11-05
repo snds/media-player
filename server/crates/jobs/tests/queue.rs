@@ -21,7 +21,7 @@ async fn open(url: &str) -> Db {
 }
 
 fn url(dir: &tempfile::TempDir) -> String {
-    format!("sqlite://{}/jobs.db?mode=rwc", dir.path().display())
+    mp_db::sqlite_url(&dir.path().join("jobs.db"))
 }
 
 fn fast(runner: Runner) -> Runner {

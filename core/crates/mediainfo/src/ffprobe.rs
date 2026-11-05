@@ -1,11 +1,12 @@
 //! ffprobe's JSON to [`MediaInfo`]. Expects the output of
 //! `ffprobe -print_format json -show_format -show_streams`, plus a `frames` list from
 //! `-show_frames -read_intervals %+#1 -select_streams v:0` if the caller wants HDR10+ detection.
-//! See core/scripts/capture-probe-fixtures.py. Without `frames`, `hdr10plus` is `None`.
+//! See core/scripts/capture-probe-fixtures.py. Without `frames`, `hdr10plus` is `None`, and ST 2086
+//! or MaxCLL can only be found if the stream itself carries them.
 
 use crate::{
-    AudioCodec, AudioTrack, Container, DolbyVision, Hdr, MediaInfo, Rational, SubFormat,
-    SubtitleTrack, Transfer, VideoCodec, VideoTrack,
+    AudioCodec, AudioTrack, ColourRange, ColourTags, Container, DolbyVision, Hdr, Matrix,
+    MediaInfo, Primaries, Rational, SubFormat, SubtitleTrack, Transfer, VideoCodec, VideoTrack,
 };
 use serde_json::{Map, Value};
 use std::fmt;
@@ -149,6 +150,88 @@ fn hdr10plus(root: &Map<String, Value>) -> Option<bool> {
     Some(found)
 }
 
+/// A number ffprobe may write as a fraction, such as `max_luminance` `10000000/10000`.
+fn fraction_is_zero(o: &Map<String, Value>, key: &str) -> bool {
+    let top = match o.get(key) {
+        Some(Value::String(s)) => s.split('/').next().and_then(|n| n.parse::<f64>().ok()),
+        Some(Value::Number(n)) => n.as_f64(),
+        _ => None,
+    };
+    top == Some(0.0)
+}
+
+/// One side-data entry that says how bright the master or the content is. A value of zero means the
+/// encoder had nothing to say, so it's no evidence of anything.
+fn says_how_bright(entry: &Map<String, Value>) -> bool {
+    let kind = text(entry, "side_data_type").unwrap_or("");
+    if kind.contains("Mastering display metadata") {
+        !fraction_is_zero(entry, "max_luminance")
+    } else if kind.contains("Content light level metadata") {
+        !fraction_is_zero(entry, "max_content")
+    } else {
+        false
+    }
+}
+
+/// ST 2086 or MaxCLL, on the stream or on the first frame, if the caller asked for frames.
+fn has_hdr_metadata(stream: &Map<String, Value>, root: &Map<String, Value>) -> bool {
+    let frames = root.get("frames").and_then(Value::as_array);
+    side_data(stream).any(says_how_bright)
+        || frames
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_object)
+            .any(|frame| side_data(frame).any(says_how_bright))
+}
+
+/// The brightness coding, and whether it had to be inferred. No evidence means SDR. Bit depth is
+/// never evidence: plenty of 10-bit files are SDR. A tag that says SDR is believed, whatever
+/// metadata sits next to it.
+fn transfer(stream: &Map<String, Value>, root: &Map<String, Value>) -> (Transfer, bool) {
+    match text(stream, "color_transfer") {
+        Some("smpte2084") => (Transfer::Pq, false),
+        Some("arib-std-b67") => (Transfer::Hlg, false),
+        None | Some("" | "unknown" | "unspecified" | "reserved")
+            if has_hdr_metadata(stream, root) =>
+        {
+            (Transfer::Pq, true)
+        }
+        _ => (Transfer::Sdr, false),
+    }
+}
+
+fn colour_tags(stream: &Map<String, Value>, pq_inferred: bool) -> ColourTags {
+    let primaries = match text(stream, "color_primaries") {
+        Some("bt709") => Primaries::Bt709,
+        Some("bt470bg" | "smpte170m" | "smpte240m") => Primaries::Bt601,
+        Some("bt2020") => Primaries::Bt2020,
+        Some("smpte431" | "smpte432") => Primaries::P3,
+        None | Some("" | "unknown" | "unspecified" | "reserved") => Primaries::Unspecified,
+        Some(_) => Primaries::Other,
+    };
+    let matrix = match text(stream, "color_space") {
+        Some("bt709") => Matrix::Bt709,
+        Some("bt470bg" | "smpte170m") => Matrix::Bt601,
+        Some("bt2020nc") => Matrix::Bt2020Ncl,
+        Some("bt2020c") => Matrix::Bt2020Cl,
+        Some("ictcp") => Matrix::Ictcp,
+        Some("gbr") => Matrix::Rgb,
+        None | Some("" | "unknown" | "unspecified" | "reserved") => Matrix::Unspecified,
+        Some(_) => Matrix::Other,
+    };
+    let range = match text(stream, "color_range") {
+        Some("tv") => ColourRange::Limited,
+        Some("pc") => ColourRange::Full,
+        _ => ColourRange::Unspecified,
+    };
+    ColourTags {
+        primaries,
+        matrix,
+        range,
+        pq_inferred,
+    }
+}
+
 fn video_codec(name: &str) -> VideoCodec {
     match name {
         "h264" => VideoCodec::H264,
@@ -164,11 +247,7 @@ fn video_codec(name: &str) -> VideoCodec {
 }
 
 fn video_track(stream: &Map<String, Value>, root: &Map<String, Value>, index: u32) -> VideoTrack {
-    let transfer = match text(stream, "color_transfer") {
-        Some("smpte2084") => Transfer::Pq,
-        Some("arib-std-b67") => Transfer::Hlg,
-        _ => Transfer::Sdr,
-    };
+    let (transfer, pq_inferred) = transfer(stream, root);
     VideoTrack {
         index,
         codec: video_codec(text(stream, "codec_name").unwrap_or("")),
@@ -186,6 +265,7 @@ fn video_track(stream: &Map<String, Value>, root: &Map<String, Value>, index: u3
             hdr10plus: hdr10plus(root),
             dolby_vision: dolby_vision(stream),
         },
+        colour: colour_tags(stream, pq_inferred),
     }
 }
 
@@ -298,4 +378,138 @@ pub fn parse(json: &str) -> Result<MediaInfo, ParseError> {
         return Err(ParseError::NoStreams);
     }
     Ok(info)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{ColourRange, DvBaseLayer, DvKind, Matrix, Primaries};
+    use serde_json::json;
+
+    fn video(stream: Value, frames: Value) -> VideoTrack {
+        let mut stream = stream;
+        let fields = stream.as_object_mut().unwrap();
+        fields.insert("codec_type".to_owned(), json!("video"));
+        fields.insert("codec_name".to_owned(), json!("hevc"));
+        fields.insert("pix_fmt".to_owned(), json!("yuv420p10le"));
+        let probe = json!({"format": {}, "streams": [stream], "frames": frames});
+        parse(&probe.to_string()).unwrap().video.remove(0)
+    }
+
+    fn side(kinds: &[&str]) -> Value {
+        let list: Vec<Value> = kinds.iter().map(|k| json!({"side_data_type": k})).collect();
+        json!(list)
+    }
+
+    const ST2086: &str = "Mastering display metadata";
+    const MAXCLL: &str = "Content light level metadata";
+
+    /// Spike rows 5k and O4: HDR10 with its transfer tag missing.
+    #[test]
+    fn st_2086_or_maxcll_with_no_transfer_tag_is_evidence_of_pq() {
+        for kinds in [&[ST2086][..], &[MAXCLL], &[ST2086, MAXCLL]] {
+            for transfer in [json!({}), json!({"color_transfer": "unknown"})] {
+                // On the first frame.
+                let t = video(transfer.clone(), json!([{"side_data_list": side(kinds)}]));
+                assert_eq!(t.hdr.transfer, Transfer::Pq, "{kinds:?}");
+                assert!(t.colour.pq_inferred);
+                // On the stream.
+                let mut stream = transfer.clone();
+                stream["side_data_list"] = side(kinds);
+                let t = video(stream, json!([]));
+                assert_eq!(t.hdr.transfer, Transfer::Pq, "{kinds:?}");
+                assert!(t.colour.pq_inferred);
+            }
+        }
+    }
+
+    /// Spike rows 5l and 5m, and what macOS does: 10-bit alone never means HDR.
+    #[test]
+    fn no_evidence_means_sdr() {
+        let t = video(json!({}), json!([]));
+        assert_eq!(t.bit_depth, 10);
+        assert_eq!(t.hdr.transfer, Transfer::Sdr);
+        assert!(!t.colour.pq_inferred);
+        let t = video(
+            json!({}),
+            json!([{"side_data_list": side(&["H.26[45] User Data"])}]),
+        );
+        assert_eq!(t.hdr.transfer, Transfer::Sdr);
+    }
+
+    #[test]
+    fn a_transfer_tag_is_believed_over_the_metadata() {
+        let frames = json!([{"side_data_list": side(&[ST2086])}]);
+        let t = video(json!({"color_transfer": "bt709"}), frames.clone());
+        assert_eq!(t.hdr.transfer, Transfer::Sdr);
+        assert!(!t.colour.pq_inferred);
+        let t = video(json!({"color_transfer": "arib-std-b67"}), frames.clone());
+        assert_eq!(t.hdr.transfer, Transfer::Hlg);
+        assert!(!t.colour.pq_inferred);
+        let t = video(json!({"color_transfer": "smpte2084"}), frames);
+        assert_eq!(t.hdr.transfer, Transfer::Pq);
+        assert!(!t.colour.pq_inferred);
+    }
+
+    /// An encoder that wrote zeros had nothing to say.
+    #[test]
+    fn metadata_full_of_zeros_is_no_evidence() {
+        let empty = json!([{"side_data_list": [
+            {"side_data_type": MAXCLL, "max_content": 0, "max_average": 0},
+            {"side_data_type": ST2086, "max_luminance": "0/10000"},
+        ]}]);
+        assert_eq!(video(json!({}), empty).hdr.transfer, Transfer::Sdr);
+        let real = json!([{"side_data_list": [
+            {"side_data_type": ST2086, "max_luminance": "10000000/10000"},
+        ]}]);
+        assert_eq!(video(json!({}), real).hdr.transfer, Transfer::Pq);
+    }
+
+    #[test]
+    fn primaries_matrix_and_range_are_recorded_and_never_guessed() {
+        let t = video(
+            json!({"color_primaries": "bt709", "color_space": "bt709", "color_range": "pc"}),
+            json!([]),
+        );
+        assert_eq!(t.colour.primaries, Primaries::Bt709);
+        assert_eq!(t.colour.matrix, Matrix::Bt709);
+        assert_eq!(t.colour.range, ColourRange::Full);
+        let t = video(
+            json!({"color_primaries": "smpte432", "color_space": "ictcp", "color_range": "tv"}),
+            json!([]),
+        );
+        assert_eq!(t.colour.primaries, Primaries::P3);
+        assert_eq!(t.colour.matrix, Matrix::Ictcp);
+        assert_eq!(t.colour.range, ColourRange::Limited);
+        let t = video(
+            json!({"color_primaries": "unknown", "color_space": "unknown", "color_range": "unknown"}),
+            json!([]),
+        );
+        assert_eq!(t.colour.primaries, Primaries::Unspecified);
+        assert_eq!(t.colour.matrix, Matrix::Unspecified);
+        assert_eq!(t.colour.range, ColourRange::Unspecified);
+    }
+
+    /// Spike row O1: frame tags say PQ BT.2020 on profile 5, and the tags are no help. Only the
+    /// profile counts, whatever else the record or the tags say, or if they say nothing.
+    #[test]
+    fn profile_5_comes_from_the_record_never_the_tags() {
+        for tags in [
+            json!({"color_transfer": "smpte2084", "color_primaries": "bt2020"}),
+            json!({"color_transfer": "bt709"}),
+            json!({}),
+        ] {
+            for compat in [0, 1, 6] {
+                let mut stream = tags.clone();
+                stream["side_data_list"] = json!([{
+                    "side_data_type": "DOVI configuration record",
+                    "dv_profile": 5,
+                    "dv_bl_signal_compatibility_id": compat,
+                }]);
+                let dv = video(stream, json!([])).hdr.dolby_vision.unwrap();
+                assert_eq!(dv.kind, DvKind::P5);
+                assert_eq!(dv.base_layer(), DvBaseLayer::None);
+            }
+        }
+    }
 }

@@ -43,7 +43,8 @@ jobs:
         with:
           workspaces: server
       - run: cargo build --workspace --all-targets --locked
-      - run: cargo test --workspace --locked
+      # --no-fail-fast: one failing test file must not hide the failures in the rest.
+      - run: cargo test --workspace --locked --no-fail-fast
 
   # The same migrations and queries the SQLite test runs, on a real Postgres. The test wipes the
   # public schema, so it refuses a database whose name doesn't contain "test".

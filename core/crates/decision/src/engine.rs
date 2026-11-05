@@ -9,8 +9,8 @@ use core_capabilities::{
     ToneMapSource, Tri, lookup,
 };
 use core_mediainfo::{
-    AudioCodec, AudioTrack, Container, DvBaseLayer, DvKind, Enhancement, MediaInfo, SubFormat,
-    SubtitleTrack, Transfer, VideoCodec, VideoTrack,
+    AudioCodec, AudioTrack, Container, DvBaseLayer, DvKind, Enhancement, MediaInfo, Primaries,
+    SubFormat, SubtitleTrack, Transfer, VideoCodec, VideoTrack,
 };
 use std::collections::BTreeSet;
 
@@ -37,6 +37,10 @@ fn holds_video(container: Container, codec: VideoCodec) -> bool {
             codec,
             VideoCodec::H264 | VideoCodec::Hevc | VideoCodec::Mpeg2
         ),
+        Container::Matroska => matches!(
+            codec,
+            VideoCodec::H264 | VideoCodec::Hevc | VideoCodec::Av1 | VideoCodec::Vp9
+        ),
         _ => false,
     }
 }
@@ -57,12 +61,24 @@ fn holds_audio(container: Container, codec: AudioCodec) -> bool {
             codec,
             AudioCodec::Aac | AudioCodec::Ac3 | AudioCodec::Eac3 | AudioCodec::Mp3
         ),
+        // Only what the route exists to carry. See `Ctx::repackage_target`.
+        Container::Matroska => codec == AudioCodec::TrueHd,
         _ => false,
     }
 }
 
-/// What the server can repackage into, best first.
+/// What the server repackages into, best first, and writes when it re-encodes. Streamed Matroska
+/// isn't here: it's only for TrueHD, which `Ctx::repackage_target` handles on its own.
 const REMUX_TARGETS: [Container; 2] = [Container::FragmentedMp4Hls, Container::MpegTs];
+
+/// What the audio has to travel in, besides whatever the picture already decided.
+#[derive(Clone, Copy)]
+struct Carrier<'a> {
+    video: Option<&'a VideoTrack>,
+    is_dv: bool,
+    re_encoding: bool,
+    repackaging: bool,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum DecodeProblem {
@@ -112,6 +128,25 @@ struct PictureOutcome {
     action: PictureAction,
     picture: Picture,
     reasons: Vec<Reason>,
+    /// A picture we'd rather not send, sent because this engine has nothing better. Another
+    /// engine's plan that avoids it wins, even if that plan costs more or claims a better picture.
+    avoidable: bool,
+}
+
+impl PictureOutcome {
+    fn new(action: PictureAction, picture: Picture, reasons: Vec<Reason>) -> PictureOutcome {
+        PictureOutcome {
+            action,
+            picture,
+            reasons,
+            avoidable: false,
+        }
+    }
+
+    fn avoidable(mut self) -> PictureOutcome {
+        self.avoidable = true;
+        self
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -119,15 +154,102 @@ enum PictureAction {
     Copy,
     /// Rewrite on the server, keeping the base layer.
     Rewrite,
-    ClientToneMap,
+    ClientToneMap(ToneMapTarget),
+    /// Play HLG, with the engine converting the primaries.
+    ClientPrimaries,
     /// The server has to re-encode to change the picture. What to is settled with the rest of
     /// re-encoding, because a bitrate limit can bring it to the same place.
     ServerToneMap,
+    /// Nothing here can make a right picture from this, and sending it would show the wrong one.
+    Stop(ReasonCode),
+}
+
+/// What DR-57 says about sending HDR10 to this screen.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Hdr10Route {
+    /// The screen said yes.
+    Accepted,
+    /// Nobody knows about the screen, and the chain is known to convert for it if it's SDR.
+    ChainConverts,
+    /// Nobody knows about the screen or the chain. If nothing converts and the screen is SDR, the
+    /// picture is washed out: 39% of the colour, hue 11 degrees off (colour spike, row 3j).
+    NotKnown,
+    /// The screen or the decoder said no.
+    Refused,
+}
+
+impl Hdr10Route {
+    fn keeps_hdr(self) -> bool {
+        matches!(self, Hdr10Route::Accepted | Hdr10Route::ChainConverts)
+    }
 }
 
 impl Ctx<'_> {
     fn offline(&self) -> bool {
         self.request.network.route == Route::Offline
+    }
+
+    fn already_failed(&self, route: FailedRoute) -> bool {
+        !self.rules.wrong(Mutant::IgnoreFailedRoutes)
+            && self.request.choice.excluded_routes.contains(&route)
+    }
+
+    fn transcoding_off(&self) -> bool {
+        self.request.policy.transcode == TranscodeSetting::Off
+            && !self.rules.wrong(Mutant::IgnoreTranscodeOff)
+    }
+
+    /// The server can re-encode the picture at all, and is allowed to.
+    fn can_encode(&self) -> bool {
+        !self.offline()
+            && !self.transcoding_off()
+            && self
+                .request
+                .server
+                .video_encoders
+                .iter()
+                .any(|codec| !self.already_failed(FailedRoute::VideoEncode { codec: *codec }))
+    }
+
+    /// The server can re-encode this file for this engine, at this depth, right now.
+    fn server_can_re_encode(&self, bit_depth: u8) -> bool {
+        let limit = self.bitrate_limit().map(|(limit, _)| limit);
+        self.can_encode()
+            && self.transcode_container().is_some()
+            && self
+                .encode_target(self.media.main_video(), bit_depth, limit)
+                .is_some()
+    }
+
+    /// The server can apply profile 5's reshaping and write the result. Without reshaping, a
+    /// tone-map keeps the wrong hues, so one is never offered (colour spike, row O3).
+    fn can_reshape(&self) -> bool {
+        let server = &self.request.server;
+        (server.p5_reshape || self.rules.wrong(Mutant::P5ToneMapWithoutReshaper))
+            && !server.video_encoders.is_empty()
+    }
+
+    /// The server can rewrite this file's HLG as PQ, and the screen wants that.
+    fn server_hlg_to_pq(&self) -> bool {
+        let ability =
+            self.request.server.hlg_to_pq || self.rules.wrong(Mutant::HlgToPqWithoutAbility);
+        ability && self.wants_pq_for_hlg() && self.server_can_re_encode(10)
+    }
+
+    /// The screen takes HDR10 and not HLG.
+    fn wants_pq_for_hlg(&self) -> bool {
+        !self.rules.wrong(Mutant::KeepHlgAsSdrOnPqScreen)
+            && self.accepts(HdrFormat::Hlg) == Tri::No
+            && self.accepts(HdrFormat::Hdr10) == Tri::Yes
+    }
+
+    /// Why nothing can play, once a failed route may be the cause.
+    fn no_path(&self) -> ReasonCode {
+        if self.request.choice.excluded_routes.is_empty() {
+            ReasonCode::NoPlayablePath
+        } else {
+            ReasonCode::TranscodeFailed
+        }
     }
 
     /// The screen and this engine both take this HDR format.
@@ -140,8 +262,29 @@ impl Ctx<'_> {
         both(screen, decoder)
     }
 
+    /// DR-57's test. The rule is about the screen: if the screen said yes and only the decoder is in
+    /// doubt, that's the usual "try, with a fallback ready" (core/02 section 2.2 rule 1).
+    fn hdr10_route(&self) -> Hdr10Route {
+        match self.accepts(HdrFormat::Hdr10) {
+            Tri::Yes => Hdr10Route::Accepted,
+            Tri::No => Hdr10Route::Refused,
+            Tri::Unknown => {
+                let screen = lookup(&self.caps.display.hdr_accepted, &HdrFormat::Hdr10).0;
+                let chain = self.caps.display.converts_hdr_for_sdr.state;
+                if screen == Tri::Yes {
+                    Hdr10Route::Accepted
+                } else if chain == Tri::Yes && !self.rules.wrong(Mutant::IgnoreChainFact) {
+                    Hdr10Route::ChainConverts
+                } else {
+                    Hdr10Route::NotKnown
+                }
+            }
+        }
+    }
+
     /// Dolby Vision of this profile really reaches the screen. An Unknown screen or signal path
-    /// counts as No: the base layer is safe, and a wrong guess shows the wrong colours.
+    /// counts as No, and the file falls back. That's not free: an HDR10 base layer is only as safe
+    /// as HDR10 is on that screen, and profile 5 has no usable base layer at all (colour spike).
     fn dv_state(&self, profile: DvProfileCap) -> Tri {
         let decoder = lookup(&self.engine.dv_profiles, &profile).0;
         if self.rules.wrong(Mutant::IgnoreDisplay) {
@@ -163,87 +306,142 @@ impl Ctx<'_> {
     }
 
     fn tone_map_to_sdr(&self, source: ToneMapSource, reasons: Vec<Reason>) -> PictureOutcome {
-        if lookup(&self.engine.client_tone_map, &source).0 == Tri::Yes {
-            return PictureOutcome {
-                action: PictureAction::ClientToneMap,
-                picture: Picture::Sdr,
-                reasons,
-            };
-        }
-        PictureOutcome {
-            action: PictureAction::ServerToneMap,
-            picture: Picture::Sdr,
-            reasons,
-        }
+        let action = if lookup(&self.engine.client_tone_map, &source).0 == Tri::Yes {
+            PictureAction::ClientToneMap(ToneMapTarget::Sdr)
+        } else {
+            PictureAction::ServerToneMap
+        };
+        PictureOutcome::new(action, Picture::Sdr, reasons)
     }
 
+    /// DR-57, first row and last row. A screen that answered isn't affected. Nothing here is
+    /// presented: tone-mapping is recorded silently (DR-55).
     fn hdr10_path(&self, mut reasons: Vec<Reason>, picture: Picture) -> PictureOutcome {
-        match self.accepts(HdrFormat::Hdr10) {
-            Tri::Yes => PictureOutcome {
-                action: PictureAction::Copy,
-                picture,
-                reasons,
-            },
-            Tri::Unknown => {
-                reasons.push(assumed("screen takes HDR10"));
-                PictureOutcome {
-                    action: PictureAction::Copy,
-                    picture,
-                    reasons,
+        match self.hdr10_route() {
+            Hdr10Route::Accepted => {
+                if self.accepts(HdrFormat::Hdr10) == Tri::Unknown {
+                    reasons.push(assumed("engine decodes HDR10"));
                 }
+                PictureOutcome::new(PictureAction::Copy, picture, reasons)
             }
-            Tri::No => {
+            Hdr10Route::ChainConverts => {
+                reasons.push(assumed("screen takes HDR10, or the chain converts it"));
+                PictureOutcome::new(PictureAction::Copy, picture, reasons)
+            }
+            Hdr10Route::Refused => {
                 reasons.push(Reason::new(ReasonCode::DisplayHdrNotAccepted));
                 self.tone_map_to_sdr(ToneMapSource::Hdr10, reasons)
             }
+            Hdr10Route::NotKnown if self.rules.wrong(Mutant::SendHdr10Blind) => {
+                reasons.push(assumed("screen takes HDR10"));
+                PictureOutcome::new(PictureAction::Copy, picture, reasons)
+            }
+            Hdr10Route::NotKnown => {
+                let client = lookup(&self.engine.client_tone_map, &ToneMapSource::Hdr10).0;
+                let converter = client == Tri::Yes
+                    || self.server_can_re_encode(8)
+                    || self.rules.wrong(Mutant::StopWithoutConverter);
+                if converter {
+                    reasons.push(assumed("screen doesn't take HDR10"));
+                    reasons.push(Reason::new(ReasonCode::DisplayHdrUnknownTonemapped));
+                    return self.tone_map_to_sdr(ToneMapSource::Hdr10, reasons);
+                }
+                // A picture beats no picture, even though this one may be washed out.
+                reasons.push(assumed(
+                    "screen takes HDR10, and nothing here can convert it",
+                ));
+                PictureOutcome::new(PictureAction::Copy, picture, reasons).avoidable()
+            }
         }
     }
 
+    /// HLG to send as it is: with the primaries converted, if they need it and this engine can.
+    fn hlg_as_it_is(&self) -> PictureAction {
+        let wide = self
+            .media
+            .main_video()
+            .is_some_and(|t| t.colour.primaries != Primaries::Bt709);
+        if wide && self.engine.client_primaries_to_709.state == Tri::Yes {
+            PictureAction::ClientPrimaries
+        } else {
+            PictureAction::Copy
+        }
+    }
+
+    /// DR-57, second row, and HLG on a screen that takes HDR10 and not HLG.
     fn hlg_path(&self, mut reasons: Vec<Reason>) -> PictureOutcome {
         match self.accepts(HdrFormat::Hlg) {
-            Tri::Yes => PictureOutcome {
-                action: PictureAction::Copy,
-                picture: Picture::Hlg,
-                reasons,
-            },
+            Tri::Yes => PictureOutcome::new(PictureAction::Copy, Picture::Hlg, reasons),
             Tri::Unknown => {
                 reasons.push(assumed("screen takes HLG"));
-                PictureOutcome {
-                    action: PictureAction::Copy,
-                    picture: Picture::Hlg,
-                    reasons,
-                }
+                let chain = self.caps.display.converts_hdr_for_sdr.state;
+                let action = if chain == Tri::Yes {
+                    PictureAction::Copy
+                } else {
+                    self.hlg_as_it_is()
+                };
+                PictureOutcome::new(action, Picture::Hlg, reasons)
             }
-            // HLG is made to look right on a screen that doesn't know it.
+            Tri::No
+                if self.wants_pq_for_hlg() && self.engine.client_hlg_to_pq.state == Tri::Yes =>
+            {
+                reasons.push(Reason::new(ReasonCode::HlgConvertedPq));
+                PictureOutcome::new(
+                    PictureAction::ClientToneMap(ToneMapTarget::Hdr10),
+                    Picture::Hdr10,
+                    reasons,
+                )
+            }
+            Tri::No if self.server_hlg_to_pq() => {
+                reasons.push(Reason::new(ReasonCode::HlgConvertedPq));
+                PictureOutcome::new(PictureAction::ServerToneMap, Picture::Hdr10, reasons)
+            }
+            // HLG on a screen that doesn't know it looks normal, but less saturated and a little
+            // dark: 77% of the colour, hue 9 degrees off on BT.709 (colour spike, row 2e). It's
+            // survivable, and it isn't the right picture, so a route that keeps the range wins.
             Tri::No => {
                 reasons.push(Reason::new(ReasonCode::DisplayHdrNotAccepted));
-                PictureOutcome {
-                    action: PictureAction::Copy,
-                    picture: Picture::HlgAsSdr,
-                    reasons,
+                let screen = |format| lookup(&self.caps.display.hdr_accepted, &format).0;
+                let outcome = PictureOutcome::new(self.hlg_as_it_is(), Picture::HlgAsSdr, reasons);
+                if screen(HdrFormat::Hdr10) == Tri::Yes && screen(HdrFormat::Hlg) == Tri::No {
+                    outcome.avoidable()
+                } else {
+                    outcome
                 }
             }
         }
     }
 
+    /// DR-57, third row, and any other Dolby Vision with no usable base layer. Only a reshaper makes
+    /// a right picture from this, wherever the screen stands. With none, stop.
     fn p5_like_path(&self) -> PictureOutcome {
-        let mut reasons = vec![Reason::new(ReasonCode::DvP5Tonemapped)];
-        if self.accepts(HdrFormat::Hdr10) == Tri::Unknown {
-            reasons.push(assumed("screen doesn't take HDR10"));
-        }
         if self.rules.wrong(Mutant::P5HasBaseLayer) {
             return self.hdr10_path(vec![], Picture::Hdr10);
         }
-        // An Unknown screen gets SDR: HDR10 on the wrong screen looks worse than SDR does.
-        if self.accepts(HdrFormat::Hdr10) == Tri::Yes {
-            PictureOutcome {
-                action: PictureAction::ServerToneMap,
-                picture: Picture::Hdr10,
-                reasons,
+        let mut reasons = vec![Reason::new(ReasonCode::DvP5Tonemapped)];
+        let route = self.hdr10_route();
+        let server = self.can_reshape();
+        if route.keeps_hdr() && server {
+            if route == Hdr10Route::ChainConverts {
+                reasons.push(assumed("screen takes HDR10, or the chain converts it"));
             }
-        } else {
-            self.tone_map_to_sdr(ToneMapSource::DvP5, reasons)
+            return PictureOutcome::new(PictureAction::ServerToneMap, Picture::Hdr10, reasons);
         }
+        if server || lookup(&self.engine.client_tone_map, &ToneMapSource::DvP5).0 == Tri::Yes {
+            if route == Hdr10Route::NotKnown {
+                reasons.push(assumed("screen doesn't take HDR10"));
+                reasons.push(Reason::new(ReasonCode::DisplayHdrUnknownTonemapped));
+            }
+            return self.tone_map_to_sdr(ToneMapSource::DvP5, reasons);
+        }
+        if self.rules.wrong(Mutant::P5RawWhenNoConverter) {
+            return PictureOutcome::new(PictureAction::Copy, Picture::Hdr10, reasons);
+        }
+        PictureOutcome::new(
+            PictureAction::Stop(ReasonCode::DvP5NoConverter),
+            Picture::None,
+            vec![],
+        )
     }
 
     fn base_layer_path(&self, base: DvBaseLayer, source_is_dv: bool) -> PictureOutcome {
@@ -258,24 +456,17 @@ impl Ctx<'_> {
             DvBaseLayer::None => self.p5_like_path(),
             DvBaseLayer::Hdr10 => self.hdr10_path(note(), Picture::Hdr10),
             DvBaseLayer::Hlg => self.hlg_path(vec![]),
-            DvBaseLayer::Sdr => PictureOutcome {
-                action: PictureAction::Copy,
-                picture: Picture::Sdr,
-                reasons: note(),
-            },
+            DvBaseLayer::Sdr => PictureOutcome::new(PictureAction::Copy, Picture::Sdr, note()),
         }
     }
 
     fn dv_copy(&self, state: Tri) -> PictureOutcome {
-        PictureOutcome {
-            action: PictureAction::Copy,
-            picture: Picture::DolbyVision,
-            reasons: if state == Tri::Unknown {
-                vec![assumed("engine decodes this Dolby Vision profile")]
-            } else {
-                vec![]
-            },
-        }
+        let reasons = if state == Tri::Unknown {
+            vec![assumed("engine decodes this Dolby Vision profile")]
+        } else {
+            vec![]
+        };
+        PictureOutcome::new(PictureAction::Copy, Picture::DolbyVision, reasons)
     }
 
     /// The Dolby Vision table, core/02 section 6.
@@ -300,7 +491,9 @@ impl Ctx<'_> {
         if dv.kind == DvKind::P7 {
             let can_show_81 = self.dv_state(DvProfileCap::P8_1) == Tri::Yes
                 || self.rules.wrong(Mutant::RewriteP7Always);
-            if can_show_81 && self.request.server.dv_rewrite && !self.offline() {
+            let can_rewrite =
+                self.request.server.dv_rewrite && !self.already_failed(FailedRoute::DvRewrite);
+            if can_show_81 && can_rewrite && !self.offline() {
                 let mut reasons = vec![Reason::new(ReasonCode::DvProfile7Converted)];
                 match dv.enhancement {
                     Enhancement::Fel if !self.rules.wrong(Mutant::SilentFelDrop) => {
@@ -311,11 +504,7 @@ impl Ctx<'_> {
                     }
                     _ => {}
                 }
-                return PictureOutcome {
-                    action: PictureAction::Rewrite,
-                    picture: Picture::DolbyVision,
-                    reasons,
-                };
+                return PictureOutcome::new(PictureAction::Rewrite, Picture::DolbyVision, reasons);
             }
         }
         self.base_layer_path(dv.base_layer(), true)
@@ -325,20 +514,12 @@ impl Ctx<'_> {
         if let Some(dv) = t.hdr.dolby_vision {
             return self.picture_for_dv(dv);
         }
-        match t.hdr.transfer {
-            Transfer::Sdr => PictureOutcome {
-                action: PictureAction::Copy,
-                picture: Picture::Sdr,
-                reasons: vec![],
-            },
+        let mut outcome = match t.hdr.transfer {
+            Transfer::Sdr => PictureOutcome::new(PictureAction::Copy, Picture::Sdr, vec![]),
             Transfer::Hlg => self.hlg_path(vec![]),
             Transfer::Pq if t.hdr.hdr10plus == Some(true) => {
                 if self.accepts(HdrFormat::Hdr10Plus) == Tri::Yes {
-                    PictureOutcome {
-                        action: PictureAction::Copy,
-                        picture: Picture::Hdr10Plus,
-                        reasons: vec![],
-                    }
+                    PictureOutcome::new(PictureAction::Copy, Picture::Hdr10Plus, vec![])
                 } else {
                     let mut outcome = self.hdr10_path(vec![], Picture::Hdr10);
                     if matches!(outcome.action, PictureAction::Copy) {
@@ -350,7 +531,13 @@ impl Ctx<'_> {
                 }
             }
             Transfer::Pq => self.hdr10_path(vec![], Picture::Hdr10),
+        };
+        if t.colour.pq_inferred {
+            outcome
+                .reasons
+                .push(Reason::new(ReasonCode::MediaPqInferred));
         }
+        outcome
     }
 
     fn source_kbps(&self) -> Option<u32> {
@@ -427,6 +614,9 @@ impl Ctx<'_> {
         // A codec known to work beats one nobody can vouch for. Unknown means try (section 2.2).
         for state in [Tri::Yes, Tri::Unknown] {
             for codec in &self.request.server.video_encoders {
+                if self.already_failed(FailedRoute::VideoEncode { codec: *codec }) {
+                    continue;
+                }
                 let decoder_height = self
                     .engine
                     .video
@@ -524,18 +714,22 @@ impl Ctx<'_> {
                 });
             }
             let spatial = out.spatial.state == Tri::Yes;
-            if t.atmos && !spatial {
+            // TrueHD and the DTS family are ours to decode. Everything else the platform plays.
+            let decoded_here = matches!(
+                t.codec,
+                AudioCodec::TrueHd | AudioCodec::Dts | AudioCodec::DtsHdHra | AudioCodec::DtsHdMa
+            );
+            // The track leaves whole for a chain nobody can see into, as on TV web (2.2 rule 4).
+            // We can't promise Atmos there, and we can't say it was lost.
+            let fate_unknown = !decoded_here && passthrough == Tri::Unknown;
+            if t.atmos && (decoded_here || (!spatial && !fate_unknown)) {
                 reasons.push(Reason::new(ReasonCode::AudioAtmosLost));
             }
             if t.dts_x {
                 reasons.push(Reason::new(ReasonCode::AudioObjectsLost));
             }
-            // TrueHD and the DTS family are ours to decode. Everything else the platform plays.
             let channels = t.channels.min(self.pcm_channels().max(2));
-            if matches!(
-                t.codec,
-                AudioCodec::TrueHd | AudioCodec::Dts | AudioCodec::DtsHdHra | AudioCodec::DtsHdMa
-            ) {
+            if decoded_here {
                 reasons.push(Reason::new(ReasonCode::AudioLosslessBitstreamUnavailable));
                 return Some(AudioOutcome {
                     action: AudioAction::ClientDecodeToPcm {
@@ -579,6 +773,7 @@ impl Ctx<'_> {
             found = order.into_iter().find(|codec| {
                 lookup(&self.engine.audio_decode, codec).0 == state
                     && server.audio_encoders.contains(codec)
+                    && !self.already_failed(FailedRoute::AudioEncode { codec: *codec })
             });
             if found.is_some() {
                 if state == Tri::Unknown {
@@ -615,8 +810,31 @@ impl Ctx<'_> {
         })
     }
 
-    /// Picks the track, and looks for a better one in the file before converting.
-    fn audio(&self) -> Result<AudioOutcome, ()> {
+    /// The track arrives untouched, in whatever the picture has to travel in.
+    fn carried_as_is(&self, carrier: Carrier, outcome: &AudioOutcome) -> bool {
+        if outcome.needs_server {
+            return false;
+        }
+        if !carrier.re_encoding && !carrier.repackaging {
+            return true;
+        }
+        let Some(codec) = outcome.codec else {
+            return false;
+        };
+        if outcome.atmos && self.rules.wrong(Mutant::DropAtmosWhenRepackaging) {
+            return false;
+        }
+        let target = if carrier.re_encoding {
+            self.transcode_container()
+        } else {
+            self.repackage_target(carrier.video, carrier.is_dv, Some(codec))
+        };
+        target.is_some_and(|target| holds_audio(target, codec))
+    }
+
+    /// Picks the track. Atmos comes first: the track the file would play, if it gets through whole,
+    /// then another Atmos track in the file. After that, any track that spares a conversion.
+    fn audio(&self, carrier: Carrier) -> Result<AudioOutcome, ()> {
         let choice = &self.request.choice;
         let picked = match choice.audio_track {
             Some(index) => self.media.audio.iter().find(|a| a.index == index),
@@ -633,22 +851,52 @@ impl Ctx<'_> {
             });
         };
         let first = self.audio_for_track(track);
-        let would_convert = first.as_ref().is_none_or(|o| o.needs_server);
-        let may_swap = would_convert
-            && choice.audio_track.is_none()
+        let keeps_atmos =
+            |o: &AudioOutcome| o.atmos && !o.needs_server && self.carried_as_is(carrier, o);
+        if first.as_ref().is_some_and(keeps_atmos) {
+            return first.ok_or(());
+        }
+        let may_swap = choice.audio_track.is_none()
             && !choice.convert_audio
-            && !self.request.policy.prefer_original_audio
-            && !self.rules.wrong(Mutant::SkipSecondTrack);
-        if may_swap {
-            let candidates = self.media.audio.iter().filter(|a| {
-                a.index != track.index && !a.commentary && a.language == track.language
-            });
-            for other in candidates {
-                if let Some(mut outcome) = self.audio_for_track(other).filter(|o| !o.needs_server) {
-                    outcome.reasons.push(
-                        Reason::new(ReasonCode::AudioAlternateTrack).with("track", other.index),
-                    );
-                    return Ok(outcome);
+            && !self.request.policy.prefer_original_audio;
+        let others = || {
+            self.media
+                .audio
+                .iter()
+                .filter(|a| a.index != track.index && !a.commentary && a.language == track.language)
+        };
+        let swapped = |mut outcome: AudioOutcome, other: &AudioTrack| {
+            if track.atmos && !other.atmos {
+                outcome
+                    .reasons
+                    .push(Reason::new(ReasonCode::AudioAtmosLost));
+            }
+            outcome
+                .reasons
+                .push(Reason::new(ReasonCode::AudioAlternateTrack).with("track", other.index));
+            outcome
+        };
+        if may_swap && !self.rules.wrong(Mutant::SkipAtmosTrack) {
+            for other in others().filter(|a| a.atmos) {
+                if let Some(outcome) = self.audio_for_track(other).filter(keeps_atmos) {
+                    return Ok(swapped(outcome, other));
+                }
+            }
+        }
+        let would_convert = first
+            .as_ref()
+            .is_none_or(|o| !self.carried_as_is(carrier, o));
+        if may_swap && would_convert && !self.rules.wrong(Mutant::SkipSecondTrack) {
+            // An Atmos track first, even one we can't promise: it can't do worse than a plain one.
+            for other in others()
+                .filter(|a| a.atmos)
+                .chain(others().filter(|a| !a.atmos))
+            {
+                let unconverted = self
+                    .audio_for_track(other)
+                    .filter(|o| self.carried_as_is(carrier, o));
+                if let Some(outcome) = unconverted {
+                    return Ok(swapped(outcome, other));
                 }
             }
         }
@@ -748,7 +996,8 @@ impl Ctx<'_> {
 
     fn remux_target(&self, t: Option<&VideoTrack>, is_dv: bool) -> Option<Container> {
         REMUX_TARGETS.into_iter().find(|target| {
-            lookup(&self.engine.containers, target).0 == Tri::Yes
+            !self.already_failed(FailedRoute::Repackage { container: *target })
+                && lookup(&self.engine.containers, target).0 == Tri::Yes
                 && t.is_none_or(|t| {
                     holds_video(*target, t.codec)
                         && !self.engine.refused_pairs.contains(&(*target, t.codec))
@@ -759,10 +1008,73 @@ impl Ctx<'_> {
         })
     }
 
+    /// Streamed Matroska is on offer. Unknown means try, as for decode (2.2 rule 1): if it fails,
+    /// `FailedRoute::Repackage` brings the next way. TrueHD still has to be a confirmed
+    /// passthrough before anything gets here, because a wrong guess there gives silence.
+    fn matroska_stream_allowed(&self, t: Option<&VideoTrack>, is_dv: bool) -> bool {
+        let caps = &self.engine.matroska_stream;
+        let target = Container::Matroska;
+        !self.rules.wrong(Mutant::IgnoreMatroskaRoute)
+            && self.request.server.matroska_stream
+            && !self.already_failed(FailedRoute::Repackage { container: target })
+            && lookup(&self.engine.containers, &target).0 != Tri::No
+            && caps.reads.state != Tri::No
+            && caps.truehd.state != Tri::No
+            && t.is_none_or(|t| {
+                holds_video(target, t.codec)
+                    && !self.engine.refused_pairs.contains(&(target, t.codec))
+            })
+            && (!is_dv
+                || (caps.dolby_vision.state != Tri::No
+                    && (self.engine.dv_containers.is_empty()
+                        || self.engine.dv_containers.contains(&target))))
+    }
+
+    /// Where the server should repackage this: the usual place if it can hold the audio, then
+    /// Matroska for TrueHD. Failing both, the usual place anyway, with the audio converted.
+    fn repackage_target(
+        &self,
+        t: Option<&VideoTrack>,
+        is_dv: bool,
+        audio: Option<AudioCodec>,
+    ) -> Option<Container> {
+        let usual = self.remux_target(t, is_dv);
+        let holds = |target: Container, codec: AudioCodec| holds_audio(target, codec);
+        match audio {
+            Some(codec) if !usual.is_some_and(|target| holds(target, codec)) => {
+                let matroska =
+                    codec == AudioCodec::TrueHd && self.matroska_stream_allowed(t, is_dv);
+                if matroska {
+                    Some(Container::Matroska)
+                } else {
+                    usual
+                }
+            }
+            _ => usual,
+        }
+    }
+
+    /// What the Matroska route rests on that nobody has confirmed.
+    fn matroska_assumptions(&self, is_dv: bool) -> Vec<Reason> {
+        let caps = &self.engine.matroska_stream;
+        let mut out = Vec::new();
+        if caps.reads.state == Tri::Unknown {
+            out.push(assumed("engine reads a Matroska stream"));
+        }
+        if is_dv && caps.dolby_vision.state == Tri::Unknown {
+            out.push(assumed("engine plays Dolby Vision from a Matroska stream"));
+        }
+        if caps.truehd.state == Tri::Unknown {
+            out.push(assumed("engine reads TrueHD from a Matroska stream"));
+        }
+        out
+    }
+
     fn transcode_container(&self) -> Option<Container> {
-        REMUX_TARGETS
-            .into_iter()
-            .find(|target| lookup(&self.engine.containers, target).0 == Tri::Yes)
+        REMUX_TARGETS.into_iter().find(|target| {
+            !self.already_failed(FailedRoute::Repackage { container: *target })
+                && lookup(&self.engine.containers, target).0 == Tri::Yes
+        })
     }
 }
 
@@ -806,15 +1118,18 @@ struct Candidate {
     plan: PlaybackPlan,
     engine_rank: usize,
     assumptions: usize,
+    avoidable: bool,
 }
 
 impl Candidate {
-    /// Smaller is better: playable first, then no re-encoding, then the best picture and sound,
-    /// then fewer guesses, then the lowest rung, then the engine the surface prefers.
+    /// Smaller is better: playable first, then a picture we don't have to apologise for, then no
+    /// re-encoding, then the best picture and sound, then fewer guesses, then the lowest rung, then
+    /// the engine the surface prefers.
     fn score(
         &self,
     ) -> (
         u8,
+        bool,
         bool,
         std::cmp::Reverse<Picture>,
         std::cmp::Reverse<u8>,
@@ -825,9 +1140,10 @@ impl Candidate {
         let p = &self.plan;
         (
             match p.status {
-                PlanStatus::Ready | PlanStatus::NeedsConsent => 0,
+                PlanStatus::Ready => 0,
                 PlanStatus::Unplayable => 1,
             },
+            self.avoidable,
             p.video.re_encodes(),
             std::cmp::Reverse(p.expected.picture),
             std::cmp::Reverse(audio_rank(p)),
@@ -860,6 +1176,25 @@ fn no_expected() -> ExpectedOutput {
 fn dedupe(reasons: &mut Vec<Reason>) {
     let mut seen = BTreeSet::new();
     reasons.retain(|r| seen.insert((r.code, r.params.clone())));
+}
+
+fn route_label(route: FailedRoute) -> String {
+    match route {
+        FailedRoute::VideoEncode { codec } => format!("video-encode:{codec:?}"),
+        FailedRoute::AudioEncode { codec } => format!("audio-encode:{codec:?}"),
+        FailedRoute::DvRewrite => "dv-rewrite".to_owned(),
+        FailedRoute::Repackage { container } => format!("repackage:{container:?}"),
+    }
+}
+
+/// What failed before this plan, for the session timeline.
+fn routes_tried(request: &Request) -> Option<Reason> {
+    let routes = &request.choice.excluded_routes;
+    if routes.is_empty() {
+        return None;
+    }
+    let failed: Vec<String> = routes.iter().map(|route| route_label(*route)).collect();
+    Some(Reason::new(ReasonCode::RouteFallback).with("failed", failed.join(",")))
 }
 
 fn unplayable(code: ReasonCode, version: Option<String>, engine: Option<String>) -> PlaybackPlan {
@@ -896,31 +1231,40 @@ fn plan_on_engine(
         request,
         rules,
     };
+    let t = media.main_video();
+    // Step one, the picture: what would we like to send, and can this engine take the source?
+    let outcome = t.map(|t| ctx.picture(t));
+    let avoidable = outcome.as_ref().is_some_and(|o| o.avoidable);
     let finish = |plan: PlaybackPlan| {
         let assumptions = plan
             .reasons
             .iter()
             .filter(|r| r.code == ReasonCode::CapsAssumed)
             .count();
+        // Re-encoding for some other reason already changed the picture.
+        let avoidable = avoidable && !plan.video.re_encodes();
         Candidate {
             plan,
             engine_rank,
             assumptions,
+            avoidable,
         }
     };
-    let fail = |code| {
-        finish(unplayable(
-            code,
-            Some(version.to_owned()),
-            Some(engine.engine.clone()),
-        ))
+    // Anything that isn't presented goes after the reason that is, for support to read.
+    let stop = |code, why: Vec<Reason>| {
+        let mut plan = unplayable(code, Some(version.to_owned()), Some(engine.engine.clone()));
+        plan.reasons.extend(why);
+        plan.reasons.extend(routes_tried(request));
+        dedupe(&mut plan.reasons);
+        finish(plan)
     };
+    let fail = |code| stop(code, vec![]);
     let offline = ctx.offline();
-    let t = media.main_video();
     let mut reasons: Vec<Reason> = Vec::new();
 
-    // Step one, the picture: what would we like to send, and can this engine take the source?
-    let outcome = t.map(|t| ctx.picture(t));
+    if let Some(PictureAction::Stop(code)) = outcome.as_ref().map(|o| o.action) {
+        return fail(code);
+    }
     let mut picture = outcome.as_ref().map_or(Picture::None, |o| o.picture);
     let action = outcome.as_ref().map(|o| o.action);
     if let Some(o) = outcome {
@@ -963,21 +1307,19 @@ fn plan_on_engine(
         re_encode_because.push(Reason::new(ReasonCode::UserRequested));
     }
 
-    // Step two, the audio and subtitles: neither may touch the picture on its own.
-    let audio = match ctx.audio() {
-        Ok(audio) => audio,
-        Err(()) => {
-            return fail(if offline {
-                ReasonCode::ServerUnavailable
-            } else {
-                ReasonCode::AudioCodecUnsupported
-            });
-        }
-    };
-    let can_encode = !offline && !request.server.video_encoders.is_empty();
-    let subtitles = ctx.subtitles(can_encode);
-
-    // Step three, the container.
+    // Step two, the subtitles and the container: neither may touch the picture on its own.
+    // What the base layer would be, if the picture has to be re-encoded.
+    let base = t.map_or(DvBaseLayer::Sdr, |t| match t.hdr.dolby_vision {
+        Some(dv) => dv.base_layer(),
+        None => match t.hdr.transfer {
+            Transfer::Pq => DvBaseLayer::Hdr10,
+            Transfer::Hlg => DvBaseLayer::Hlg,
+            Transfer::Sdr => DvBaseLayer::Sdr,
+        },
+    });
+    // Without reshaping, re-encoding this gives the wrong colours, so it never comes up.
+    let wrong_if_re_encoded = base == DvBaseLayer::None && !ctx.can_reshape();
+    let subtitles = ctx.subtitles(ctx.can_encode() && !wrong_if_re_encoded);
     let is_dv_copy = keeps_dv;
     let container_state = ctx.container_state(t, is_dv_copy);
     if container_state == Tri::Unknown {
@@ -988,13 +1330,31 @@ fn plan_on_engine(
     let burn_in = matches!(subtitles.action, SubAction::BurnIn { .. });
     let convert_subs = matches!(subtitles.action, SubAction::ConvertToWebVtt { .. });
     let server_tone_map = matches!(action, Some(PictureAction::ServerToneMap));
-    let needs_remux = wrong_container || rewrite || audio.needs_server || convert_subs;
-    let remux_target = ctx.remux_target(t, is_dv_copy);
-    if needs_remux && remux_target.is_none() && t.is_some() {
-        // Nothing the server can repackage this into, so only re-encoding can reach this engine.
+    if wrong_container && rules.wrong(Mutant::TranscodeForContainer) {
         re_encode_because.push(Reason::new(ReasonCode::VideoCodecUnsupported));
     }
-    if wrong_container && rules.wrong(Mutant::TranscodeForContainer) {
+
+    // Step three, the audio, knowing what it will travel in.
+    let carrier = Carrier {
+        video: t,
+        is_dv: is_dv_copy,
+        re_encoding: t.is_some() && (!re_encode_because.is_empty() || server_tone_map || burn_in),
+        repackaging: wrong_container || rewrite || convert_subs,
+    };
+    let audio = match ctx.audio(carrier) {
+        Ok(audio) => audio,
+        Err(()) if offline => return fail(ReasonCode::ServerUnavailable),
+        Err(()) => {
+            return stop(
+                ctx.no_path(),
+                vec![Reason::new(ReasonCode::AudioCodecUnsupported)],
+            );
+        }
+    };
+    let needs_remux = carrier.repackaging || audio.needs_server;
+    let remux_target = ctx.repackage_target(t, is_dv_copy, audio.codec);
+    if needs_remux && remux_target.is_none() && t.is_some() {
+        // Nothing the server can repackage this into, so only re-encoding can reach this engine.
         re_encode_because.push(Reason::new(ReasonCode::VideoCodecUnsupported));
     }
     if audio.needs_server && rules.wrong(Mutant::TranscodeForAudio) {
@@ -1009,11 +1369,12 @@ fn plan_on_engine(
         (_, Some(PictureAction::Rewrite)) => VideoAction::DvRewrite {
             to: DvProfileCap::P8_1,
         },
-        (_, Some(PictureAction::ClientToneMap)) => VideoAction::ClientToneMap {
-            to: ToneMapTarget::Sdr,
-        },
+        (_, Some(PictureAction::ClientToneMap(to))) => VideoAction::ClientToneMap { to },
+        (_, Some(PictureAction::ClientPrimaries)) => VideoAction::ClientConvertPrimaries,
         // Filled in below, with the rest of re-encoding.
         (_, Some(PictureAction::ServerToneMap)) => VideoAction::Copy,
+        // Returned above.
+        (_, Some(PictureAction::Stop(_))) => VideoAction::None,
     };
 
     let mut delivery = if needs_remux {
@@ -1026,34 +1387,31 @@ fn plan_on_engine(
     };
 
     if re_encoding {
+        if wrong_if_re_encoded {
+            reasons.extend(re_encode_because);
+            return stop(ReasonCode::DvP5NoConverter, reasons);
+        }
         if offline {
             return fail(ReasonCode::ServerUnavailable);
+        }
+        if ctx.transcoding_off() {
+            reasons.extend(re_encode_because);
+            return stop(ReasonCode::PolicyTranscodeOff, reasons);
         }
         // Re-encoding loses Dolby Vision, whichever reason brought us here. What's left is the
         // base layer, and HDR only survives where the screen really takes it.
         let limit_kbps = limit.map(|(l, _)| l);
         let Some(container) = ctx.transcode_container() else {
-            return fail(ReasonCode::NoPlayablePath);
+            return fail(ctx.no_path());
         };
-        let base = t.map_or(DvBaseLayer::Sdr, |t| match t.hdr.dolby_vision {
-            Some(dv) => dv.base_layer(),
-            None => match t.hdr.transfer {
-                Transfer::Pq => DvBaseLayer::Hdr10,
-                Transfer::Hlg => DvBaseLayer::Hlg,
-                Transfer::Sdr => DvBaseLayer::Sdr,
-            },
-        });
         // (shown if HDR is kept, whether keeping it takes tone mapping, kept format)
         let hdr_kept = match base {
-            DvBaseLayer::None if ctx.accepts(HdrFormat::Hdr10) == Tri::Yes => {
-                Some((Picture::Hdr10, true))
-            }
-            DvBaseLayer::Hdr10 if ctx.accepts(HdrFormat::Hdr10) == Tri::Yes => {
-                Some((Picture::Hdr10, false))
-            }
+            DvBaseLayer::None if ctx.hdr10_route().keeps_hdr() => Some((Picture::Hdr10, true)),
+            DvBaseLayer::Hdr10 if ctx.hdr10_route().keeps_hdr() => Some((Picture::Hdr10, false)),
             DvBaseLayer::Hlg if ctx.accepts(HdrFormat::Hlg) == Tri::Yes => {
                 Some((Picture::Hlg, false))
             }
+            DvBaseLayer::Hlg if ctx.server_hlg_to_pq() => Some((Picture::Hdr10, true)),
             _ => None,
         };
         let keeping = hdr_kept.and_then(|(shown, tone_map)| {
@@ -1070,7 +1428,8 @@ fn plan_on_engine(
             Some((encode, shown, false)) => (VideoAction::Transcode { encode }, shown),
             None => {
                 let Some(encode) = ctx.encode_target(t, 8, limit_kbps) else {
-                    return fail(ReasonCode::NoPlayablePath);
+                    reasons.extend(re_encode_because);
+                    return stop(ctx.no_path(), reasons);
                 };
                 if base == DvBaseLayer::Sdr {
                     (VideoAction::Transcode { encode }, Picture::Sdr)
@@ -1104,7 +1463,7 @@ fn plan_on_engine(
         reasons.retain(|r| r.code != ReasonCode::DvProfile7Converted);
         delivery = Delivery::Transcode { container };
     } else if needs_remux && delivery == Delivery::None {
-        return fail(ReasonCode::NoPlayablePath);
+        return fail(ctx.no_path());
     }
 
     // Going through the server means the audio has to fit what the server writes.
@@ -1113,7 +1472,8 @@ fn plan_on_engine(
     let mut channels = audio.channels;
     let mut audio_reasons = audio.reasons;
     if let Delivery::DirectStream { container } | Delivery::Transcode { container } = delivery {
-        let fits = audio.codec.is_some_and(|c| holds_audio(container, c));
+        let drop_atmos = audio.atmos && rules.wrong(Mutant::DropAtmosWhenRepackaging);
+        let fits = !drop_atmos && audio.codec.is_some_and(|c| holds_audio(container, c));
         if !fits && !matches!(audio_action, AudioAction::None) {
             let track = media
                 .audio
@@ -1121,7 +1481,7 @@ fn plan_on_engine(
                 .find(|a| Some(a.index) == audio_action.track());
             let converted = track.and_then(|t| ctx.server_audio(t, Vec::new()));
             let Some(converted) = converted else {
-                return fail(ReasonCode::NoPlayablePath);
+                return fail(ctx.no_path());
             };
             audio_reasons.retain(|r| r.code != ReasonCode::AudioLosslessBitstreamUnavailable);
             audio_reasons.extend(converted.reasons);
@@ -1135,7 +1495,14 @@ fn plan_on_engine(
         return fail(ReasonCode::ServerUnavailable);
     }
     if needs_remux && !request.server.remux && !re_encoding {
-        return fail(ReasonCode::NoPlayablePath);
+        return fail(ctx.no_path());
+    }
+    if delivery
+        == (Delivery::DirectStream {
+            container: Container::Matroska,
+        })
+    {
+        reasons.extend(ctx.matroska_assumptions(is_dv_copy));
     }
 
     reasons.extend(re_encode_because);
@@ -1166,25 +1533,6 @@ fn plan_on_engine(
         reasons.push(Reason::new(ReasonCode::DirectPlay));
     }
 
-    // Policy last, so "Play anyway?" describes the real plan.
-    let mut status = PlanStatus::Ready;
-    if video.re_encodes() {
-        match request.policy.transcode {
-            TranscodePolicy::Allow => {}
-            TranscodePolicy::AskFirst if rules.wrong(Mutant::IgnoreAskFirst) => {}
-            TranscodePolicy::AskFirst => {
-                if !request.choice.play_anyway {
-                    status = PlanStatus::NeedsConsent;
-                    reasons.push(Reason::new(ReasonCode::PolicyAskBeforeTranscode));
-                }
-            }
-            TranscodePolicy::Forbid => {
-                status = PlanStatus::Unplayable;
-                reasons.push(Reason::new(ReasonCode::PolicyTranscodeForbidden));
-            }
-        }
-    }
-
     if !request.choice.excluded_engines.is_empty() {
         reasons.push(
             Reason::new(ReasonCode::EngineFallback)
@@ -1192,10 +1540,12 @@ fn plan_on_engine(
         );
     }
 
+    reasons.extend(routes_tried(request));
+
     let display_request = display_request(t, caps, picture, &mut reasons);
     dedupe(&mut reasons);
     finish(PlaybackPlan {
-        status,
+        status: PlanStatus::Ready,
         engine: Some(engine.engine.clone()),
         version: Some(version.to_owned()),
         delivery,
@@ -1273,15 +1623,8 @@ fn display_request(
     }
 }
 
-fn plan_once(request: &Request, rules: Rules) -> PlaybackPlan {
-    let wanted = request.choice.version.as_deref();
-    let version = match wanted {
-        Some(id) => request.versions.iter().find(|v| v.id == id),
-        None => request.versions.first(),
-    };
-    let Some(version) = version else {
-        return unplayable(ReasonCode::NoPlayablePath, None, None);
-    };
+/// The best engine for one file.
+fn plan_version(version: &Version, request: &Request, rules: Rules) -> PlaybackPlan {
     let caps = request.caps.with_fixed_limits();
     let candidates: Vec<Candidate> = caps
         .engines
@@ -1306,6 +1649,68 @@ fn plan_once(request: &Request, rules: Rules) -> PlaybackPlan {
             || unplayable(ReasonCode::NoPlayablePath, Some(version.id.clone()), None),
             |c| c.plan,
         )
+}
+
+/// If this file stopped because re-encoding can't happen, its base layer may not need it.
+fn base_layer_instead(
+    version: &Version,
+    stopped: &PlaybackPlan,
+    request: &Request,
+    rules: Rules,
+) -> Option<PlaybackPlan> {
+    let stopped_on_transcoding = stopped.reasons.iter().any(|r| {
+        matches!(
+            r.code,
+            ReasonCode::TranscodeFailed | ReasonCode::PolicyTranscodeOff
+        )
+    });
+    let has_base = version
+        .media
+        .main_video()
+        .and_then(|t| t.hdr.dolby_vision)
+        .is_some_and(|dv| dv.base_layer() != DvBaseLayer::None);
+    if !stopped_on_transcoding || !has_base || request.choice.prefer_base_layer {
+        return None;
+    }
+    let mut changed = request.clone();
+    changed.choice.prefer_base_layer = true;
+    let mut plan = plan_version(version, &changed, rules);
+    if plan.status == PlanStatus::Unplayable {
+        return None;
+    }
+    plan.reasons
+        .push(Reason::new(ReasonCode::RouteFallback).with("next", "base-layer"));
+    Some(plan)
+}
+
+/// Every other way of playing this gets its turn before anyone is told: the base layer, then the
+/// item's other files. A version the person picked is the only one tried.
+fn plan_once(request: &Request, rules: Rules) -> PlaybackPlan {
+    let wanted = request.choice.version.as_deref();
+    let versions: Vec<&Version> = match wanted {
+        Some(id) => request.versions.iter().filter(|v| v.id == id).collect(),
+        None => request.versions.iter().collect(),
+    };
+    let mut first_stop = None;
+    for version in versions {
+        let plan = plan_version(version, request, rules);
+        if plan.status != PlanStatus::Unplayable {
+            return with_next_version_noted(plan, first_stop.is_some());
+        }
+        if let Some(base) = base_layer_instead(version, &plan, request, rules) {
+            return with_next_version_noted(base, first_stop.is_some());
+        }
+        first_stop.get_or_insert(plan);
+    }
+    first_stop.unwrap_or_else(|| unplayable(ReasonCode::NoPlayablePath, None, None))
+}
+
+fn with_next_version_noted(mut plan: PlaybackPlan, moved_on: bool) -> PlaybackPlan {
+    if moved_on {
+        plan.reasons
+            .push(Reason::new(ReasonCode::RouteFallback).with("next", "other-version"));
+    }
+    plan
 }
 
 /// Runs a changed choice through the decision, and keeps it if it does something different.
@@ -1345,9 +1750,6 @@ fn alternatives(request: &Request, rules: Rules, plan: &PlaybackPlan) -> Vec<Alt
     let mut add = |kind, change: &dyn Fn(&mut UserChoice)| {
         out.extend(try_alternative(request, rules, plan, kind, |c| change(c)));
     };
-    if plan.status == PlanStatus::NeedsConsent {
-        add(AlternativeKind::PlayAnyway, &|c| c.play_anyway = true);
-    }
     for version in &request.versions {
         if Some(&version.id) != plan.version.as_ref() {
             add(AlternativeKind::OtherVersion, &|c| {
@@ -1419,7 +1821,6 @@ fn alternatives(request: &Request, rules: Rules, plan: &PlaybackPlan) -> Vec<Alt
     if !plan.video.re_encodes() {
         add(AlternativeKind::ConvertOnServer, &|c| {
             c.convert_video = true;
-            c.play_anyway = true;
         });
     }
     out

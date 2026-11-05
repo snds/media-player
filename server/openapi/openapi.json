@@ -37,6 +37,7 @@
           "admin"
         ],
         "summary": "Read the audit log, newest first.",
+        "description": "Needs the right to view the audit log. Each event says who acted, from which device, and on what.",
         "operationId": "list_audit_events",
         "parameters": [
           {
@@ -534,6 +535,7 @@
           "auth"
         ],
         "summary": "Read this session.",
+        "description": "Gives the account, the profile and device this token is bound to, and what the caller may do here.",
         "operationId": "get_session",
         "responses": {
           "200": {
@@ -735,6 +737,7 @@
           "devices"
         ],
         "summary": "Say no to a pairing.",
+        "description": "The device that asked gets no tokens. Wrong codes count against both the caller and their address.",
         "operationId": "deny_device_code",
         "requestBody": {
           "content": {
@@ -1564,6 +1567,7 @@
           "users"
         ],
         "summary": "Replace which libraries a profile may reach.",
+        "description": "What is sent replaces the whole list. The reply shows what the profile can reach afterwards.",
         "operationId": "set_profile_library_access",
         "parameters": [
           {
@@ -1724,6 +1728,7 @@
           "setup"
         ],
         "summary": "Ask whether setup is still needed.",
+        "description": "Open to anyone, with no token, so a client can tell an unclaimed server from one with an owner.",
         "operationId": "get_setup_status",
         "responses": {
           "200": {
@@ -1951,6 +1956,7 @@
           "users"
         ],
         "summary": "List accounts, one page at a time.",
+        "description": "Needs the right to manage users.",
         "operationId": "list_users",
         "parameters": [
           {
@@ -2114,6 +2120,7 @@
           "users"
         ],
         "summary": "Read one account.",
+        "description": "Needs the right to manage users.",
         "operationId": "get_user",
         "parameters": [
           {

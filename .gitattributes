@@ -1,0 +1,8 @@
+# Text is LF in every checkout. Git on Windows otherwise turns it into CRLF, and tests that compare
+# saved files byte for byte fail (the golden tables, the OpenAPI document, generated tokens).
+* text=auto eol=lf
+
+# These are stored with CRLF. Leave them exactly as they are.
+backlog/tickets.csv -text
+product/checkpoints.csv -text
+research/reference-media/manifest.csv -text

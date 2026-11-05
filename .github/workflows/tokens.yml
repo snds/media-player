@@ -1,5 +1,4 @@
 # Design tokens: validate, check generated files, and compile the Swift and Kotlin outputs.
-# Not yet run on GitHub: the repo hasn't been pushed with this file. See tokens/README.md.
 name: tokens
 
 on:
@@ -42,6 +41,11 @@ jobs:
     # macOS minutes cost ten times Linux minutes on a private repo, so this runs only when tokens change.
     runs-on: macos-26
     timeout-minutes: 20
+    env:
+      # The image's default Xcode. Older Xcodes on the image have no iOS or tvOS runtime of their own
+      # version, so xcodebuild can't find a destination for them (exit 70). check-swift.sh would
+      # otherwise pick 26.1.1, the version on the development Mac.
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Compile for macOS, iOS and tvOS; run value tests on macOS

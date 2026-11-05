@@ -20,8 +20,14 @@ cd "$PKG"
 for pair in "iphonesimulator|generic/platform=iOS Simulator" "appletvsimulator|generic/platform=tvOS Simulator" "iphoneos|generic/platform=iOS" "appletvos|generic/platform=tvOS"; do
   sdk=${pair%%|*}; dest=${pair#*|}
   echo "== xcodebuild -sdk $sdk"
-  CFFIXED_USER_HOME="$B/home" xcodebuild build -scheme DSTokens -sdk "$sdk" -destination "$dest" -derivedDataPath "$B/dd-$sdk" \
+  # Quiet when it works. When it fails the reason is often far from the end, so show the lot.
+  if ! CFFIXED_USER_HOME="$B/home" xcodebuild build -scheme DSTokens -sdk "$sdk" -destination "$dest" -derivedDataPath "$B/dd-$sdk" \
     -clonedSourcePackagesDirPath "$B/spm-src" CODE_SIGNING_ALLOWED=NO SWIFT_VERSION=6 \
-    CLANG_MODULE_CACHE_PATH="$B/cache" 2>&1 | tail -2
+    CLANG_MODULE_CACHE_PATH="$B/cache" >"$B/xcodebuild-$sdk.log" 2>&1; then
+    cat "$B/xcodebuild-$sdk.log"
+    echo "xcodebuild failed for $sdk with $(xcodebuild -version | head -1)"
+    exit 1
+  fi
+  tail -2 "$B/xcodebuild-$sdk.log"
 done
 echo "All Swift checks finished."

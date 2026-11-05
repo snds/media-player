@@ -31,6 +31,7 @@ fn video(
         frame_rate: Some(Rational::new(24, 1)),
         bit_rate_kbps: None,
         hdr,
+        colour: ColourTags::default(),
     }
 }
 
@@ -61,6 +62,38 @@ pub fn hdr10plus_4k() -> VideoTrack {
     video(VideoCodec::Hevc, "Main 10", 3840, 2160, 10, pq(true, None))
 }
 
+pub fn hdr10_1080() -> VideoTrack {
+    video(VideoCodec::Hevc, "Main 10", 1920, 1080, 10, pq(false, None))
+}
+pub fn hlg_4k() -> VideoTrack {
+    video(
+        VideoCodec::Hevc,
+        "Main 10",
+        3840,
+        2160,
+        10,
+        Hdr {
+            transfer: Transfer::Hlg,
+            hdr10plus: Some(false),
+            dolby_vision: None,
+        },
+    )
+}
+pub fn hlg_1080() -> VideoTrack {
+    video(
+        VideoCodec::Hevc,
+        "Main 10",
+        1920,
+        1080,
+        10,
+        Hdr {
+            transfer: Transfer::Hlg,
+            hdr10plus: Some(false),
+            dolby_vision: None,
+        },
+    )
+}
+
 fn dv(profile: u8, compat: u8, el: bool) -> DolbyVision {
     DolbyVision::from_config(profile, 6, compat, true, el)
 }
@@ -73,6 +106,32 @@ pub fn dv_5() -> VideoTrack {
         2160,
         10,
         pq(false, Some(dv(5, 0, false))),
+    )
+}
+/// Profile 5, with whatever a badly written record or the frame tags claim about it.
+pub fn dv_5_claiming(compat: u8, transfer: Transfer) -> VideoTrack {
+    video(
+        VideoCodec::Hevc,
+        "Main 10",
+        3840,
+        2160,
+        10,
+        Hdr {
+            transfer,
+            hdr10plus: Some(false),
+            dolby_vision: Some(dv(5, compat, false)),
+        },
+    )
+}
+/// Profile 10 with no compatible base layer. Like profile 5, it has no picture of its own.
+pub fn dv_10_no_base() -> VideoTrack {
+    video(
+        VideoCodec::Hevc,
+        "Main 10",
+        3840,
+        2160,
+        10,
+        pq(false, Some(dv(10, 0, false))),
     )
 }
 pub fn dv_81() -> VideoTrack {
@@ -341,6 +400,29 @@ pub fn golden_rows() -> Vec<GoldenRow> {
         mkv(dv_7(Enhancement::Fel), [truehd_atmos()]),
     );
     written("DV-P7-MEL-REAL", mkv(dv_7(Enhancement::Mel), [truehd_71()]));
+    // Dolby Vision next to Atmos. No legal file has either real Atmos or real P7.
+    written("DA-P81-JOC-MKV", mkv(dv_81(), [eac3_joc()]));
+    written("DA-P81-JOC-MP4", mp4(dv_81(), [eac3_joc()]));
+    written("DA-P81-THD-MKV", mkv(dv_81(), [truehd_atmos()]));
+    written(
+        "DA-P81-THD-JOC-MKV",
+        mkv(dv_81(), [truehd_atmos(), eac3_joc()]),
+    );
+    written(
+        "DA-P81-AC3-THD-MKV",
+        mkv(dv_81(), [ac3_51(), truehd_atmos()]),
+    );
+    written("DA-P5-JOC-MP4", mp4(dv_5(), [eac3_joc()]));
+    written("DA-P5-THD-MKV", mkv(dv_5(), [truehd_atmos()]));
+    written("DA-P7-JOC-MKV", mkv(dv_7(Enhancement::Mel), [eac3_joc()]));
+    written(
+        "DA-P7-THD-MKV",
+        mkv(dv_7(Enhancement::Mel), [truehd_atmos()]),
+    );
+    written(
+        "DA-P7-THD-JOC-MKV",
+        mkv(dv_7(Enhancement::Mel), [truehd_atmos(), eac3_joc()]),
+    );
     written("A-EAC3-JOC", mkv(h264_1080(), [eac3_joc()]));
     written("A-TRUEHD-ATMOS", mkv(h264_1080(), [truehd_atmos()]));
     written("A-DTSHD-MA", mkv(h264_1080(), [dtshd_ma()]));

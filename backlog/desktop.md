@@ -147,4 +147,5 @@ Goal: settle the Windows floor for the desktop app before its beta.
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
 | DSK-098 | Decide Windows 11-only floor for the desktop app | decision | P1 | 3 | S | — | product/00-product-plan.md DR-44 | Floor recorded; DSK installer and docs match. |
+| DSK-099 | Map overlays correctly over HDR on desktop | test | P1 | 4 | S | DSK-001 | spikes/colour-scenarios/RESULT.md | UI and subtitles show at SDR reference white over PQ on Windows. |
 

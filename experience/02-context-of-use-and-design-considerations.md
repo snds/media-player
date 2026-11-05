@@ -280,7 +280,7 @@ Mark each item Pass, Fail or N/A. A screen ships when every applicable item pass
 **Content and words**
 1. Same content, same order and same strings (keys) as the TV version of this screen. Any difference is listed in [03-surface-variances.md](03-surface-variances.md).
 2. Every error has one plain sentence and one next action. No code in the first line.
-3. Every quality change has a notice level and a reason ([01 §silent vs tell](01-golden-path-tv.md#what-we-do-silently-and-what-we-tell-the-user)).
+3. Every quality change has a recorded reason, presented only if the stream fails ([01 §silent vs tell](01-golden-path-tv.md#what-we-do-silently-and-what-we-tell-the-user)).
 
 **Input**
 4. Works with this class's baseline input alone: D-pad (TV), touch (phone/tablet), keyboard alone and mouse alone (desktop/web), templates (car).

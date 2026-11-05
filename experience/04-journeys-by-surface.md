@@ -107,7 +107,7 @@ The TV golden path is owned by `experience/00`–`03`. This file only borrows th
 ### J5 — Enthusiast playback: "play it exactly as made" (Must)
 
 **Golden steps:** GP-7 → GP-8 (stream panel one press away). Target: zero silent quality changes ([J5](../docs/02-user-journeys.md#j5--enthusiast-playback-play-it-exactly-as-made--m)).
-**Same everywhere:** when a surface cannot do something, the stream panel says *what* and *why*, and offers choices (convert audio only, transcode video, or play anyway). The *wording* of each limitation is written once in the core string table so every surface says it the same way.
+**Same everywhere:** when a surface cannot do something, the stream panel records *what* and *why*, for anyone who opens it, and offers other routes such as converting audio only. Nothing is presented during play unless the stream fails ([DR-55](../product/00-product-plan.md#120-decision-log)). The *wording* of each limitation is written once in the core string table so every surface says it the same way.
 
 | Surface | Steps | Differs from TV golden path | Parity | Friction to design out | Measure |
 |---|---|---|---|---|---|

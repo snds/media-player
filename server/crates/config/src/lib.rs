@@ -446,14 +446,7 @@ impl ConfigHandle {
 }
 
 fn default_database_url(data_dir: &Path) -> String {
-    // sqlx reads the file name as a URL path, so these few characters need escaping.
-    let path = data_dir
-        .join("server.db")
-        .to_string_lossy()
-        .replace('%', "%25")
-        .replace('?', "%3F")
-        .replace('#', "%23");
-    format!("sqlite://{path}?mode=rwc")
+    mp_db::sqlite_url(&data_dir.join("server.db"))
 }
 
 fn flatten(
@@ -708,11 +701,8 @@ mod tests {
         let config = resolve("", &[]).unwrap().config();
         assert!(config.bind.ip().is_loopback());
         assert!(config.ffprobe_path.is_none());
-        assert!(
-            config
-                .database_url
-                .starts_with("sqlite://server-data/server.db")
-        );
+        let expected = Path::new("server-data").join("server.db");
+        assert_eq!(config.database_url, mp_db::sqlite_url(&expected));
     }
 
     #[test]

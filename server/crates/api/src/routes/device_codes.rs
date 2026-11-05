@@ -262,6 +262,8 @@ pub(crate) async fn approve_device_code(
 }
 
 /// Say no to a pairing.
+///
+/// The device that asked gets no tokens. Wrong codes count against both the caller and their address.
 #[utoipa::path(
     post,
     path = "/api/v1/device-codes/deny",

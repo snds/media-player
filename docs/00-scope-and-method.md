@@ -65,7 +65,7 @@ The dev team is Sean and Claude, so the team that read this material also writes
 | **Product plan, roadmap, checkpoints, checklists** (start here for tracking) | `product/00-product-plan.md`, `product/01-roadmap.md`, `product/02-checklist-map.md`, `product/checkpoints.csv`, `product/03-device-lab-pricing.md` |
 | **Engineering plan** (core + per-surface plans, parity matrix) | `engineering/00-engineering-plan.md`, `engineering/core/`, `engineering/surfaces/`, `engineering/parity-matrix.md` |
 | **Experience plan** (TV-first golden path, context of use, variances, journeys, roles and server setup) | `experience/00-experience-plan.md` … `experience/05-roles-and-server-journeys.md` |
-| Prioritized backlog (1056 tickets) | `backlog/00-index.md`, `backlog/tickets.csv` |
+| Prioritized backlog (1076 tickets) | `backlog/00-index.md`, `backlog/tickets.csv` |
 | Phase 0 status, ticket by ticket | `product/04-phase-0-status.md` |
 | Claude's calls on every open decision | `product/05-decision-recommendations.md` |
 | Legal assumptions to check before release | `docs/legal-check-list.md` |

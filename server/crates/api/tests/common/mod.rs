@@ -33,7 +33,7 @@ pub struct App {
 /// An app with no owner yet.
 pub async fn unclaimed(layers: Layers) -> App {
     let dir = tempfile::tempdir().unwrap();
-    let url = format!("sqlite://{}/api.db?mode=rwc", dir.path().display());
+    let url = mp_db::sqlite_url(&dir.path().join("api.db"));
     let db = Db::connect(&url, 4).await.unwrap();
     db.migrate().await.unwrap();
     let server_id = db.server_id().await.unwrap();

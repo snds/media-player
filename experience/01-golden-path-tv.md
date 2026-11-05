@@ -119,18 +119,16 @@ Any visible spinner appears only after 1 s of waiting. Before that, show the pre
 
 ### What we do silently, and what we tell the user
 
-"Never change quality silently" ([plans/00 §6.1](../plans/00-program-plan.md#61-experience-principles), principle 1) does not mean "ask first".
-It means every change is visible somewhere, at a level that matches how much the person loses.
-The playback decision in the core returns one of four notice levels with every play ([CORE-136](#proposed-tickets-imported-to-backlog-2026-10-29-ids-are-final)).
+**Changes in how a stream plays are silent ([DR-55](../product/00-product-plan.md#120-decision-log)).** Transcoding is a settings control, and nothing is presented to the viewer unless a stream fails to play. Sean's words: "The only time anything should be presented to the user is if a stream fails to transcode."
+Every change is still recorded, so the stream details panel can explain it to someone who opens it.
+The playback decision in the core returns one of two levels with every play ([CORE-136](#proposed-tickets-imported-to-backlog-2026-10-29-ids-are-final)).
 
 | Level | When | What the viewer sees | Examples |
 |---|---|---|---|
-| **0 · Recorded** | No loss a person could see or hear | Nothing during play. The stream details panel records it. | Container remux (MKV → fMP4); lossless audio decoded to multichannel PCM on the device; text subtitles converted to WebVTT |
-| **1 · Badge** | Small, expected loss, or a format the TV cannot show | A quiet badge in the top band for the first 4 s of controls (for example "HDR10" instead of "Dolby Vision"). The panel explains. | Dolby Vision profile 7 FEL played as 8.1; Dolby Vision played as HDR10 on Samsung or Vega; TrueHD Atmos played as 7.1 PCM on Apple TV; audio-only transcode |
-| **2 · Notice** | A loss the viewer may notice | One line at the bottom for 6 s, not focused, with a **Details** action in the controls: "Playing at 1080p because the connection is slow." | Video transcode; resolution cap for remote guests; HDR tone-mapped to SDR; ASS subtitles burned in |
-| **3 · Ask** | We cannot play without a decision, or a rule blocks it | A dialog with one recommended action focused | Stream limit reached; rating above the profile ceiling (PIN); file missing; transcoding needed but turned off by the admin |
+| **Recorded** | The stream plays, however it got there | Nothing during play. The stream details panel records what happened and why. | Container remux; audio or video transcode; Dolby Vision played as HDR10; TrueHD Atmos played as 7.1 PCM on Apple TV; resolution cap for remote guests; HDR tone-mapped to SDR; subtitles burned in |
+| **Stop** | It can't play, or a rule blocks it | A dialog with one recommended action focused | Every way to play it failed, including transcoding; transcoding needed but turned off in settings; stream limit reached; rating above the profile ceiling (PIN); file missing |
 
-Enthusiasts (P1) can raise their own level: a per-profile setting "Tell me before quality drops" turns level 2 into level 3 for that profile. It is off by default.
+Stream limits, PINs and missing files aren't quality changes, so they stay in Stop. No per-profile "tell me" setting exists.
 
 ---
 
@@ -372,7 +370,7 @@ Switching in the player offers **Move this to Alex's profile**: the session cont
 3. **Display mode** (if the TV allows matching): switch frame rate and dynamic range before the first frame ([APL-130](../backlog/apple.md); Android `setFrameRate` / `preferredDisplayModeId`). Keep the backdrop on screen, not black, during the switch.
 4. **First frame** within budget (≤ 1.5 s LAN direct play).
 5. **Resume** at the saved position, minus 5 s so people regain context (assumption). Never ask "Resume or start over?" — Start over is on the title page ([Apple HIG via context-of-use §1.1](../research/surfaces/context-of-use.md#11-tv--the-golden-surface)).
-6. **Show the top band for 4 s:** title, the format badges actually in use, and any level-1 badge. Then hide.
+6. **Show the top band for 4 s:** title and the formats actually in use, with no comment on any change. Then hide.
 
 **No prompts.** Nothing asks a question between Play and the first frame, except a level-3 block (above).
 
@@ -383,7 +381,7 @@ Switching in the player offers **Move this to Alex's profile**: the session cont
 | Situation | Level | What we show |
 |---|---|---|
 | Container not playable on this device | 0 | Server remuxes. Nothing shown. |
-| Audio format not decodable or not passable (DTS on Samsung, TrueHD on Vega) | 1 | Server converts audio only; badge "Audio converted". |
+| Audio format not decodable or not passable (DTS on Samsung, TrueHD on Vega) | Recorded | Server converts audio only, recorded in the panel. |
 | Video codec not supported (for example AV1 on an older stick) | 2 | Server transcodes; notice "Converting this video for your TV. Quality may be lower." |
 | Server busy (transcode slots full) | 3 | "Home Server is busy converting other videos." Actions: **Play a lower quality** (if a direct option exists), **Try again**. |
 | Stream limit reached (guest) | 3 | "You've reached your limit of 2 streams. Stop one to watch this." Shows where the other streams are. |
@@ -438,9 +436,9 @@ The core always restores the display mode on stop or error ([apple §3.3](../res
 |---|---|
 | Buffering | Spinner only after 1 s. If it lasts more than 5 s: "Buffering — the connection to Home Server is slow." **Details** in the info panel (session timeline for admins, [J12](../docs/02-user-journeys.md#j12--why-did-that-buffer-diagnose-playback--m)). |
 | Server lost mid-play | Keep playing what is buffered. Then pause on the last frame: "Lost connection to Home Server." **Try again**. Position is saved locally and syncs later ([D8](../docs/03-experience-deltas.md#delta-table)). |
-| Quality drops mid-play (remote) | Level 2 notice once per session, not on every step. |
-| Subtitle track fails to load | Level 1 badge "Subtitles unavailable"; the panel offers another track. |
-| Display mode change fails | Keep playing in the current mode; level 1 badge; restore on stop. |
+| Quality drops mid-play (remote) | Recorded in the panel. Nothing presented. |
+| Subtitle track fails to load | Recorded; the panel offers another track. See [CORE-162](../backlog/core.md) for forced subtitles. |
+| Display mode change fails | Keep playing in the current mode, recorded; restore on stop. |
 
 **Accessibility.** Screen readers announce the control focused and the time ("Play, 12 minutes 31 seconds of 50 minutes"). The panel lists tracks with their type ("subtitle, English, for deaf and hard of hearing"). Captions are always one press from the player (Down, then **Audio & subtitles**).
 
@@ -496,7 +494,7 @@ On TV, GP-10 has three roles. The TV is a **target**, almost never a source of o
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| CORE-136 | Return a notice level (0–3) and reason with every playback decision | feature | P0 | 1 | M | CORE-040 | J5, D4 | Every decision in the reference-library test carries a level and a plain-language reason key. |
+| CORE-136 | Return a level (Recorded or Stop) and reason with every playback decision | feature | P0 | 1 | M | CORE-040 | J5, D4 | Every decision in the reference-library test carries a level and a plain-language reason key. |
 | CORE-125 | Map platform users (tvOS, Google TV) to our profiles with a fallback | feature | P1 | 2 | M | CORE-062 | J4, J10 | Switching the system user switches our profile; a missing signal falls back to the last profile. |
 | CORE-137 | "Ask who's watching on launch" rule per device | feature | P1 | 2 | S | CORE-125 | J4 | Default on for 3+ profiles, off otherwise; overridable per device. |
 | CORE-139 | "Hide mature artwork on this TV" device setting | feature | P2 | 2 | S | SRV-036 | J10, R6 | Items above the chosen rating show a title card on Home and rows. |

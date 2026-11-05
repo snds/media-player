@@ -29,13 +29,13 @@ pub struct Network {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
-pub enum TranscodePolicy {
+pub enum TranscodeSetting {
+    /// Transcoding just happens, with nothing to show the person watching.
     #[default]
-    Allow,
-    /// "Never transcode, ask me."
-    AskFirst,
-    /// The owner doesn't allow it at all.
-    Forbid,
+    Allowed,
+    /// Never re-encode the picture. If only that would work, playback stops and says why. Audio
+    /// conversion and repackaging aren't affected: neither touches the picture (E5).
+    Off,
 }
 
 /// Limits from the owner and the viewer (CORE-045). All are optional.
@@ -48,7 +48,7 @@ pub struct Policy {
     pub role_max_height: Option<u32>,
     /// The viewer's own quality setting.
     pub user_cap_kbps: Option<u32>,
-    pub transcode: TranscodePolicy,
+    pub transcode: TranscodeSetting,
     /// "Prefer original audio": don't swap to another track to avoid converting.
     pub prefer_original_audio: bool,
 }
@@ -58,9 +58,19 @@ pub struct Policy {
 pub struct ServerAbilities {
     pub remux: bool,
     pub dv_rewrite: bool,
+    /// Can write a Matroska stream as it goes, for TrueHD that fMP4 can't carry. Not built yet,
+    /// so a real server today says `false`.
+    pub matroska_stream: bool,
     /// Tone mapping and re-encoding the picture, into these codecs.
     pub video_encoders: Vec<VideoCodec>,
     pub audio_encoders: Vec<AudioCodec>,
+    /// Can apply Dolby Vision profile 5's reshaping before it re-encodes. Without it the output has
+    /// the wrong colours, SDR or not. SRV-265 isn't built, so a real server today says `false`.
+    #[serde(default)]
+    pub p5_reshape: bool,
+    /// Can rewrite HLG as PQ. SRV-268 isn't built, so a real server today says `false`.
+    #[serde(default)]
+    pub hlg_to_pq: bool,
 }
 
 impl ServerAbilities {
@@ -69,6 +79,7 @@ impl ServerAbilities {
         ServerAbilities {
             remux: true,
             dv_rewrite: true,
+            matroska_stream: true,
             video_encoders: vec![VideoCodec::Hevc, VideoCodec::H264],
             audio_encoders: vec![
                 AudioCodec::Eac3,
@@ -76,6 +87,23 @@ impl ServerAbilities {
                 AudioCodec::Opus,
                 AudioCodec::Ac3,
             ],
+            p5_reshape: true,
+            hlg_to_pq: true,
+        }
+    }
+
+    /// The most a server could say today, from the LGPL FFmpeg build in spikes/server-media: it can
+    /// repackage and convert audio, and has no video encoder at all. server/ has no streaming code
+    /// yet, so this is what the build could do, not a route that ships.
+    pub fn today() -> ServerAbilities {
+        ServerAbilities {
+            remux: true,
+            dv_rewrite: false,
+            matroska_stream: false,
+            video_encoders: vec![],
+            audio_encoders: vec![AudioCodec::Eac3, AudioCodec::Aac, AudioCodec::Ac3],
+            p5_reshape: false,
+            hlg_to_pq: false,
         }
     }
 }
@@ -90,17 +118,31 @@ pub enum SubtitleChoice {
     Track(u32),
 }
 
+/// A way of playing this file that already failed. Report it in `excluded_routes` and the decision
+/// looks for any other way. Nothing is shown unless none is left (core/02 section 5.3).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum FailedRoute {
+    /// The server couldn't re-encode the picture to this codec.
+    VideoEncode { codec: VideoCodec },
+    /// The server couldn't convert the audio to this codec.
+    AudioEncode { codec: AudioCodec },
+    /// The server couldn't rewrite Dolby Vision profile 7.
+    DvRewrite,
+    /// The server couldn't repackage into this, or the engine couldn't play what came out.
+    Repackage { container: Container },
+}
+
 /// What the person chose. Each [`Alternative`] carries the choice that gives it.
 #[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 pub struct UserChoice {
     pub version: Option<String>,
     pub audio_track: Option<u32>,
     pub subtitles: SubtitleChoice,
-    /// The answer to "Play anyway?".
-    pub play_anyway: bool,
     pub engine: Option<String>,
     /// Engines that already failed on this file (core/02 section 5.3).
     pub excluded_engines: Vec<String>,
+    /// Ways of playing it that already failed, whichever engine they were for.
+    pub excluded_routes: Vec<FailedRoute>,
     pub prefer_base_layer: bool,
     pub convert_audio: bool,
     pub convert_video: bool,
@@ -122,8 +164,7 @@ pub struct Request {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum PlanStatus {
     Ready,
-    /// Won't start until the person says yes. The rest of the plan says what would happen.
-    NeedsConsent,
+    /// At least one reason says why, with a severity a screen presents.
     Unplayable,
 }
 
@@ -169,6 +210,8 @@ pub enum VideoAction {
     ClientToneMap {
         to: ToneMapTarget,
     },
+    /// The engine plays HLG and converts BT.2020 primaries to BT.709 itself. No re-encoding.
+    ClientConvertPrimaries,
     /// The server re-encodes with tone mapping.
     ToneMap {
         to: ToneMapTarget,
@@ -235,7 +278,9 @@ pub enum SubAction {
 pub enum Picture {
     None,
     Sdr,
-    /// HLG shown on a screen that doesn't know it. HLG is built to look right there.
+    /// HLG shown on a screen that doesn't know it. Looks normal, but less saturated and a little
+    /// dark: about 77% of the colour and 9 degrees of hue shift on BT.709 (colour spike, row 2e,
+    /// arithmetic only). Survivable, not correct.
     HlgAsSdr,
     Hlg,
     Hdr10,
@@ -258,7 +303,6 @@ pub struct DisplayRequest {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum AlternativeKind {
-    PlayAnyway,
     OtherVersion,
     OtherAudioTrack,
     ConvertAudioOnly,

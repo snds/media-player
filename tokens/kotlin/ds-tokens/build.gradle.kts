@@ -26,4 +26,6 @@ dependencies {
     api("androidx.compose.ui:ui-text")
     api("androidx.compose.ui:ui-unit")
     api("androidx.compose.animation:animation-core")
+    // The Compose compiler plugin refuses to run without this. The four above bring it only at run time.
+    implementation("androidx.compose.runtime:runtime")
 }

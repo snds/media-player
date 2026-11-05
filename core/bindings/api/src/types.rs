@@ -76,6 +76,8 @@ api_enum! {
 }
 
 api_enum! {
+    // A reply lives for one call, and the generators need the plan by value, not boxed.
+    #[allow(clippy::large_enum_variant)]
     pub enum DirectReply {
         ServerAddress { host: String, port: u16 },
         PlaybackPlan { plan: PlanView },
@@ -85,8 +87,7 @@ api_enum! {
 api_names! {
     pub enum PlanStatusView {
         Ready,
-        /// Won't start until the person says yes. An alternative carries the yes.
-        NeedsConsent,
+        /// A reason with `presented` set says why.
         Unplayable,
     }
 }
@@ -96,7 +97,9 @@ api_record! {
     /// words for it come from design (CORE-047).
     pub struct ReasonView {
         pub code: String,
-        pub severity: Severity,
+        /// This one stopped playback, so a screen shows it. Everything else is for the session
+        /// timeline and Stats, and no screen shows it as a message.
+        pub presented: bool,
         /// For admins and the support bundle only.
         pub admin_only: bool,
         /// Details as `name=value`, such as `limit_kbps=8000`.
@@ -107,7 +110,7 @@ api_record! {
 api_record! {
     /// Something the person can pick instead.
     pub struct AlternativeView {
-        /// `PlayAnyway`, `OtherVersion`, `ConvertAudioOnly` and so on.
+        /// `OtherVersion`, `ConvertAudioOnly` and so on.
         pub kind: String,
         /// Goes back as the `choice` of the next request, to get this plan.
         pub choice_json: String,
@@ -125,6 +128,9 @@ api_record! {
         pub version: Option<String>,
         /// `direct-play`, `remux` or `transcode`.
         pub delivery: String,
+        /// What the server writes: `FragmentedMp4Hls`, `MpegTs` or `Matroska`. None if it writes
+        /// nothing.
+        pub delivery_container: Option<String>,
         pub video: String,
         pub audio: String,
         pub subtitles: String,

@@ -66,7 +66,7 @@ One brain that decides how every file plays and explains why.
 | CORE-042 | Decision engine: direct play / direct stream / transcode per stream | feature | P0 | 1 | L | CORE-040, CORE-041 | A1, D1 | Never transcodes video when only audio or container is the issue. |
 | CORE-043 | Decision reason codes and alternatives | feature | P0 | 1 | M | CORE-042 | D4, J5 | Every plan returns reason codes and user-pickable alternatives. |
 | CORE-044 | Dolby Vision profile 7 → 8.1 rewrite path in decisions | feature | P0 | 2 | S | CORE-042 | D2 | Decision selects server rewrite when device supports 8.1 but not 7. |
-| CORE-045 | Owner and user policy inputs (bitrate caps, never-transcode) | feature | P0 | 1 | S | CORE-042 | J6, R5 | Remote caps and "ask me before transcoding" change the plan as specified. |
+| CORE-045 | Owner and user policy inputs (bitrate caps, transcoding setting) | feature | P0 | 1 | S | CORE-042 | J6, R5 | Remote caps and the transcoding setting change the plan as specified; nothing prompts the viewer. |
 | CORE-046 | Decision golden-test table from reference library × device matrix | test | P0 | 1 | M | CORE-042 | D1 | Golden table reviewed by playback specialists; runs in CI. |
 | CORE-047 | Design: plain-language strings for every reason code | design | P0 | 1 | M | CORE-043 | D4 | Each code has user and admin text approved by design in English. |
 | CORE-048 | TypeScript port of decision for TV web (if WASM fails) | feature | P2 | 5 | M | CORE-004, CORE-046 | D1 | TS port passes the same golden tests. |
@@ -200,7 +200,7 @@ Goal: the core owns the shared behaviours the experience set asks for, so every 
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| CORE-136 | Return a notice level (0–3) and reason with every playback decision | feature | P0 | 1 | M | CORE-040 | J5, D4, experience/01-golden-path-tv.md | Every decision in the reference-library test carries a level and a plain-language reason key. |
+| CORE-136 | Return a level (Recorded or Stop) and reason with every playback decision | feature | P0 | 1 | M | CORE-040 | J5, D4, experience/01-golden-path-tv.md | Every decision in the reference-library test carries a level and a plain-language reason key. |
 | CORE-137 | "Ask who's watching on launch" rule per device | feature | P1 | 2 | S | CORE-125 | J4, experience/01-golden-path-tv.md | Default on for 3+ profiles, off otherwise; overridable per device. |
 | CORE-138 | Device "shared" flag that turns on the profile picker on phones, tablets and computers | feature | P1 | 3 | S | CORE-137 | J4, J10, experience/03-surface-variances.md | Picker and child locks behave as on TV when the flag is on; off by default on phones. |
 | CORE-139 | "Hide mature artwork on this TV" device setting | feature | P2 | 2 | S | SRV-036 | J10, R6, experience/01-golden-path-tv.md | Items above the chosen rating show a title card on Home and rows. |
@@ -239,3 +239,9 @@ Goal: carry the CORE-003, CORE-095 and CORE-097 findings into the real core.
 | CORE-159 | Add a SyncNow action and real network push and pull to the facade | feature | P0 | 1 | M | CORE-158, CORE-020 | core/docs/sync-rules.md | A device syncs with a running server through the facade, in a test. |
 | CORE-160 | Detect FEL and MEL by reading Dolby Vision frame metadata | feature | P1 | 1 | M | CORE-041 | core/crates/mediainfo | A profile 7 file reports FEL or MEL; ffprobe alone reports Unknown today. |
 | CORE-161 | Wire the SQLite store into the app facade | feature | P0 | 1 | S | CORE-030, CORE-096 | core/crates/store | An app using the facade keeps offline edits through a reopen; the WASM build stays free of SQLite. |
+| CORE-162 | Error state for subtitles that can't be shown | feature | P0 | 1 | S | CORE-136 | DR-58 | A subtitle track that can't be shown is marked with an error and the reason in the plan; the film keeps playing; the UI can offer other tracks and connected services. |
+| CORE-163 | Unknown-screen rule for HDR | feature | P0 | 1 | S | CORE-042, CORE-164 | spikes/colour-scenarios/RESULT.md | HDR10 isn't sent blind unless no converter exists; profile 5 never sends its raw base layer; property test across the golden table. |
+| CORE-164 | Capability fact: the chain converts HDR for SDR screens | feature | P0 | 1 | S | CORE-040 | spikes/colour-scenarios/RESULT.md | Per-platform fact stays Unknown until the device check passes. |
+| CORE-165 | Mediainfo records primaries, matrix and range | feature | P0 | 1 | S | CORE-041 | spikes/colour-scenarios/RESULT.md | Colour fields reach the decision; profile 5 is decided from the Dolby Vision profile, never frame tags. |
+| CORE-166 | Run the colour checks in CI | test | P1 | 1 | S | CORE-001 | spikes/colour-scenarios/RESULT.md | Published-value maths, controls and verdicts run in CI with no real media. |
+| CORE-167 | Subtitle settings model with connected services | feature | P1 | 3 | M | CORE-053, CORE-162 | DR-58 | Settings list connected subtitle services and their abilities; every surface reads one model. |

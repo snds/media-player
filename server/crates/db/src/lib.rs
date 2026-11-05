@@ -4,6 +4,7 @@
 //! driver. The cost is that queries are checked by tests, not at compile time. Each list query
 //! pages in SQL; nothing here loads a whole table.
 
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sqlx::any::AnyPoolOptions;
@@ -94,6 +95,26 @@ impl Db {
     }
 }
 
+/// The address of a SQLite file, created if it's missing. Use this rather than `sqlite://{path}`.
+///
+/// The `Any` driver reads the address as a real URL before SQLite sees it, and whatever follows
+/// `//` is a host. `sqlite://C:\dir\a.db` comes out as the file `C/\dir\a.db`, so on Windows no
+/// absolute path opens. With no `//` there is no host to misread. Only a path that itself starts
+/// with `//` needs them back. sqlx percent-decodes the name, so these few characters are escaped.
+pub fn sqlite_url(path: &Path) -> String {
+    let path = path
+        .to_string_lossy()
+        .replace('%', "%25")
+        .replace('?', "%3F")
+        .replace('#', "%23");
+    let scheme = if path.starts_with("//") {
+        "sqlite://"
+    } else {
+        "sqlite:"
+    };
+    format!("{scheme}{path}?mode=rwc")
+}
+
 /// Milliseconds since the Unix epoch.
 pub fn now_ms() -> i64 {
     SystemTime::now()
@@ -111,5 +132,50 @@ fn map_unique(err: sqlx::Error) -> DbError {
     match &err {
         sqlx::Error::Database(db) if db.is_unique_violation() => DbError::Conflict,
         _ => DbError::Sqlx(err),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::{Path, PathBuf};
+
+    use sqlx::any::AnyConnectOptions;
+    use sqlx::sqlite::SqliteConnectOptions;
+
+    use super::sqlite_url;
+
+    /// The file SQLite would be asked to open: the same two steps as `Db::connect`.
+    fn file_opened(url: &str) -> PathBuf {
+        let any: AnyConnectOptions = url.parse().unwrap();
+        SqliteConnectOptions::try_from(&any)
+            .unwrap()
+            .get_filename()
+            .to_path_buf()
+    }
+
+    /// Plain strings, so the Windows shapes are checked on every platform.
+    #[test]
+    fn every_kind_of_path_reaches_sqlite_unchanged() {
+        for path in [
+            r"C:\Users\RUNNER~1\AppData\Local\Temp\.tmpAb1\api.db",
+            "C:/Users/runner/My Films/api.db",
+            r"\\server\share\api.db",
+            "/var/lib/server data/server.db",
+            "//srv/server.db",
+            "server-data/server.db",
+            "with%percent?and#hash/a.db",
+            "accent\u{e9}/a.db",
+        ] {
+            let url = sqlite_url(Path::new(path));
+            assert_eq!(file_opened(&url), Path::new(path), "{url}");
+        }
+    }
+
+    /// Why the helper exists. If this stops holding, the workaround above can go.
+    #[test]
+    fn a_windows_path_after_two_slashes_loses_its_place() {
+        let path = r"C:\Users\runner\api.db";
+        let url = format!("sqlite://{path}?mode=rwc");
+        assert_ne!(file_opened(&url), Path::new(path));
     }
 }

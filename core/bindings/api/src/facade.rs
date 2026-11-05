@@ -187,15 +187,12 @@ fn delivery_label(d: core_decision::Delivery) -> String {
 
 fn plan_view(plan: &core_decision::PlaybackPlan) -> PlanView {
     use core_decision::{
-        AudioAction as A, PlanStatus as P, Severity as S, SubAction as Sub, VideoAction as V,
+        AudioAction as A, Delivery as D, PlanStatus as P, Severity as S, SubAction as Sub,
+        VideoAction as V,
     };
     let reason = |r: &core_decision::Reason| ReasonView {
         code: r.code.as_str().to_owned(),
-        severity: match r.severity {
-            S::Admin | S::Info => Severity::Info,
-            S::Notice => Severity::Warn,
-            S::Blocking => Severity::Blocking,
-        },
+        presented: r.severity.presented(),
         admin_only: r.severity == S::Admin,
         params: r.params.iter().map(|(k, v)| format!("{k}={v}")).collect(),
     };
@@ -209,17 +206,23 @@ fn plan_view(plan: &core_decision::PlaybackPlan) -> PlanView {
     PlanView {
         status: match plan.status {
             P::Ready => PlanStatusView::Ready,
-            P::NeedsConsent => PlanStatusView::NeedsConsent,
             P::Unplayable => PlanStatusView::Unplayable,
         },
         engine: plan.engine.clone(),
         version: plan.version.clone(),
         delivery: delivery_label(plan.delivery),
+        delivery_container: match plan.delivery {
+            D::DirectStream { container } | D::Transcode { container } => {
+                Some(format!("{container:?}"))
+            }
+            D::DirectPlay | D::None => None,
+        },
         video: match plan.video {
             V::None => "none".to_owned(),
             V::Copy => "copy".to_owned(),
             V::DvRewrite { to } => format!("dv-rewrite:{to:?}"),
             V::ClientToneMap { to } => format!("client-tone-map:{to:?}"),
+            V::ClientConvertPrimaries => "client-convert-primaries".to_owned(),
             V::ToneMap { to, encode } => {
                 format!("tone-map:{to:?}:{:?}:{}p", encode.codec, encode.height)
             }
@@ -399,9 +402,12 @@ mod tests {
               "bit_depth":8,"frame_rate":{"num":24,"den":1},"bit_rate_kbps":null,
               "hdr":{"transfer":"Sdr","hdr10plus":false,"dolby_vision":null}}],
             "audio":[],"subtitles":[]}"#;
-        let caps_json = r#"{"schema_version":1,"surface":"web","device_class":"App",
+        let caps_json = r#"{"schema_version":3,"surface":"web","device_class":"App",
             "model":{"make":"","model":"","os_version":""},
-            "engines":[{"engine":"mse","refused_pairs":[],"dv_profiles":[],"dv_containers":[],
+            "engines":[{"engine":"mse","refused_pairs":[],
+              "matroska_stream":{"reads":{"value":false,"state":"No","source":"Probe"},
+                "dolby_vision":{"value":false,"state":"No","source":"Probe"},
+                "truehd":{"value":false,"state":"No","source":"Probe"}},"dv_profiles":[],"dv_containers":[],
               "containers":[{"value":"FragmentedMp4Hls","state":"Yes","source":"Probe"}],
               "video":[{"codec":"H264","max_bit_depth":8,"max_width":1920,"max_height":1080,"max_fps":60,
                 "max_level":null,"path":"Hardware","state":"Yes","source":"Probe"}],
@@ -438,7 +444,9 @@ mod tests {
         assert_eq!(plan.delivery, "remux");
         assert_eq!(plan.video, "copy");
         assert_eq!(plan.ladder_step, 3);
+        assert_eq!(plan.delivery_container.as_deref(), Some("FragmentedMp4Hls"));
         assert_eq!(plan.reasons[0].code, "CONTAINER.UNSUPPORTED");
+        assert!(!plan.reasons[0].presented);
         assert_eq!(plan.decision_rules_version, DECISION_RULES_VERSION);
         assert!(
             plan.alternatives

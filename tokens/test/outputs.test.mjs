@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { TOKENS_ROOT, buildTable, modeKey, valueIn } from '../lib/table.mjs';
 import { cssDeclarations, generateCss } from '../lib/gen-web.mjs';
@@ -91,7 +92,7 @@ test('committed generated files match the source', async () => {
 
 test('a hand edit to a generated file is caught', async () => {
   const { files } = await renderAll();
-  const root = fs.mkdtempSync(path.join(process.env.TMPDIR, 'ds-out-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-out-'));
   writeAll(files, root);
   assert.deepEqual(await findDrift({ root }), []);
   const swift = path.join(root, OUTPUTS.swift);

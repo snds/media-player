@@ -23,6 +23,8 @@ pub(crate) struct SetupStatus {
 }
 
 /// Ask whether setup is still needed.
+///
+/// Open to anyone, with no token, so a client can tell an unclaimed server from one with an owner.
 #[utoipa::path(
     get,
     path = "/api/v1/setup/status",

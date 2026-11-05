@@ -66,7 +66,7 @@ pub enum Provenance { Probe, ModelTable, UserOverride, Default }
 
 ### 2.2 Rules
 
-1. **Three answers, not two.** Every fact is Yes, No or Unknown. Unknown is not Yes. The decision engine treats Unknown as No for passthrough (sending a bitstream the receiver rejects gives silence) and as "try, with a fallback ready" for decode.
+1. **Three answers, not two.** Every fact is Yes, No or Unknown. Unknown is not Yes. The decision engine treats Unknown as No for passthrough (sending a bitstream the receiver rejects gives silence) and as "try, with a fallback ready" for decode. For an Unknown screen, HDR10 family sources tone-map to SDR unless the new fact `display.converts_hdr_for_sdr` says the chain handles it; HLG is still sent ([DR-57](../../product/00-product-plan.md#120-decision-log)).
 2. **Provenance is recorded.** The stream panel can say "Your TV reported Dolby Vision" or "We assume no DTS on this model". The support bundle carries the whole report (the official Android TV app's capability-dump idea, [decompile summary, ideas to borrow](../../research/teardown/decompile/00-summary.md)).
 3. **Precedence:** user override > model table > probe > default — **except** the model table wins over the probe on TV-web platforms, where probes are known to lie ([smart-tv.md §A.3](../../research/surfaces/smart-tv.md)). A user override that contradicts the table shows a warning once.
 4. **Display and audio facts describe the chain, not the chip.** On Apple TV, `AVPlayer.availableHDRModes` reports what the TV accepts given the user's tvOS settings ([apple.md §3.3](../../research/surfaces/apple.md)). On Android TV, `Display.getMode().getSupportedHdrTypes()` (API 34+) and `AudioManager.getDirectProfilesForAttributes` (API 33+) describe the HDMI sink ([google-amazon.md §3.3](../../research/surfaces/google-amazon.md)). On TV web, the TV's own sound setting decides passthrough and no API tells us, so `passthrough` is mostly `Unknown` with source `ModelTable` ([smart-tv.md §A.4](../../research/surfaces/smart-tv.md)).
@@ -98,7 +98,7 @@ Receivers **report progress straight to the server** with a session-scoped token
 
 ### 3.1 Inputs and output
 
-**Inputs:** `DeviceCaps`; media facts from `mediainfo` (container, every stream's codec/profile/level, HDR type, DV profile and RPU presence, audio objects, subtitle kinds, bitrate); policy (owner caps per role and per remote session, "never transcode, ask me", guest limits — CORE-045, SRV-063); network (route type from `connect`, measured throughput); user choice (selected version, audio and subtitle tracks, "play anyway").
+**Inputs:** `DeviceCaps`; media facts from `mediainfo` (container, every stream's codec/profile/level, HDR type, DV profile and RPU presence, audio objects, subtitle kinds, bitrate); policy (owner caps per role and per remote session, the transcoding setting (allowed or off), guest limits — CORE-045, SRV-063); network (route type from `connect`, measured throughput); user choice (selected version, audio and subtitle tracks, and routes that already failed: `excluded_engines`, `excluded_routes`).
 
 **Output:**
 
@@ -113,7 +113,7 @@ pub struct PlaybackPlan {
     pub audio_request: Option<AudioRequest>,       // route preference, exclusive mode, passthrough list
     pub expected: ExpectedOutput,                  // what the user will actually see/hear ("Dolby Vision · Atmos via MAT")
     pub reasons: Vec<Reason>,                      // every branch taken
-    pub alternatives: Vec<Alternative>,            // "Play the 1080p version", "Convert audio only", "Play anyway"
+    pub alternatives: Vec<Alternative>,            // "Play the 1080p version", "Convert audio only"
     pub decision_rules_version: u32,
 }
 pub struct Reason { pub code: ReasonCode, pub severity: Severity, pub params: Params }
@@ -128,7 +128,7 @@ The engine walks this ladder per stream and stops at the first step that works. 
 | 1 Direct play | Device engine reads the original file over HTTP range (SRV-076). | MKV HEVC DV 8.1 + E-AC-3 on Shield |
 | 2 Direct play, client audio decode | Engine plays the video untouched and decodes audio on the device to PCM. | Apple TV: TrueHD → 7.1 LPCM via FFmpeg ([plans/05 §6.3](../../plans/05-apple.md)) |
 | 3 Direct stream (remux) | Server repackages into fMP4/HLS without re-encoding (SRV-074); keeps DV RPU. | MKV to Cast or Safari (no MKV support) ([google-amazon.md §4.3](../../research/surfaces/google-amazon.md)) |
-| 4 Remux + metadata rewrite | DV P7 → P8.1 during remux (SRV-081). | UHD Blu-ray rip to Apple TV |
+| 4 Remux + metadata rewrite | DV P7 → P8.1 during remux (SRV-081). With TrueHD passthrough, this and step 3 use streamed Matroska, because fMP4 can't reliably carry TrueHD ([SRV-264](../../backlog/server.md)). | UHD Blu-ray rip to Apple TV; P7 + TrueHD Atmos on Shield |
 | 5 Remux + audio-only transcode | Video copied; audio to E-AC-3 / AAC / Opus (SRV-079). | Browser with TrueHD; Samsung with DTS |
 | 6 Remux + subtitle conversion | Text to WebVTT; ASS styling lost (stated). | Cast receiver with SRT/ASS |
 | 7 Video transcode | Re-encode (SRV-070–073), with tone mapping if needed (SRV-077). | VC-1 on a phone; remote bandwidth cap |
@@ -154,6 +154,10 @@ Codes are stable identifiers. Copy for each (user and admin text) is owned by de
 | `DV.PROFILE7_CONVERTED` | Step 4 | "Converted to a Dolby Vision format your device supports." |
 | `DV.FEL_DROPPED` | P7 FEL source | "This disc's extra Dolby Vision detail layer can't be shown on any Apple device." |
 | `DV.NOT_SUPPORTED_BASE_LAYER` | P8.x on a non-DV device | "Your device doesn't support Dolby Vision. Playing the HDR10 version." |
+| `DV.P5_NO_CONVERTER` | P5, no Dolby Vision device and no reshaper. Never sends the raw base layer. **Presented** | "This Dolby Vision file can't be converted to play here." |
+| `DISPLAY.HDR_UNKNOWN_TONEMAPPED` | Screen unknown, tone-mapped | Diagnostics only |
+| `HLG.CONVERTED_PQ` | Screen takes HDR10, not HLG | Diagnostics only |
+| `MEDIA.PQ_INFERRED` | HDR metadata with no transfer tag | Diagnostics only |
 | `DV.P5_TONEMAPPED` | P5 on non-DV device | "This Dolby Vision file has no HDR10 version, so the server is adapting the colours." |
 | `HDR10PLUS.STATIC_FALLBACK` | HDR10+ on LG / PC | "Playing as HDR10. Your TV doesn't use HDR10+ scene data." |
 | `SUBS.CONVERTED_WEBVTT` | Step 6 | "Subtitles are shown in a simpler style on this device." |
@@ -161,7 +165,12 @@ Codes are stable identifiers. Copy for each (user and admin text) is owned by de
 | `NETWORK.REMOTE_CAP` | Owner's remote cap | "Your server limits remote streams to 8 Mbps." |
 | `NETWORK.THROUGHPUT_LOW` | Measured bandwidth | "Your connection is slower than this file needs." |
 | `POLICY.GUEST_LIMIT` | Role policy | "Guests on this server are limited to 1080p." |
-| `POLICY.ASK_BEFORE_TRANSCODE` | "Never transcode, ask me" | "This needs converting to play here. Play anyway?" |
+| `POLICY.TRANSCODE_OFF` | Transcoding setting is off and only a transcode would work | "This needs converting to play here, and converting is turned off in settings." |
+| `TRANSCODE.FAILED` | Every way to play it failed | "This couldn't be converted to play here." |
+| `ROUTE.FALLBACK` | A retry worked after a route failed | Diagnostics only |
+
+Only `POLICY.TRANSCODE_OFF`, `TRANSCODE.FAILED`, `SERVER.UNAVAILABLE` and `PLAN.NO_PLAYABLE_PATH` are presented during play ([DR-55](../../product/00-product-plan.md#120-decision-log)). All other text above appears only in the stream details panel. After a failure the order is: next encoder or engine, then the same file's base layer, then the item's other files.
+
 | `ENGINE.FALLBACK` | §5.3 | "Switched to our backup player for this file." |
 | `CAPS.ASSUMED` | Fact was Unknown | (admin only) "Assumed no DTS: model table, no probe." |
 | `RATE.MISMATCH_DISPLAY_FIXED` | Can't switch refresh | "Your display can't switch to 24 Hz, so motion may judder slightly." |
@@ -225,7 +234,7 @@ This is AND-062 generalised to every surface.
 | **P7 MEL** | Server rewrites to P8.1 during remux (`DV.PROFILE7_CONVERTED`) | Play HDR10 base | Tone-map | Visually lossless conversion ([apple.md §3.3](../../research/surfaces/apple.md)) |
 | **P7 FEL** | Rewrite to P8.1, drop the enhancement layer (`DV.FEL_DROPPED`) | Play HDR10 base | Tone-map | FEL impossible on every Apple device and on stock Android; we never claim it ([apple.md §3.3](../../research/surfaces/apple.md), [google-amazon.md §3.3](../../research/surfaces/google-amazon.md)) |
 | **P8.1** | Direct play DV | Play HDR10 base (`DV.NOT_SUPPORTED_BASE_LAYER`) | Tone-map | |
-| **P8.4** (HLG base) | Direct play DV | Play HLG base | HLG is SDR-compatible | |
+| **P8.4** (HLG base) | Direct play DV | Play HLG base | Watchable on SDR but visibly less saturated ([colour test](../../spikes/colour-scenarios/RESULT.md)) | |
 | **P10** (AV1 DV) | Direct play where decoder supports AV1 DV (verify per device) | Play base layer | Tone-map | |
 
 Rules:
@@ -238,6 +247,8 @@ Rules:
 ### 7.1 General order
 
 Kodi's passthrough order is the default: **IEC 61937 bitstream first, AC-3 can be sent as E-AC-3, PCM last** ([decompile summary, ideas to borrow](../../research/teardown/decompile/00-summary.md)). Per stream:
+
+**Atmos comes first ([DR-56](../../product/00-product-plan.md#120-decision-log)):** keep the track the file would play if Atmos gets through whole, then another same-language non-commentary Atmos track, then any track that avoids a conversion. Only then keep Dolby Vision, convert the audio, and offer the base layer as an alternative. Dolby Vision and Atmos are never traded off while a route keeps both.
 
 1. Passthrough the original if `audio_out.passthrough` says Yes.
 2. Else decode on the device to multichannel PCM, if the route takes that many channels.
@@ -252,6 +263,7 @@ Apple TV **never** bitstreams TrueHD or DTS. Its HDMI output is LPCM up to 7.1, 
 |---|---|---|---|
 | E-AC-3 JOC (Atmos) | MAT 2.0 to the receiver | Must reach an AVFoundation audio path: `avplayer` or `inproc-remux`; `native-pipeline` only if APL-001 proves `AVSampleBufferAudioRenderer` emits MAT (unconfirmed) | `AUDIO.ATMOS_VIA_MAT` |
 | TrueHD Atmos — **option A (default)** | Decode to 7.1 LPCM on device | Any engine | `AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE`, `AUDIO.ATMOS_LOST` |
+| TrueHD Atmos with profile 7 — through `avplayer` | Plain E-AC-3, because the rewrite needs the HLS route; option A's PCM applies to P5 and 8.1 | Any engine that keeps Dolby Vision | `AUDIO.ATMOS_LOST` |
 | TrueHD Atmos — option B | Re-wrap as Dolby MAT | Needs a Dolby licence (APL-060, PGM-012) | `AUDIO.ATMOS_VIA_MAT` |
 | TrueHD Atmos — option C | Decode objects → render 7.1.4 → encode APAC → Apple stack sends MAT | Experimental; lossy; tvOS 26+, 48 kHz per one report; licence unclear (PGM-038) | `AUDIO.ATMOS_VIA_APAC` (proposed) |
 | DTS / DTS-HD MA | Decode to LPCM (DTS:X objects lost); optional server E-AC-3 | Any | `AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE` |

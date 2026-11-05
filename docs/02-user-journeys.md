@@ -56,7 +56,7 @@ Local-only option: the TV finds servers on the LAN automatically and asks the ad
 ## J5 — Enthusiast playback: "play it exactly as made" · M
 **Who:** P1 Enthusiast.
 Steps: press play on a 4K Dolby Vision + TrueHD Atmos remux → display switches to the right frame rate and dynamic range → audio goes bit-perfect to the receiver → person opens the stream panel and sees "Direct play · DV profile 7 FEL → played as… · TrueHD Atmos passthrough · 23.976 Hz".
-Fallback: if the device can't do something, say *what* and *why*, and offer the choices: transcode video only, convert audio only, or play anyway.
+Fallback: if the device can't do something, we pick the best route and play, with nothing presented ([DR-55](../product/00-product-plan.md#120-decision-log)). The stream details panel records *what* and *why*. Only a stream that can't play at all shows anything.
 **Competitors fail at:** silent transcoding; no refresh-rate matching on desktop or web; DV profile 7 handled differently per device; Atmos/DTS:X passthrough missing on some platforms; web-wrapped desktop apps that cannot output HDR.
 **Target:** zero silent quality changes. Every quality change is visible and has a reason.
 

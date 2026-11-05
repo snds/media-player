@@ -124,7 +124,7 @@ Design work runs one phase ahead of engineering for each app.
 
 ### 6.1 Experience principles
 
-1. **Play it as it was made.** Never change quality silently. Always say what is happening and why.
+1. **Play it as it was made.** Keep the best the device can carry. Changes are recorded and explained in the stream details panel, and are presented only if a stream fails to play ([DR-55](../product/00-product-plan.md#120-decision-log)).
 2. **Your library comes first.** Users control navigation. No outside content unless they ask.
 3. **Two surfaces.** A calm "watch" surface with no jargon; a powerful "manage" surface for admins.
 4. **Remote-first on TV.** Every screen works with four arrows, OK and Back. Focus is always visible and never lost.

@@ -1,0 +1,72 @@
+id,verdict
+C1,pass
+C2,pass
+C3,pass
+C4,pass
+C5,pass
+C6,pass
+C7,pass
+C8,fail: severe
+C9,fail: severe
+1a,fail: severe
+1b,fail: severe
+1c,fail: severe
+1d,fail: severe
+1e,fail: severe
+1f,fail: obvious
+1g,fail: visible
+1h,fail: severe
+1i,fail: severe
+1j,pass
+2a,pass
+2b,fail: subtle
+2c,fail: severe
+2d,pass
+2e,fail: severe
+3a,fail: severe
+3b,fail: severe
+3c,fail: subtle
+3d,fail: subtle
+3e,fail: subtle
+3f,fail: subtle
+3g,fail: subtle
+3h,fail: subtle
+3i,fail: subtle
+3j,fail: severe
+4a,fail: severe
+4b,fail: severe
+4c,fail: severe
+4d,fail: obvious
+4e,fail: obvious
+4f,fail: obvious
+4g,pass
+5a,fail: obvious
+5b,fail: obvious
+5c,fail: severe
+5d,fail: severe
+5e,fail: visible
+5f,fail: visible
+5g,fail: visible
+5h,fail: visible
+5i,fail: subtle
+5j,fail: visible
+5k,fail: severe
+5l,fail: severe
+5m,pass
+5n,fail: visible
+6a,fail: severe
+6c,fail: obvious
+6b,fail: severe
+7a,fail: severe
+7b,fail: severe
+7c,fail: severe
+7d,fail: obvious
+7e,fail: severe
+7f,fail: severe
+7g,pass
+8a,fail: severe
+8b,fail: severe
+8c,pass
+8d,fail: severe
+8e,fail: severe
+8f,fail: severe

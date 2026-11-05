@@ -118,7 +118,7 @@ Goal: reliable hardware paths with HLS fMP4/CMAF output.
 | SRV-074 | HLS fMP4/CMAF packager with on-demand segments | feature | P0 | 1 | L | SRV-070 | D1 | Apple, Android, browsers play output; seek < 1 s on LAN. |
 | SRV-075 | DASH manifest from the same segments | feature | P2 | 5 | S | SRV-074 | — | DASH clients play the same segment set. |
 | SRV-076 | Direct play with HTTP range requests | feature | P0 | 1 | S | SRV-020 | D1 | Seek anywhere in a 60 GB file < 500 ms on LAN. |
-| SRV-077 | GPU HDR → SDR tone mapping | feature | P0 | 2 | M | SRV-072 | D2 | SDR output matches reference frames within tolerance. |
+| SRV-077 | GPU HDR → SDR tone mapping | feature | P0 | 2 | M | SRV-072 | D2 | SDR output matches the reference named in SRV-266 within a stated tolerance. |
 | SRV-078 | Segment cache with size cap and cleanup | feature | P0 | 1 | S | SRV-074 | — | Cache never exceeds configured size. |
 | SRV-079 | Audio-only transcode path (to AAC/E-AC-3) | feature | P0 | 1 | S | SRV-070 | D3 | Video stays direct while audio is converted; reason logged. |
 
@@ -348,3 +348,10 @@ Goal: carry the SRV-001, SRV-002, SRV-003 and SRV-008 findings into the real ser
 | SRV-261 | Put test clips and ffprobe in CI | infra | P1 | 1 | S | SRV-011, PGM-021 | server/ | The real-probe test runs in CI instead of skipping. |
 | SRV-262 | Group IPv6 addresses by /64 in sign-in and rate limits | feature | P0 | 1 | S | SRV-032, SRV-026 | engineering/server-threat-model.md | One /64 shares one limit, in a test. |
 | SRV-263 | Move the scanner onto `core-mediainfo` and reuse the golden table | feature | P0 | 1 | M | CORE-041, SRV-041 | core/crates/mediainfo | Scanner uses the shared types; HDR10+ gets its second probe; server and client agree on every golden row. |
+| SRV-264 | Streamed Matroska output for Dolby Vision with TrueHD | feature | P0 | 1 | M | SRV-074, SRV-249 | DR-56, core/crates/decision | Rewritten 8.1 and TrueHD packets arrive identical over a live stream; seek restarts the mux at a timestamp in under 1 s on LAN. |
+| SRV-265 | Dolby Vision profile 5 converter using RPU curves | feature | P0 | 2 | L | SRV-070, SRV-005 | spikes/colour-scenarios/RESULT.md | Non-identity test curves convert within tolerance of a reference; no raw base layer reaches an output; switches on `p5_reshape`. |
+| SRV-266 | Choose the SDR tone-map reference and operator | decision | P0 | 2 | S | SRV-077 | spikes/colour-scenarios/RESULT.md | Named reference; avoids the swscale default clip, `flags=unstable` and `tonemap` default `desat`. |
+| SRV-267 | Colour tags and HDR metadata survive every path | test | P0 | 1 | S | SRV-074 | spikes/colour-scenarios/RESULT.md | Every delivery path keeps tags and metadata in a test on synthetic clips. |
+| SRV-268 | Route HLG to PQ when the screen takes HDR10 and not HLG | feature | P1 | 2 | S | SRV-070, CORE-042 | spikes/colour-scenarios/RESULT.md | HLG plays as PQ on such a screen instead of SDR; switches on `hlg_to_pq`. |
+| SRV-269 | Connect subtitle libraries from settings (OpenSubtitles first) | feature | P1 | 3 | M | SRV-103, CORE-167 | DR-58, J9 | An owner connects a service with their own account or key; search and download work from the subtitle error state and the picker. |
+| SRV-270 | Connect an AI subtitle service: generate now or add to a queue | feature | P1 | 3 | L | SRV-015, CORE-167 | DR-58, J9 | A viewer can force a new set while watching or queue it; results save beside the file; nothing leaves the server until the user has connected and chosen a service. |

@@ -39,8 +39,9 @@ jobs:
           key: ${{ runner.os }}-core-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # --no-fail-fast: one failing test file must not hide the failures in the rest.
       - name: Test
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --locked --no-fail-fast
 
   bindings:
     # CORE-096: every language generates and compiles on every change, because a clash

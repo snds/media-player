@@ -138,6 +138,7 @@ mod tests {
             frame_rate: Some(Rational::new(24, 1)),
             bit_rate_kbps: None,
             hdr: Hdr::SDR,
+            colour: Default::default(),
         }
     }
 

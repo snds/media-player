@@ -146,6 +146,54 @@ pub enum Transfer {
     Hlg,
 }
 
+/// Which primaries the stream says it uses. Nothing is guessed when the tag is missing.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
+pub enum Primaries {
+    Bt709,
+    /// BT.601, either the 625-line or the 525-line set.
+    Bt601,
+    Bt2020,
+    /// DCI-P3 or Display P3.
+    P3,
+    Other,
+    #[default]
+    Unspecified,
+}
+
+/// Which matrix turns the stream's Y'CbCr into RGB. Nothing is guessed when the tag is missing.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
+pub enum Matrix {
+    Bt709,
+    Bt601,
+    Bt2020Ncl,
+    Bt2020Cl,
+    Ictcp,
+    Rgb,
+    Other,
+    #[default]
+    Unspecified,
+}
+
+/// Whether black and white sit at limited or full codes. Nothing is guessed when the tag is missing.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
+pub enum ColourRange {
+    Limited,
+    Full,
+    #[default]
+    Unspecified,
+}
+
+/// The stream's colour tags as the probe found them (CORE-165). The picture's brightness coding is
+/// [`Hdr::transfer`], which is the only one of these the decision has to guess about.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
+pub struct ColourTags {
+    pub primaries: Primaries,
+    pub matrix: Matrix,
+    pub range: ColourRange,
+    /// There was no transfer tag, and ST 2086 or MaxCLL was there, so `transfer` was read as PQ.
+    pub pq_inferred: bool,
+}
+
 /// What a device that ignores Dolby Vision sees.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub enum DvBaseLayer {
@@ -221,7 +269,12 @@ impl DolbyVision {
     }
 
     /// From the compatibility id in the configuration record. 6 is the UHD Blu-ray HDR10 base.
+    /// Profile 5 has no usable base layer whatever its record or frame tags say: its frames come
+    /// back tagged as ordinary PQ BT.2020, with the wrong colours (colour spike, row O1).
     pub fn base_layer(&self) -> DvBaseLayer {
+        if self.kind == DvKind::P5 {
+            return DvBaseLayer::None;
+        }
         match self.bl_compatibility {
             1 | 6 => DvBaseLayer::Hdr10,
             2 => DvBaseLayer::Sdr,
@@ -260,6 +313,8 @@ pub struct VideoTrack {
     pub frame_rate: Option<Rational>,
     pub bit_rate_kbps: Option<u32>,
     pub hdr: Hdr,
+    #[serde(default)]
+    pub colour: ColourTags,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -342,6 +397,8 @@ mod tests {
     fn dv_kinds_and_base_layers_follow_profile_and_compatibility() {
         let cases = [
             (5, 0, DvKind::P5, DvBaseLayer::None),
+            (5, 1, DvKind::P5, DvBaseLayer::None),
+            (5, 6, DvKind::P5, DvBaseLayer::None),
             (7, 6, DvKind::P7, DvBaseLayer::Hdr10),
             (8, 1, DvKind::P8_1, DvBaseLayer::Hdr10),
             (8, 2, DvKind::P8_2, DvBaseLayer::Sdr),

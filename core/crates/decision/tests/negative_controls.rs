@@ -18,13 +18,24 @@ const ALL: &[Mutant] = &[
     Mutant::PassThroughP7,
     Mutant::P5HasBaseLayer,
     Mutant::IgnoreRemoteCap,
-    Mutant::IgnoreAskFirst,
+    Mutant::IgnoreTranscodeOff,
+    Mutant::IgnoreFailedRoutes,
+    Mutant::DropAtmosWhenRepackaging,
+    Mutant::IgnoreMatroskaRoute,
+    Mutant::SkipAtmosTrack,
     Mutant::AlwaysBurnBitmaps,
     Mutant::SilentFelDrop,
     Mutant::IgnoreSignalDv,
     Mutant::SkipSecondTrack,
     Mutant::RewriteP7Always,
     Mutant::AlwaysConvertSubs,
+    Mutant::SendHdr10Blind,
+    Mutant::StopWithoutConverter,
+    Mutant::IgnoreChainFact,
+    Mutant::P5RawWhenNoConverter,
+    Mutant::P5ToneMapWithoutReshaper,
+    Mutant::HlgToPqWithoutAbility,
+    Mutant::KeepHlgAsSdrOnPqScreen,
 ];
 
 fn hand_worked_failures(mutant: Mutant) -> Vec<String> {
@@ -71,14 +82,23 @@ fn every_wrong_rule_is_caught() {
     );
     for mutant in ALL {
         let hand = hand_worked_failures(*mutant);
-        // What the golden table can't show. It sets no policy, no file in the library has two
-        // audio tracks, and every matrix engine with DV can signal it.
+        // What the golden table can't show. It sets no policy, reports no failure, no file in the
+        // library has two audio tracks that spare a conversion, and every matrix engine with DV
+        // can signal it. Its server has every ability, no device there takes HDR10 and not HLG, and
+        // none has a chain known to convert.
         let hand_only = matches!(
             mutant,
             Mutant::IgnoreRemoteCap
-                | Mutant::IgnoreAskFirst
+                | Mutant::IgnoreTranscodeOff
+                | Mutant::IgnoreFailedRoutes
                 | Mutant::SkipSecondTrack
                 | Mutant::IgnoreSignalDv
+                | Mutant::StopWithoutConverter
+                | Mutant::IgnoreChainFact
+                | Mutant::P5RawWhenNoConverter
+                | Mutant::P5ToneMapWithoutReshaper
+                | Mutant::HlgToPqWithoutAbility
+                | Mutant::KeepHlgAsSdrOnPqScreen
         );
         let (changed, caught) = golden_changes(*mutant);
         eprintln!(
@@ -108,5 +128,64 @@ fn the_shipped_rules_pass_the_same_run() {
     for (name, section) in hand_worked::SECTIONS {
         section();
         eprintln!("{name}: ok");
+    }
+}
+
+/// Sean's rule has teeth: each wrong rule that drops Atmos breaks the property, and the rule that
+/// ships doesn't.
+#[test]
+fn the_keeps_both_property_notices_atmos_being_dropped() {
+    use hand_worked::common::{both_are_possible, keeps_both_problem, request};
+    let rows = || {
+        media::golden_rows().into_iter().flat_map(|row| {
+            matrix()
+                .into_iter()
+                .map(move |p| (row.media.clone(), p.caps))
+        })
+    };
+    let failures = |mutant: Option<Mutant>| {
+        let mut failed = 0;
+        let mut applied = 0;
+        for (media, caps) in rows() {
+            let r = request(media, caps);
+            applied += usize::from(both_are_possible(&r));
+            let plan = match mutant {
+                Some(mutant) => decide_with_mutant(&r, mutant),
+                None => decide(&r),
+            };
+            failed += usize::from(keeps_both_problem(&r, &plan).is_some());
+        }
+        (failed, applied)
+    };
+    let (shipped, applied) = failures(None);
+    assert_eq!(shipped, 0);
+    assert!(applied > 30, "the property only applied to {applied} rows");
+    for mutant in [
+        Mutant::DropAtmosWhenRepackaging,
+        Mutant::IgnoreMatroskaRoute,
+        Mutant::SkipAtmosTrack,
+    ] {
+        let (failed, _) = failures(Some(mutant));
+        eprintln!("{mutant:?} fails the property on {failed} of {applied} rows");
+        assert!(failed > 0, "{mutant:?} got past the property");
+    }
+}
+
+/// DR-57's properties have teeth: each rule they exist to stop breaks them, on many plans, and the
+/// rule that ships doesn't.
+#[test]
+fn the_colour_properties_notice_the_wrong_rules() {
+    use hand_worked::common::colour_sweep;
+    assert_eq!(colour_sweep(decide).problems, Vec::<String>::new());
+    for (mutant, says) in [
+        (Mutant::SendHdr10Blind, "with a converter available"),
+        (Mutant::P5RawWhenNoConverter, "raw base layer"),
+        (Mutant::P5HasBaseLayer, "raw base layer"),
+        (Mutant::P5ToneMapWithoutReshaper, "no reshaper"),
+    ] {
+        let sweep = colour_sweep(|r| decide_with_mutant(r, mutant));
+        let hits = sweep.problems.iter().filter(|p| p.contains(says)).count();
+        eprintln!("{mutant:?} breaks the properties on {hits} plans");
+        assert!(hits > 10, "{mutant:?} got past the properties: {hits}");
     }
 }

@@ -206,7 +206,7 @@ async fn stored_events(log: &SyncLog) -> Result<Vec<Event>, crate::SyncError> {
 }
 
 async fn sqlite(dir: &tempfile::TempDir, name: &str) -> Db {
-    let url = format!("sqlite://{}/{name}.db?mode=rwc", dir.path().display());
+    let url = mp_db::sqlite_url(&dir.path().join(format!("{name}.db")));
     let db = Db::connect(&url, 4).await.unwrap();
     db.migrate().await.unwrap();
     db

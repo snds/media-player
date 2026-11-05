@@ -199,6 +199,8 @@ pub(crate) struct UserList {
 }
 
 /// List accounts, one page at a time.
+///
+/// Needs the right to manage users.
 #[utoipa::path(
     get,
     path = "/api/v1/users",
@@ -296,6 +298,8 @@ pub(crate) async fn create_user(
 }
 
 /// Read one account.
+///
+/// Needs the right to manage users.
 #[utoipa::path(
     get,
     path = "/api/v1/users/{user_id}",
@@ -501,6 +505,8 @@ pub(crate) struct LibraryAccess {
 }
 
 /// Replace which libraries a profile may reach.
+///
+/// What is sent replaces the whole list. The reply shows what the profile can reach afterwards.
 #[utoipa::path(
     put,
     path = "/api/v1/profiles/{profile_id}/library-access",

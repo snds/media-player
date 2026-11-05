@@ -5,11 +5,20 @@ use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize)]
 pub enum Severity {
-    /// Shown to admins only.
+    /// For the support bundle and admins, such as what we had to assume.
     Admin,
-    Info,
-    Notice,
+    /// For the session timeline and Stats. Support needs it. No screen shows it as a message.
+    Diagnostic,
+    /// Playback stopped. Only these are presented (Sean, 2026-11-04: "The only time anything
+    /// should be presented to the user is if a stream fails to transcode").
     Blocking,
+}
+
+impl Severity {
+    /// Does a screen show this to the person watching?
+    pub fn presented(self) -> bool {
+        self == Severity::Blocking
+    }
 }
 
 macro_rules! codes {
@@ -33,40 +42,53 @@ macro_rules! codes {
 
 codes! {
     // From core/02 section 3.3.
-    DirectPlay = "DIRECT.PLAY", Info;
-    ContainerUnsupported = "CONTAINER.UNSUPPORTED", Info;
-    AudioCodecUnsupported = "AUDIO.CODEC_UNSUPPORTED", Notice;
-    AudioLosslessBitstreamUnavailable = "AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE", Notice;
-    AudioPassthroughUnknown = "AUDIO.PASSTHROUGH_UNKNOWN", Info;
-    AudioAtmosViaMat = "AUDIO.ATMOS_VIA_MAT", Info;
-    AudioAtmosLost = "AUDIO.ATMOS_LOST", Notice;
-    VideoCodecUnsupported = "VIDEO.CODEC_UNSUPPORTED", Notice;
-    DisplayHdrNotAccepted = "DISPLAY.HDR_NOT_ACCEPTED", Notice;
-    DvProfile7Converted = "DV.PROFILE7_CONVERTED", Info;
-    DvFelDropped = "DV.FEL_DROPPED", Notice;
-    DvNotSupportedBaseLayer = "DV.NOT_SUPPORTED_BASE_LAYER", Notice;
-    DvP5Tonemapped = "DV.P5_TONEMAPPED", Notice;
-    Hdr10PlusStaticFallback = "HDR10PLUS.STATIC_FALLBACK", Info;
-    SubsConvertedWebVtt = "SUBS.CONVERTED_WEBVTT", Info;
-    SubsBurnInRequired = "SUBS.BURN_IN_REQUIRED", Notice;
-    NetworkRemoteCap = "NETWORK.REMOTE_CAP", Notice;
-    NetworkThroughputLow = "NETWORK.THROUGHPUT_LOW", Notice;
-    PolicyGuestLimit = "POLICY.GUEST_LIMIT", Notice;
-    PolicyAskBeforeTranscode = "POLICY.ASK_BEFORE_TRANSCODE", Blocking;
-    EngineFallback = "ENGINE.FALLBACK", Notice;
+    DirectPlay = "DIRECT.PLAY", Diagnostic;
+    ContainerUnsupported = "CONTAINER.UNSUPPORTED", Diagnostic;
+    AudioCodecUnsupported = "AUDIO.CODEC_UNSUPPORTED", Diagnostic;
+    AudioLosslessBitstreamUnavailable = "AUDIO.LOSSLESS_BITSTREAM_UNAVAILABLE", Diagnostic;
+    AudioPassthroughUnknown = "AUDIO.PASSTHROUGH_UNKNOWN", Diagnostic;
+    AudioAtmosViaMat = "AUDIO.ATMOS_VIA_MAT", Diagnostic;
+    AudioAtmosLost = "AUDIO.ATMOS_LOST", Diagnostic;
+    VideoCodecUnsupported = "VIDEO.CODEC_UNSUPPORTED", Diagnostic;
+    DisplayHdrNotAccepted = "DISPLAY.HDR_NOT_ACCEPTED", Diagnostic;
+    DvProfile7Converted = "DV.PROFILE7_CONVERTED", Diagnostic;
+    DvFelDropped = "DV.FEL_DROPPED", Diagnostic;
+    DvNotSupportedBaseLayer = "DV.NOT_SUPPORTED_BASE_LAYER", Diagnostic;
+    DvP5Tonemapped = "DV.P5_TONEMAPPED", Diagnostic;
+    Hdr10PlusStaticFallback = "HDR10PLUS.STATIC_FALLBACK", Diagnostic;
+    SubsConvertedWebVtt = "SUBS.CONVERTED_WEBVTT", Diagnostic;
+    SubsBurnInRequired = "SUBS.BURN_IN_REQUIRED", Diagnostic;
+    NetworkRemoteCap = "NETWORK.REMOTE_CAP", Diagnostic;
+    NetworkThroughputLow = "NETWORK.THROUGHPUT_LOW", Diagnostic;
+    PolicyGuestLimit = "POLICY.GUEST_LIMIT", Diagnostic;
+    EngineFallback = "ENGINE.FALLBACK", Diagnostic;
     CapsAssumed = "CAPS.ASSUMED", Admin;
-    RateMismatchDisplayFixed = "RATE.MISMATCH_DISPLAY_FIXED", Info;
+    RateMismatchDisplayFixed = "RATE.MISMATCH_DISPLAY_FIXED", Diagnostic;
     // New here, not yet in the plan's table.
-    AudioAlternateTrack = "AUDIO.ALTERNATE_TRACK", Info;
-    AudioObjectsLost = "AUDIO.OBJECTS_LOST", Notice;
-    VideoLimitsExceeded = "VIDEO.LIMITS_EXCEEDED", Notice;
-    DvEnhancementLayerUnknown = "DV.ENHANCEMENT_LAYER_UNKNOWN", Info;
-    PolicyTranscodeForbidden = "POLICY.TRANSCODE_FORBIDDEN", Blocking;
-    PolicyQualityLimit = "POLICY.QUALITY_LIMIT", Notice;
+    AudioAlternateTrack = "AUDIO.ALTERNATE_TRACK", Diagnostic;
+    AudioObjectsLost = "AUDIO.OBJECTS_LOST", Diagnostic;
+    VideoLimitsExceeded = "VIDEO.LIMITS_EXCEEDED", Diagnostic;
+    DvEnhancementLayerUnknown = "DV.ENHANCEMENT_LAYER_UNKNOWN", Diagnostic;
+    PolicyQualityLimit = "POLICY.QUALITY_LIMIT", Diagnostic;
+    SubsNotShown = "SUBS.NOT_SHOWN", Diagnostic;
+    UserRequested = "USER.REQUESTED", Diagnostic;
+    // A way of playing this file failed and a retry found another.
+    RouteFallback = "ROUTE.FALLBACK", Diagnostic;
+    // DR-57: nobody knows what this screen takes, so the picture was tone-mapped to SDR.
+    DisplayHdrUnknownTonemapped = "DISPLAY.HDR_UNKNOWN_TONEMAPPED", Diagnostic;
+    // The screen takes HDR10 and not HLG, so HLG was rewritten as PQ.
+    HlgConvertedPq = "HLG.CONVERTED_PQ", Diagnostic;
+    // No transfer tag, but ST 2086 or MaxCLL is there, so the file was read as PQ.
+    MediaPqInferred = "MEDIA.PQ_INFERRED", Diagnostic;
+    // The ones that stop playback.
+    // Transcoding is off in settings, and nothing else can play this.
+    PolicyTranscodeOff = "POLICY.TRANSCODE_OFF", Blocking;
+    // The stream failed to convert, and no other way to play it is left.
+    TranscodeFailed = "TRANSCODE.FAILED", Blocking;
     ServerUnavailable = "SERVER.UNAVAILABLE", Blocking;
-    SubsNotShown = "SUBS.NOT_SHOWN", Notice;
-    UserRequested = "USER.REQUESTED", Info;
     NoPlayablePath = "PLAN.NO_PLAYABLE_PATH", Blocking;
+    // Profile 5 has no usable picture without reshaping, and nothing here can reshape it.
+    DvP5NoConverter = "DV.P5_NO_CONVERTER", Blocking;
 }
 
 /// One branch the decision took.

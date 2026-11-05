@@ -49,3 +49,6 @@ _Started 2026-11-04 by Claude, under the rule Sean set that day: [DR-54](../prod
 | 17 | Audio encoding on the server | E-AC-3 and AC-3 encoding with LGPL FFmpeg needs nothing further | [SRV-004 draft](adr/SRV-004-ffmpeg-build.md) | Browser and TV audio conversion changes |
 | 18 | E-AC-3 JOC on Apple | Apple's own stack sending it as MAT needs nothing from us | [core/02 §7](../engineering/core/02-playback-core.md#7-audio-routes-including-atmos-and-mat-on-apple) | Atmos on Apple TV changes |
 | 19 | "Dolby Vision" in code | It's an internal identifier, not text shown to users | [core/crates/decision](../core/crates/decision) | Renames, tied to row 1 |
+| 20 | Copying TrueHD and Dolby Vision into Matroska | Stream-copying with no encode or decode needs nothing beyond row 1 | [DR-56](../product/00-product-plan.md#120-decision-log) | Shield route changes |
+| 21 | Subtitle services | Each owner connects with their own account or key, and we don't redistribute results. Terms of each service unread | [DR-58](../product/00-product-plan.md#120-decision-log) | Which services can be listed changes |
+| 22 | AI subtitle services | Sending a film's audio to a service only happens after the user connects and chooses it. Copyright and privacy terms unread | [DR-58](../product/00-product-plan.md#120-decision-log) | Feature limited to local tools, or changes |

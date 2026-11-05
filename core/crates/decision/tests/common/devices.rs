@@ -33,6 +33,14 @@ fn maybe<T>(v: T) -> Fact<T> {
 fn guess<T>(v: T) -> Fact<T> {
     Fact::new(v, Tri::Yes, GUESS)
 }
+/// Nobody has tried this. Unverified, whether or not a document mentions it. Our own working guess.
+fn untried_bool() -> Fact<bool> {
+    Fact::new(true, Tri::Unknown, GUESS)
+}
+/// A document says this much is likely and says "verify", or implies it without testing.
+fn doc_unverified_bool() -> Fact<bool> {
+    Fact::new(true, Tri::Unknown, DOC)
+}
 fn no_bool() -> Fact<bool> {
     Fact::new(false, Tri::No, DOC)
 }
@@ -77,6 +85,7 @@ fn engine(name: &str) -> EngineCaps {
     EngineCaps {
         engine: name.to_owned(),
         containers: vec![],
+        matroska_stream: MatroskaStreamCaps::not_claimed(),
         refused_pairs: vec![],
         video: vec![],
         hdr_decode: vec![],
@@ -84,6 +93,8 @@ fn engine(name: &str) -> EngineCaps {
         dv_containers: vec![],
         can_signal_dv: no_bool(),
         client_tone_map: vec![],
+        client_hlg_to_pq: Fact::not_claimed(),
+        client_primaries_to_709: Fact::not_claimed(),
         audio_decode: vec![],
         can_emit_mat: no_bool(),
         subtitle_render: vec![],
@@ -115,6 +126,9 @@ fn tv_screen(accepted: &[HdrFormat], switching: SwitchPolicy) -> DisplayCapsRepo
         .to_vec();
     DisplayCapsReport {
         hdr_accepted: hdr(accepted),
+        // Every profile, until device check D1 has passed on that platform. No document in
+        // research/surfaces/ settles this, and the colour spike ran on no real screen.
+        converts_hdr_for_sdr: Fact::not_checked(),
         current: mode(3840, 2160, R60),
         modes,
         switching,
@@ -277,6 +291,15 @@ fn media3_on_android_tv(av1: bool) -> EngineCaps {
     e.hdr_decode = hdr(&[HdrFormat::Hdr10, HdrFormat::Hlg, HdrFormat::DolbyVision]);
     e.dv_profiles = dvp(&[DvProfileCap::P5, DvProfileCap::P8_1, DvProfileCap::P8_4]);
     e.can_signal_dv = yes_bool();
+    // Nothing in google-amazon.md 3.3 covers a live Matroska stream, so nobody has tried `reads`.
+    // Its "P5 and P8" and core/02 3.2's "MKV HEVC DV 8.1 on Shield" imply `dolby_vision`, and the
+    // "(verify per lab device)" on TrueHD passthrough plus the spike's "TrueHD in fMP4 reads as 2
+    // channels" leave `truehd` open. None of it ran on a device.
+    e.matroska_stream = MatroskaStreamCaps {
+        reads: untried_bool(),
+        dolby_vision: doc_unverified_bool(),
+        truehd: doc_unverified_bool(),
+    };
     e.audio_decode = dec(&[
         A::Aac,
         A::Ac3,
@@ -922,6 +945,12 @@ pub fn assumed_facts(caps: &DeviceCaps) -> usize {
     let guessed = |source: Provenance| usize::from(source == Provenance::Default);
     let mut count = 0;
     for e in &caps.engines {
+        let stream = &e.matroska_stream;
+        count += [&stream.reads, &stream.dolby_vision, &stream.truehd]
+            .iter()
+            .filter(|f| f.state != Tri::No)
+            .map(|f| guessed(f.source))
+            .sum::<usize>();
         count += e
             .containers
             .iter()

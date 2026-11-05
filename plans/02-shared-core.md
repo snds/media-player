@@ -99,12 +99,12 @@ core/
 Input:
 - **Device capability profile.** Reported by each app's native probe: video codecs and profiles/levels, max resolution and frame rate, HDR formats (HDR10, HDR10+, HLG, Dolby Vision profiles 5/7/8.x/10), audio codecs, passthrough formats, channel count, subtitle formats it can render, container support, max bitrate, network type.
 - **Media facts** from the server's `mediainfo`.
-- **User and owner policy**: quality limits, remote bitrate caps, "prefer original audio", "never transcode, ask me".
+- **User and owner policy**: quality limits, remote bitrate caps, "prefer original audio", and a transcoding on/off setting ([DR-55](../product/00-product-plan.md#120-decision-log)).
 
 Output:
 - A **plan**: `direct_play`, `direct_stream` (remux container only), `transcode_audio`, `transcode_video`, or `burn_subtitles` — per stream.
 - A **reason list** with codes (see design §4).
-- **Alternatives** the user can pick (for example "play anyway", "convert audio only", "pick the 1080p version").
+- **Alternatives** the user can pick (for example "convert audio only", "pick the 1080p version"), found in the stream details panel.
 
 Rules we commit to:
 - Never transcode video if only audio or container is the problem.

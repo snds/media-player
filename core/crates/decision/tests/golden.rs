@@ -73,6 +73,63 @@ fn devices_table() -> Vec<String> {
     lines
 }
 
+/// What each device would do with each kind of HDR file, with the most a server can do today:
+/// no video encoder at all, no reshaper, no rewrite. Once as the device reports its screen, and once
+/// with the screen Unknown. Written by this code, like the other table, so it only spots changes.
+fn today_table() -> Vec<String> {
+    use core_capabilities::{Fact, HdrFormat, Provenance, Tri};
+    const SOURCES: &[&str] = &[
+        "H-HDR10",
+        "H-HDR10P",
+        "DV-P81",
+        "DV-P7-MEL-PLUMB",
+        "H-HLG",
+        "DV-P84",
+        "DV-P5",
+    ];
+    let mut lines =
+        vec!["media,device,screen,status,engine,delivery,video,picture,presented".to_owned()];
+    for row in common::media::golden_rows() {
+        if !SOURCES.contains(&row.id.as_str()) {
+            continue;
+        }
+        for profile in matrix() {
+            let mut unknown = profile.caps.clone();
+            unknown.display.hdr_accepted = [
+                HdrFormat::Hdr10,
+                HdrFormat::Hdr10Plus,
+                HdrFormat::Hlg,
+                HdrFormat::DolbyVision,
+            ]
+            .map(|f| Fact::new(f, Tri::Unknown, Provenance::Probe))
+            .to_vec();
+            for (screen, caps) in [("reported", profile.caps.clone()), ("unknown", unknown)] {
+                let mut request = common::golden_request(&row, caps);
+                request.server = ServerAbilities::today();
+                let plan = decide(&request);
+                let presented: Vec<&str> = plan
+                    .reasons
+                    .iter()
+                    .filter(|r| r.severity.presented())
+                    .map(|r| r.code.as_str())
+                    .collect();
+                lines.push(format!(
+                    "{},{},{screen},{:?},{},{},{},{:?},{}",
+                    row.id,
+                    profile.id,
+                    plan.status,
+                    plan.engine.as_deref().unwrap_or("-"),
+                    delivery_label(plan.delivery),
+                    video_label(plan.video),
+                    plan.expected.picture,
+                    presented.join(" "),
+                ));
+            }
+        }
+    }
+    lines
+}
+
 fn compare_or_update(name: &str, lines: &[String]) {
     let path = golden_dir().join(name);
     let text = lines.join("\n") + "\n";
@@ -102,6 +159,7 @@ fn compare_or_update(name: &str, lines: &[String]) {
 fn table_matches_what_is_saved() {
     compare_or_update("decisions.csv", &table());
     compare_or_update("devices.csv", &devices_table());
+    compare_or_update("today.csv", &today_table());
 }
 
 /// Rules written apart from the engine, on every row of the cross.
@@ -217,9 +275,10 @@ fn every_code_in_the_plan_exists_and_every_code_is_reached() {
         ReasonCode::NetworkRemoteCap,
         ReasonCode::NetworkThroughputLow,
         ReasonCode::PolicyGuestLimit,
-        ReasonCode::PolicyAskBeforeTranscode,
         ReasonCode::EngineFallback,
-        ReasonCode::PolicyTranscodeForbidden,
+        ReasonCode::RouteFallback,
+        ReasonCode::PolicyTranscodeOff,
+        ReasonCode::TranscodeFailed,
         ReasonCode::PolicyQualityLimit,
         ReasonCode::ServerUnavailable,
         ReasonCode::SubsNotShown,
@@ -227,6 +286,9 @@ fn every_code_in_the_plan_exists_and_every_code_is_reached() {
         ReasonCode::NoPlayablePath,
         ReasonCode::RateMismatchDisplayFixed,
         ReasonCode::AudioAlternateTrack,
+        ReasonCode::DvP5NoConverter,
+        ReasonCode::HlgConvertedPq,
+        ReasonCode::MediaPqInferred,
     ];
     let unreached: Vec<&str> = ReasonCode::ALL
         .iter()

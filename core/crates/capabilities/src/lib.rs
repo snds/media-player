@@ -8,7 +8,7 @@ use core_mediainfo::{AudioCodec, Container, Rational, SubFormat, VideoCodec};
 use serde::{Deserialize, Serialize};
 
 /// Bump when the wire form changes, so server and device notice.
-pub const CAPS_SCHEMA_VERSION: u32 = 1;
+pub const CAPS_SCHEMA_VERSION: u32 = 3;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub enum Tri {
@@ -53,6 +53,18 @@ impl<T> Fact<T> {
     }
 }
 
+impl Fact<bool> {
+    /// Nobody has checked this, so nobody can say. What a device report without the fact means.
+    pub fn not_checked() -> Fact<bool> {
+        Fact::new(false, Tri::Unknown, Provenance::Default)
+    }
+
+    /// Nobody says this is possible, which counts as No.
+    pub fn not_claimed() -> Fact<bool> {
+        Fact::new(false, Tri::No, Provenance::Default)
+    }
+}
+
 /// The answer for `value` in a list of facts. Not listed means No, with a Default source.
 pub fn lookup<T: PartialEq>(facts: &[Fact<T>], value: &T) -> (Tri, Provenance) {
     facts
@@ -94,7 +106,9 @@ pub enum DvProfileCap {
     P10,
 }
 
-/// What an engine can tone-map to SDR by itself, on the device, without the server.
+/// What an engine can tone-map to SDR by itself, on the device, without the server. `DvP5` means it
+/// applies the Dolby Vision reshaping first. Tone-mapping that base layer without reshaping leaves
+/// hues about 85 degrees off (spikes/colour-scenarios/RESULT.md, row O3), so that doesn't count.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub enum ToneMapSource {
     Hdr10,
@@ -135,11 +149,39 @@ pub struct VideoDecodeFact {
     pub source: Provenance,
 }
 
+/// What an engine must do to play a Matroska stream the server writes as it goes. fMP4 has no place
+/// for TrueHD that players accept, so this is the route that keeps TrueHD next to a picture the
+/// server had to repackage. No real device has answered these yet. Unknown means try, with the
+/// fallback in core/02 section 5.3 ready.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct MatroskaStreamCaps {
+    /// Keeps playing a stream with no known size and no seek index, over HTTP.
+    pub reads: Fact<bool>,
+    /// Finds the Dolby Vision configuration in Matroska and gives the decoder Dolby Vision samples.
+    pub dolby_vision: Fact<bool>,
+    /// Reads TrueHD from Matroska with its real channel count, and passes it through whole. The
+    /// SRV-002 spike saw ExoPlayer report TrueHD in fMP4 as 2 channels.
+    pub truehd: Fact<bool>,
+}
+
+impl MatroskaStreamCaps {
+    /// Nobody says this engine can, which counts as No.
+    pub fn not_claimed() -> MatroskaStreamCaps {
+        let no = || Fact::new(false, Tri::No, Provenance::Default);
+        MatroskaStreamCaps {
+            reads: no(),
+            dolby_vision: no(),
+            truehd: no(),
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct EngineCaps {
     /// `avplayer`, `mpv`, `media3` and so on (core/02 section 5).
     pub engine: String,
     pub containers: Vec<Fact<Container>>,
+    pub matroska_stream: MatroskaStreamCaps,
     /// Pairs this engine refuses even though it takes each half alone: HEVC in TS on Cast.
     pub refused_pairs: Vec<(Container, VideoCodec)>,
     pub video: Vec<VideoDecodeFact>,
@@ -151,6 +193,12 @@ pub struct EngineCaps {
     /// Compressed DV samples reach HDMI. On Apple: enqueue, don't decode.
     pub can_signal_dv: Fact<bool>,
     pub client_tone_map: Vec<Fact<ToneMapSource>>,
+    /// Rewrites HLG as PQ on the device, for a screen that takes HDR10 and not HLG.
+    #[serde(default = "Fact::not_claimed")]
+    pub client_hlg_to_pq: Fact<bool>,
+    /// Converts BT.2020 primaries to BT.709 on the device, keeping the rest of the signal.
+    #[serde(default = "Fact::not_claimed")]
+    pub client_primaries_to_709: Fact<bool>,
     pub audio_decode: Vec<Fact<AudioCodec>>,
     /// This engine's audio path can make Dolby MAT, which on Apple means AVFoundation.
     pub can_emit_mat: Fact<bool>,
@@ -195,6 +243,11 @@ pub enum DisplaySource {
 pub struct DisplayCapsReport {
     /// What the screen accepts right now, given the OS settings.
     pub hdr_accepted: Vec<Fact<HdrFormat>>,
+    /// Something between the player and the screen turns HDR into a proper SDR picture when the
+    /// screen is SDR (CORE-164, DR-57). Stays Unknown until the device check D1 passes on that
+    /// platform (spikes/colour-scenarios/RESULT.md). A report without this fact says Unknown.
+    #[serde(default = "Fact::not_checked")]
+    pub converts_hdr_for_sdr: Fact<bool>,
     pub current: DisplayMode,
     pub modes: Vec<DisplayMode>,
     pub switching: SwitchPolicy,
@@ -274,6 +327,7 @@ impl DeviceCaps {
                         .retain(|f| subtitles.contains(&f.value));
                     engine.dv_profiles.retain(|f| f.value == DvProfileCap::P5);
                     engine.dv_containers = vec![Container::Mp4, Container::FragmentedMp4Hls];
+                    engine.matroska_stream = MatroskaStreamCaps::not_claimed();
                 }
             }
             DeviceClass::AirPlayReceiver => {
@@ -284,6 +338,7 @@ impl DeviceCaps {
                     engine
                         .subtitle_render
                         .retain(|f| f.value == SubFormat::WebVtt);
+                    engine.matroska_stream = MatroskaStreamCaps::not_claimed();
                 }
             }
         }
@@ -318,6 +373,11 @@ mod tests {
                     fact(Container::Mp4, Tri::Yes),
                     fact(Container::FragmentedMp4Hls, Tri::Yes),
                 ],
+                matroska_stream: MatroskaStreamCaps {
+                    reads: fact(true, Tri::Yes),
+                    dolby_vision: fact(true, Tri::Yes),
+                    truehd: fact(true, Tri::Yes),
+                },
                 refused_pairs: vec![],
                 video: vec![VideoDecodeFact {
                     codec: VideoCodec::Hevc,
@@ -338,6 +398,8 @@ mod tests {
                 dv_containers: vec![],
                 can_signal_dv: fact(true, Tri::Yes),
                 client_tone_map: vec![],
+                client_hlg_to_pq: Fact::not_claimed(),
+                client_primaries_to_709: Fact::not_claimed(),
                 audio_decode: vec![fact(AudioCodec::Aac, Tri::Yes)],
                 can_emit_mat: fact(false, Tri::No),
                 subtitle_render: vec![
@@ -348,6 +410,7 @@ mod tests {
             }],
             display: DisplayCapsReport {
                 hdr_accepted: vec![fact(HdrFormat::DolbyVision, Tri::Yes)],
+                converts_hdr_for_sdr: Fact::not_checked(),
                 current: mode,
                 modes: vec![mode],
                 switching: SwitchPolicy::Allowed,
@@ -373,6 +436,21 @@ mod tests {
         let c = caps(DeviceClass::App);
         let json = serde_json::to_string(&c).unwrap();
         assert_eq!(serde_json::from_str::<DeviceCaps>(&json).unwrap(), c);
+    }
+
+    /// An older device doesn't send the DR-57 facts. Missing them must never read as Yes.
+    #[test]
+    fn a_report_without_the_new_facts_claims_nothing() {
+        let mut json = serde_json::to_value(caps(DeviceClass::App)).unwrap();
+        let display = json["display"].as_object_mut().unwrap();
+        display.remove("converts_hdr_for_sdr");
+        let engine = json["engines"][0].as_object_mut().unwrap();
+        engine.remove("client_hlg_to_pq");
+        engine.remove("client_primaries_to_709");
+        let back: DeviceCaps = serde_json::from_value(json).unwrap();
+        assert_eq!(back.display.converts_hdr_for_sdr.state, Tri::Unknown);
+        assert_eq!(back.engines[0].client_hlg_to_pq.state, Tri::No);
+        assert_eq!(back.engines[0].client_primaries_to_709.state, Tri::No);
     }
 
     #[test]
@@ -409,6 +487,7 @@ mod tests {
         assert_eq!(lookup(&e.containers, &Container::Matroska).0, Tri::No);
         assert_eq!(lookup(&e.containers, &Container::Mp4).0, Tri::Yes);
         assert_eq!(lookup(&e.subtitle_render, &SubFormat::Ass).0, Tri::No);
+        assert_eq!(e.matroska_stream, MatroskaStreamCaps::not_claimed());
         assert_eq!(lookup(&e.dv_profiles, &DvProfileCap::P8_1).0, Tri::No);
         assert_eq!(lookup(&e.dv_profiles, &DvProfileCap::P5).0, Tri::Yes);
         assert!(
@@ -433,6 +512,7 @@ mod tests {
             Tri::Yes
         );
         assert_eq!(lookup(&e.subtitle_render, &SubFormat::Ass).0, Tri::No);
+        assert_eq!(e.matroska_stream, MatroskaStreamCaps::not_claimed());
     }
 
     #[test]

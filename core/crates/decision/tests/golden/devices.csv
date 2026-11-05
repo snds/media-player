@@ -3,12 +3,12 @@ apple-tv-4k,documented,9,apple.md 3.3; core/02 5.2
 airplay-apple-tv,documented,0,core/02 2.4; apple.md 7.1
 iphone-app,documented,7,apple.md 1.3
 safari-iphone,documented,0,desktop-console-web-server.md 8.3
-shield,documented,8,google-amazon.md 3.3
-google-tv-streamer,documented,8,google-amazon.md 3.3, 4.3
-fire-tv-4k-max,documented,8,google-amazon.md 6.3
+shield,documented,9,google-amazon.md 3.3
+google-tv-streamer,documented,9,google-amazon.md 3.3, 4.3
+fire-tv-4k-max,documented,9,google-amazon.md 6.3
 vega-fire-tv,documented,4,google-amazon.md 7.3
 chromecast-gtv,documented,2,google-amazon.md 4.3; core/02 2.4
-android-phone,documented,8,google-amazon.md 1.3
+android-phone,documented,9,google-amazon.md 1.3
 lg-c-2023,documented,2,smart-tv.md 2.3, A.3
 samsung-2025,documented,4,smart-tv.md 1.3, A.3
 chrome-windows,documented,2,desktop-console-web-server.md 8.3

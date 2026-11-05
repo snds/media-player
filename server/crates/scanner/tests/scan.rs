@@ -22,7 +22,7 @@ struct Fixture {
 
 async fn fixture_at(root: Option<&Path>) -> Fixture {
     let dir = tempfile::tempdir().unwrap();
-    let url = format!("sqlite://{}/scan.db?mode=rwc", dir.path().display());
+    let url = mp_db::sqlite_url(&dir.path().join("scan.db"));
     let db = Db::connect(&url, 8).await.unwrap();
     db.migrate().await.unwrap();
     let root = match root {

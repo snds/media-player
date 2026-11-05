@@ -1,0 +1,1970 @@
+[
+ {
+  "id": "S1",
+  "title": "swscale, perceptual intent, ST 2086 says 4,000",
+  "filter": "scale=out_transfer=bt709:out_primaries=bt709:intent=perceptual",
+  "peak_meta": "4000",
+  "mean": 51.85,
+  "worst": 183.4,
+  "worst_patch": "BT.2020 red 1000",
+  "groups": {
+   "skin": 39.7,
+   "colour": 40.8,
+   "saturated": 68.8,
+   "grey": 27.3,
+   "highlight": 78.2
+  },
+  "verdict": "fail: severe",
+  "patches": 70,
+  "fit_all": 32.5,
+  "fit_stops": 0.88,
+  "fit_everyday": 5.3,
+  "rank": 42.2,
+  "mean_2000": 14.9,
+  "worst_2000": 35.9,
+  "worst_2000_patch": "BT.2020 red 1000",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 6.5,
+   "p90": 12.2,
+   "max": 19.7,
+   "whitened": 0,
+   "count": 31
+  },
+  "scene_mean": 41.42,
+  "direction": {
+   "stops": -0.72,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.029,
+   "clipped": false,
+   "chroma_ratio": 0.95,
+   "hue_median": 3.0,
+   "hue_p90": 13.7,
+   "grey_cast": 0.0
+  },
+  "words": "too dark, -0.7 stops in midtones",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.54,
+   "hue_median": 6.2,
+   "hue_p90": 14.1,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.89,
+   "hue_median": 2.1,
+   "hue_p90": 3.8,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 31.7,
+  "grey": {
+   "grey 0.1": 0.0,
+   "grey 0.5": 0.1,
+   "grey 1": 0.3,
+   "grey 5": 1.3,
+   "grey 10": 2.6,
+   "grey 26": 6.8,
+   "grey 50": 12.2,
+   "grey 100": 20.4,
+   "grey 203": 31.5,
+   "grey 400": 44.4,
+   "grey 600": 52.7,
+   "grey 1000": 64.1,
+   "grey 2000": 80.6,
+   "grey 4000": 98.6
+  },
+  "out": {
+   "skin 3": [
+    23.9,
+    15.5,
+    7.8
+   ],
+   "grey 203": [
+    31.5,
+    31.5,
+    31.5
+   ],
+   "flame": [
+    80.2,
+    55.3,
+    9.0
+   ],
+   "red neon": [
+    63.1,
+    7.2,
+    7.2
+   ]
+  }
+ },
+ {
+  "id": "S2",
+  "title": "swscale, perceptual intent, no mastering metadata",
+  "filter": "scale=out_transfer=bt709:out_primaries=bt709:intent=perceptual",
+  "peak_meta": null,
+  "mean": 55.37,
+  "worst": 183.4,
+  "worst_patch": "BT.2020 red 1000",
+  "groups": {
+   "skin": 45.5,
+   "colour": 47.4,
+   "saturated": 70.8,
+   "grey": 31.8,
+   "highlight": 76.1
+  },
+  "verdict": "fail: severe",
+  "patches": 70,
+  "fit_all": 31.7,
+  "fit_stops": 1.12,
+  "fit_everyday": 4.6,
+  "rank": 43.5,
+  "mean_2000": 16.08,
+  "worst_2000": 35.9,
+  "worst_2000_patch": "BT.2020 red 1000",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 7.2,
+   "p90": 12.2,
+   "max": 20.2,
+   "whitened": 0,
+   "count": 31
+  },
+  "scene_mean": 44.99,
+  "direction": {
+   "stops": -0.84,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.027,
+   "clipped": false,
+   "chroma_ratio": 0.91,
+   "hue_median": 3.5,
+   "hue_p90": 13.7,
+   "grey_cast": 0.0
+  },
+  "words": "too dark, -0.8 stops in midtones; top grey only 85 of 100 nits",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.49,
+   "hue_median": 8.2,
+   "hue_p90": 15.8,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.88,
+   "hue_median": 1.6,
+   "hue_p90": 4.0,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 28.2,
+  "grey": {
+   "grey 0.1": 0.0,
+   "grey 0.5": 0.1,
+   "grey 1": 0.2,
+   "grey 5": 1.2,
+   "grey 10": 2.3,
+   "grey 26": 5.9,
+   "grey 50": 11.0,
+   "grey 100": 19.0,
+   "grey 203": 30.0,
+   "grey 400": 42.4,
+   "grey 600": 50.2,
+   "grey 1000": 60.1,
+   "grey 2000": 72.7,
+   "grey 4000": 84.6
+  },
+  "out": {
+   "skin 3": [
+    21.8,
+    14.2,
+    7.1
+   ],
+   "grey 203": [
+    30.0,
+    30.0,
+    30.0
+   ],
+   "flame": [
+    80.4,
+    55.8,
+    8.8
+   ],
+   "red neon": [
+    64.7,
+    11.8,
+    6.5
+   ]
+  }
+ },
+ {
+  "id": "S3",
+  "title": "swscale, default intent (relative colorimetric)",
+  "filter": "scale=out_transfer=bt709:out_primaries=bt709",
+  "peak_meta": "4000",
+  "mean": 27.4,
+  "worst": 162.1,
+  "worst_patch": "BT.2020 red 1000",
+  "groups": {
+   "skin": 6.1,
+   "colour": 5.9,
+   "saturated": 46.9,
+   "grey": 5.1,
+   "highlight": 72.5
+  },
+  "verdict": "fail: obvious",
+  "patches": 70,
+  "fit_all": 27.4,
+  "fit_stops": 0.0,
+  "fit_everyday": 5.9,
+  "rank": 27.4,
+  "mean_2000": 8.22,
+  "worst_2000": 35.4,
+  "worst_2000_patch": "flame",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 1.2,
+   "p90": 4.5,
+   "max": 6.5,
+   "whitened": 0,
+   "count": 31
+  },
+  "scene_mean": 12.4,
+  "direction": {
+   "stops": 0.15,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.05,
+   "clipped": false,
+   "chroma_ratio": 1.06,
+   "hue_median": 3.3,
+   "hue_p90": 13.6,
+   "grey_cast": 0.0
+  },
+  "words": "no clear direction",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.17,
+   "hue_median": 8.2,
+   "hue_p90": 15.9,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.04,
+   "hue_median": 2.2,
+   "hue_p90": 3.5,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 65.2,
+  "grey": {
+   "grey 0.1": 0.0,
+   "grey 0.5": 0.2,
+   "grey 1": 0.5,
+   "grey 5": 2.4,
+   "grey 10": 4.9,
+   "grey 26": 12.6,
+   "grey 50": 24.3,
+   "grey 100": 48.3,
+   "grey 203": 97.7,
+   "grey 400": 100.0,
+   "grey 600": 100.0,
+   "grey 1000": 100.0,
+   "grey 2000": 100.0,
+   "grey 4000": 100.0
+  },
+  "out": {
+   "skin 3": [
+    51.4,
+    32.9,
+    16.0
+   ],
+   "grey 203": [
+    97.7,
+    97.7,
+    97.7
+   ],
+   "flame": [
+    70.4,
+    28.3,
+    4.6
+   ],
+   "red neon": [
+    64.5,
+    11.4,
+    6.3
+   ]
+  }
+ },
+ {
+  "id": "S4",
+  "title": "swscale, saturation intent",
+  "filter": "scale=out_transfer=bt709:out_primaries=bt709:intent=saturation",
+  "peak_meta": "4000",
+  "mean": 94.9,
+  "worst": 184.4,
+  "worst_patch": "BT.2020 red 1000",
+  "groups": {
+   "skin": 96.7,
+   "colour": 100.8,
+   "saturated": 110.2,
+   "grey": 61.5,
+   "highlight": 93.7
+  },
+  "verdict": "fail: severe",
+  "patches": 70,
+  "fit_all": 43.0,
+  "fit_stops": 2.38,
+  "fit_everyday": 13.7,
+  "rank": 68.9,
+  "mean_2000": 27.47,
+  "worst_2000": 43.2,
+  "worst_2000_patch": "P3 green 203",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 4.0,
+   "p90": 8.2,
+   "max": 13.4,
+   "whitened": 0,
+   "count": 31
+  },
+  "scene_mean": 87.21,
+  "direction": {
+   "stops": -1.77,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.018,
+   "clipped": false,
+   "chroma_ratio": 0.69,
+   "hue_median": 4.5,
+   "hue_p90": 13.2,
+   "grey_cast": 0.0
+  },
+  "words": "washed out; too dark, -1.8 stops in midtones; undersaturated, chroma 69%",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.32,
+   "hue_median": 6.8,
+   "hue_p90": 14.8,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.6,
+   "hue_median": 2.7,
+   "hue_p90": 5.2,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 26.7,
+  "grey": {
+   "grey 0.1": 0.0,
+   "grey 0.5": 0.1,
+   "grey 1": 0.1,
+   "grey 5": 0.6,
+   "grey 10": 1.1,
+   "grey 26": 2.3,
+   "grey 50": 3.9,
+   "grey 100": 6.8,
+   "grey 203": 11.7,
+   "grey 400": 19.5,
+   "grey 600": 26.2,
+   "grey 1000": 37.9,
+   "grey 2000": 61.5,
+   "grey 4000": 96.9
+  },
+  "out": {
+   "skin 3": [
+    7.1,
+    5.1,
+    2.9
+   ],
+   "grey 203": [
+    11.7,
+    11.7,
+    11.7
+   ],
+   "flame": [
+    75.0,
+    40.8,
+    8.0
+   ],
+   "red neon": [
+    44.6,
+    6.4,
+    3.6
+   ]
+  }
+ },
+ {
+  "id": "S5",
+  "title": "swscale, absolute colorimetric intent",
+  "filter": "scale=out_transfer=bt709:out_primaries=bt709:intent=absolute_colorimetric",
+  "peak_meta": "4000",
+  "mean": 27.4,
+  "worst": 162.1,
+  "worst_patch": "BT.2020 red 1000",
+  "groups": {
+   "skin": 6.1,
+   "colour": 5.9,
+   "saturated": 46.9,
+   "grey": 5.1,
+   "highlight": 72.5
+  },
+  "verdict": "fail: obvious",
+  "patches": 70,
+  "fit_all": 27.4,
+  "fit_stops": 0.0,
+  "fit_everyday": 5.9,
+  "rank": 27.4,
+  "mean_2000": 8.22,
+  "worst_2000": 35.4,
+  "worst_2000_patch": "flame",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 1.2,
+   "p90": 4.5,
+   "max": 6.5,
+   "whitened": 0,
+   "count": 31
+  },
+  "scene_mean": 12.4,
+  "direction": {
+   "stops": 0.15,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.05,
+   "clipped": false,
+   "chroma_ratio": 1.06,
+   "hue_median": 3.3,
+   "hue_p90": 13.6,
+   "grey_cast": 0.0
+  },
+  "words": "no clear direction",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.17,
+   "hue_median": 8.2,
+   "hue_p90": 15.9,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.04,
+   "hue_median": 2.2,
+   "hue_p90": 3.5,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 65.2,
+  "grey": {
+   "grey 0.1": 0.0,
+   "grey 0.5": 0.2,
+   "grey 1": 0.5,
+   "grey 5": 2.4,
+   "grey 10": 4.9,
+   "grey 26": 12.6,
+   "grey 50": 24.3,
+   "grey 100": 48.3,
+   "grey 203": 97.7,
+   "grey 400": 100.0,
+   "grey 600": 100.0,
+   "grey 1000": 100.0,
+   "grey 2000": 100.0,
+   "grey 4000": 100.0
+  },
+  "out": {
+   "skin 3": [
+    51.4,
+    32.9,
+    16.0
+   ],
+   "grey 203": [
+    97.7,
+    97.7,
+    97.7
+   ],
+   "flame": [
+    70.4,
+    28.3,
+    4.6
+   ],
+   "red neon": [
+    64.5,
+    11.4,
+    6.3
+   ]
+  }
+ },
+ {
+  "id": "S6",
+  "title": "swscale, perceptual, flags=unstable",
+  "filter": "scale=out_transfer=bt709:out_primaries=bt709:intent=perceptual:flags=unstable",
+  "peak_meta": "4000",
+  "mean": 123.46,
+  "worst": 276.3,
+  "worst_patch": "BT.2020 blue 400",
+  "groups": {
+   "skin": 84.1,
+   "colour": 114.9,
+   "saturated": 176.3,
+   "grey": 83.9,
+   "highlight": 90.7
+  },
+  "verdict": "fail: severe",
+  "patches": 70,
+  "fit_all": 123.5,
+  "fit_stops": 0.0,
+  "fit_everyday": 104.6,
+  "rank": 123.5,
+  "mean_2000": 44.52,
+  "worst_2000": 92.8,
+  "worst_2000_patch": "BT.2020 red 100",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 103.0,
+   "p90": 152.1,
+   "max": 163.2,
+   "whitened": 4,
+   "count": 31
+  },
+  "scene_mean": 132.14,
+  "direction": {
+   "stops": -0.78,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 6.096,
+   "clipped": false,
+   "chroma_ratio": 1.19,
+   "hue_median": 106.9,
+   "hue_p90": 146.6,
+   "grey_cast": 78.6
+  },
+  "words": "too dark, -0.8 stops in midtones; blacks lifted (0.0492611 shows as 6.1 nits); top grey only 56 of 100 nits; oversaturated, chroma 119%; hue shift, median 107\u00b0; green cast on greys",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.47,
+   "hue_median": 105.7,
+   "hue_p90": 137.7,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.03,
+   "hue_median": 107.0,
+   "hue_p90": 149.5,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 134.8,
+  "grey": {
+   "grey 0.1": 6.1,
+   "grey 0.5": 6.5,
+   "grey 1": 6.8,
+   "grey 5": 8.0,
+   "grey 10": 8.9,
+   "grey 26": 10.8,
+   "grey 50": 13.7,
+   "grey 100": 21.6,
+   "grey 203": 37.1,
+   "grey 400": 47.9,
+   "grey 600": 49.4,
+   "grey 1000": 51.2,
+   "grey 2000": 53.7,
+   "grey 4000": 56.2
+  },
+  "out": {
+   "skin 3": [
+    22.1,
+    46.1,
+    23.3
+   ],
+   "grey 203": [
+    53.6,
+    27.5,
+    73.5
+   ],
+   "flame": [
+    63.9,
+    96.0,
+    99.1
+   ],
+   "red neon": [
+    67.9,
+    95.8,
+    9.8
+   ]
+  }
+ },
+ {
+  "id": "T-hable",
+  "title": "tonemap=hable, nominal 100 nits, peak 4,000",
+  "filter": "format=gbrpf32le,geq=r='st(0\\,pow(max(r(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000':g='st(0\\,pow(max(g(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000':b='st(0\\,pow(max(b(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000',tonemap=hable:peak=40,colorchannelmixer=rr=1.660491:rg=-0.587641:rb=-0.072850:gr=-0.124550:gg=1.132900:gb=-0.008349:br=-0.018151:bg=-0.100579:bb=1.118730,geq=r='pow(max(min(r(X\\,Y)\\,1)\\,0)\\,0.416667)':g='pow(max(min(g(X\\,Y)\\,1)\\,0)\\,0.416667)':b='pow(max(min(b(X\\,Y)\\,1)\\,0)\\,0.416667)'",
+  "peak_meta": "4000",
+  "mean": 27.27,
+  "worst": 99.6,
+  "worst_patch": "BT.2020 blue 400",
+  "groups": {
+   "skin": 28.8,
+   "colour": 35.4,
+   "saturated": 37.4,
+   "grey": 10.1,
+   "highlight": 9.3
+  },
+  "verdict": "fail: obvious",
+  "patches": 70,
+  "fit_all": 24.1,
+  "fit_stops": 0.5,
+  "fit_everyday": 8.7,
+  "rank": 25.7,
+  "mean_2000": 9.09,
+  "worst_2000": 26.9,
+  "worst_2000_patch": "BT.2020 blue 1000",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 12.3,
+   "p90": 25.0,
+   "max": 34.4,
+   "whitened": 7,
+   "count": 31
+  },
+  "scene_mean": 20.3,
+  "direction": {
+   "stops": -0.18,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.032,
+   "clipped": false,
+   "chroma_ratio": 0.91,
+   "hue_median": 0.8,
+   "hue_p90": 8.7,
+   "grey_cast": 0.0
+  },
+  "words": "no clear direction",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.77,
+   "hue_median": 2.8,
+   "hue_p90": 9.9,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.92,
+   "hue_median": 0.5,
+   "hue_p90": 2.3,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 61.7,
+  "grey": {
+   "grey 0.1": 0.0,
+   "grey 0.5": 0.2,
+   "grey 1": 0.3,
+   "grey 5": 1.6,
+   "grey 10": 3.2,
+   "grey 26": 7.9,
+   "grey 50": 14.3,
+   "grey 100": 35.9,
+   "grey 203": 63.8,
+   "grey 400": 82.6,
+   "grey 600": 90.2,
+   "grey 1000": 96.9,
+   "grey 2000": 100.0,
+   "grey 4000": 100.0
+  },
+  "out": {
+   "skin 3": [
+    26.6,
+    17.9,
+    9.7
+   ],
+   "grey 203": [
+    63.8,
+    63.8,
+    63.8
+   ],
+   "flame": [
+    99.7,
+    99.3,
+    98.6
+   ],
+   "red neon": [
+    82.5,
+    68.4,
+    68.4
+   ]
+  }
+ },
+ {
+  "id": "T-mobius",
+  "title": "tonemap=mobius, nominal 100 nits, peak 4,000",
+  "filter": "format=gbrpf32le,geq=r='st(0\\,pow(max(r(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000':g='st(0\\,pow(max(g(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000':b='st(0\\,pow(max(b(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000',tonemap=mobius:peak=40,colorchannelmixer=rr=1.660491:rg=-0.587641:rb=-0.072850:gr=-0.124550:gg=1.132900:gb=-0.008349:br=-0.018151:bg=-0.100579:bb=1.118730,geq=r='pow(max(min(r(X\\,Y)\\,1)\\,0)\\,0.416667)':g='pow(max(min(g(X\\,Y)\\,1)\\,0)\\,0.416667)':b='pow(max(min(b(X\\,Y)\\,1)\\,0)\\,0.416667)'",
+  "peak_meta": "4000",
+  "mean": 30.08,
+  "worst": 115.1,
+  "worst_patch": "BT.2020 blue 400",
+  "groups": {
+   "skin": 34.6,
+   "colour": 32.2,
+   "saturated": 39.1,
+   "grey": 20.8,
+   "highlight": 10.4
+  },
+  "verdict": "fail: obvious",
+  "patches": 70,
+  "fit_all": 22.7,
+  "fit_stops": -0.5,
+  "fit_everyday": 10.2,
+  "rank": 26.4,
+  "mean_2000": 9.9,
+  "worst_2000": 33.1,
+  "worst_2000_patch": "BT.2020 blue 400",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 11.7,
+   "p90": 25.0,
+   "max": 34.4,
+   "whitened": 7,
+   "count": 31
+  },
+  "scene_mean": 29.56,
+  "direction": {
+   "stops": 0.42,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.101,
+   "clipped": false,
+   "chroma_ratio": 1.03,
+   "hue_median": 1.3,
+   "hue_p90": 9.8,
+   "grey_cast": 0.0
+  },
+  "words": "too bright, +0.4 stops in midtones",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.59,
+   "hue_median": 3.7,
+   "hue_p90": 10.7,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.05,
+   "hue_median": 0.5,
+   "hue_p90": 1.8,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 98.5,
+  "grey": {
+   "grey 0.1": 0.1,
+   "grey 0.5": 0.5,
+   "grey 1": 1.0,
+   "grey 5": 4.9,
+   "grey 10": 9.9,
+   "grey 26": 25.6,
+   "grey 50": 45.2,
+   "grey 100": 76.1,
+   "grey 203": 91.2,
+   "grey 400": 96.6,
+   "grey 600": 98.2,
+   "grey 1000": 99.5,
+   "grey 2000": 100.0,
+   "grey 4000": 100.0
+  },
+  "out": {
+   "skin 3": [
+    66.6,
+    44.8,
+    24.3
+   ],
+   "grey 203": [
+    91.2,
+    91.2,
+    91.2
+   ],
+   "flame": [
+    99.2,
+    98.1,
+    97.3
+   ],
+   "red neon": [
+    91.9,
+    79.5,
+    79.9
+   ]
+  }
+ },
+ {
+  "id": "T-reinhard",
+  "title": "tonemap=reinhard, nominal 100 nits, peak 4,000",
+  "filter": "format=gbrpf32le,geq=r='st(0\\,pow(max(r(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000':g='st(0\\,pow(max(g(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000':b='st(0\\,pow(max(b(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000',tonemap=reinhard:peak=40,colorchannelmixer=rr=1.660491:rg=-0.587641:rb=-0.072850:gr=-0.124550:gg=1.132900:gb=-0.008349:br=-0.018151:bg=-0.100579:bb=1.118730,geq=r='pow(max(min(r(X\\,Y)\\,1)\\,0)\\,0.416667)':g='pow(max(min(g(X\\,Y)\\,1)\\,0)\\,0.416667)':b='pow(max(min(b(X\\,Y)\\,1)\\,0)\\,0.416667)'",
+  "peak_meta": "4000",
+  "mean": 22.61,
+  "worst": 111.2,
+  "worst_patch": "BT.2020 blue 400",
+  "groups": {
+   "skin": 22.2,
+   "colour": 16.6,
+   "saturated": 34.4,
+   "grey": 16.7,
+   "highlight": 10.0
+  },
+  "verdict": "fail: obvious",
+  "patches": 70,
+  "fit_all": 19.3,
+  "fit_stops": -0.25,
+  "fit_everyday": 10.6,
+  "rank": 21.0,
+  "mean_2000": 7.39,
+  "worst_2000": 31.5,
+  "worst_2000_patch": "BT.2020 blue 400",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 11.3,
+   "p90": 25.0,
+   "max": 34.4,
+   "whitened": 7,
+   "count": 31
+  },
+  "scene_mean": 20.51,
+  "direction": {
+   "stops": 0.29,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.103,
+   "clipped": false,
+   "chroma_ratio": 1.0,
+   "hue_median": 1.0,
+   "hue_p90": 8.7,
+   "grey_cast": 0.0
+  },
+  "words": "no clear direction",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.66,
+   "hue_median": 3.2,
+   "hue_p90": 10.4,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.02,
+   "hue_median": 0.6,
+   "hue_p90": 1.9,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 90.1,
+  "grey": {
+   "grey 0.1": 0.1,
+   "grey 0.5": 0.5,
+   "grey 1": 1.0,
+   "grey 5": 4.8,
+   "grey 10": 9.3,
+   "grey 26": 20.9,
+   "grey 50": 33.8,
+   "grey 100": 63.2,
+   "grey 203": 84.4,
+   "grey 400": 93.5,
+   "grey 600": 96.6,
+   "grey 1000": 99.0,
+   "grey 2000": 100.0,
+   "grey 4000": 100.0
+  },
+  "out": {
+   "skin 3": [
+    52.6,
+    35.4,
+    19.2
+   ],
+   "grey 203": [
+    84.4,
+    84.4,
+    84.4
+   ],
+   "flame": [
+    99.3,
+    98.3,
+    97.6
+   ],
+   "red neon": [
+    91.0,
+    77.2,
+    77.5
+   ]
+  }
+ },
+ {
+  "id": "T-clip",
+  "title": "tonemap=clip, nominal 100 nits, peak 4,000",
+  "filter": "format=gbrpf32le,geq=r='st(0\\,pow(max(r(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000':g='st(0\\,pow(max(g(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000':b='st(0\\,pow(max(b(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000',tonemap=clip:peak=40,colorchannelmixer=rr=1.660491:rg=-0.587641:rb=-0.072850:gr=-0.124550:gg=1.132900:gb=-0.008349:br=-0.018151:bg=-0.100579:bb=1.118730,geq=r='pow(max(min(r(X\\,Y)\\,1)\\,0)\\,0.416667)':g='pow(max(min(g(X\\,Y)\\,1)\\,0)\\,0.416667)':b='pow(max(min(b(X\\,Y)\\,1)\\,0)\\,0.416667)'",
+  "peak_meta": "4000",
+  "mean": 37.19,
+  "worst": 121.4,
+  "worst_patch": "BT.2020 blue 400",
+  "groups": {
+   "skin": 45.1,
+   "colour": 46.1,
+   "saturated": 45.4,
+   "grey": 23.4,
+   "highlight": 11.0
+  },
+  "verdict": "fail: obvious",
+  "patches": 70,
+  "fit_all": 26.5,
+  "fit_stops": -0.88,
+  "fit_everyday": 7.8,
+  "rank": 31.8,
+  "mean_2000": 12.24,
+  "worst_2000": 35.2,
+  "worst_2000_patch": "BT.2020 blue 400",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 15.2,
+   "p90": 24.7,
+   "max": 34.1,
+   "whitened": 7,
+   "count": 31
+  },
+  "scene_mean": 37.39,
+  "direction": {
+   "stops": 0.5,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.101,
+   "clipped": false,
+   "chroma_ratio": 0.94,
+   "hue_median": 2.8,
+   "hue_p90": 10.5,
+   "grey_cast": 0.0
+  },
+  "words": "too bright, +0.5 stops in midtones",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.54,
+   "hue_median": 4.5,
+   "hue_p90": 16.3,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.08,
+   "hue_median": 0.5,
+   "hue_p90": 5.6,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 105.9,
+  "grey": {
+   "grey 0.1": 0.1,
+   "grey 0.5": 0.5,
+   "grey 1": 1.0,
+   "grey 5": 4.9,
+   "grey 10": 9.9,
+   "grey 26": 25.6,
+   "grey 50": 49.3,
+   "grey 100": 100.0,
+   "grey 203": 100.0,
+   "grey 400": 100.0,
+   "grey 600": 100.0,
+   "grey 1000": 100.0,
+   "grey 2000": 100.0,
+   "grey 4000": 100.0
+  },
+  "out": {
+   "skin 3": [
+    85.1,
+    65.7,
+    36.1
+   ],
+   "grey 203": [
+    100.0,
+    100.0,
+    100.0
+   ],
+   "flame": [
+    99.1,
+    97.8,
+    97.1
+   ],
+   "red neon": [
+    92.9,
+    82.1,
+    82.7
+   ]
+  }
+ },
+ {
+  "id": "T-gamma",
+  "title": "tonemap=gamma, nominal 100 nits, peak 4,000",
+  "filter": "format=gbrpf32le,geq=r='st(0\\,pow(max(r(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000':g='st(0\\,pow(max(g(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000':b='st(0\\,pow(max(b(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000',tonemap=gamma:peak=40,colorchannelmixer=rr=1.660491:rg=-0.587641:rb=-0.072850:gr=-0.124550:gg=1.132900:gb=-0.008349:br=-0.018151:bg=-0.100579:bb=1.118730,geq=r='pow(max(min(r(X\\,Y)\\,1)\\,0)\\,0.416667)':g='pow(max(min(g(X\\,Y)\\,1)\\,0)\\,0.416667)':b='pow(max(min(b(X\\,Y)\\,1)\\,0)\\,0.416667)'",
+  "peak_meta": "4000",
+  "mean": 50.01,
+  "worst": 96.0,
+  "worst_patch": "BT.2020 yellow 400",
+  "groups": {
+   "skin": 56.6,
+   "colour": 67.4,
+   "saturated": 63.0,
+   "grey": 21.8,
+   "highlight": 19.2
+  },
+  "verdict": "fail: severe",
+  "patches": 70,
+  "fit_all": 31.3,
+  "fit_stops": 1.12,
+  "fit_everyday": 12.9,
+  "rank": 40.7,
+  "mean_2000": 15.99,
+  "worst_2000": 31.5,
+  "worst_2000_patch": "BT.2020 yellow 400",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 12.8,
+   "p90": 25.0,
+   "max": 34.4,
+   "whitened": 7,
+   "count": 31
+  },
+  "scene_mean": 44.25,
+  "direction": {
+   "stops": -0.72,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.049,
+   "clipped": false,
+   "chroma_ratio": 0.83,
+   "hue_median": 0.9,
+   "hue_p90": 8.7,
+   "grey_cast": 0.0
+  },
+  "words": "too dark, -0.7 stops in midtones; undersaturated, chroma 83%",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.69,
+   "hue_median": 2.9,
+   "hue_p90": 9.9,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.84,
+   "hue_median": 0.6,
+   "hue_p90": 2.8,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 39.0,
+  "grey": {
+   "grey 0.1": 0.0,
+   "grey 0.5": 0.2,
+   "grey 1": 0.5,
+   "grey 5": 2.4,
+   "grey 10": 3.6,
+   "grey 26": 6.0,
+   "grey 50": 8.7,
+   "grey 100": 16.8,
+   "grey 203": 30.2,
+   "grey 400": 47.4,
+   "grey 600": 60.6,
+   "grey 1000": 82.0,
+   "grey 2000": 100.0,
+   "grey 4000": 100.0
+  },
+  "out": {
+   "skin 3": [
+    13.3,
+    8.9,
+    4.8
+   ],
+   "grey 203": [
+    30.2,
+    30.2,
+    30.2
+   ],
+   "flame": [
+    100.0,
+    100.0,
+    100.0
+   ],
+   "red neon": [
+    47.3,
+    39.2,
+    39.2
+   ]
+  }
+ },
+ {
+  "id": "T-linear",
+  "title": "tonemap=linear, nominal 100 nits, peak 4,000",
+  "filter": "format=gbrpf32le,geq=r='st(0\\,pow(max(r(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000':g='st(0\\,pow(max(g(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000':b='st(0\\,pow(max(b(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000',tonemap=linear:peak=40,colorchannelmixer=rr=1.660491:rg=-0.587641:rb=-0.072850:gr=-0.124550:gg=1.132900:gb=-0.008349:br=-0.018151:bg=-0.100579:bb=1.118730,geq=r='pow(max(min(r(X\\,Y)\\,1)\\,0)\\,0.416667)':g='pow(max(min(g(X\\,Y)\\,1)\\,0)\\,0.416667)':b='pow(max(min(b(X\\,Y)\\,1)\\,0)\\,0.416667)'",
+  "peak_meta": "4000",
+  "mean": 105.83,
+  "worst": 163.3,
+  "worst_patch": "BT.2020 yellow 100",
+  "groups": {
+   "skin": 137.9,
+   "colour": 147.4,
+   "saturated": 112.3,
+   "grey": 69.7,
+   "highlight": 34.4
+  },
+  "verdict": "fail: severe",
+  "patches": 70,
+  "fit_all": 64.2,
+  "fit_stops": 3.12,
+  "fit_everyday": 16.4,
+  "rank": 85.0,
+  "mean_2000": 28.74,
+  "worst_2000": 56.7,
+  "worst_2000_patch": "P3 green 203",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 12.8,
+   "p90": 25.0,
+   "max": 34.4,
+   "whitened": 8,
+   "count": 31
+  },
+  "scene_mean": 109.28,
+  "direction": {
+   "stops": -1.94,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.003,
+   "clipped": false,
+   "chroma_ratio": 0.56,
+   "hue_median": 1.7,
+   "hue_p90": 8.5,
+   "grey_cast": 0.0
+  },
+  "words": "washed out; too dark, -1.9 stops in midtones; undersaturated, chroma 56%",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.58,
+   "hue_median": 3.1,
+   "hue_p90": 10.0,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.56,
+   "hue_median": 1.5,
+   "hue_p90": 4.1,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 65.3,
+  "grey": {
+   "grey 0.1": 0.0,
+   "grey 0.5": 0.0,
+   "grey 1": 0.0,
+   "grey 5": 0.1,
+   "grey 10": 0.2,
+   "grey 26": 0.6,
+   "grey 50": 1.2,
+   "grey 100": 4.0,
+   "grey 203": 11.6,
+   "grey 400": 26.1,
+   "grey 600": 40.6,
+   "grey 1000": 70.0,
+   "grey 2000": 100.0,
+   "grey 4000": 100.0
+  },
+  "out": {
+   "skin 3": [
+    2.6,
+    1.8,
+    1.0
+   ],
+   "grey 203": [
+    11.6,
+    11.6,
+    11.6
+   ],
+   "flame": [
+    100.0,
+    100.0,
+    100.0
+   ],
+   "red neon": [
+    26.0,
+    21.5,
+    21.5
+   ]
+  }
+ },
+ {
+  "id": "T-hable203",
+  "title": "tonemap=hable, nominal 203 nits, peak 4,000",
+  "filter": "format=gbrpf32le,geq=r='st(0\\,pow(max(r(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*49.261084':g='st(0\\,pow(max(g(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*49.261084':b='st(0\\,pow(max(b(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*49.261084',tonemap=hable:peak=19.7,colorchannelmixer=rr=1.660491:rg=-0.587641:rb=-0.072850:gr=-0.124550:gg=1.132900:gb=-0.008349:br=-0.018151:bg=-0.100579:bb=1.118730,geq=r='pow(max(min(r(X\\,Y)\\,1)\\,0)\\,0.416667)':g='pow(max(min(g(X\\,Y)\\,1)\\,0)\\,0.416667)':b='pow(max(min(b(X\\,Y)\\,1)\\,0)\\,0.416667)'",
+  "peak_meta": "4000",
+  "mean": 47.32,
+  "worst": 134.5,
+  "worst_patch": "BT.2020 red 400",
+  "groups": {
+   "skin": 62.1,
+   "colour": 64.9,
+   "saturated": 53.8,
+   "grey": 27.6,
+   "highlight": 12.5
+  },
+  "verdict": "fail: severe",
+  "patches": 70,
+  "fit_all": 33.2,
+  "fit_stops": 1.38,
+  "fit_everyday": 2.3,
+  "rank": 40.3,
+  "mean_2000": 14.09,
+  "worst_2000": 29.2,
+  "worst_2000_patch": "BT.2020 red 400",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 8.4,
+   "p90": 17.0,
+   "max": 32.0,
+   "whitened": 5,
+   "count": 31
+  },
+  "scene_mean": 48.57,
+  "direction": {
+   "stops": -0.64,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.017,
+   "clipped": false,
+   "chroma_ratio": 0.86,
+   "hue_median": 0.7,
+   "hue_p90": 7.3,
+   "grey_cast": 0.0
+  },
+  "words": "too dark, -0.6 stops in midtones",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.89,
+   "hue_median": 2.2,
+   "hue_p90": 9.3,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.85,
+   "hue_median": 0.5,
+   "hue_p90": 0.9,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 34.2,
+  "grey": {
+   "grey 0.1": 0.0,
+   "grey 0.5": 0.1,
+   "grey 1": 0.2,
+   "grey 5": 0.8,
+   "grey 10": 1.7,
+   "grey 26": 4.3,
+   "grey 50": 8.1,
+   "grey 100": 15.1,
+   "grey 203": 38.8,
+   "grey 400": 67.6,
+   "grey 600": 80.8,
+   "grey 1000": 93.4,
+   "grey 2000": 100.0,
+   "grey 4000": 100.0
+  },
+  "out": {
+   "skin 3": [
+    15.7,
+    10.3,
+    5.3
+   ],
+   "grey 203": [
+    38.8,
+    38.8,
+    38.8
+   ],
+   "flame": [
+    99.2,
+    98.1,
+    96.7
+   ],
+   "red neon": [
+    71.0,
+    46.0,
+    46.0
+   ]
+  }
+ },
+ {
+  "id": "T-hable0",
+  "title": "tonemap=hable, desat=0, nominal 100 nits",
+  "filter": "format=gbrpf32le,geq=r='st(0\\,pow(max(r(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000':g='st(0\\,pow(max(g(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000':b='st(0\\,pow(max(b(X\\,Y)\\,0)\\,0.012683313515656)); pow(max(ld(0)-0.8359375\\,0)/(18.8515625-18.6875*ld(0))\\,6.277394636015326)*100.000000',tonemap=hable:peak=40:desat=0,colorchannelmixer=rr=1.660491:rg=-0.587641:rb=-0.072850:gr=-0.124550:gg=1.132900:gb=-0.008349:br=-0.018151:bg=-0.100579:bb=1.118730,geq=r='pow(max(min(r(X\\,Y)\\,1)\\,0)\\,0.416667)':g='pow(max(min(g(X\\,Y)\\,1)\\,0)\\,0.416667)':b='pow(max(min(b(X\\,Y)\\,1)\\,0)\\,0.416667)'",
+  "peak_meta": "4000",
+  "mean": 49.05,
+  "worst": 183.7,
+  "worst_patch": "BT.2020 red 1000",
+  "groups": {
+   "skin": 32.5,
+   "colour": 34.9,
+   "saturated": 67.8,
+   "grey": 17.4,
+   "highlight": 93.0
+  },
+  "verdict": "fail: severe",
+  "patches": 70,
+  "fit_all": 34.2,
+  "fit_stops": 0.75,
+  "fit_everyday": 2.9,
+  "rank": 41.6,
+  "mean_2000": 13.67,
+  "worst_2000": 36.3,
+  "worst_2000_patch": "flame",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 2.4,
+   "p90": 12.3,
+   "max": 13.5,
+   "whitened": 0,
+   "count": 31
+  },
+  "scene_mean": 35.68,
+  "direction": {
+   "stops": -0.44,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.032,
+   "clipped": false,
+   "chroma_ratio": 0.95,
+   "hue_median": 0.7,
+   "hue_p90": 13.2,
+   "grey_cast": 0.0
+  },
+  "words": "too dark, -0.4 stops in midtones",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.58,
+   "hue_median": 4.9,
+   "hue_p90": 14.0,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.93,
+   "hue_median": 0.3,
+   "hue_p90": 0.7,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 38.7,
+  "grey": {
+   "grey 0.1": 0.0,
+   "grey 0.5": 0.2,
+   "grey 1": 0.3,
+   "grey 5": 1.6,
+   "grey 10": 3.2,
+   "grey 26": 7.9,
+   "grey 50": 14.3,
+   "grey 100": 25.1,
+   "grey 203": 41.3,
+   "grey 400": 59.3,
+   "grey 600": 69.7,
+   "grey 1000": 81.3,
+   "grey 2000": 92.7,
+   "grey 4000": 99.8
+  },
+  "out": {
+   "skin 3": [
+    26.1,
+    17.2,
+    8.7
+   ],
+   "grey 203": [
+    41.3,
+    41.3,
+    41.3
+   ],
+   "flame": [
+    69.9,
+    26.9,
+    3.5
+   ],
+   "red neon": [
+    62.8,
+    6.9,
+    3.3
+   ]
+  }
+ },
+ {
+  "id": "T-naive",
+  "title": "scale to linear, then tonemap=hable (highlights already clipped)",
+  "filter": "scale=out_transfer=linear,format=gbrpf32le,tonemap=hable:peak=40,colorchannelmixer=rr=1.660491:rg=-0.587641:rb=-0.072850:gr=-0.124550:gg=1.132900:gb=-0.008349:br=-0.018151:bg=-0.100579:bb=1.118730,geq=r='pow(max(min(r(X\\,Y)\\,1)\\,0)\\,0.416667)':g='pow(max(min(g(X\\,Y)\\,1)\\,0)\\,0.416667)':b='pow(max(min(b(X\\,Y)\\,1)\\,0)\\,0.416667)'",
+  "peak_meta": "4000",
+  "mean": 78.63,
+  "worst": 189.6,
+  "worst_patch": "BT.2020 red 1000",
+  "groups": {
+   "skin": 65.9,
+   "colour": 68.1,
+   "saturated": 90.2,
+   "grey": 50.6,
+   "highlight": 126.6
+  },
+  "verdict": "fail: severe",
+  "patches": 70,
+  "fit_all": 29.6,
+  "fit_stops": 1.62,
+  "fit_everyday": 6.4,
+  "rank": 54.1,
+  "mean_2000": 23.52,
+  "worst_2000": 49.8,
+  "worst_2000_patch": "flame",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 2.3,
+   "p90": 8.3,
+   "max": 11.9,
+   "whitened": 0,
+   "count": 31
+  },
+  "scene_mean": 62.8,
+  "direction": {
+   "stops": -1.38,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.015,
+   "clipped": false,
+   "chroma_ratio": 0.91,
+   "hue_median": 3.0,
+   "hue_p90": 15.1,
+   "grey_cast": 0.0
+  },
+  "words": "too dark, -1.4 stops in midtones; top grey only 37 of 100 nits",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.14,
+   "hue_median": 4.9,
+   "hue_p90": 15.9,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.87,
+   "hue_median": 2.1,
+   "hue_p90": 5.9,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 28.9,
+  "grey": {
+   "grey 0.1": 0.0,
+   "grey 0.5": 0.1,
+   "grey 1": 0.2,
+   "grey 5": 0.8,
+   "grey 10": 1.6,
+   "grey 26": 4.0,
+   "grey 50": 7.5,
+   "grey 100": 14.0,
+   "grey 203": 35.8,
+   "grey 400": 36.8,
+   "grey 600": 36.8,
+   "grey 1000": 36.8,
+   "grey 2000": 36.8,
+   "grey 4000": 36.8
+  },
+  "out": {
+   "skin 3": [
+    14.8,
+    9.4,
+    4.5
+   ],
+   "grey 203": [
+    35.8,
+    35.8,
+    35.8
+   ],
+   "flame": [
+    25.6,
+    9.8,
+    1.3
+   ],
+   "red neon": [
+    25.5,
+    3.8,
+    1.5
+   ]
+  }
+ },
+ {
+  "id": "L1",
+  "title": "lut3d, our reference curve baked into a 65-point cube",
+  "filter": "format=gbrpf32le,lut3d=file=/Users/snds/Projects/media-player/spikes/colour-scenarios/build/ref.cube:interp=tetrahedral",
+  "peak_meta": "4000",
+  "mean": 1.06,
+  "worst": 7.1,
+  "worst_patch": "P3 red 203",
+  "groups": {
+   "skin": 1.0,
+   "colour": 1.2,
+   "saturated": 1.5,
+   "grey": 0.4,
+   "highlight": 0.5
+  },
+  "verdict": "fail: subtle",
+  "patches": 70,
+  "fit_all": 1.1,
+  "fit_stops": 0.0,
+  "fit_everyday": 1.2,
+  "rank": 1.1,
+  "mean_2000": 0.37,
+  "worst_2000": 1.1,
+  "worst_2000_patch": "P3 red 203",
+  "verdict_2000": "pass",
+  "hue_vs_source": {
+   "median": 8.0,
+   "p90": 15.2,
+   "max": 23.4,
+   "whitened": 6,
+   "count": 31
+  },
+  "scene_mean": 0.91,
+  "direction": {
+   "stops": -0.01,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.05,
+   "clipped": false,
+   "chroma_ratio": 1.0,
+   "hue_median": 0.2,
+   "hue_p90": 0.6,
+   "grey_cast": 0.0
+  },
+  "words": "no clear direction",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.02,
+   "hue_median": 0.1,
+   "hue_p90": 0.4,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.0,
+   "hue_median": 0.4,
+   "hue_p90": 0.6,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 71.4,
+  "grey": {
+   "grey 0.1": 0.0,
+   "grey 0.5": 0.2,
+   "grey 1": 0.5,
+   "grey 5": 2.4,
+   "grey 10": 4.9,
+   "grey 26": 12.6,
+   "grey 50": 24.1,
+   "grey 100": 41.7,
+   "grey 203": 62.5,
+   "grey 400": 80.2,
+   "grey 600": 88.2,
+   "grey 1000": 95.2,
+   "grey 2000": 99.3,
+   "grey 4000": 100.0
+  },
+  "out": {
+   "skin 3": [
+    47.0,
+    31.0,
+    15.9
+   ],
+   "grey 203": [
+    62.5,
+    62.5,
+    62.5
+   ],
+   "flame": [
+    99.6,
+    98.9,
+    98.6
+   ],
+   "red neon": [
+    86.5,
+    66.2,
+    65.8
+   ]
+  }
+ },
+ {
+  "id": "X1",
+  "title": "colorspace filter told PQ is BT.2020 gamma, BT.709 out",
+  "filter": "colorspace=all=bt709:format=yuv444p10:iall=bt2020",
+  "peak_meta": "4000",
+  "mean": 55.13,
+  "worst": 184.9,
+  "worst_patch": "BT.2020 red 1000",
+  "groups": {
+   "skin": 38.7,
+   "colour": 44.1,
+   "saturated": 78.7,
+   "grey": 31.6,
+   "highlight": 63.8
+  },
+  "verdict": "fail: severe",
+  "patches": 70,
+  "fit_all": 40.0,
+  "fit_stops": 0.88,
+  "fit_everyday": 29.6,
+  "rank": 47.6,
+  "mean_2000": 16.5,
+  "worst_2000": 38.2,
+  "worst_2000_patch": "BT.2020 red 1000",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 3.9,
+   "p90": 14.1,
+   "max": 35.3,
+   "whitened": 0,
+   "count": 31
+  },
+  "scene_mean": 39.42,
+  "direction": {
+   "stops": -0.86,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.129,
+   "clipped": false,
+   "chroma_ratio": 0.67,
+   "hue_median": 2.5,
+   "hue_p90": 19.5,
+   "grey_cast": 0.0
+  },
+  "words": "washed out; too dark, -0.9 stops in midtones; top grey only 78 of 100 nits; undersaturated, chroma 67%",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.32,
+   "hue_median": 6.4,
+   "hue_p90": 20.5,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.52,
+   "hue_median": 1.6,
+   "hue_p90": 4.8,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 38.7,
+  "grey": {
+   "grey 0.1": 0.1,
+   "grey 0.5": 0.6,
+   "grey 1": 1.0,
+   "grey 5": 3.5,
+   "grey 10": 5.5,
+   "grey 26": 9.7,
+   "grey 50": 13.9,
+   "grey 100": 19.5,
+   "grey 203": 26.9,
+   "grey 400": 35.6,
+   "grey 600": 41.6,
+   "grey 1000": 50.0,
+   "grey 2000": 62.9,
+   "grey 4000": 77.6
+  },
+  "out": {
+   "skin 3": [
+    20.0,
+    16.3,
+    11.5
+   ],
+   "grey 203": [
+    26.9,
+    26.9,
+    26.9
+   ],
+   "flame": [
+    78.0,
+    53.3,
+    20.0
+   ],
+   "red neon": [
+    52.1,
+    13.2,
+    12.5
+   ]
+  }
+ },
+ {
+  "id": "X2",
+  "title": "setparams relabels PQ as BT.709, nothing converted",
+  "filter": "setparams=color_trc=bt709:color_primaries=bt709",
+  "peak_meta": "4000",
+  "mean": 59.26,
+  "worst": 191.2,
+  "worst_patch": "BT.2020 red 1000",
+  "groups": {
+   "skin": 44.3,
+   "colour": 51.0,
+   "saturated": 86.4,
+   "grey": 31.6,
+   "highlight": 57.7
+  },
+  "verdict": "fail: severe",
+  "patches": 70,
+  "fit_all": 42.3,
+  "fit_stops": 1.0,
+  "fit_everyday": 37.2,
+  "rank": 50.8,
+  "mean_2000": 18.44,
+  "worst_2000": 45.9,
+  "worst_2000_patch": "BT.2020 red 1000",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 11.4,
+   "p90": 18.1,
+   "max": 31.4,
+   "whitened": 1,
+   "count": 31
+  },
+  "scene_mean": 39.19,
+  "direction": {
+   "stops": -0.86,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.129,
+   "clipped": false,
+   "chroma_ratio": 0.53,
+   "hue_median": 9.9,
+   "hue_p90": 21.1,
+   "grey_cast": 0.0
+  },
+  "words": "washed out; too dark, -0.9 stops in midtones; top grey only 78 of 100 nits; undersaturated, chroma 53%; hue shift, median 10\u00b0",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 1.15,
+   "hue_median": 9.0,
+   "hue_p90": 23.1,
+   "grey_cast": 0.0
+  },
+  "hue_skin_colour": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 0.39,
+   "hue_median": 10.8,
+   "hue_p90": 12.7,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 41.6,
+  "grey": {
+   "grey 0.1": 0.1,
+   "grey 0.5": 0.6,
+   "grey 1": 1.0,
+   "grey 5": 3.5,
+   "grey 10": 5.5,
+   "grey 26": 9.7,
+   "grey 50": 13.9,
+   "grey 100": 19.5,
+   "grey 203": 26.9,
+   "grey 400": 35.6,
+   "grey 600": 41.6,
+   "grey 1000": 50.0,
+   "grey 2000": 62.9,
+   "grey 4000": 77.6
+  },
+  "out": {
+   "skin 3": [
+    18.4,
+    16.5,
+    12.0
+   ],
+   "grey 203": [
+    26.9,
+    26.9,
+    26.9
+   ],
+   "flame": [
+    66.8,
+    54.4,
+    23.5
+   ],
+   "red neon": [
+    36.0,
+    14.9,
+    12.9
+   ]
+  }
+ },
+ {
+  "id": "P5-real",
+  "title": "Real P5 clip, LGPL decoder, swscale perceptual, no reshaping",
+  "filter": "decode, then scale intent=perceptual",
+  "peak_meta": "4000",
+  "mean": 106.07,
+  "worst": 238.9,
+  "worst_patch": "BT.2020 green 400",
+  "groups": {
+   "skin": 66.0,
+   "colour": 113.9,
+   "saturated": 158.7,
+   "grey": 26.9,
+   "highlight": 111.0
+  },
+  "verdict": "fail: severe",
+  "patches": 70,
+  "fit_all": 103.5,
+  "fit_stops": 0.5,
+  "fit_everyday": 96.9,
+  "rank": 104.8,
+  "mean_2000": 36.3,
+  "worst_2000": 82.8,
+  "worst_2000_patch": "BT.2020 green 400",
+  "verdict_2000": "fail",
+  "hue_vs_source": {
+   "median": 84.9,
+   "p90": 109.4,
+   "max": 117.9,
+   "whitened": 0,
+   "count": 31
+  },
+  "scene_mean": null,
+  "direction": {
+   "stops": -0.71,
+   "dark_ref": 0.04926108374384231,
+   "dark_out": 0.029,
+   "clipped": false,
+   "chroma_ratio": 1.63,
+   "hue_median": 76.3,
+   "hue_p90": 114.9,
+   "grey_cast": 0.0
+  },
+  "words": "too dark, -0.7 stops in midtones; oversaturated, chroma 163%; hue shift, median 76\u00b0",
+  "hue_highlight": {
+   "stops": 0.0,
+   "dark_ref": null,
+   "dark_out": null,
+   "clipped": false,
+   "chroma_ratio": 2.02,
+   "hue_median": 106.6,
+   "hue_p90": 120.7,
+   "grey_cast": 0.0
+  },
+  "mean_vs_2446": 0,
+  "grey": {
+   "grey 0.1": 0.0,
+   "grey 0.5": 0.1,
+   "grey 1": 0.3,
+   "grey 5": 1.3,
+   "grey 10": 2.6,
+   "grey 26": 6.9,
+   "grey 50": 12.2,
+   "grey 100": 20.6,
+   "grey 203": 31.8,
+   "grey 400": 44.7,
+   "grey 600": 53.1,
+   "grey 1000": 64.5,
+   "grey 2000": 81.0,
+   "grey 4000": 99.0
+  },
+  "out": {
+   "skin 3": [
+    43.1,
+    10.9,
+    30.7
+   ],
+   "blue sky": [
+    4.9,
+    13.1,
+    7.0
+   ],
+   "grey 203": [
+    31.8,
+    31.8,
+    31.8
+   ]
+  },
+  "decode_log": [
+   "frame yuv420p10le 640x360 trc=smpte2084 prim=bt2020 space=bt2020nc range=pc",
+   "frame side data: H.26[45] User Data Unregistered SEI message",
+   "frame side data: H.26[45] User Data Unregistered SEI message",
+   "frame side data: Dolby Vision RPU Data",
+   "frame side data: Dolby Vision Metadata"
+  ]
+ }
+]

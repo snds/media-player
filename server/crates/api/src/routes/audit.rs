@@ -66,6 +66,8 @@ fn view(row: AuditRow) -> AuditEvent {
 }
 
 /// Read the audit log, newest first.
+///
+/// Needs the right to view the audit log. Each event says who acted, from which device, and on what.
 #[utoipa::path(
     get,
     path = "/api/v1/admin/audit-events",

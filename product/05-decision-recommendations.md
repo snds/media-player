@@ -160,11 +160,13 @@ Each figure comes from 10,000 simulated runs at ±10 minutes of clock error. The
 
 ## Calls from the playback engine
 
-| Question | My call | Trade-off |
+**Changed by Sean on 2026-11-04.** My first versions of the first two rows below were wrong, and are recorded here so the change is visible.
+
+| Question | Where it stands | Status |
 |---|---|---|
-| Does "ask before transcoding" cover audio-only conversion? | No: it asks only when the picture is re-encoded, tone-mapped or burned in | Some people may read "never transcode" literally |
-| Profile 7 with TrueHD Atmos on Shield: keep Dolby Vision or Atmos? | Dolby Vision: rewrite to 8.1 and convert audio to E-AC-3, offering "HDR10 with Atmos" as the alternative | Atmos is lost by default, and the reverse is also defensible |
-| The screen's HDR support is unknown | Send HDR10 and HLG anyway, use the base layer for Dolby Vision, and tone-map profile 5 to SDR | A wrong guess on profile 5 would show wrong colours, so it takes the safe route |
+| Should transcoding ask first? | **No ([DR-55](00-product-plan.md#120-decision-log)).** It's a settings control and happens silently. Something is presented only if a stream fails to play. Details stay in the stream details panel | Sean's decision. Engine change in progress |
+| Profile 7 with TrueHD Atmos: keep Dolby Vision or Atmos? | **Both, when the device supports both ([DR-56](00-product-plan.md#120-decision-log)).** I said Atmos was lost, but our packaging rule caused that, not the formats. The engine gains a Matroska route that carries both | Engine change in progress. Unproven on a device |
+| The screen's HDR support is unknown | **My old rule was wrong for HDR10.** The [colour test](../spikes/colour-scenarios/RESULT.md) scored HDR10 on an SDR screen as washed out, about as far off as profile 5 once converted. **Decided ([DR-57](00-product-plan.md#120-decision-log)):** tone-map HDR10 to SDR unless the chain is known to convert it, keep sending HLG, and never send profile 5's raw base layer | Sean's decision. Engine change in progress. Evidence is arithmetic plus macOS only |
 
 ## What this doesn't cover
 

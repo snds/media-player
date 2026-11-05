@@ -225,6 +225,8 @@ pub(crate) struct Session {
 }
 
 /// Read this session.
+///
+/// Gives the account, the profile and device this token is bound to, and what the caller may do here.
 #[utoipa::path(
     get,
     path = "/api/v1/auth/session",

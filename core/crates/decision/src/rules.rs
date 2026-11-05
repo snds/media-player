@@ -18,8 +18,17 @@ pub enum Mutant {
     P5HasBaseLayer,
     /// Ignore the owner's remote bitrate cap.
     IgnoreRemoteCap,
-    /// Ignore "ask me before transcoding".
-    IgnoreAskFirst,
+    /// Transcode even though the setting is off.
+    IgnoreTranscodeOff,
+    /// Try again the same way that just failed.
+    IgnoreFailedRoutes,
+    /// Convert Atmos whenever the server repackages. Sean's question: a packaging rule, not the
+    /// formats, was what lost it.
+    DropAtmosWhenRepackaging,
+    /// Forget that Matroska can carry TrueHD. The rule the plan used to have.
+    IgnoreMatroskaRoute,
+    /// Don't look for another Atmos track in the file before losing Atmos.
+    SkipAtmosTrack,
     /// Burn in every bitmap subtitle, even where the app can draw it. D7 rejects this.
     AlwaysBurnBitmaps,
     /// Say nothing when an enhancement layer is dropped. I-2 rejects silent downgrades.
@@ -32,6 +41,20 @@ pub enum Mutant {
     RewriteP7Always,
     /// Convert subtitles for an engine that could draw them.
     AlwaysConvertSubs,
+    /// Send HDR10 to an Unknown screen with a converter right there. The rule DR-57 replaced.
+    SendHdr10Blind,
+    /// Stop when nothing can convert HDR10 for an Unknown screen. DR-57: a picture beats none.
+    StopWithoutConverter,
+    /// Don't believe a chain that's known to convert, and tone-map anyway.
+    IgnoreChainFact,
+    /// Send profile 5's raw base layer when nothing can convert it. Wrong hues: colour spike 1a.
+    P5RawWhenNoConverter,
+    /// Offer a server tone-map for profile 5 with no reshaper. SDR doesn't rescue it: spike O3.
+    P5ToneMapWithoutReshaper,
+    /// Plan the HLG to PQ rewrite on a server that can't do it. SRV-268 isn't built.
+    HlgToPqWithoutAbility,
+    /// Send HLG as SDR to a screen that takes HDR10. The rule the colour spike's 2d replaced.
+    KeepHlgAsSdrOnPqScreen,
 }
 
 #[derive(Clone, Copy, Debug)]

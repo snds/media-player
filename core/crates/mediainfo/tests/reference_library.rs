@@ -312,3 +312,21 @@ fn bad_input_is_an_error_or_a_blank_never_a_panic() {
     assert_eq!(info.audio[0].channels, u8::MAX);
     assert_eq!(info.duration_ms, None);
 }
+
+/// CORE-165: the colour tags as ffprobe wrote them, on files whose tags we know.
+#[test]
+fn colour_tags_are_read_from_the_reference_library() {
+    use core_mediainfo::{ColourRange, Matrix, Primaries};
+    for id in ["H-HDR10", "H-HDR10P", "H-HLG", "DV-P5", "DV-P81", "DV-P84"] {
+        let info = fixture(id);
+        let colour = info.main_video().unwrap().colour;
+        assert_eq!(colour.primaries, Primaries::Bt2020, "{id}");
+        assert_eq!(colour.matrix, Matrix::Bt2020Ncl, "{id}");
+        assert_eq!(colour.range, ColourRange::Limited, "{id}");
+        assert!(!colour.pq_inferred, "{id} has a transfer tag");
+    }
+    let plain = fixture("V-H264-8").main_video().unwrap().colour;
+    assert_eq!(plain.primaries, Primaries::Unspecified);
+    assert_eq!(plain.matrix, Matrix::Unspecified);
+    assert_eq!(plain.range, ColourRange::Limited);
+}

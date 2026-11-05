@@ -241,7 +241,7 @@ Each section explains the A, R and N/A cells above: what the user sees (UI), how
 **Tier 2.** Tauri + mpv.
 
 - **Fidelity (F-6, F, except DV).** HDR10 output per monitor, refresh-rate switching (some TVs blank 2–5 s), and lossless bitstream through WASAPI exclusive mode — the best home-theatre surface outside Shield ([desktop-console-web-server §1.3](../research/surfaces/desktop-console-web-server.md#13-playback-capability); [DSK-027](../backlog/desktop.md)). No general PC path outputs Dolby Vision to a TV, so DV is tone-mapped (level 1 badge).
-- **Windows HDR off.** If the monitor supports HDR but Windows HDR is off, show a level-1 badge and a tip with the setting's name, once.
+- **Windows HDR off.** If the monitor supports HDR but Windows HDR is off, record it in the stream panel and put a tip with the setting's name in Settings. Nothing is shown during play.
 - **Input (F-3, A).** Shortcuts, media keys and System Media Transport Controls. No HDMI-CEC on PCs; HTPC remotes that act as keyboards work.
 - **Downloads (F-7, A).** Planned for Phase 6 ([plans/04](../plans/04-desktop-windows-linux.md)).
 - **Admin (F-11, A).** The admin console is available in windowed mode only.

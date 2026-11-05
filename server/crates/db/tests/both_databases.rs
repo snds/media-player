@@ -192,7 +192,7 @@ async fn exercise(db: &Db) {
 #[tokio::test]
 async fn sqlite_runs_the_full_suite() {
     let dir = tempfile::tempdir().unwrap();
-    let url = format!("sqlite://{}/test.db?mode=rwc", dir.path().display());
+    let url = mp_db::sqlite_url(&dir.path().join("test.db"));
     let db = Db::connect(&url, 4).await.unwrap();
     exercise(&db).await;
     db.close().await;
@@ -201,7 +201,7 @@ async fn sqlite_runs_the_full_suite() {
 #[tokio::test]
 async fn sqlite_connection_uses_wal_and_foreign_keys() {
     let dir = tempfile::tempdir().unwrap();
-    let url = format!("sqlite://{}/test.db?mode=rwc", dir.path().display());
+    let url = mp_db::sqlite_url(&dir.path().join("test.db"));
     let db = Db::connect(&url, 1).await.unwrap();
     let mode: String = sqlx::query_scalar("PRAGMA journal_mode")
         .fetch_one(db.pool())

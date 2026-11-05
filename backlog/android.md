@@ -303,4 +303,6 @@ Goal: replace emulator numbers from CORE-002 with real ones.
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
 | AND-155 | Measure boundary cost and main-thread stall on real phone and TV hardware | test | P0 | 1 | S | AND-003, PGM-049 | spikes/core-bindings/RESULT.md | Call cost, stream throughput and stall recorded on a low-end TV and a phone, with an R8 build; per-screen call budget set from the result. |
+| AND-156 | Lab-check Dolby Vision with TrueHD in streamed Matroska on Shield | test | P0 | 1 | S | SRV-264, PGM-049 | DR-56 | Confirms read, Dolby Vision and TrueHD passthrough facts, and the 2-channel TrueHD question. |
+| AND-157 | Map overlays correctly over HDR on Android | test | P1 | 2 | S | AND-001 | spikes/colour-scenarios/RESULT.md | UI and subtitles show at SDR reference white over PQ and HLG on a device. |
 
