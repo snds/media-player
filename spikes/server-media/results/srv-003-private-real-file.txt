@@ -1,0 +1,55 @@
+SRV-003 on one real, privately owned file, 2026-11-05 (DR-53). The file stays outside the repo and was only read.
+Measurements only. All temporary output deleted. Machine: M3 Max.
+
+file sha256 9449af5d1e711d18f14ec5ff3a530741ff841cabeafe1cd08bd8d844995969d7
+size 123294892700 bytes, duration 13690.04 s, 72.0 Mbit/s, 25 streams
+video hevc Main 10, 3840x2160, 24000/1001, yuv420p10le, bt2020nc, smpte2084
+dv_profile 7, dv_level 6, el_present 1, rpu_present 1, bl_compatibility_id 6
+audio truehd atmos 8 channels 7.1, 2 x ac3 5.1
+subtitles 19 x PGS with zlib content compression, 2 x SubRip
+
+--- whole film, scripts/srv-003-real.sh
+read metadata: 105 s, 130.8 x real time. Frames 328232. Profile 7 (MEL). DM version 1. L5 top 275 bottom 275.
+convert to 8.1, one live pipe, no temp video: 204 s, 67.0 x real time. Frames 328232. Profile 8. DM version 1. L5 top 275 bottom 275.
+all pipe exits 0, no tool errors.
+(shasum was not running in either timing.)
+
+--- 60 s samples at 600, 4000, 9000 s
+sample  convert x real time  base slices in/out  base slices sha256 same  RPU frames  enhancement after
+600     140                  11688/11688         yes                      1461        0 (was 16589)
+4000    181                  11688/11688         yes                      1461        0 (was 16617)
+9000    161                  11568/11568         yes                      1446        0 (was 16424)
+
+decode of the 8.1 sample at 600 s, server FFmpeg, VideoToolbox: exit 0, 0 errors.
+
+Raw HEVC from dovi_tool has no timestamps. Muxing it directly with FFmpeg failed on all three samples
+("Can't write packet with unknown timestamp"; HLS gave 1 segment with 0 duration); +genpts and +igndts didn't help.
+Known since the first run, RESULT.md: SRV-249 is the planned fix. Everything below uses mkvmerge, a test tool (DR-51), to add timestamps.
+
+--- DV 8.1 with TrueHD Atmos in one Matroska, scripts/srv-003-real-play.py
+all three samples: dv_profile 8, dv_level 6, rpu 1, el 0, bl_compatibility_id 1; truehd atmos 8 channels.
+TrueHD packets 72947, 72889, 72093.
+
+--- HLS played by macOS AVPlayer, no window, 6 s each
+all three samples: readyToPlay, 3840x2160, PQ, BT.2020, atoms dvvC and hvcC, HDR eligible.
+first frame 1604 ms (first run, cold), 214 ms, 286 ms.
+This shows macOS accepts the stream. It doesn't show Dolby Vision was rendered, or how a profile-8-only device behaves.
+
+--- product conversion, server/crates/transcode example, downloading segments in order. Video only: audio not tested.
+source                   output      speed            video bitrate  frames
+whole file, first 48 s   h264 SDR    6.5 x real time  2.6 Mbit/s     1151, 1920x1080, bt709
+90 s from the middle     h264 SDR    6.6 x real time  8.0 Mbit/s     2179, 1920x1080, bt709
+90 s from the middle     hevc SDR    6.5 x real time  8.0 Mbit/s     2179, 1920x1080, bt709
+90 s from the middle     hevc HDR10  8.6 x real time  8.0 Mbit/s     2179, 1920x1080, 10 bit, smpte2084, bt2020
+Whole file: playlist of 2282 segments. Jump to segment 1141: 1.61 s.
+Picture not judged: no frame was viewed, and no real screen was used. Colours on this film are unmeasured.
+
+--- problem found
+Both LGPL FFmpeg builds lack zlib, so all 19 PGS tracks are unreadable: "Unsupported encoding type", "Could not find codec parameters".
+
+--- after SRV-278: server FFmpeg rebuilt with zlib 1.3.2, same file
+"Unsupported encoding type" gone.
+PGS subtitle events decoded, 5 minutes from 4000 s, per track: 75 72 66 75 62 60 60 60 60 60 62 60 60 60 60 64 60 60 68. Errors 0.
+Old build, first PGS track, same check: 0 events.
+Width and height stay unknown at the default probe window: the first subtitle lies beyond it. With a larger window: 19 tracks 1920x1080.
+Only events were counted. No subtitle picture was viewed.

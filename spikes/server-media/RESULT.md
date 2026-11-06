@@ -7,7 +7,7 @@ _Run 2026-11-03 and 04. Rust 1.99.0, static LGPL FFmpeg 9.0.2 built from source,
 |---|---|---|
 | [SRV-001](../../backlog/server.md) scan and home query | **Query passes. Scan time not proven** | An Intel N100, real files and a real disk |
 | [SRV-002](../../backlog/server.md) remux HEVC, DV 8.1, TrueHD | **Remux keeps DV data intact and plays on macOS. Gate open** | Real Apple TV and Android TV, and real DV files |
-| [SRV-003](../../backlog/server.md) DV profile 7 → 8.1 | **Conversion path works on synthetic streams. Gate open** | Five legal P7 samples ([PGM-021](../../backlog/program.md)) and a profile-8-only device |
+| [SRV-003](../../backlog/server.md) DV profile 7 → 8.1 | **Conversion works on one real MEL film and on synthetic streams. Gate open** | Four more P7 samples, including FEL ([PGM-021](../../backlog/program.md)), and a profile-8-only device |
 
 ## SRV-001: scanning 50,000 files
 
@@ -95,7 +95,22 @@ What this doesn't show:
 
 ## SRV-003: profile 7 → 8.1
 
-**Short answer: the conversion path works, and the gate stays open.** The gate needs five real P7 samples played on a profile-8-only device, and we have neither.
+**Short answer: the conversion path works, and the gate stays open.** The gate needs five real P7 samples played on a profile-8-only device. We have one real sample, and no such device.
+
+### One real film (2026-11-05)
+
+Sean's own file, tested under [DR-53](../../product/05-decision-recommendations.md#dr-53-real-dolby-vision-samples): read only, kept outside the repo, temporary output deleted. [Measurements](results/srv-003-private-real-file.txt).
+
+- **Every frame converts.** All 328,232 frames went from profile 7 MEL to 8.1 at 67 x real time, with no errors. In three 60 s samples the base layer was unchanged, byte for byte.
+- **Dolby Vision and TrueHD Atmos fit in one Matroska file** in all three samples ([DR-56](../../product/00-product-plan.md#120-decision-log)).
+- **macOS's player accepts the HLS version**, with the `dvvC` box intact. That doesn't show Dolby Vision was rendered.
+- **The product's conversion ran on real film** at 6.5 to 8.6 x real time, 4K to 1080p. Video only, and no one judged the picture. Jumping to mid-film took 1.61 s, over the 1 s limit.
+- **Timestamps still need [SRV-249](../../backlog/server.md).** On this film, as below, a shell pipe loses them, so these tests used mkvmerge.
+- **New problem: PGS subtitles.** All 19 image subtitle tracks use zlib compression, and our LGPL FFmpeg builds have no zlib, so they couldn't read them. [SRV-278](../../backlog/server.md) fixed the server's build, and all 19 tracks now decode on this film. This spike's own build still has no zlib. Before the fix, those tracks looked healthy and simply showed nothing: [SRV-280](../../backlog/server.md).
+
+**What this can't prove:** FEL, other encoders, a profile-8-only device, or how the picture looks. It's one film, so it counts as one sample of five.
+
+### Synthetic streams
 
 **Known-answer check.** dovi_tool ships sample FEL and MEL metadata (one frame each) with expected output. FEL and MEL are the two kinds of P7: full and minimal enhancement layer.
 

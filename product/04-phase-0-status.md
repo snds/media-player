@@ -65,7 +65,7 @@ Everything possible here ran. What's missing is named.
 |---|---|
 | [SRV-001](../backlog/server.md#srv-e01--phase-0-spikes-and-decisions) Spike: scan 50k files into SQLite with bounded probe pool | Needs an N100 and real files |
 | [SRV-002](../backlog/server.md#srv-e01--phase-0-spikes-and-decisions) Spike: remux MKV (HEVC, DV 8.1, TrueHD) to fMP4 HLS | Needs Apple TV and Android TV |
-| [SRV-003](../backlog/server.md#srv-e01--phase-0-spikes-and-decisions) Spike: Dolby Vision profile 7 → 8.1 conversion | Needs real P7 samples (DR-53) and a device |
+| [SRV-003](../backlog/server.md#srv-e01--phase-0-spikes-and-decisions) Spike: Dolby Vision profile 7 → 8.1 conversion | One real MEL film converted on 2026-11-05. Needs four more P7 samples, including FEL, and a profile-8-only device |
 | [SRV-008](../backlog/server.md#srv-e01--phase-0-spikes-and-decisions) Spike: iroh hole punching from server to iOS and Android hello-world | Relay fallback works. Hole punching needs two real networks |
 | [APL-135](../backlog/apple.md#apl-e21--planning-set-v2-2026-10-29-apple-tv) Spike: AVPlayer media over self-signed LAN TLS vs A6 certificate | Trusted certificate plays; self-signed fails. Needs devices and a public certificate |
 | [WEB-003](../backlog/web.md#epic-web-e01--foundations-and-spikes) Spike: browser direct-play reach on reference library | Chromium only; the other browsers were refused. Needs a real library |

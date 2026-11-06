@@ -10,12 +10,22 @@
 # OpenH264 is BSD-licensed. Cisco's patent cover applies only to Cisco's own binary, and this builds
 # from source. Working assumption while the legal check list is open: fine to build and test, not to
 # publish. SKIP_OPENH264=1 builds without it.
+#
+# zlib has a permissive licence and is always on (SRV-278). mkvmerge compresses PGS subtitle tracks
+# with it by default, and without it FFmpeg can't read them. Every target builds the same pinned
+# source as a static library rather than taking the system's copy: same version everywhere, nothing
+# to install first. Run on macOS. Linux is the same steps, unrun. Windows is unrun too, and this script
+# doesn't handle Windows yet: zlib's configure accepts MinGW (its fallback is win32/Makefile.gcc), but
+# the OpenH264 step below assumes Linux on anything that isn't macOS.
 set -eu
 
 FFMPEG_VERSION=9.0.2
 FFMPEG_SHA256=8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e
 OPENH264_VERSION=2.6.0
 OPENH264_SHA256=558544ad358283a7ab2930d69a9ceddf913f4a51ee9bf1bfb9e377322af81a69
+ZLIB_VERSION=1.3.2
+ZLIB_SHA256=bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16
+ZLIB_URL=https://github.com/madler/zlib/releases/download/v$ZLIB_VERSION/zlib-$ZLIB_VERSION.tar.gz
 
 here=$(cd "$(dirname "$0")" && pwd)
 server=$(dirname "$here")
@@ -46,7 +56,12 @@ fetch() { # name url checksum
 mkdir -p "$work/logs" "$prefix"
 rm -rf "$out"
 
-extra=""
+fetch zlib "$ZLIB_URL" "$ZLIB_SHA256"
+# -fPIC because Linux compilers often build FFmpeg's programs as position-independent.
+(cd "$work/src/zlib" && CFLAGS="-O3 -fPIC" ./configure --static --prefix="$prefix" && make -j"$jobs" install) > "$work/logs/zlib.log" 2>&1 || die "zlib build failed: see $work/logs/zlib.log"
+
+# --disable-autodetect means nothing gets zlib unless it's asked for by name.
+extra="--enable-zlib"
 # rawvideo, wrapped_avframe and ffv1 do no real encoding: the self-test and tests read pixels with them.
 encoders="aac,ac3,eac3,flac,pcm_s16le,pcm_s24le,mov_text,webvtt,ffv1,rawvideo,wrapped_avframe"
 
@@ -100,6 +115,8 @@ conf=$("$out/bin/ffmpeg" -hide_banner -buildconf 2>&1)
 for flag in --enable-gpl --enable-nonfree; do
   if printf '%s' "$conf" | grep -q -- "$flag"; then die "forbidden flag $flag in the build"; fi
 done
+# configure stops if it can't find a library asked for by name. This catches the flag being dropped.
+printf '%s' "$conf" | grep -q -- --enable-zlib || die "zlib is missing from the build (SRV-278)"
 "$out/bin/ffmpeg" -hide_banner -L 2>&1 | grep -q "GNU Lesser General Public" || die "ffmpeg -L doesn't report the LGPL"
 
 {
@@ -107,6 +124,7 @@ done
   if [ "${SKIP_OPENH264:-0}" != 1 ]; then
     echo "OpenH264 $OPENH264_VERSION sha256 $OPENH264_SHA256 https://github.com/cisco/openh264/archive/refs/tags/v$OPENH264_VERSION.tar.gz"
   fi
+  echo "zlib $ZLIB_VERSION sha256 $ZLIB_SHA256 $ZLIB_URL (zlib licence, static)"
   echo "Licence check: passed. No --enable-gpl, no --enable-nonfree."
   printf '%s\n' "$conf"
 } > "$out/BUILD-INFO.txt"
