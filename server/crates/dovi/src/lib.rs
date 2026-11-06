@@ -21,6 +21,7 @@ mod config;
 mod ebml;
 mod error;
 mod frame;
+pub mod index;
 mod matroska;
 pub mod synth;
 

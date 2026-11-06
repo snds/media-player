@@ -153,6 +153,7 @@ Counsel pending, through PGM-012:
 - ~~The library hasn't run in-process in our code.~~ It has since 2026-11-05: [SRV-249](../../backlog/server.md) is built as path (a) in section 5, with Matroska as the pipe's container, and it passed on one real MEL film.
 - Section 6 leans to mode 2 for FEL. The built code uses `To81MappingPreserved` (dovi_tool's mode 5), which matches upstream's `fel_to_81.bin`. No real FEL has run, so [SRV-250](../../backlog/server.md) still decides.
 - All speed figures come from this Mac.
+- Jumps into segments with RASL frames, with `EXT-X-INDEPENDENT-SEGMENTS` off, have run only in macOS AVPlayer ([SRV-081](../../backlog/server.md)).
 - Licence facts come from crate manifests, not a full scan or SBOM.
 - The patent and ETSI links come from search summaries. Neither was read in full, and I'm no judge of what they cover.
 - Why the editor ignored `"mode": 5`.

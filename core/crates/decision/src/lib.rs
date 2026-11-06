@@ -15,6 +15,7 @@ mod rules;
 mod subtitles;
 
 pub use core_mediainfo::{Enhancement, VideoCodec};
+pub use engine::holds_audio;
 pub use plan::*;
 pub use reason::{Reason, ReasonCode, Severity};
 pub use rules::Mutant;

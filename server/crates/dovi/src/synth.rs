@@ -129,6 +129,47 @@ pub fn p7_clip_from_file(base_file: &[u8], layer: Layer) -> Result<Vec<u8>, Conv
     p7_clip_from(&read_video_packets(base_file)?, layer, &[], false)
 }
 
+/// As [`p7_clip`], with Matroska's colour tags on the track, numbered as in CICP, the way a real film's
+/// are. 9, 16, 9 is BT.2020 with PQ. The picture itself doesn't change.
+pub fn p7_clip_with_colour(
+    layer: Layer,
+    primaries: u64,
+    transfer: u64,
+    matrix: u64,
+) -> Result<Vec<u8>, ConvertError> {
+    const ID_VIDEO: u32 = 0xE0;
+    const ID_COLOUR: u32 = 0x55B0;
+    let mut base = read_video_packets(BASE_CLIP)?;
+    let mut colour = vec![];
+    write_uint_element(&mut colour, 0x55B1, matrix);
+    write_uint_element(&mut colour, 0x55BA, transfer);
+    write_uint_element(&mut colour, 0x55BB, primaries);
+    let mut entry = vec![];
+    let mut found = false;
+    for child in ebml::children(&base.track_entry) {
+        let child = child?;
+        if child.id != ID_VIDEO {
+            entry.extend_from_slice(child.raw);
+            continue;
+        }
+        found = true;
+        let mut video = vec![];
+        for inner in ebml::children(child.payload) {
+            let inner = inner?;
+            if inner.id != ID_COLOUR {
+                video.extend_from_slice(inner.raw);
+            }
+        }
+        write_element(&mut video, ID_COLOUR, &colour);
+        write_element(&mut entry, ID_VIDEO, &video);
+    }
+    if !found {
+        return Err(ConvertError::Malformed("the base clip's track isn't video"));
+    }
+    base.track_entry = entry;
+    p7_clip_from(&base, layer, &[], false)
+}
+
 /// As [`p7_clip`], with each frame in a BlockGroup, next to a BlockDuration, instead of a SimpleBlock.
 /// FFmpeg writes this shape when a frame has extra data with it, such as HDR10+.
 pub fn p7_clip_in_block_groups(layer: Layer) -> Result<Vec<u8>, ConvertError> {

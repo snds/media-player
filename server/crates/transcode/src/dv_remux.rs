@@ -23,8 +23,9 @@
 //!
 //! A segment can only start on one of the source's keyframes, because nothing is re-encoded. So the
 //! playlist can't be worked out from the film's length, as [`crate::session::Session`] does. It's
-//! written as segments finish, and holds their real durations. Listing a whole film before it's been
-//! read, and wiring this into sessions and the HTTP routes, needs a keyframe index: SRV-081.
+//! written as segments finish, and holds their real durations. [`crate::dv_session`] lists a whole
+//! film before it's been read, with a keyframe index, and that's what sessions and routes use. This
+//! one-run form stays for the self-test and for checking a whole film frame by frame.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -36,6 +37,7 @@ use std::time::{Duration, Instant};
 use core_capabilities::DvProfileCap;
 use core_decision::{
     AudioAction, Delivery, FailedRoute, PlanStatus, PlaybackPlan, SubAction, VideoAction,
+    holds_audio,
 };
 use core_mediainfo::{Container, DvKind, MediaInfo};
 use mp_dovi::{ConvertError, DoviConfig, Options, Stats, StreamRewriter};
@@ -51,7 +53,7 @@ use crate::pipeline::{AudioStep, PlanError, audio_encoder};
 use crate::supervisor::{Feed, FeedError, FeedStarter, ProcessState, Supervised, SupervisorConfig};
 
 /// How much of the first FFmpeg's output gets converted at a time. A pipe holds far less than this.
-const CHUNK_BYTES: usize = 256 * 1024;
+pub(crate) const CHUNK_BYTES: usize = 256 * 1024;
 /// How often to look again while holding back for the player.
 const PARKED_POLL: Duration = Duration::from_millis(100);
 /// What the self-test may take: it converts nine seconds of a tiny clip.
@@ -154,7 +156,22 @@ impl DvJob {
             AudioAction::None => AudioStep::None,
             AudioAction::Copy { track }
             | AudioAction::Passthrough { track, .. }
-            | AudioAction::ClientDecodeToPcm { track, .. } => AudioStep::Copy { stream: track },
+            | AudioAction::ClientDecodeToPcm { track, .. } => {
+                // The engine converts anything this route can't carry, so this means a plan and a
+                // file that don't belong together. Writing it anyway would lose the sound, quietly.
+                let codec = media
+                    .audio
+                    .iter()
+                    .find(|a| a.index == track)
+                    .map(|a| a.codec)
+                    .ok_or(PlanError::BadMedia(
+                        "the plan's sound track isn't in the file",
+                    ))?;
+                if !holds_audio(Container::FragmentedMp4Hls, codec) {
+                    return Err(PlanError::AudioDoesNotFit(codec));
+                }
+                AudioStep::Copy { stream: track }
+            }
             AudioAction::Transcode {
                 track,
                 codec,
@@ -162,6 +179,11 @@ impl DvJob {
             } => {
                 if !report.audio.contains(&codec) || audio_encoder(codec).is_none() {
                     return Err(PlanError::NoAudioEncoder(codec));
+                }
+                if !media.audio.iter().any(|a| a.index == track) {
+                    return Err(PlanError::BadMedia(
+                        "the plan's sound track isn't in the file",
+                    ));
                 }
                 AudioStep::Encode {
                     stream: track,
@@ -176,6 +198,18 @@ impl DvJob {
             audio,
             options: Options::default(),
         })
+    }
+
+    /// As [`DvJob::reader_args`], for a run that has to enter the film at an exact point. `at_ms` is an
+    /// actual show time: `-seek_timestamp`, or FFmpeg adds the file's start time to it.
+    pub fn reader_args_at(&self, at_ms: Option<u64>) -> Vec<OsString> {
+        let mut args = self.reader_args(at_ms.unwrap_or(0));
+        if at_ms.is_some_and(|ms| ms > 0)
+            && let Some(ss) = args.iter().position(|a| a == "-ss")
+        {
+            args.splice(ss..ss, ["-seek_timestamp", "1"].map(OsString::from));
+        }
+        args
     }
 
     /// The first FFmpeg: the source's packets, as they are, as Matroska on stdout. `-copyts` keeps
@@ -562,12 +596,14 @@ async fn pump(
     alive: watch::Sender<()>,
 ) -> Result<(), FeedError> {
     let fed_to_the_end = AtomicBool::new(false);
+    let reader_args = job.reader_args(start_ms);
     let feed = feed_writer(
         &ffmpeg,
-        &job,
-        start_ms,
+        reader_args,
+        job.options,
         stdin,
-        &shared,
+        || shared.far_enough_ahead(),
+        &shared.stats,
         &alive,
         &fed_to_the_end,
     );
@@ -576,17 +612,21 @@ async fn pump(
     Ok(())
 }
 
-async fn feed_writer(
+/// Runs the first FFmpeg and passes its output through the rewriter to the second. `hold` says to wait
+/// for the player before reading more.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn feed_writer(
     ffmpeg: &Path,
-    job: &DvJob,
-    start_ms: u64,
+    reader_args: Vec<OsString>,
+    options: Options,
     mut stdin: ChildStdin,
-    shared: &Shared,
+    hold: impl Fn() -> bool,
+    stats_out: &Mutex<Stats>,
     alive: &watch::Sender<()>,
     fed_to_the_end: &AtomicBool,
 ) -> Result<(), FeedError> {
     let mut reader = Command::new(ffmpeg)
-        .args(job.reader_args(start_ms))
+        .args(reader_args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -604,12 +644,12 @@ async fn feed_writer(
         }
         text
     });
-    let mut rewriter = StreamRewriter::new(job.options);
+    let mut rewriter = StreamRewriter::new(options);
     let mut chunk = vec![0u8; CHUNK_BYTES];
     let mut out = Vec::with_capacity(CHUNK_BYTES);
     let refused = |e: ConvertError| FeedError::Refused(e.to_string());
     loop {
-        while shared.far_enough_ahead() {
+        while hold() {
             let _ = alive.send(());
             tokio::time::sleep(PARKED_POLL).await;
         }
@@ -622,7 +662,7 @@ async fn feed_writer(
         }
         out.clear();
         let pushed = rewriter.push(&chunk[..read], &mut out);
-        if let Ok(mut stats) = shared.stats.lock() {
+        if let Ok(mut stats) = stats_out.lock() {
             *stats = rewriter.stats();
         }
         pushed.map_err(refused)?;
@@ -643,7 +683,7 @@ async fn feed_writer(
         )));
     }
     let stats = rewriter.finish().map_err(refused)?;
-    if let Ok(mut shared_stats) = shared.stats.lock() {
+    if let Ok(mut shared_stats) = stats_out.lock() {
         *shared_stats = stats;
     }
     if stdin.shutdown().await.is_err() {
@@ -723,27 +763,10 @@ impl<'a> Segmenter<'a> {
 
     async fn push(&mut self, input: &[u8]) -> Result<(), FeedError> {
         self.buf.extend_from_slice(input);
-        loop {
-            let (kind, total) = {
-                let Some(head) =
-                    read_box_head(&self.buf).map_err(|e| FeedError::Refused(bad_output(&e)))?
-                else {
-                    return Ok(());
-                };
-                if head.total > MAX_BOX_BYTES {
-                    return Err(FeedError::Refused(bad_output("a box is too long to hold")));
-                }
-                (
-                    [head.kind[0], head.kind[1], head.kind[2], head.kind[3]],
-                    head.total,
-                )
-            };
-            if self.buf.len() < total {
-                return Ok(());
-            }
-            let whole: Vec<u8> = self.buf.drain(..total).collect();
+        while let Some((kind, whole)) = next_box(&mut self.buf)? {
             self.handle_box(&kind, whole).await?;
         }
+        Ok(())
     }
 
     async fn handle_box(&mut self, kind: &[u8; 4], whole: Vec<u8>) -> Result<(), FeedError> {
@@ -852,12 +875,35 @@ impl<'a> Segmenter<'a> {
     }
 }
 
-fn bad_output(why: &str) -> String {
+/// A box's type, and its bytes, head included.
+pub(crate) type WholeBox = ([u8; 4], Vec<u8>);
+
+/// Takes one whole box off the front of what's arrived, if there is one yet.
+pub(crate) fn next_box(buf: &mut Vec<u8>) -> Result<Option<WholeBox>, FeedError> {
+    let (kind, total) = {
+        let Some(head) = read_box_head(buf).map_err(|e| FeedError::Refused(bad_output(&e)))? else {
+            return Ok(None);
+        };
+        if head.total > MAX_BOX_BYTES {
+            return Err(FeedError::Refused(bad_output("a box is too long to hold")));
+        }
+        (
+            [head.kind[0], head.kind[1], head.kind[2], head.kind[3]],
+            head.total,
+        )
+    };
+    if buf.len() < total {
+        return Ok(None);
+    }
+    Ok(Some((kind, buf.drain(..total).collect())))
+}
+
+pub(crate) fn bad_output(why: &str) -> String {
     format!("the second FFmpeg's output can't be read: {why}")
 }
 
 /// Writes a file under a temporary name and renames it, so its real name means it's whole.
-async fn write_whole(dir: &Path, name: &str, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) async fn write_whole(dir: &Path, name: &str, bytes: &[u8]) -> std::io::Result<()> {
     let part = dir.join(format!("{name}.part"));
     tokio::fs::write(&part, bytes).await?;
     tokio::fs::rename(&part, dir.join(name)).await
@@ -1027,7 +1073,19 @@ mod tests {
                 },
                 colour: ColourTags::default(),
             }],
-            audio: vec![],
+            audio: vec![core_mediainfo::AudioTrack {
+                index: 2,
+                codec: AudioCodec::TrueHd,
+                profile: None,
+                channels: 8,
+                sample_rate_hz: Some(48_000),
+                bit_rate_kbps: None,
+                atmos: true,
+                dts_x: false,
+                language: None,
+                default: true,
+                commentary: false,
+            }],
             subtitles: vec![],
         }
     }

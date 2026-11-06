@@ -1,6 +1,6 @@
 # Backlog index
 
-_Answer first:_ **1091 tickets in 156 epics, across 9 backlog files.** Start with the **Phase 0 critical path** below: 12 program decisions and 37 spikes. Their results decide whether the plans hold.
+_Answer first:_ **1092 tickets in 156 epics, across 9 backlog files.** Start with the **Phase 0 critical path** below: 12 program decisions and 37 spikes. Their results decide whether the plans hold.
 Everything is also in [tickets.csv](tickets.csv) for import into GitHub Issues, Linear or Jira. Regenerate it with `python3 -I tools/backlog_to_csv.py` (add `--check` to validate only).
 
 Ticket format, priorities and sizes: [program plan §8](../plans/00-program-plan.md#8-backlog-structure). Phases: [program plan §4](../plans/00-program-plan.md#4-phases).
@@ -11,7 +11,7 @@ Ticket format, priorities and sizes: [program plan §8](../plans/00-program-plan
 | Backlog | Plan | Tickets | P0 | P1 | P2 | P3 |
 |---|---|---|---|---|---|---|
 | [program.md](program.md) (`PGM`) | [00-program-plan](../plans/00-program-plan.md) | 37 | 30 | 6 | 1 | 0 |
-| [server.md](server.md) (`SRV`) | [01-server](../plans/01-server.md) | 208 | 136 | 58 | 12 | 2 |
+| [server.md](server.md) (`SRV`) | [01-server](../plans/01-server.md) | 209 | 136 | 59 | 12 | 2 |
 | [core.md](core.md) (`CORE`) | [02-shared-core](../plans/02-shared-core.md) | 141 | 106 | 29 | 6 | 0 |
 | [web.md](web.md) (`WEB`, `TVW`) | [03-web-and-tv-web](../plans/03-web-and-tv-web.md) | 137 | 101 | 24 | 7 | 5 |
 | [desktop.md](desktop.md) (`DSK`) | [04-desktop-windows-linux](../plans/04-desktop-windows-linux.md) | 74 | 43 | 19 | 5 | 7 |
@@ -19,9 +19,9 @@ Ticket format, priorities and sizes: [program plan §8](../plans/00-program-plan
 | [android.md](android.md) (`AND`) | [06-android](../plans/06-android.md) | 160 | 102 | 45 | 10 | 3 |
 | [design-system.md](design-system.md) (`DS`) | [07-design-system](../plans/07-design-system.md) | 133 | 96 | 30 | 5 | 2 |
 | [cloud.md](cloud.md) (`CLD`) | [08-cloud-services](../plans/08-cloud-services.md) | 41 | 25 | 11 | 4 | 1 |
-| **Total** | | **1091** | **734** | **270** | **66** | **21** |
+| **Total** | | **1092** | **734** | **271** | **66** | **21** |
 
-By type: 541 feature · 125 infra · 101 test · 92 design · 60 spike · 53 docs · 46 decision. By size: 452 S · 468 M · 92 L · 6 XL (the XL ones must be split before work starts).
+By type: 542 feature · 125 infra · 101 test · 92 design · 60 spike · 53 docs · 46 decision. By size: 452 S · 468 M · 92 L · 6 XL (the XL ones must be split before work starts).
 
 ## Phase 0 critical path (do these first)
 

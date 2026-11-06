@@ -1,6 +1,7 @@
 //! The HLS routes for a session. **No sign-in check here**, so nothing may mount this on a socket
 //! other people can reach until it's behind the API's auth. Today only the example and tests use it,
-//! on 127.0.0.1. Moving it into `mp-api` with auth and OpenAPI entries is the next step for SRV-074.
+//! on 127.0.0.1. Moving it into `mp-api` with auth and OpenAPI entries is SRV-273. Dolby Vision sessions
+//! (SRV-081) come through the same routes, so they're exactly as reachable as transcode ones.
 
 use std::sync::Arc;
 
@@ -31,7 +32,11 @@ fn failed(e: &SessionError) -> Response {
     let status = match e {
         SessionError::NoSuchSegment(_) | SessionError::Stopped => StatusCode::NOT_FOUND,
         SessionError::TimedOut => StatusCode::GATEWAY_TIMEOUT,
-        SessionError::Failed(_) | SessionError::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        SessionError::Failed(_)
+        | SessionError::DvFailed(_)
+        | SessionError::Index(_)
+        | SessionError::Plan(_)
+        | SessionError::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
     };
     (status, e.to_string()).into_response()
 }

@@ -168,27 +168,7 @@ impl Walker {
 
     /// Reads one file's video through FFmpeg's Annex B filter. Reads as it goes, so a film fits.
     pub async fn walk(&mut self, tools: &FfmpegTools, file: &Path, input_args: &[&str]) {
-        let mut child = Command::new(&tools.ffmpeg)
-            .args(["-hide_banner", "-nostdin", "-v", "error"])
-            .args(input_args)
-            .arg("-i")
-            .arg(file)
-            .args([
-                "-map",
-                "0:v:0",
-                "-c",
-                "copy",
-                "-bsf:v",
-                "hevc_mp4toannexb",
-                "-f",
-                "hevc",
-                "pipe:1",
-            ])
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::null())
-            .kill_on_drop(true)
-            .spawn()
-            .unwrap();
+        let mut child = annexb_reader(tools, file, input_args);
         let mut out = child.stdout.take().unwrap();
         let mut buf = Vec::with_capacity(4 * 1024 * 1024);
         loop {
@@ -240,6 +220,31 @@ impl Walker {
         }
         if at_end { data.len() } else { used }
     }
+}
+
+/// FFmpeg, writing one file's video as Annex B on its stdout.
+fn annexb_reader(tools: &FfmpegTools, file: &Path, input_args: &[&str]) -> tokio::process::Child {
+    Command::new(&tools.ffmpeg)
+        .args(["-hide_banner", "-nostdin", "-v", "error"])
+        .args(input_args)
+        .arg("-i")
+        .arg(file)
+        .args([
+            "-map",
+            "0:v:0",
+            "-c",
+            "copy",
+            "-bsf:v",
+            "hevc_mp4toannexb",
+            "-f",
+            "hevc",
+            "pipe:1",
+        ])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap()
 }
 
 fn millis(field: Option<&str>) -> Option<i64> {
@@ -565,4 +570,208 @@ fn init_has_dvvc_in_the_right_box(init: &[u8]) -> bool {
         inside(&hvc1, b"dvvC", 78)
     })();
     found.is_some()
+}
+
+/// One plain HTTP GET, on a fresh connection, as a player's first request is. Status and body.
+pub async fn http_get(addr: std::net::SocketAddr, path: &str) -> (u16, Vec<u8>) {
+    use tokio::io::AsyncWriteExt;
+    let mut socket = tokio::net::TcpStream::connect(addr).await.unwrap();
+    socket
+        .write_all(
+            format!("GET {path} HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n").as_bytes(),
+        )
+        .await
+        .unwrap();
+    let mut all = vec![];
+    socket.read_to_end(&mut all).await.unwrap();
+    let end = all
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .expect("no end to the response's head");
+    let head = String::from_utf8_lossy(&all[..end]).into_owned();
+    let status = head
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .expect("no status");
+    assert!(!head.to_ascii_lowercase().contains("chunked"), "{head}");
+    (status, all[end + 4..].to_vec())
+}
+
+/// A source film's frames as a stream, for comparing a film a stretch at a time. It holds what's been
+/// read and not yet asked for, which the pipe from FFmpeg keeps to a few megabytes, so a whole film fits.
+pub struct SourceFrames {
+    walker: Walker,
+    child: tokio::process::Child,
+    out: tokio::process::ChildStdout,
+    buf: Vec<u8>,
+    ended: bool,
+}
+
+impl SourceFrames {
+    /// Starts reading from the film's start. Frames come out as a run from the start should write them:
+    /// without its opening RASL frames, and with each RPU as the library converts it.
+    pub fn open(tools: &FfmpegTools, film: &Path) -> SourceFrames {
+        let walker = Walker {
+            skip_opening_rasl: true,
+            convert: Some(mp_dovi::Options::default()),
+            ..Walker::default()
+        };
+        let mut child = annexb_reader(tools, film, &[]);
+        let out = child.stdout.take().unwrap();
+        SourceFrames {
+            walker,
+            child,
+            out,
+            buf: Vec::with_capacity(4 * 1024 * 1024),
+            ended: false,
+        }
+    }
+
+    /// The next `count` frames' slices and RPUs, or fewer if the film has run out.
+    pub async fn take(&mut self, count: usize) -> (Vec<FrameSlices>, Vec<[u8; 32]>) {
+        while !self.ended
+            && (self.walker.nals.per_frame.len() < count
+                || self.walker.nals.rpu_sha256.len() < count)
+        {
+            let read = self.out.read_buf(&mut self.buf).await.unwrap();
+            let used = self.walker.annexb(&self.buf, read == 0);
+            self.buf.drain(..used);
+            if read == 0 {
+                self.ended = true;
+                self.walker.close_frame();
+                let status = self.child.wait().await.unwrap();
+                assert!(status.success(), "ffmpeg couldn't read the source");
+            }
+        }
+        let nals = &mut self.walker.nals;
+        let slices = count.min(nals.per_frame.len());
+        let rpus = count.min(nals.rpu_sha256.len());
+        (
+            nals.per_frame.drain(..slices).collect(),
+            nals.rpu_sha256.drain(..rpus).collect(),
+        )
+    }
+
+    /// Conversions that changed letterbox offsets, so far.
+    pub fn level5_changed(&self) -> u64 {
+        self.walker.nals.level5_changed
+    }
+
+    /// Frames the source had left out by rule.
+    pub fn left_out(&self) -> usize {
+        self.walker.nals.skipped.len()
+    }
+}
+
+/// What one written segment holds, read the way a player's demuxer sees it. `scratch` is overwritten.
+pub async fn segment_nals(
+    tools: &FfmpegTools,
+    init: &[u8],
+    segment: &[u8],
+    scratch: &Path,
+) -> Nals {
+    std::fs::write(scratch, [init, segment].concat()).unwrap();
+    walk_nals(tools, scratch, &[]).await
+}
+
+/// Compares a whole film with its source, one segment at a time. Faults start with the check's name,
+/// and frame numbers count every frame written since the film's start. It keeps counts, and the first
+/// few faults, so a fault that runs on to the end of a film doesn't fill memory.
+pub struct FilmComparison {
+    pub source: SourceFrames,
+    /// Frames compared so far.
+    pub frames: u64,
+    /// Every frame or RPU that differed.
+    pub differing: u64,
+    /// Enhancement layer NAL units left in what was written.
+    pub enhancement: u64,
+    /// The first few faults.
+    pub faults: Vec<String>,
+}
+
+impl FilmComparison {
+    const KEPT: usize = 8;
+
+    pub fn new(source: SourceFrames) -> FilmComparison {
+        FilmComparison {
+            source,
+            frames: 0,
+            differing: 0,
+            enhancement: 0,
+            faults: vec![],
+        }
+    }
+
+    fn fault(&mut self, text: String) {
+        self.differing += 1;
+        if self.faults.len() < Self::KEPT {
+            self.faults.push(text);
+        }
+    }
+
+    /// The next segment.
+    pub async fn segment(&mut self, written: Nals) {
+        let count = written.per_frame.len();
+        let (slices, rpus) = self.source.take(count).await;
+        for (i, (want, got)) in slices.iter().zip(&written.per_frame).enumerate() {
+            if want != got {
+                let frame = self.frames + i as u64;
+                self.fault(format!(
+                    "base layer: frame {frame} was {} and came out {}",
+                    want.text(),
+                    got.text()
+                ));
+            }
+        }
+        if slices.len() != count {
+            self.fault(format!(
+                "frames: {count} written after frame {} and the source had {}",
+                self.frames,
+                slices.len()
+            ));
+        }
+        if rpus.len() != written.rpu_sha256.len() {
+            self.fault(format!(
+                "rpu: {} after frame {} from the source and {} written",
+                rpus.len(),
+                self.frames,
+                written.rpu_sha256.len()
+            ));
+        }
+        for (i, (want, got)) in rpus.iter().zip(&written.rpu_sha256).enumerate() {
+            if want != got {
+                let frame = self.frames + i as u64;
+                self.fault(format!(
+                    "rpu: frame {frame} isn't the library's conversion of the source's"
+                ));
+            }
+        }
+        self.enhancement += written.enhancement;
+        self.frames += count as u64;
+    }
+
+    /// The end of the film: the source has to be finished too.
+    pub async fn finish(mut self) -> FilmComparison {
+        let (left, _) = self.source.take(1).await;
+        if !left.is_empty() {
+            self.fault(format!(
+                "frames: the source has more after the {} written",
+                self.frames
+            ));
+        }
+        if self.enhancement != 0 {
+            self.fault(format!(
+                "enhancement layer: {} NAL units left",
+                self.enhancement
+            ));
+        }
+        if self.source.level5_changed() != 0 {
+            self.fault(format!(
+                "rpu: conversion changed level 5 on {} frames",
+                self.source.level5_changed()
+            ));
+        }
+        self
+    }
 }

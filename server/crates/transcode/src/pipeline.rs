@@ -57,6 +57,11 @@ pub enum PlanError {
     /// The file's facts don't fit the plan.
     #[error("the media info doesn't fit the plan: {0}")]
     BadMedia(&'static str),
+    /// The plan copies sound this route can't carry, which would lose it.
+    #[error(
+        "{0:?} sound can't be copied into fragmented MP4: convert it, or use streamed Matroska"
+    )]
+    AudioDoesNotFit(AudioCodec),
     /// The cube couldn't be written.
     #[error("couldn't write the tone-map curve: {0}")]
     Io(#[from] std::io::Error),
@@ -69,6 +74,9 @@ impl PlanError {
             PlanError::NoEncoder { codec, .. } => Some(FailedRoute::VideoEncode { codec: *codec }),
             PlanError::NoAudioEncoder(codec) => Some(FailedRoute::AudioEncode { codec: *codec }),
             PlanError::DvRewriteBroken(_) => Some(FailedRoute::DvRewrite),
+            PlanError::Container(container) => Some(FailedRoute::Repackage {
+                container: *container,
+            }),
             _ => None,
         }
     }

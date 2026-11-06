@@ -88,6 +88,7 @@ impl StreamRewriter {
                 length_size: 4,
                 options,
                 stats: Stats::default(),
+                time_ms: 0,
             },
             at_run_start: true,
             peak: 0,
@@ -345,6 +346,8 @@ impl StreamRewriter {
             let counted = (frame as i64) * 42 - cluster_time as i64;
             time = (counted as i16).to_be_bytes();
         }
+        self.frames.time_ms =
+            cluster_time as i64 + i64::from(i16::from_be_bytes([time_high, time_low]));
         let mut new = Vec::with_capacity(block.payload.len());
         new.extend_from_slice(&block.payload[..header_len]);
         new.extend_from_slice(&time);
@@ -355,7 +358,7 @@ impl StreamRewriter {
     }
 }
 
-fn track_field(entry: &[u8], id: u32) -> Result<Option<u64>, ConvertError> {
+pub(crate) fn track_field(entry: &[u8], id: u32) -> Result<Option<u64>, ConvertError> {
     for child in children(entry) {
         let child = child?;
         if child.id == id {
@@ -366,7 +369,7 @@ fn track_field(entry: &[u8], id: u32) -> Result<Option<u64>, ConvertError> {
 }
 
 /// Checks the video track is HEVC, and gets the width of its frames' NAL length prefixes.
-fn check_hevc_track(entry: &[u8]) -> Result<usize, ConvertError> {
+pub(crate) fn check_hevc_track(entry: &[u8]) -> Result<usize, ConvertError> {
     let mut hvcc = None;
     let mut codec = None;
     for child in children(entry) {

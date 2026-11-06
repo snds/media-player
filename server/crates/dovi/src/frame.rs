@@ -38,6 +38,12 @@ pub enum Mutant {
     WrongFelMapping,
     /// One bit of one frame's picture flips.
     FlipPictureBit,
+    /// One bit flips in the picture of the frame showing at this time, in milliseconds. By time and
+    /// not by count, because a count starts again with each run, and a film takes many runs.
+    FlipPictureBitAt {
+        /// The frame's show time.
+        ms: i64,
+    },
     /// Every video timestamp moves by a millisecond.
     ShiftTimestamps,
     /// Timestamps get counted up in decode order, as they'd be if raw HEVC had lost them.
@@ -206,6 +212,8 @@ pub(crate) struct FrameRewriter {
     pub(crate) length_size: usize,
     pub(crate) options: Options,
     pub(crate) stats: Stats,
+    /// The show time of the frame in hand, in milliseconds. Only a deliberate fault looks at it.
+    pub(crate) time_ms: i64,
 }
 
 impl FrameRewriter {
@@ -215,7 +223,10 @@ impl FrameRewriter {
         let mut rpus = 0u32;
         let mut slices = 0u32;
         let frame = self.stats.frames;
-        let mut flipped = !self.options.wrong(Mutant::FlipPictureBit) || frame != 5;
+        let mut flipped = (!self.options.wrong(Mutant::FlipPictureBit) || frame != 5)
+            && !self
+                .options
+                .wrong(Mutant::FlipPictureBitAt { ms: self.time_ms });
         let mut remaining = packet;
         for nal in nal_units(packet, self.length_size) {
             let nal = nal?;

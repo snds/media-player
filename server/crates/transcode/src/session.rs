@@ -5,7 +5,10 @@
 //! anywhere at once. Segments are made ahead of the player up to a limit, and then FFmpeg is
 //! stopped until the player catches up.
 //!
-//! Not here yet: the cache size cap (SRV-078), audio-only and remux sessions (SRV-079, SRV-074).
+//! A Dolby Vision profile 7 film goes through [`crate::dv_session`] instead, and [`SessionManager`]
+//! runs both, so a plan gets the route it calls for.
+//!
+//! Not here yet: the cache size cap (SRV-078), audio-only and plain remux sessions (SRV-079, SRV-074).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -13,12 +16,17 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
-use core_mediainfo::codec_string;
+use core_decision::{FailedRoute, PlaybackPlan, VideoAction};
+use core_mediainfo::{MediaInfo, codec_string};
 use thiserror::Error;
 use tokio::sync::Mutex as AsyncMutex;
 
+use crate::dv_index::{IndexOrigin, cache_path, load_index};
+use crate::dv_remux::DvJob;
+use crate::dv_session::{DvSession, DvSessionConfig};
+use crate::encoders::SelfTest;
 use crate::ffmpeg::FfmpegTools;
-use crate::pipeline::Job;
+use crate::pipeline::{Job, PlanError};
 use crate::supervisor::{ProcessState, Supervised, SupervisorConfig};
 
 /// Why a session couldn't give what was asked.
@@ -30,15 +38,35 @@ pub enum SessionError {
     /// FFmpeg gave up. The text says why.
     #[error("the transcode failed: {0}")]
     Failed(String),
+    /// The Dolby Vision conversion gave up, or its output isn't what's promised. The text says why.
+    #[error("the Dolby Vision conversion failed: {0}")]
+    DvFailed(String),
     /// Nothing came in time.
     #[error("the segment took too long")]
     TimedOut,
     /// Already stopped.
     #[error("the session has stopped")]
     Stopped,
+    /// The film's keyframes couldn't be read.
+    #[error("the film's keyframes couldn't be read: {0}")]
+    Index(String),
+    /// The plan can't be run.
+    #[error(transparent)]
+    Plan(#[from] PlanError),
     /// A file operation failed.
     #[error("file error: {0}")]
     Io(#[from] std::io::Error),
+}
+
+impl SessionError {
+    /// The route to report back to the decision engine, which can then look for another way.
+    pub fn failed_route(&self) -> Option<FailedRoute> {
+        match self {
+            SessionError::DvFailed(_) | SessionError::Index(_) => Some(FailedRoute::DvRewrite),
+            SessionError::Plan(e) => e.failed_route(),
+            _ => None,
+        }
+    }
 }
 
 /// Session settings.
@@ -502,12 +530,100 @@ async fn watch_for_parking(session: Weak<Session>) {
     }
 }
 
+/// One running session, whichever route it is.
+#[derive(Clone)]
+pub enum ActiveSession {
+    /// The picture is being encoded.
+    Transcode(Arc<Session>),
+    /// A Dolby Vision profile 7 film, being converted as it's remuxed.
+    DolbyVision(Arc<DvSession>),
+}
+
+impl ActiveSession {
+    /// This session's name.
+    pub fn id(&self) -> &str {
+        match self {
+            ActiveSession::Transcode(s) => s.id(),
+            ActiveSession::DolbyVision(s) => s.id(),
+        }
+    }
+
+    /// Time since a player last asked for something.
+    pub fn idle(&self) -> Duration {
+        match self {
+            ActiveSession::Transcode(s) => s.idle(),
+            ActiveSession::DolbyVision(s) => s.idle(),
+        }
+    }
+
+    /// The master playlist.
+    pub async fn master_playlist(&self) -> Result<String, SessionError> {
+        match self {
+            ActiveSession::Transcode(s) => s.master_playlist().await,
+            ActiveSession::DolbyVision(s) => s.master_playlist().await,
+        }
+    }
+
+    /// The media playlist.
+    pub fn media_playlist(&self) -> String {
+        match self {
+            ActiveSession::Transcode(s) => s.media_playlist(),
+            ActiveSession::DolbyVision(s) => s.media_playlist(),
+        }
+    }
+
+    /// The init segment's file.
+    pub async fn init_segment(&self) -> Result<PathBuf, SessionError> {
+        match self {
+            ActiveSession::Transcode(s) => s.init_segment().await,
+            ActiveSession::DolbyVision(s) => s.init_segment().await,
+        }
+    }
+
+    /// One segment's file.
+    pub async fn segment(&self, n: u32) -> Result<PathBuf, SessionError> {
+        match self {
+            ActiveSession::Transcode(s) => s.segment(n).await,
+            ActiveSession::DolbyVision(s) => s.segment(n).await,
+        }
+    }
+
+    /// Stops it and deletes its folder.
+    pub async fn stop(&self) -> Result<(), SessionError> {
+        match self {
+            ActiveSession::Transcode(s) => s.stop().await,
+            ActiveSession::DolbyVision(s) => s.stop().await,
+        }
+    }
+}
+
+/// Which route a plan calls for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PlanRoute {
+    /// Encode the picture: [`Session`].
+    Transcode,
+    /// Convert Dolby Vision during a remux: [`DvSession`].
+    DolbyVision,
+}
+
+impl PlanRoute {
+    /// Reads a plan.
+    pub fn of(plan: &PlaybackPlan) -> PlanRoute {
+        if matches!(plan.video, VideoAction::DvRewrite { .. }) {
+            PlanRoute::DolbyVision
+        } else {
+            PlanRoute::Transcode
+        }
+    }
+}
+
 /// All the sessions on a server.
 pub struct SessionManager {
     tools: FfmpegTools,
     root: PathBuf,
     config: SessionConfig,
-    sessions: Mutex<HashMap<String, Arc<Session>>>,
+    dv_config: DvSessionConfig,
+    sessions: Mutex<HashMap<String, ActiveSession>>,
 }
 
 impl SessionManager {
@@ -517,21 +633,105 @@ impl SessionManager {
             tools,
             root,
             config,
+            dv_config: DvSessionConfig::default(),
             sessions: Mutex::new(HashMap::new()),
         }
     }
 
-    /// Starts a session.
+    /// With these settings for Dolby Vision sessions.
+    pub fn with_dv_config(mut self, dv_config: DvSessionConfig) -> SessionManager {
+        self.dv_config = dv_config;
+        self
+    }
+
+    fn remember(&self, session: ActiveSession) {
+        if let Ok(mut map) = self.sessions.lock() {
+            map.insert(session.id().to_owned(), session);
+        }
+    }
+
+    /// Starts a transcode session.
     pub async fn start(&self, job: Job, start_ms: u64) -> Result<Arc<Session>, SessionError> {
         let s = Session::start(self.tools.clone(), job, &self.root, self.config, start_ms).await?;
-        if let Ok(mut map) = self.sessions.lock() {
-            map.insert(s.id().to_owned(), s.clone());
-        }
+        self.remember(ActiveSession::Transcode(s.clone()));
         Ok(s)
     }
 
+    /// Starts a Dolby Vision session. Finding a film's keyframes takes seconds the first time, and
+    /// then they come from `<root>/keyframes`.
+    pub async fn start_dv(
+        &self,
+        job: DvJob,
+        frame_rate: Option<f64>,
+        start_ms: u64,
+    ) -> Result<Arc<DvSession>, SessionError> {
+        let cache_dir = self.root.join("keyframes");
+        let stream = job.video_stream;
+        let source = job.source.clone();
+        let (index, origin) = {
+            let cache_dir = cache_dir.clone();
+            let source = source.clone();
+            tokio::task::spawn_blocking(move || load_index(&source, stream, Some(&cache_dir)))
+                .await
+                .map_err(|e| SessionError::Index(e.to_string()))?
+                .map_err(|e| SessionError::Index(e.to_string()))?
+        };
+        tracing::info!(
+            keyframes = index.keyframes.len(),
+            source = ?index.source,
+            cached = origin == IndexOrigin::Cached,
+            "keyframe index"
+        );
+        let s = DvSession::start(
+            self.tools.clone(),
+            job,
+            &self.root,
+            self.dv_config,
+            index,
+            frame_rate,
+            Some(cache_path(&cache_dir, &source, stream)),
+            start_ms,
+        )
+        .await?;
+        self.remember(ActiveSession::DolbyVision(s.clone()));
+        Ok(s)
+    }
+
+    /// Starts whichever session this plan calls for. An `Err` here may carry a route to report back to
+    /// the decision engine, through [`SessionError::failed_route`], so it can look for another way.
+    ///
+    /// `claimed_peak_nits` and `cube_dir` are for tone mapping, as in [`Job::from_plan`].
+    #[allow(clippy::too_many_arguments)]
+    pub async fn start_from_plan(
+        &self,
+        plan: &PlaybackPlan,
+        media: &MediaInfo,
+        report: &SelfTest,
+        source: &Path,
+        claimed_peak_nits: Option<u32>,
+        cube_dir: &Path,
+        start_ms: u64,
+    ) -> Result<ActiveSession, SessionError> {
+        match PlanRoute::of(plan) {
+            PlanRoute::DolbyVision => {
+                let job = DvJob::from_plan(plan, media, report, source)?;
+                let frame_rate = media
+                    .main_video()
+                    .and_then(|v| v.frame_rate)
+                    .filter(|r| r.den > 0)
+                    .map(|r| f64::from(r.num) / f64::from(r.den));
+                let s = self.start_dv(job, frame_rate, start_ms).await?;
+                Ok(ActiveSession::DolbyVision(s))
+            }
+            PlanRoute::Transcode => {
+                let job = Job::from_plan(plan, media, report, source, claimed_peak_nits, cube_dir)?;
+                Ok(ActiveSession::Transcode(self.start(job, start_ms).await?))
+            }
+        }
+    }
+
     /// A session by name.
-    pub fn get(&self, id: &str) -> Option<Arc<Session>> {
+    pub fn get(&self, id: &str) -> Option<ActiveSession> {
         self.sessions.lock().ok()?.get(id).cloned()
     }
 
@@ -563,7 +763,7 @@ impl SessionManager {
 
     /// Stops everything, for shutdown.
     pub async fn stop_all(&self) {
-        let all: Vec<Arc<Session>> = self
+        let all: Vec<ActiveSession> = self
             .sessions
             .lock()
             .map_or(vec![], |mut m| m.drain().map(|(_, s)| s).collect());

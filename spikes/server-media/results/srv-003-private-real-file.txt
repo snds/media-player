@@ -66,4 +66,32 @@ Passing covers: picture hash per frame, slice count, show times, RPU equals the 
 Whole film: 110 x real time, with the same check process. At most 1.9 MB of stream held. Tool memory 686 MB, including its own checking, so not the product's figure.
 Deliberate faults on this file: slices (frame 100 came out 1 slice of 8) and rpu both reported, every window.
 First run reported 7 slices missing per run: a bug in the check's stop rule, not lost picture. Fixed and rerun.
-Open GOP: 13231 of 18543 keyframes have 2 RASL frames after them. Jumping within a playlist not tested.
+Open GOP: 13231 of 18543 keyframes have 2 RASL frames after them. Jumps tested: see SRV-081 below.
+
+SRV-081: the film as a whole HLS session, 2026-11-05. Measured on this Mac over loopback, not a real network. Checksum, size and read-only rule as above.
+
+Master playlist, from the written init segment:
+CODECS="hvc1.2.4.H153.90,ac-3" SUPPLEMENTAL-CODECS="dvh1.08.06/db1p" RESOLUTION=3840x2160 FRAME-RATE=23.976 VIDEO-RANGE=PQ BANDWIDTH=105006448 AVERAGE-BANDWIDTH=72048507
+BANDWIDTH is an upper bound: it counts every track in the file. Colour box in the init: nclx, primaries 9, transfer 16, matrix 9.
+
+run                                       result
+whole film over HTTP, copied AC-3         3115 segments, longest 4.839 s, 328230 frames, 0 wrong lengths, 141 s (97 x real time)
+same, every frame against the source      328230 compared, 0 differ, 2 left out by rule (DR-60), 423 s (32 x real time)
+same, one bit flipped mid-film on purpose failed: frame 160859, the frame worked out beforehand from the keyframe's time
+same fault, without the whole-film check  passes, so only the whole-film check can see it
+keyframe index, cue list against scan     same keyframes. Full scan 75 s. Cue list 2.3 to 2.8 s with 8 threads, 12 to 15 s on one. Cached about 2 ms. Timings from the build agent's run, not repeated
+jumps over HTTP, copied AC-3 (24)         median 135 and 137 ms, worst 206 ms. Same bytes as a second run and as the run from the start: 24 of 24
+jumps over HTTP, TrueHD to E-AC-3 (24)    median 201 ms, worst 239 ms. Same bytes as a second run: 4 of 24 (the sound's encoder depends on where it began)
+deliberate faults on the film             picture and drop fail at frame 5. shift fails with status 500 on every request. A wrong listed length fails at segment 1 (build agent's run, not repeated)
+
+Open GOP: keeping RASL frames in their segments, and leaving EXT-X-INDEPENDENT-SEGMENTS off. Cutting only at keyframes with no RASL frames made segments up to 129.6 s.
+AVPlayer on macOS, no window, sound muted, 5 jump points (3 opening on RASL frames, 2 not):
+  landed on the target frame at all 5. 0 frames shown before it. 96 frames compared with continuous playback at each, 0 differ. 0 stalls. First frame 207 to 281 ms.
+  Control: a frame against the next frame differs by 4.36 to 24.49 on the same measure, so this comparison can tell frames apart.
+  An earlier version of the probe discarded a frame that arrived before the seek's callback, and reported landing 1 frame late. Fixed.
+  Opening at a position then took 67 to 108 ms, but this probe runs it after the jump, so those segments were already made. It's not a true cold open. Not measured.
+Build agent's runs, not repeated: tag on against tag off gave no frame differing in either, with first-frame times overlapping. Converted TrueHD played in AVPlayer, first frame 358 to 711 ms, sound checked with ffprobe only.
+
+Tool memory 1.1 to 1.8 GB during the whole-film comparison, drifting up by up to about 550 MB and falling near the end. That includes its own checking, so it isn't the product's figure. The server's own memory for a session isn't measured.
+
+Not shown by this: that Dolby Vision was rendered, how the picture looks, any real TV device, ExoPlayer or any other player, a slow disk, Linux or Windows. TrueHD route loses Atmos until SRV-264.

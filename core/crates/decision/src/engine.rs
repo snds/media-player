@@ -46,7 +46,8 @@ fn holds_video(container: Container, codec: VideoCodec) -> bool {
     }
 }
 
-fn holds_audio(container: Container, codec: AudioCodec) -> bool {
+/// Whether the server's output in this container can carry this sound as it is.
+pub fn holds_audio(container: Container, codec: AudioCodec) -> bool {
     match container {
         Container::FragmentedMp4Hls => matches!(
             codec,
