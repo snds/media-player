@@ -1,0 +1,10 @@
+These files are copied unchanged from dovi_tool 2.3.4, assets/tests/, by quietvoid.
+Source: https://github.com/quietvoid/dovi_tool/archive/refs/tags/2.3.4.tar.gz
+Tarball SHA-256: 15b5cb68b3598e51ca968316443c9fb9597b6230e9d692cb4e641d54505a97ec
+Licence: MIT. The full text is in LICENSE in this folder, also copied unchanged.
+
+fel_orig.bin, mel_orig.bin    Profile 7 metadata for one frame, full and minimal enhancement layer.
+fel_to_81.bin, mel_to_81.bin  Upstream's expected profile 8.1 output for those frames.
+profile4.bin, profile5.bin, profile8.bin  Other profiles, to check that a stream carrying them is refused.
+
+Each file starts with a four-byte start code, then the metadata with its emulation prevention bytes.

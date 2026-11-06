@@ -1,3 +1,30 @@
-//! Empty on purpose. Will hold Dolby Vision metadata handling and profile 7 to 8.1 conversion.
+//! Dolby Vision profile 7 to 8.1, one frame at a time, inside a Matroska stream (SRV-249).
 //!
-//! This crate exists only to hold the layout from plan 01 section 5.1. It has no code yet.
+//! [`StreamRewriter`] takes the bytes of a Matroska stream as they arrive and gives back the same
+//! stream, converted. For each frame of the video track it:
+//!
+//! - rewrites the RPU, the frame's Dolby Vision metadata, using the MIT `dolby_vision` library,
+//! - drops the enhancement layer's NAL units, and
+//! - leaves every other byte of the frame alone, picture included.
+//!
+//! Block timestamps aren't touched, because Matroska carries each frame's presentation time and
+//! that's the whole reason for using it: raw HEVC has no timestamps, and B-frames mean they can't
+//! be counted back. The track's Dolby Vision configuration goes from `dvcC` profile 7 to `dvvC`
+//! profile 8, compatibility 1.
+//!
+//! A stream it can't convert stops with a [`ConvertError`]. Nothing unconverted gets passed along.
+//!
+//! This crate does no I/O and starts no programs. `mp-transcode` puts it between two FFmpeg
+//! processes. The library stays behind this interface so that it can be replaced (ADR SRV-005).
+
+mod config;
+mod ebml;
+mod error;
+mod frame;
+mod matroska;
+pub mod synth;
+
+pub use config::DoviConfig;
+pub use error::{ConvertError, FrameFault};
+pub use frame::{FelMapping, Mutant, Options, Stats, convert_rpu_nal, nal_units};
+pub use matroska::{MAX_ELEMENT_BYTES, StreamRewriter, VideoPackets, read_video_packets};

@@ -115,7 +115,7 @@ Goal: reliable hardware paths with HLS fMP4/CMAF output.
 | SRV-071 | Hardware detection and per-encoder self-test | feature | P0 | 1 | M | SRV-070 | D13 | Overview shows working encoders; broken driver flagged with fix. |
 | SRV-072 | Intel QSV/VAAPI and NVIDIA NVENC paths | feature | P0 | 1 | L | SRV-071, SRV-217 | D1 | 3 concurrent 4K→1080p transcodes on N100 without buffering. |
 | SRV-073 | AMD (AMF, VAAPI), Apple VideoToolbox, Rockchip paths | feature | P1 | 4 | L | SRV-071, SRV-217 | D1 | Each path passes the transcode test suite on reference hardware. |
-| SRV-074 | HLS fMP4/CMAF packager with on-demand segments | feature | P0 | 1 | L | SRV-070 | D1 | Apple, Android, browsers play output; seek < 1 s on LAN. |
+| SRV-074 | HLS fMP4/CMAF packager with on-demand segments | feature | P0 | 1 | L | SRV-070 | D1 | Apple, Android, browsers play output; seek < 1 s on LAN. Remuxes must avoid FFmpeg 9.0.2's HLS writer, which shifts the first frame of each segment when a stream has B-frames (found in SRV-249): cut segments ourselves, as `fmp4.rs` does. |
 | SRV-075 | DASH manifest from the same segments | feature | P2 | 5 | S | SRV-074 | — | DASH clients play the same segment set. |
 | SRV-076 | Direct play with HTTP range requests | feature | P0 | 1 | S | SRV-020 | D1 | Seek anywhere in a 60 GB file < 500 ms on LAN. |
 | SRV-077 | GPU HDR → SDR tone mapping | feature | P0 | 2 | M | SRV-072 | D2 | SDR output matches the reference named in SRV-266 within a stated tolerance. |
@@ -128,7 +128,7 @@ Goal: DV plays as DV on every DV-capable device we support.
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
 | SRV-080 | DV RPU parsing and profile detection at scan | feature | P0 | 1 | M | SRV-041 | D2 | Profiles 5/7/8 detected correctly on fixture set. |
-| SRV-081 | On-the-fly P7 → 8.1 during remux | feature | P0 | 2 | L | SRV-005, SRV-074, SRV-249 | D2 | P7 files play as DV on Fire TV, Shield and Apple TV. |
+| SRV-081 | On-the-fly P7 → 8.1 during remux | feature | P0 | 2 | L | SRV-005, SRV-074, SRV-249 | D2 | P7 files play as DV on Fire TV, Shield and Apple TV. Needs a keyframe index so a whole-film playlist can be listed up front, a master playlist with DV codecs, and wiring into sessions and routes. Test jumping into segments that open on a keyframe followed by RASL frames: 13,231 of 18,543 keyframes on one real film. |
 | SRV-082 | Optional library pre-conversion job (originals untouched) | feature | P2 | 6 | M | SRV-081 | D2 | Admin can pre-convert a library; originals byte-identical after. |
 
 ### SRV-E10 — Sync log

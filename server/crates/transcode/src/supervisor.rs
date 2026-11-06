@@ -4,6 +4,11 @@
 //! each time, so a session can resume where the crash left it rather than from the beginning. A
 //! process that stops reporting progress counts as a crash: a hung driver mustn't hang a viewer.
 //!
+//! A program can also be fed: something else handles its stdin and stdout while it runs (SRV-249). The
+//! feed's signs of life then count as progress, because the stdout isn't progress lines. If the feed says
+//! the input can't be used, that's the end of it. No restart would help, so it fails at once with
+//! that reason, and the program doesn't get the chance to finish what it had as if all were well.
+//!
 //! Known gap: if the server itself is killed outright, a running FFmpeg isn't told. It runs until
 //! its file ends. Fixing that needs a platform call this crate's `unsafe_code = "forbid"` rules
 //! out, or a small helper. Tracked in the spike's report.
@@ -14,8 +19,9 @@ use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
-use tokio::process::Command;
+use tokio::process::{ChildStdin, ChildStdout, Command};
 use tokio::sync::watch;
+use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 /// How much to keep restarting, and when to call a silent process hung.
@@ -69,6 +75,29 @@ impl ProcessState {
     }
 }
 
+/// How a feed ended badly.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum FeedError {
+    /// The input can't be used, and trying again gives the same answer. The text says why.
+    Refused(String),
+    /// Something went wrong that a fresh start might fix. The text says what.
+    Crashed(String),
+    /// The program stopped reading. Its own exit says why, so this adds nothing.
+    ReaderGone,
+}
+
+/// One running feed.
+pub struct Feed {
+    /// Ends when the input and output do. Must close the stdin it was given, so the program sees the
+    /// end of its input.
+    pub task: JoinHandle<Result<(), FeedError>>,
+    /// Each change counts as progress, so deliberately waiting isn't taken for a hang.
+    pub alive: watch::Receiver<()>,
+}
+
+/// Starts a feed for one attempt of the program.
+pub type FeedStarter = Box<dyn FnMut(u32, ChildStdin, ChildStdout) -> Feed + Send>;
+
 /// A handle on one supervised program. Dropping it stops the program.
 pub struct Supervised {
     state: watch::Receiver<ProcessState>,
@@ -87,9 +116,34 @@ impl Supervised {
     where
         F: FnMut(u32) -> Vec<OsString> + Send + 'static,
     {
+        Supervised::launch(program, config, args, None)
+    }
+
+    /// As [`Supervised::start`], with `feed` handling the program's stdin and stdout on each attempt.
+    pub fn start_fed<F>(
+        program: PathBuf,
+        config: SupervisorConfig,
+        args: F,
+        feed: FeedStarter,
+    ) -> Supervised
+    where
+        F: FnMut(u32) -> Vec<OsString> + Send + 'static,
+    {
+        Supervised::launch(program, config, args, Some(feed))
+    }
+
+    fn launch<F>(
+        program: PathBuf,
+        config: SupervisorConfig,
+        args: F,
+        feed: Option<FeedStarter>,
+    ) -> Supervised
+    where
+        F: FnMut(u32) -> Vec<OsString> + Send + 'static,
+    {
         let (tx, state) = watch::channel(ProcessState::Starting);
         let stop = CancellationToken::new();
-        tokio::spawn(run(program, config, args, tx, stop.clone()));
+        tokio::spawn(run(program, config, args, feed, tx, stop.clone()));
         Supervised { state, stop }
     }
 
@@ -118,10 +172,14 @@ impl Supervised {
     }
 }
 
+/// How long a feed gets to finish, once the program it feeds has ended well.
+const FEED_FINISH: Duration = Duration::from_secs(30);
+
 async fn run<F>(
     program: PathBuf,
     config: SupervisorConfig,
     mut args: F,
+    mut feed_starter: Option<FeedStarter>,
     tx: watch::Sender<ProcessState>,
     stop: CancellationToken,
 ) where
@@ -136,7 +194,11 @@ async fn run<F>(
         }
         let spawned = Command::new(&program)
             .args(args(attempt))
-            .stdin(Stdio::null())
+            .stdin(if feed_starter.is_some() {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true)
@@ -155,6 +217,22 @@ async fn run<F>(
             pid: child.id(),
             attempt,
         });
+
+        let (mut feed_task, mut feed_alive) = match (
+            feed_starter.as_mut(),
+            child.stdin.take(),
+            child.stdout.take(),
+        ) {
+            (Some(start), Some(stdin), Some(stdout)) => {
+                let feed = start(attempt, stdin, stdout);
+                (Some(feed.task), Some(feed.alive))
+            }
+            (None, _, stdout) => {
+                child.stdout = stdout;
+                (None, None)
+            }
+            _ => (None, None),
+        };
 
         // Progress lines reset the stall clock. Errors are kept for the failure message.
         let (progress_tx, mut progress_rx) = watch::channel(());
@@ -176,7 +254,25 @@ async fn run<F>(
         });
 
         let mut progress_open = true;
+        let mut feed_said = String::new();
         let outcome = loop {
+            let feed_ended = async {
+                match feed_task.as_mut() {
+                    Some(task) => task.await,
+                    None => std::future::pending().await,
+                }
+            };
+            let feed_signs_of_life = async {
+                match feed_alive.as_mut() {
+                    Some(alive) => {
+                        // Closed means the feed has ended, and its task says how.
+                        if alive.changed().await.is_err() {
+                            std::future::pending::<()>().await;
+                        }
+                    }
+                    None => std::future::pending().await,
+                }
+            };
             let stall = async {
                 match config.stall_timeout {
                     Some(d) => tokio::time::sleep(d).await,
@@ -185,6 +281,22 @@ async fn run<F>(
             };
             tokio::select! {
                 () = stop.cancelled() => break Exit::Asked,
+                ended = feed_ended => {
+                    feed_task = None;
+                    match ended {
+                        Ok(Ok(()) | Err(FeedError::ReaderGone)) => {}
+                        Ok(Err(FeedError::Refused(why))) => break Exit::Refused(why),
+                        Ok(Err(FeedError::Crashed(why))) => {
+                            feed_said = why;
+                            break Exit::Crashed;
+                        }
+                        Err(e) => {
+                            feed_said = format!("the feed stopped: {e}");
+                            break Exit::Crashed;
+                        }
+                    }
+                }
+                () = feed_signs_of_life => {}
                 status = child.wait() => {
                     break match status {
                         Ok(s) if s.success() => Exit::Clean,
@@ -198,6 +310,34 @@ async fn run<F>(
                 () = stall => break Exit::Hung,
             }
         };
+        // A clean exit can race the feed's refusal, because a refused feed closes stdin too, and the
+        // program then finishes normally on what it had. So look before calling it finished.
+        let outcome = match (outcome, feed_task.take()) {
+            (Exit::Clean, Some(mut task)) => {
+                match tokio::time::timeout(FEED_FINISH, &mut task).await {
+                    Ok(Ok(Ok(()) | Err(FeedError::ReaderGone))) => Exit::Clean,
+                    Ok(Ok(Err(FeedError::Refused(why)))) => Exit::Refused(why),
+                    Ok(Ok(Err(FeedError::Crashed(why)))) => {
+                        feed_said = why;
+                        Exit::Crashed
+                    }
+                    Ok(Err(e)) => {
+                        feed_said = format!("the feed stopped: {e}");
+                        Exit::Crashed
+                    }
+                    Err(_) => {
+                        task.abort();
+                        feed_said = "the feed didn't finish after the program did".to_owned();
+                        Exit::Crashed
+                    }
+                }
+            }
+            (outcome, Some(task)) => {
+                task.abort();
+                outcome
+            }
+            (outcome, None) => outcome,
+        };
         match outcome {
             Exit::Asked => {
                 let _ = child.kill().await;
@@ -208,9 +348,18 @@ async fn run<F>(
                 let _ = tx.send(ProcessState::Finished);
                 return;
             }
+            Exit::Refused(why) => {
+                let _ = child.kill().await;
+                tracing::warn!(attempt, %why, "the input was refused");
+                let _ = tx.send(ProcessState::Failed(why));
+                return;
+            }
             Exit::Crashed | Exit::Hung => {
                 let _ = child.kill().await;
-                let said = stderr_task.await.unwrap_or_default();
+                let mut said = stderr_task.await.unwrap_or_default();
+                if !feed_said.is_empty() {
+                    said.push_str(&feed_said);
+                }
                 let now = Instant::now();
                 crashes.retain(|t| now.duration_since(*t) < config.window);
                 crashes.push(now);
@@ -237,6 +386,7 @@ async fn run<F>(
 enum Exit {
     Asked,
     Clean,
+    Refused(String),
     Crashed,
     Hung,
 }
@@ -254,6 +404,8 @@ fn tail(text: &str) -> String {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
 
     /// A stand-in for FFmpeg: a shell script. Its argument says which attempt this is.
     fn script(dir: &std::path::Path, body: &str) -> PathBuf {
@@ -318,6 +470,118 @@ mod tests {
             other => panic!("{other:?}"),
         }
         assert!(t.elapsed() < Duration::from_secs(5), "{:?}", t.elapsed());
+    }
+
+    /// `cat` as the program: exits cleanly when its stdin closes, whatever the reason it closed.
+    fn fed(
+        dir: &std::path::Path,
+        stall: Option<Duration>,
+        outcomes: Vec<Result<(), FeedError>>,
+    ) -> (Supervised, Arc<AtomicU32>) {
+        let p = script(dir, "exec cat >/dev/null");
+        let starts = Arc::new(AtomicU32::new(0));
+        let counted = starts.clone();
+        let mut outcomes = outcomes.into_iter();
+        let feed: FeedStarter = Box::new(move |_, stdin, _stdout| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            let outcome = outcomes.next().unwrap_or(Ok(()));
+            let (tx, alive) = watch::channel(());
+            Feed {
+                task: tokio::spawn(async move {
+                    drop(stdin);
+                    let _keep = tx;
+                    outcome
+                }),
+                alive,
+            }
+        });
+        (
+            Supervised::start_fed(p, fast(stall), |_| vec![], feed),
+            starts,
+        )
+    }
+
+    #[tokio::test]
+    async fn a_finished_feed_lets_the_program_finish() {
+        let dir = tempfile::tempdir().unwrap();
+        let (s, starts) = fed(dir.path(), None, vec![Ok(())]);
+        assert_eq!(s.wait().await, ProcessState::Finished);
+        assert_eq!(starts.load(Ordering::SeqCst), 1);
+    }
+
+    /// The program would happily exit 0 here, on half its input. That must not read as success.
+    #[tokio::test]
+    async fn a_refused_feed_fails_at_once_with_its_reason_and_no_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        for _ in 0..20 {
+            let (s, starts) = fed(
+                dir.path(),
+                None,
+                vec![Err(FeedError::Refused("frame 3 has no metadata".into()))],
+            );
+            assert_eq!(
+                s.wait().await,
+                ProcessState::Failed("frame 3 has no metadata".into())
+            );
+            assert_eq!(starts.load(Ordering::SeqCst), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_crashed_feed_restarts_and_too_many_give_up_saying_why() {
+        let dir = tempfile::tempdir().unwrap();
+        let crash = || Err(FeedError::Crashed("the reader died".into()));
+        let (s, starts) = fed(dir.path(), None, vec![crash(), Ok(())]);
+        assert_eq!(s.wait().await, ProcessState::Finished);
+        assert_eq!(starts.load(Ordering::SeqCst), 2);
+        let (s, _) = fed(dir.path(), None, vec![crash(), crash(), crash(), crash()]);
+        match s.wait().await {
+            ProcessState::Failed(text) => assert!(text.contains("the reader died"), "{text}"),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// A feed that holds back on purpose is alive, and one that's stuck isn't.
+    #[tokio::test]
+    async fn signs_of_life_from_a_feed_hold_off_the_hang_check() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = script(dir.path(), "exec cat >/dev/null");
+        let feed: FeedStarter = Box::new(|_, stdin, _stdout| {
+            let (tx, alive) = watch::channel(());
+            Feed {
+                task: tokio::spawn(async move {
+                    for _ in 0..12 {
+                        tokio::time::sleep(Duration::from_millis(50)).await;
+                        let _ = tx.send(());
+                    }
+                    drop(stdin);
+                    Ok(())
+                }),
+                alive,
+            }
+        });
+        let s = Supervised::start_fed(p, fast(Some(Duration::from_millis(200))), |_| vec![], feed);
+        assert_eq!(s.wait().await, ProcessState::Finished);
+
+        let p = script(dir.path(), "exec cat >/dev/null");
+        let feed: FeedStarter = Box::new(|_, stdin, _stdout| {
+            let (tx, alive) = watch::channel(());
+            Feed {
+                task: tokio::spawn(async move {
+                    let _hold = (tx, stdin);
+                    tokio::time::sleep(Duration::from_secs(30)).await;
+                    Ok(())
+                }),
+                alive,
+            }
+        });
+        let s = Supervised::start_fed(p, fast(Some(Duration::from_millis(100))), |_| vec![], feed);
+        match s.wait().await {
+            ProcessState::Failed(text) => {
+                assert!(text.contains("stopped making progress"), "{text}")
+            }
+            other => panic!("{other:?}"),
+        }
     }
 
     #[tokio::test]

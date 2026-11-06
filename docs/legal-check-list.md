@@ -30,7 +30,7 @@ _Started 2026-11-04 by Claude, under the rule Sean set that day: [DR-54](../prod
 
 | # | Area | Working assumption we build on | Source | Risk if wrong |
 |---|---|---|---|---|
-| 1 | Dolby rights | Converting profile 7 to 8.1 with the MIT `dolby_vision` library needs nothing from Dolby | [SRV-005 draft](adr/SRV-005-dv-conversion-tool.md) | Conversion feature changes or goes |
+| 1 | Dolby rights | Converting profile 7 to 8.1 with the MIT `dolby_vision` library needs nothing from Dolby. It now runs inside the server, with upstream's MIT samples in the binary, so server packages must carry that licence text | [SRV-005 draft](adr/SRV-005-dv-conversion-tool.md) | Conversion feature changes or goes |
 | 2 | Atmos on Apple TV | Decode TrueHD Atmos to 7.1 PCM. No MAT route | [DR-04](../product/00-product-plan.md#121-seans-original-five-plans00-3) | Low, as this is the cautious route |
 | 3 | FFmpeg licence on the server | Ship LGPL only, as a separate program | [SRV-004 draft](adr/SRV-004-ffmpeg-build.md) | Packaging changes |
 | 4 | FFmpeg LGPL v3 in App Store apps | MPVKit's FFmpeg is v3. Assume usable for now, in a spike only | [APL-005 result](../spikes/mpv-apple/RESULT.md) | Own source build as v2.1, not yet tried |
@@ -48,7 +48,7 @@ _Started 2026-11-04 by Claude, under the rule Sean set that day: [DR-54](../prod
 | 16 | Audio decoding in apps | Decoding TrueHD and DTS to PCM through our FFmpeg is usable in store apps | [core/crates/decision](../core/crates/decision) | Apple and phone audio plans change |
 | 17 | Audio encoding on the server | E-AC-3 and AC-3 encoding with LGPL FFmpeg needs nothing further | [SRV-004 draft](adr/SRV-004-ffmpeg-build.md) | Browser and TV audio conversion changes |
 | 18 | E-AC-3 JOC on Apple | Apple's own stack sending it as MAT needs nothing from us | [core/02 §7](../engineering/core/02-playback-core.md#7-audio-routes-including-atmos-and-mat-on-apple) | Atmos on Apple TV changes |
-| 19 | "Dolby Vision" in code | It's an internal identifier, not text shown to users | [core/crates/decision](../core/crates/decision) | Renames, tied to row 1 |
+| 19 | "Dolby Vision" in code | It's an internal identifier, not text shown to users. Exception to check: the rewriter's error messages say "Dolby Vision", and an admin could see them | [core/crates/decision](../core/crates/decision) | Renames, tied to row 1 |
 | 20 | Copying TrueHD and Dolby Vision into Matroska | Stream-copying with no encode or decode needs nothing beyond row 1 | [DR-56](../product/00-product-plan.md#120-decision-log) | Shield route changes |
 | 21 | Subtitle services | Each owner connects with their own account or key, and we don't redistribute results. Terms of each service unread | [DR-58](../product/00-product-plan.md#120-decision-log) | Which services can be listed changes |
 | 22 | AI subtitle services | Sending a film's audio to a service only happens after the user connects and chooses it. Copyright and privacy terms unread | [DR-58](../product/00-product-plan.md#120-decision-log) | Feature limited to local tools, or changes |

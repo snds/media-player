@@ -53,3 +53,17 @@ PGS subtitle events decoded, 5 minutes from 4000 s, per track: 75 72 66 75 62 60
 Old build, first PGS track, same check: 0 events.
 Width and height stay unknown at the default probe window: the first subtitle lies beyond it. With a larger window: 19 tracks 1920x1080.
 Only events were counted. No subtitle picture was viewed.
+
+--- SRV-249 product rewriter, examples/dv_check, same file. Video only. No frame viewed.
+source frames 328232 by mkvmerge and packet count. Written 328230, plus 2 left out by rule, packets [1, 2].
+Those 2 are RASL frames after the opening CRA keyframe, showing at 0.000 and 0.042 s; the keyframe shows at 0.084 s. HEVC says a decoder must not output them, and FFmpeg's decoder's first frame is at 0.084 s.
+run             frames   slices    segments  longest  result
+120 s at 0 s    2934     23472     28        4.84 s   PASSED
+120 s at 3423 s 2955     23640     28        4.84 s   PASSED
+120 s at 8214 s 2954     23632     28        4.80 s   PASSED
+whole film      328230   2625840   3124      4.92 s   PASSED
+Passing covers: picture hash per frame, slice count, show times, RPU equals the library's conversion, no enhancement layer, level 5 offsets, colour tags, dvvC, segment lengths.
+Whole film: 110 x real time, with the same check process. At most 1.9 MB of stream held. Tool memory 686 MB, including its own checking, so not the product's figure.
+Deliberate faults on this file: slices (frame 100 came out 1 slice of 8) and rpu both reported, every window.
+First run reported 7 slices missing per run: a bug in the check's stop rule, not lost picture. Fixed and rerun.
+Open GOP: 13231 of 18543 keyframes have 2 RASL frames after them. Jumping within a playlist not tested.

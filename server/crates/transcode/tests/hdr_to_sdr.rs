@@ -1183,7 +1183,8 @@ async fn abilities_come_from_the_self_test_not_a_list() {
         );
     }
     assert!(!abilities.p5_reshape, "SRV-265 isn't built");
-    assert!(!abilities.dv_rewrite, "SRV-249 isn't built");
+    assert_eq!(abilities.dv_rewrite, report.dv_rewrite.is_ok());
+    assert!(abilities.dv_rewrite, "{:?}", report.dv_rewrite);
     assert!(!abilities.hlg_to_pq, "SRV-268 isn't built");
     assert!(abilities.remux);
     assert!(

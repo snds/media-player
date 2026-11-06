@@ -258,6 +258,8 @@ pub struct SelfTest {
     pub audio: Vec<AudioCodec>,
     /// HLS and MP4 muxers are in the build.
     pub can_package: bool,
+    /// A synthetic Dolby Vision profile 7 clip really came out as 8.1 HLS. `Err` says what went wrong.
+    pub dv_rewrite: Result<(), String>,
 }
 
 impl SelfTest {
@@ -315,12 +317,17 @@ impl SelfTest {
             }
         }
         let can_package = build.muxers.contains("hls") && build.muxers.contains("mp4");
+        let dv_rewrite = crate::dv_remux::self_test(tools, &build, work_dir).await;
+        if let Err(reason) = &dv_rewrite {
+            tracing::warn!(%reason, "the Dolby Vision conversion failed its self-test");
+        }
         Ok(SelfTest {
             build,
             encoders,
             tone_map,
             audio,
             can_package,
+            dv_rewrite,
         })
     }
 
@@ -348,7 +355,8 @@ impl SelfTest {
         };
         ServerAbilities {
             remux: self.can_package,
-            dv_rewrite: false,
+            dv_rewrite: self.can_package && self.dv_rewrite.is_ok(),
+            // The rewriter's output is already a Matroska stream, but nothing serves it (SRV-264).
             matroska_stream: false,
             video_encoders,
             audio_encoders: self.audio.clone(),

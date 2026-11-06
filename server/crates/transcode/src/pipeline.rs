@@ -51,6 +51,9 @@ pub enum PlanError {
     /// No such audio encoder here, or an audio codec with no known settings.
     #[error("can't encode audio as {0:?} here")]
     NoAudioEncoder(AudioCodec),
+    /// The Dolby Vision rewrite failed its self-test.
+    #[error("the Dolby Vision conversion failed its self-test: {0}")]
+    DvRewriteBroken(String),
     /// The file's facts don't fit the plan.
     #[error("the media info doesn't fit the plan: {0}")]
     BadMedia(&'static str),
@@ -65,6 +68,7 @@ impl PlanError {
         match self {
             PlanError::NoEncoder { codec, .. } => Some(FailedRoute::VideoEncode { codec: *codec }),
             PlanError::NoAudioEncoder(codec) => Some(FailedRoute::AudioEncode { codec: *codec }),
+            PlanError::DvRewriteBroken(_) => Some(FailedRoute::DvRewrite),
             _ => None,
         }
     }
@@ -423,7 +427,7 @@ const DROP_DYNAMIC: &str = "sidedata=mode=delete:type=DYNAMIC_HDR_PLUS,sidedata=
 /// the spike saw it happen when these weren't deleted.
 const DROP_ALL_HDR: &str = "sidedata=mode=delete:type=MASTERING_DISPLAY_METADATA,sidedata=mode=delete:type=CONTENT_LIGHT_LEVEL,sidedata=mode=delete:type=DYNAMIC_HDR_PLUS,sidedata=mode=delete:type=DOVI_METADATA,sidedata=mode=delete:type=DOVI_RPU_BUFFER";
 
-fn audio_encoder(codec: AudioCodec) -> Option<(&'static str, u32)> {
+pub(crate) fn audio_encoder(codec: AudioCodec) -> Option<(&'static str, u32)> {
     match codec {
         AudioCodec::Aac => Some(("aac", 256)),
         AudioCodec::Eac3 => Some(("eac3", 640)),
@@ -576,6 +580,7 @@ mod tests {
             tone_map,
             audio: vec![AudioCodec::Aac],
             can_package: true,
+            dv_rewrite: Err("not tested here".into()),
         }
     }
 

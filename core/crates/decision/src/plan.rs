@@ -54,7 +54,7 @@ pub struct Policy {
     pub prefer_original_audio: bool,
 }
 
-/// What this server can do. SRV-249 isn't built, so a real server today says `dv_rewrite: false`.
+/// What this server can do. `dv_rewrite` comes from the server's own self-test (SRV-249).
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct ServerAbilities {
     pub remux: bool,

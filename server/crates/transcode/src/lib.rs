@@ -1,5 +1,6 @@
 //! Converts video: the FFmpeg supervisor, hardware detection, tone mapping and HLS transcode
-//! sessions (SRV-070, SRV-071, the tone-map route for SRV-077, and the transcode half of SRV-074).
+//! sessions (SRV-070, SRV-071, the tone-map route for SRV-077, and the transcode half of SRV-074),
+//! and live Dolby Vision profile 7 to 8.1 during a remux ([`dv_remux`], SRV-249).
 //!
 //! The server only ever starts FFmpeg as a separate program, and it doesn't assume what that
 //! program can do. [`SelfTest`] runs a real short encode on every encoder, so a broken driver gets
@@ -14,14 +15,17 @@
 //! `spikes/server-transcode/RESULT.md`.
 
 pub mod colour;
+pub mod dv_remux;
 pub mod encoders;
 pub mod ffmpeg;
+pub mod fmp4;
 pub mod http;
 pub mod pipeline;
 pub mod session;
 pub mod supervisor;
 pub mod tonemap;
 
+pub use dv_remux::{DvJob, DvRemux, DvRemuxConfig, DvRemuxError};
 pub use encoders::{Backend, EncoderInfo, EncoderResult, EncoderStatus, SelfTest};
 pub use ffmpeg::{BuildInfo, FfmpegError, FfmpegTools, Licence};
 pub use pipeline::{Job, PlanError};

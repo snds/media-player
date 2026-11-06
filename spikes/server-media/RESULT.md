@@ -105,7 +105,7 @@ Sean's own file, tested under [DR-53](../../product/05-decision-recommendations.
 - **Dolby Vision and TrueHD Atmos fit in one Matroska file** in all three samples ([DR-56](../../product/00-product-plan.md#120-decision-log)).
 - **macOS's player accepts the HLS version**, with the `dvvC` box intact. That doesn't show Dolby Vision was rendered.
 - **The product's conversion ran on real film** at 6.5 to 8.6 x real time, 4K to 1080p. Video only, and no one judged the picture. Jumping to mid-film took 1.61 s, over the 1 s limit.
-- **Timestamps still need [SRV-249](../../backlog/server.md).** On this film, as below, a shell pipe loses them, so these tests used mkvmerge.
+- **[SRV-249](../../backlog/server.md) keeps timestamps, in product code.** The tests above used mkvmerge, because a shell pipe loses them. The product's rewriter then ran on the whole film: 328,230 frames in 3,124 segments at 110 x real time, every picture byte and show time matching the source, no faults. It leaves out the film's first 2 frames, which HEVC says a decoder must not show: see the [measurements](results/srv-003-private-real-file.txt). Video only, and nothing plays through it yet ([SRV-081](../../backlog/server.md)).
 - **New problem: PGS subtitles.** All 19 image subtitle tracks use zlib compression, and our LGPL FFmpeg builds have no zlib, so they couldn't read them. [SRV-278](../../backlog/server.md) fixed the server's build, and all 19 tracks now decode on this film. This spike's own build still has no zlib. Before the fix, those tracks looked healthy and simply showed nothing: [SRV-280](../../backlog/server.md).
 
 **What this can't prove:** FEL, other encoders, a profile-8-only device, or how the picture looks. It's one film, so it counts as one sample of five.

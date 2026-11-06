@@ -7,3 +7,11 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[features]
+# Deliberately wrong conversions, so tests can show that they catch them. Never in a shipped build.
+rule-variants = []
+
+[dependencies]
+dolby_vision.workspace = true
+thiserror.workspace = true

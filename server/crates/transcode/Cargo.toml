@@ -10,8 +10,10 @@ workspace = true
 
 [dependencies]
 axum.workspace = true
+core-capabilities.workspace = true
 core-decision.workspace = true
 core-mediainfo.workspace = true
+mp-dovi.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -21,6 +23,8 @@ tracing.workspace = true
 ulid.workspace = true
 
 [dev-dependencies]
-core-capabilities.workspace = true
+dolby_vision.workspace = true
+mp-dovi = { workspace = true, features = ["rule-variants"] }
+sha2.workspace = true
 tempfile.workspace = true
 tower.workspace = true
