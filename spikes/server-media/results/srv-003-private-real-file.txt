@@ -94,4 +94,42 @@ Build agent's runs, not repeated: tag on against tag off gave no frame differing
 
 Tool memory 1.1 to 1.8 GB during the whole-film comparison, drifting up by up to about 550 MB and falling near the end. That includes its own checking, so it isn't the product's figure. The server's own memory for a session isn't measured.
 
-Not shown by this: that Dolby Vision was rendered, how the picture looks, any real TV device, ExoPlayer or any other player, a slow disk, Linux or Windows. TrueHD route loses Atmos until SRV-264.
+Not shown by this: that Dolby Vision was rendered, how the picture looks, any real TV device, ExoPlayer or any other player, a slow disk, Linux or Windows. TrueHD route loses Atmos on HLS; SRV-264, below, keeps it.
+
+SRV-264: the film as one live Matroska stream, TrueHD copied, 2026-11-06. Measured on this Mac over loopback, not a real network. Checksum, size and read-only rule as above. Rerun: server/scripts/check-dv-matroska.sh.
+The output was read back with a separate reader, and held to the source's own blocks, read directly and not through FFmpeg.
+
+run                                          result
+whole film over HTTP                         159 s, 86 x real time, including the check
+  video frames                               328230 compared, 0 differ, 2 left out by rule (DR-60)
+  TrueHD packets                             16427713 compared, 0 differ, 0 left out
+  ending                                     final chunk came. Times in order: 0 clusters, sound packets or keyframes going back
+same, one bit flipped in the picture         failed at frame 160859, the frame worked out beforehand from the source. 1 differ
+same, one bit flipped in the sound           failed at packet 8050893, the packet worked out beforehand from the source. 1 differ
+24 seeks across the film (17 open on RASL)   first byte median 32 ms, worst 36 ms. First whole video frame median 33 ms, worst 37 ms. Limit 1000 ms
+  each seek                                  opened on the keyframe the index gives, 96 frames and about 4705 TrueHD packets against the source, 0 differ
+  sound against the first picture            0 ms, all 24. First major sync, where TrueHD decoding can begin: median 61 ms later, worst 102 ms
+hanging up                                   its FFmpeg gone in 37 ms. No file written beyond the index cache
+HEAD, Range bytes=1000-                      200 with nothing started. 416
+peak memory                                  server process 39 to 48 MB, its FFmpeg 35 to 36 MB across two runs, by ps every 250 ms, so a peak between samples isn't seen. An example build, not the shipped binary, in its own process
+film afterwards                              size 123294892700, sha256 9449af5d...69d7, unchanged
+
+Stored framing: all 16427713 TrueHD blocks hold exactly one access unit, in the source and in the output.
+Header: Segment of unknown length, no Duration, no DURATION tag, no Cues, no SeekHead. Only mapping left on the video track: dvvC. The source's hvcE, the enhancement layer's configuration, is gone.
+
+What FFmpeg's reader changes, found by this check, none of it in a packet's bytes or times:
+  212026 frames lose Matroska's discardable flag.
+  2 frames (at 6336816 and 6338818 ms) gain a keyframe flag. Their slices are CRA random access pictures that the source doesn't flag. The check allows only this, and a flag on any other frame still fails.
+  After a -ss, it lands one keyframe early, gives the first frames its own times (41 ms out), skips sound to its next major sync, and gives that packet the picture's time (84 ms out). The route starts at least 500 ms early and throws all of that away. Without this the check fails.
+Bug found and fixed by this check: the first run reported a cluster going back in time at the film's opening, left by a dropped RASL frame. Block times were right. The rewriter now writes that cluster later. The 159 s run above is after the fix.
+
+Real readers, decoding to nothing, no frame saved or viewed, 20 s of picture and sound each:
+Homebrew FFmpeg over HTTP, from the start   exit 0, 0 error lines, 480 frames
+Homebrew FFmpeg over HTTP, from a seek      exit 0, 0 error lines, 480 frames
+LGPL FFmpeg down a pipe, from a seek        exit 0, 0 error lines, 480 frames (it has no network)
+ffprobe over HTTP                           hevc with dv_profile=8, compatibility 1, el_present_flag=0. truehd, 8 channels
+This shows FFmpeg's demuxer and decoders accept the stream. FFmpeg's decoder ignores Dolby Vision, and -f null shows nothing.
+
+Second run of the same checks, by a separate session on the same code: same counts, 0 differ; seeks worst 38 ms; both faults failed at the same frame and packet. The HLS route from SRV-081 was rerun on the film too, because the rewriter changed under it: 328,230 frames compared, 0 differ, and its mid-film fault still failed at frame 160859.
+
+Not shown by this: that Dolby Vision was rendered, that Atmos was heard, how the picture looks, any real device or player other than FFmpeg (AND-156), whether a player accepts a first frame timed at 90 minutes, a real network, a slow disk or cold cache (the film was recently read, so seek times may be flattering), Linux or Windows. TrueHD packets are copied without being checked inside, so a damaged one in a source would arrive damaged.

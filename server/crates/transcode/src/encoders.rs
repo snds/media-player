@@ -260,6 +260,9 @@ pub struct SelfTest {
     pub can_package: bool,
     /// A synthetic Dolby Vision profile 7 clip really came out as 8.1 HLS. `Err` says what went wrong.
     pub dv_rewrite: Result<(), String>,
+    /// A synthetic Dolby Vision profile 7 clip with TrueHD really came out as a Matroska stream, and read
+    /// back right. `Err` says what went wrong.
+    pub matroska_stream: Result<(), String>,
 }
 
 impl SelfTest {
@@ -321,6 +324,10 @@ impl SelfTest {
         if let Err(reason) = &dv_rewrite {
             tracing::warn!(%reason, "the Dolby Vision conversion failed its self-test");
         }
+        let matroska_stream = crate::dv_matroska::self_test(tools, &build, work_dir).await;
+        if let Err(reason) = &matroska_stream {
+            tracing::warn!(%reason, "the Matroska stream failed its self-test");
+        }
         Ok(SelfTest {
             build,
             encoders,
@@ -328,6 +335,7 @@ impl SelfTest {
             audio,
             can_package,
             dv_rewrite,
+            matroska_stream,
         })
     }
 
@@ -356,8 +364,7 @@ impl SelfTest {
         ServerAbilities {
             remux: self.can_package,
             dv_rewrite: self.can_package && self.dv_rewrite.is_ok(),
-            // The rewriter's output is already a Matroska stream, but nothing serves it (SRV-264).
-            matroska_stream: false,
+            matroska_stream: self.matroska_stream.is_ok(),
             video_encoders,
             audio_encoders: self.audio.clone(),
             p5_reshape: false,

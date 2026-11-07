@@ -1573,6 +1573,7 @@ fn report() -> SelfTest {
         audio: vec![AudioCodec::Aac, AudioCodec::Eac3],
         can_package: true,
         dv_rewrite: Ok(()),
+        matroska_stream: Ok(()),
     }
 }
 
@@ -1734,7 +1735,8 @@ async fn truehd_is_converted_or_refused_and_never_lost_quietly() {
         DvJob::from_plan(&plan, &media, &ok, source),
         Err(PlanError::BadMedia(_))
     ));
-    // Streamed Matroska is SRV-264. The error names the route, so the engine can find another way.
+    // This job only knows fragmented MP4, and streamed Matroska has its own (SRV-264). The error names
+    // the route either way.
     let plan = rewrite_plan(AudioAction::Copy { track: 1 }, Container::Matroska);
     let err = DvJob::from_plan(&plan, &media, &ok, source).unwrap_err();
     assert_eq!(

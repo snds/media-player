@@ -200,6 +200,85 @@ impl DvJob {
         })
     }
 
+    /// Builds a job from a plan for streamed Matroska: the picture rewritten, and the sound copied. It's
+    /// the one route that can carry TrueHD with Dolby Vision.
+    pub fn from_matroska_plan(
+        plan: &PlaybackPlan,
+        media: &MediaInfo,
+        report: &SelfTest,
+        source: &Path,
+    ) -> Result<DvJob, PlanError> {
+        if plan.status != PlanStatus::Ready {
+            return Err(PlanError::Unplayable);
+        }
+        if !matches!(
+            plan.video,
+            VideoAction::DvRewrite {
+                to: DvProfileCap::P8_1
+            }
+        ) {
+            return Err(PlanError::MatroskaWithoutRewrite);
+        }
+        if plan.delivery
+            != (Delivery::DirectStream {
+                container: Container::Matroska,
+            })
+        {
+            return Err(PlanError::BadMedia("this plan isn't for streamed Matroska"));
+        }
+        if matches!(plan.subtitles, SubAction::BurnIn { .. }) {
+            return Err(PlanError::NotBuilt("burning subtitles into the picture"));
+        }
+        report
+            .matroska_stream
+            .clone()
+            .map_err(PlanError::MatroskaStreamBroken)?;
+        let track = media
+            .main_video()
+            .ok_or(PlanError::BadMedia("no video track"))?;
+        if !track
+            .hdr
+            .dolby_vision
+            .is_some_and(|dv| dv.kind == DvKind::P7)
+        {
+            return Err(PlanError::BadMedia(
+                "a rewrite of a file that isn't profile 7",
+            ));
+        }
+        let audio = match plan.audio {
+            AudioAction::None => AudioStep::None,
+            AudioAction::Copy { track }
+            | AudioAction::Passthrough { track, .. }
+            | AudioAction::ClientDecodeToPcm { track, .. } => {
+                let codec = media
+                    .audio
+                    .iter()
+                    .find(|a| a.index == track)
+                    .map(|a| a.codec)
+                    .ok_or(PlanError::BadMedia(
+                        "the plan's sound track isn't in the file",
+                    ))?;
+                if !holds_audio(Container::Matroska, codec) {
+                    return Err(PlanError::NotBuilt(
+                        "copying anything but TrueHD into streamed Matroska",
+                    ));
+                }
+                AudioStep::Copy { stream: track }
+            }
+            AudioAction::Transcode { .. } => {
+                return Err(PlanError::NotBuilt(
+                    "converting sound on the streamed Matroska route",
+                ));
+            }
+        };
+        Ok(DvJob {
+            source: source.to_owned(),
+            video_stream: track.index,
+            audio,
+            options: Options::default(),
+        })
+    }
+
     /// As [`DvJob::reader_args`], for a run that has to enter the film at an exact point. `at_ms` is an
     /// actual show time: `-seek_timestamp`, or FFmpeg adds the file's start time to it.
     pub fn reader_args_at(&self, at_ms: Option<u64>) -> Vec<OsString> {
@@ -1048,6 +1127,7 @@ mod tests {
             audio: vec![AudioCodec::Aac],
             can_package: true,
             dv_rewrite,
+            matroska_stream: Ok(()),
         }
     }
 
@@ -1177,7 +1257,13 @@ mod tests {
         let mut no_packaging = report(Ok(()));
         no_packaging.can_package = false;
         assert!(!no_packaging.abilities().dv_rewrite);
-        assert!(!report(Ok(())).abilities().matroska_stream, "SRV-264");
+        // The Matroska stream has its own self-test, and only that decides.
+        assert!(report(Ok(())).abilities().matroska_stream);
+        let mut no_stream = report(Ok(()));
+        no_stream.matroska_stream = Err("no".into());
+        let abilities = no_stream.abilities();
+        assert!(!abilities.matroska_stream);
+        assert!(abilities.dv_rewrite);
     }
 
     fn line(args: Vec<OsString>) -> String {

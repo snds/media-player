@@ -38,6 +38,12 @@ pub const PROFILE_5: &[u8] = include_bytes!("../fixtures/upstream/profile5.bin")
 /// Upstream's profile 4 sample.
 pub const PROFILE_4: &[u8] = include_bytes!("../fixtures/upstream/profile4.bin");
 
+/// About nine seconds of raw TrueHD, a quiet synthetic sine wave: `fixtures/make-truehd-tone.sh`.
+pub const TRUEHD_TONE: &[u8] = include_bytes!("../fixtures/truehd-tone.thd");
+
+/// TrueHD makes 1200 access units a second at 48 kHz.
+const TRUEHD_UNITS_PER_SECOND: i64 = 1200;
+
 /// Turns one of upstream's sample files into an RPU NAL unit, by swapping its start code for the
 /// two-byte NAL header.
 pub fn rpu_nal(sample: &[u8]) -> Vec<u8> {
@@ -94,16 +100,20 @@ pub enum Fault {
     NoConfig,
     /// The track's Dolby Vision configuration says this profile.
     ConfigProfile(u8),
+    /// The track also carries the enhancement layer's own configuration, as a real film's does.
+    EnhancementConfig,
+    /// The header says how long the film is, as a file's does.
+    Duration,
 }
 
 /// A clip's Matroska file, whole.
 pub fn p7_clip(layer: Layer, faults: &[Fault]) -> Result<Vec<u8>, ConvertError> {
-    p7_clip_from(&read_video_packets(BASE_CLIP)?, layer, faults, false)
+    p7_clip_from(&read_video_packets(BASE_CLIP)?, layer, faults, Other::None)
 }
 
 /// As [`p7_clip`], with a second track of small fake audio blocks between the frames.
 pub fn p7_clip_with_other_track(layer: Layer) -> Result<Vec<u8>, ConvertError> {
-    p7_clip_from(&read_video_packets(BASE_CLIP)?, layer, &[], true)
+    p7_clip_from(&read_video_packets(BASE_CLIP)?, layer, &[], Other::Fake)
 }
 
 /// As [`p7_clip`], with the clip's frames repeated this many times one after another, for a test that
@@ -121,12 +131,12 @@ pub fn p7_clip_repeated(layer: Layer, times: usize) -> Result<Vec<u8>, ConvertEr
                 .map(move |(t, key, data)| (t + n * span, *key, data.clone()))
         })
         .collect();
-    p7_clip_from(&long, layer, &[], false)
+    p7_clip_from(&long, layer, &[], Other::None)
 }
 
 /// As [`p7_clip`], from any other HEVC Matroska file, for measuring speed at a real bitrate.
 pub fn p7_clip_from_file(base_file: &[u8], layer: Layer) -> Result<Vec<u8>, ConvertError> {
-    p7_clip_from(&read_video_packets(base_file)?, layer, &[], false)
+    p7_clip_from(&read_video_packets(base_file)?, layer, &[], Other::None)
 }
 
 /// As [`p7_clip`], with Matroska's colour tags on the track, numbered as in CICP, the way a real film's
@@ -167,7 +177,7 @@ pub fn p7_clip_with_colour(
         return Err(ConvertError::Malformed("the base clip's track isn't video"));
     }
     base.track_entry = entry;
-    p7_clip_from(&base, layer, &[], false)
+    p7_clip_from(&base, layer, &[], Other::None)
 }
 
 /// As [`p7_clip`], with each frame in a BlockGroup, next to a BlockDuration, instead of a SimpleBlock.
@@ -211,7 +221,7 @@ pub fn p7_clip_in_block_groups(layer: Layer) -> Result<Vec<u8>, ConvertError> {
 pub fn p7_clip_from_frame(layer: Layer, first: usize) -> Result<Vec<u8>, ConvertError> {
     let mut base = read_video_packets(BASE_CLIP)?;
     base.packets.drain(..first);
-    p7_clip_from(&base, layer, &[], false)
+    p7_clip_from(&base, layer, &[], Other::None)
 }
 
 /// As [`p7_clip`], with each frame in this many slices. Only the first has the original's content: the
@@ -240,7 +250,7 @@ pub fn p7_clip_multi_slice(layer: Layer, slices: u8) -> Result<Vec<u8>, ConvertE
         }
         *packet = new;
     }
-    p7_clip_from(&base, layer, &[], false)
+    p7_clip_from(&base, layer, &[], Other::None)
 }
 
 /// As [`p7_clip_from_frame`], with the leading frames straight after that first frame marked RADL
@@ -264,7 +274,63 @@ pub fn p7_clip_from_frame_with_radl(layer: Layer, first: usize) -> Result<Vec<u8
             at += size + len;
         }
     }
-    p7_clip_from(&base, layer, &[], false)
+    p7_clip_from(&base, layer, &[], Other::None)
+}
+
+/// One block of a sound track: its time in milliseconds, whether it says it's a keyframe, and its bytes.
+pub type SoundBlock = (i64, bool, Vec<u8>);
+
+/// [`TRUEHD_TONE`]'s access units as Matroska blocks, the way real films store them: one a block, timed
+/// to the millisecond, with the keyframe flag on those opening with a major sync, which is where a
+/// decoder can begin. `group` puts that many in a block instead, for a source stored differently.
+/// `times` repeats the whole tone, one after another.
+pub fn truehd_blocks(group: usize, times: usize) -> Vec<SoundBlock> {
+    let mut units = vec![];
+    let mut rest = TRUEHD_TONE;
+    while rest.len() >= 4 {
+        let words = u16::from_be_bytes([rest[0], rest[1]]) & 0x0fff;
+        let len = usize::from(words) * 2;
+        if len < 4 || len > rest.len() {
+            break;
+        }
+        let (unit, after) = rest.split_at(len);
+        units.push(unit);
+        rest = after;
+    }
+    let mut blocks = vec![];
+    let total = units.len() * times;
+    let mut n = 0;
+    while n < total {
+        let time = n as i64 * 1000 / TRUEHD_UNITS_PER_SECOND;
+        let unit = |at: usize| units[at % units.len()];
+        let major = unit(n).get(4..8) == Some(&[0xf8, 0x72, 0x6f, 0xba][..]);
+        let bytes = (n..(n + group).min(total)).flat_map(unit).copied();
+        blocks.push((time, major, bytes.collect()));
+        n += group;
+    }
+    blocks
+}
+
+/// As [`p7_clip_repeated`], with a real TrueHD track as track 2 holding these blocks. They go between
+/// the frames as a real film's do: each after the first frame to show later than it.
+pub fn p7_clip_with_sound(
+    layer: Layer,
+    faults: &[Fault],
+    times: usize,
+    sound: &[SoundBlock],
+) -> Result<Vec<u8>, ConvertError> {
+    let base = read_video_packets(BASE_CLIP)?;
+    let last = base.packets.iter().map(|p| p.0).max().unwrap_or(0);
+    let span = last + 42;
+    let mut long = base.clone();
+    long.packets = (0..times as i64)
+        .flat_map(|n| {
+            base.packets
+                .iter()
+                .map(move |(t, key, data)| (t + n * span, *key, data.clone()))
+        })
+        .collect();
+    p7_clip_from(&long, layer, faults, Other::Sound(sound))
 }
 
 /// The block of the fake audio track that goes with frame `n`, for checking it arrives unchanged.
@@ -326,11 +392,36 @@ fn frame_with_layers(
     Ok(out)
 }
 
+/// What goes in a clip beside the picture.
+#[derive(Clone, Copy)]
+enum Other<'a> {
+    None,
+    /// Small fake blocks, of a codec nothing can read, between the frames.
+    Fake,
+    /// A TrueHD track.
+    Sound(&'a [SoundBlock]),
+}
+
+fn write_sound_block(
+    cluster: &mut Vec<u8>,
+    cluster_time: i64,
+    (time, key, bytes): &SoundBlock,
+) -> Result<(), ConvertError> {
+    let relative = i16::try_from(time - cluster_time)
+        .map_err(|_| ConvertError::Malformed("a sound block is too far from its cluster"))?;
+    let mut block = vec![0x82];
+    block.extend_from_slice(&relative.to_be_bytes());
+    block.push(u8::from(*key) << 7);
+    block.extend_from_slice(bytes);
+    write_element(cluster, ID_SIMPLE_BLOCK, &block);
+    Ok(())
+}
+
 fn p7_clip_from(
     base: &VideoPackets,
     layer: Layer,
     faults: &[Fault],
-    other_track: bool,
+    other: Other<'_>,
 ) -> Result<Vec<u8>, ConvertError> {
     let mut entry = base.track_entry.clone();
     let config_profile = faults.iter().find_map(|f| match f {
@@ -347,14 +438,34 @@ fn p7_clip_from(
         write_element(&mut mapping, ID_MAPPING_DATA, &record);
         write_element(&mut entry, ID_BLOCK_MAPPING, &mapping);
     }
+    if faults.contains(&Fault::EnhancementConfig) {
+        let mut mapping = vec![];
+        write_uint_element(&mut mapping, ID_MAPPING_TYPE, 0x6876_6345);
+        write_element(&mut mapping, ID_MAPPING_DATA, &base.hvcc);
+        write_element(&mut entry, ID_BLOCK_MAPPING, &mapping);
+    }
     let mut tracks = vec![];
     write_element(&mut tracks, ID_TRACK_ENTRY, &entry);
-    if other_track {
-        let mut audio = vec![];
-        write_uint_element(&mut audio, ID_TRACK_NUMBER, 2);
-        write_uint_element(&mut audio, ID_TRACK_TYPE, 2);
-        write_element(&mut audio, 0x86, b"A_FAKE");
-        write_element(&mut tracks, ID_TRACK_ENTRY, &audio);
+    match other {
+        Other::None => {}
+        Other::Fake => {
+            let mut audio = vec![];
+            write_uint_element(&mut audio, ID_TRACK_NUMBER, 2);
+            write_uint_element(&mut audio, ID_TRACK_TYPE, 2);
+            write_element(&mut audio, 0x86, b"A_FAKE");
+            write_element(&mut tracks, ID_TRACK_ENTRY, &audio);
+        }
+        Other::Sound(_) => {
+            let mut audio = vec![];
+            write_uint_element(&mut audio, ID_TRACK_NUMBER, 2);
+            write_uint_element(&mut audio, ID_TRACK_TYPE, 2);
+            write_element(&mut audio, 0x86, b"A_TRUEHD");
+            let mut settings = vec![];
+            write_element(&mut settings, 0xB5, &48_000f32.to_be_bytes());
+            write_uint_element(&mut settings, 0x9F, 2);
+            write_element(&mut audio, 0xE1, &settings);
+            write_element(&mut tracks, ID_TRACK_ENTRY, &audio);
+        }
     }
 
     let mut segment = vec![];
@@ -363,11 +474,19 @@ fn p7_clip_from(
     write_uint_element(&mut info, 0x2AD7B1, 1_000_000);
     write_element(&mut info, 0x4D80, b"mp-dovi synth");
     write_element(&mut info, 0x5741, b"mp-dovi synth");
+    if faults.contains(&Fault::Duration) {
+        write_element(&mut info, 0x4489, &9000f32.to_be_bytes());
+    }
     write_element(&mut segment, ID_INFO, &info);
     write_element(&mut segment, ID_TRACKS, &tracks);
 
     let mut cluster = vec![];
     let mut cluster_time = 0i64;
+    let mut sound = match other {
+        Other::Sound(blocks) => blocks.iter().peekable(),
+        _ => [].iter().peekable(),
+    };
+    let mut latest = i64::MIN;
     for (n, (time, key, packet)) in base.packets.iter().enumerate() {
         if *key || n == 0 {
             if !cluster.is_empty() {
@@ -377,19 +496,26 @@ fn p7_clip_from(
             cluster_time = *time;
             write_uint_element(&mut cluster, ID_TIMESTAMP, cluster_time as u64);
         }
+        latest = latest.max(*time);
         let mut block = vec![0x81];
         block.extend_from_slice(&((time - cluster_time) as i16).to_be_bytes());
         let laced = faults.contains(&Fault::Laced(n));
         block.push(u8::from(*key) << 7 | if laced { 0b0010 } else { 0 });
         block.extend_from_slice(&frame_with_layers(base, packet, n, layer, faults)?);
         write_element(&mut cluster, ID_SIMPLE_BLOCK, &block);
-        if other_track {
+        while let Some(next) = sound.next_if(|b| b.0 <= latest) {
+            write_sound_block(&mut cluster, cluster_time, next)?;
+        }
+        if matches!(other, Other::Fake) {
             let mut audio = vec![0x82];
             audio.extend_from_slice(&((time - cluster_time) as i16).to_be_bytes());
             audio.push(0x80);
             audio.extend_from_slice(&other_track_payload(n));
             write_element(&mut cluster, ID_SIMPLE_BLOCK, &audio);
         }
+    }
+    for next in sound {
+        write_sound_block(&mut cluster, cluster_time, next)?;
     }
     write_element(&mut segment, ID_CLUSTER, &cluster);
 

@@ -28,4 +28,7 @@ pub mod synth;
 pub use config::DoviConfig;
 pub use error::{ConvertError, FrameFault};
 pub use frame::{FelMapping, Mutant, Options, Stats, convert_rpu_nal, nal_units};
-pub use matroska::{MAX_ELEMENT_BYTES, StreamRewriter, VideoPackets, read_video_packets};
+pub use matroska::{
+    MAX_ELEMENT_BYTES, StartGate, StreamRewriter, VideoPackets, read_track_blocks,
+    read_video_packets,
+};

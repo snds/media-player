@@ -1185,6 +1185,10 @@ async fn abilities_come_from_the_self_test_not_a_list() {
     assert!(!abilities.p5_reshape, "SRV-265 isn't built");
     assert_eq!(abilities.dv_rewrite, report.dv_rewrite.is_ok());
     assert!(abilities.dv_rewrite, "{:?}", report.dv_rewrite);
+    // This ability comes from a real run too, and the shared default doesn't move on its account.
+    assert_eq!(abilities.matroska_stream, report.matroska_stream.is_ok());
+    assert!(abilities.matroska_stream, "{:?}", report.matroska_stream);
+    assert!(!core_decision::ServerAbilities::today().matroska_stream);
     assert!(!abilities.hlg_to_pq, "SRV-268 isn't built");
     assert!(abilities.remux);
     assert!(

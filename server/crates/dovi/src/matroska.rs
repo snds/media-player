@@ -14,11 +14,16 @@
 //! film as well as after a seek: real films open that way. Keeping them also breaks the times of what
 //! follows, because they'd need decode times earlier than a stream's start allows. Later RASL frames
 //! stay, because the pictures they need are there, and RADL frames stay anywhere.
+//!
+//! A stream can also open on a chosen keyframe, with a [`StartGate`]. Whatever the reader brought
+//! before it goes, so that's the run's first frame, and the rule above applies there.
 
 use crate::config::DoviConfig;
 use crate::ebml::{self, Child, children, read_head, read_size, read_uint};
 use crate::error::{ConvertError, FrameFault};
-use crate::frame::{FrameRewriter, Mutant, Options, Stats, first_slice_type, is_leading, is_rasl};
+use crate::frame::{
+    FrameRewriter, Mutant, Options, Stats, first_slice_type, is_leading, is_random_access, is_rasl,
+};
 
 /// The biggest top-level element the rewriter will hold. FFmpeg's writer closes a cluster at a few
 /// megabytes, and a single frame of a Blu-ray film is far below this.
@@ -41,6 +46,7 @@ pub(crate) const ID_CODEC_PRIVATE: u32 = 0x63A2;
 pub(crate) const ID_BLOCK_MAPPING: u32 = 0x41E4;
 pub(crate) const ID_MAPPING_TYPE: u32 = 0x41E7;
 pub(crate) const ID_MAPPING_DATA: u32 = 0x41ED;
+pub(crate) const ID_DURATION: u32 = 0x4489;
 pub(crate) const ID_TIMESTAMP: u32 = 0xE7;
 pub(crate) const ID_POSITION: u32 = 0xA7;
 pub(crate) const ID_PREV_SIZE: u32 = 0xAB;
@@ -52,6 +58,8 @@ pub(crate) const TRACK_TYPE_VIDEO: u64 = 1;
 pub(crate) const CODEC_HEVC: &[u8] = b"V_MPEGH/ISO/HEVC";
 pub(crate) const FOURCC_DVCC: u64 = 0x6476_6343;
 pub(crate) const FOURCC_DVVC: u64 = 0x6476_7643;
+/// The enhancement layer's own HEVC configuration. Real films carry it next to `dvcC`.
+pub(crate) const FOURCC_HVCE: u64 = 0x6876_6345;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Place {
@@ -61,6 +69,20 @@ enum Place {
     BeforeSegment,
     /// Reading the Segment's children.
     InSegment,
+}
+
+/// Where a stream opens, when that isn't where its reader started. A reader can only be pointed near a
+/// keyframe, and what it brings first can be wrong: FFmpeg lands a keyframe early, and gives the first
+/// packets of each track times of its own. So it starts earlier than this, and everything before this
+/// goes, which leaves only packets it read in the ordinary way.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct StartGate {
+    /// The keyframe to open on: the first frame through.
+    pub key_ms: i64,
+    /// Blocks of other tracks earlier than this go. It's when the first picture shows, so sound and
+    /// picture begin together. Frames that show earlier than that are all RASL frames, which go by the
+    /// run-start rule.
+    pub sound_from_ms: i64,
 }
 
 /// Converts a Matroska stream as it arrives. Feed it with [`StreamRewriter::push`], then call
@@ -74,6 +96,14 @@ pub struct StreamRewriter {
     frames: FrameRewriter,
     /// Still at the run's first keyframe and the leading frames straight after it.
     at_run_start: bool,
+    /// Still waiting for this keyframe.
+    gate: Option<StartGate>,
+    /// Blocks of other tracks earlier than this go, for the whole stream.
+    sound_from_ms: Option<i64>,
+    /// The time of the last cluster written.
+    last_cluster_ms: u64,
+    /// How much later the cluster in hand is written than it came, in milliseconds.
+    cluster_moved_by: i16,
     peak: usize,
 }
 
@@ -91,7 +121,20 @@ impl StreamRewriter {
                 time_ms: 0,
             },
             at_run_start: true,
+            gate: None,
+            sound_from_ms: None,
+            last_cluster_ms: 0,
+            cluster_moved_by: 0,
             peak: 0,
+        }
+    }
+
+    /// A rewriter for a stream that opens on this keyframe.
+    pub fn from_keyframe(options: Options, gate: StartGate) -> StreamRewriter {
+        StreamRewriter {
+            gate: Some(gate),
+            sound_from_ms: Some(gate.sound_from_ms),
+            ..StreamRewriter::new(options)
         }
     }
 
@@ -159,6 +202,7 @@ impl StreamRewriter {
                 (_, ID_SEEK_HEAD | ID_CUES | ID_VOID | ID_CRC32) => {}
                 (_, ID_TRACKS) => self.tracks(payload, out)?,
                 (_, ID_CLUSTER) => self.cluster(payload, out)?,
+                (_, ID_INFO) => info_without_duration(payload, out)?,
                 _ => out.extend_from_slice(raw),
             }
             pos += end;
@@ -224,6 +268,8 @@ impl StreamRewriter {
             let child = child?;
             match child.id {
                 ID_CRC32 | ID_VOID => {}
+                // The enhancement layer is gone, so its configuration can't stay.
+                ID_BLOCK_MAPPING if mapping_type(child.payload)? == Some(FOURCC_HVCE) => {}
                 ID_BLOCK_MAPPING if is_dolby_vision_mapping(child.payload)? => {
                     if found {
                         return Err(ConvertError::Malformed(
@@ -247,22 +293,34 @@ impl StreamRewriter {
         let video = self.video_track.ok_or(ConvertError::NoTracks)?;
         let mut new = Vec::with_capacity(payload.len());
         let mut cluster_time = 0u64;
+        let mut kept = false;
         for child in children(payload) {
             let child = child?;
             match child.id {
                 ID_CRC32 | ID_VOID | ID_POSITION | ID_PREV_SIZE => {}
                 ID_TIMESTAMP => {
                     cluster_time = read_uint(child.payload)?;
-                    new.extend_from_slice(child.raw);
+                    // Leaving out the frame a cluster opened with can leave its time behind the
+                    // cluster before, because that frame showed before the keyframe. Every block's own
+                    // time stays what it was: the cluster's just written later, and its blocks
+                    // earlier relative to it.
+                    let moved = self.last_cluster_ms.saturating_sub(cluster_time);
+                    self.cluster_moved_by = i16::try_from(moved)
+                        .map_err(|_| ConvertError::Malformed("a cluster's time goes far back"))?;
+                    ebml::write_uint_element(&mut new, ID_TIMESTAMP, cluster_time + moved);
                 }
                 ID_SIMPLE_BLOCK => {
-                    self.block(ID_SIMPLE_BLOCK, child, video, cluster_time, &mut new)?;
+                    kept |= self.block(ID_SIMPLE_BLOCK, child, video, cluster_time, &mut new)?;
                 }
-                ID_BLOCK_GROUP => self.block_group(child, video, cluster_time, &mut new)?,
+                ID_BLOCK_GROUP => kept |= self.block_group(child, video, cluster_time, &mut new)?,
                 _ => new.extend_from_slice(child.raw),
             }
         }
-        ebml::write_element(out, ID_CLUSTER, &new);
+        // Everything in it went before a stream's start. A cluster with no blocks says nothing.
+        if kept {
+            ebml::write_element(out, ID_CLUSTER, &new);
+            self.last_cluster_ms = cluster_time + u64::from(self.cluster_moved_by.unsigned_abs());
+        }
         Ok(())
     }
 
@@ -272,16 +330,17 @@ impl StreamRewriter {
         video: u64,
         cluster_time: u64,
         out: &mut Vec<u8>,
-    ) -> Result<(), ConvertError> {
+    ) -> Result<bool, ConvertError> {
         let mut new = Vec::with_capacity(group.payload.len());
         let mut blocks = 0;
+        let mut kept = false;
         for child in children(group.payload) {
             let child = child?;
             match child.id {
                 ID_CRC32 | ID_VOID => {}
                 ID_BLOCK => {
                     blocks += 1;
-                    self.block(ID_BLOCK, child, video, cluster_time, &mut new)?;
+                    kept = self.block(ID_BLOCK, child, video, cluster_time, &mut new)?;
                 }
                 _ => new.extend_from_slice(child.raw),
             }
@@ -289,13 +348,66 @@ impl StreamRewriter {
         if blocks != 1 {
             return Err(ConvertError::Malformed("a BlockGroup needs one Block"));
         }
-        if !new.is_empty() {
+        // A frame left out takes its group with it: a group has no meaning without its block.
+        if kept {
             ebml::write_element(out, ID_BLOCK_GROUP, &new);
         }
-        Ok(())
+        Ok(kept)
     }
 
-    /// One block: converted if it's the video track's, copied as it is if not.
+    /// A block of another track, which is the sound: copied as it is, or left out before a stream's
+    /// start. Says whether it was kept. Nothing here looks inside it.
+    fn other_track_block(
+        &mut self,
+        id: u32,
+        block: Child<'_>,
+        header_len: usize,
+        cluster_time: u64,
+        out: &mut Vec<u8>,
+    ) -> Result<bool, ConvertError> {
+        let frame = self.frames.stats.frames;
+        let Some(&[time_high, time_low, ..]) = block.payload.get(header_len..header_len + 2) else {
+            return Err(ConvertError::Frame {
+                frame,
+                fault: FrameFault::BadBlock,
+            });
+        };
+        let time = cluster_time as i64 + i64::from(i16::from_be_bytes([time_high, time_low]));
+        if self.sound_from_ms.is_some_and(|from| time < from) {
+            self.frames.stats.other_blocks_before_start += 1;
+            return Ok(false);
+        }
+        let options = self.frames.options;
+        if options.wrong(Mutant::DropOtherTrackBlockAt { ms: time }) {
+            return Ok(false);
+        }
+        self.frames.stats.other_blocks += 1;
+        let flip = options.wrong(Mutant::FlipOtherTrackBitAt { ms: time });
+        let shift = options.wrong(Mutant::ShiftOtherTrackTimestamps);
+        if flip || shift || self.cluster_moved_by != 0 {
+            let mut new = block.payload.to_vec();
+            if flip && let Some(last) = new.last_mut() {
+                *last ^= 1;
+            }
+            let mut relative = i16::from_be_bytes([time_high, time_low]);
+            if shift {
+                relative = relative.wrapping_add(1);
+            }
+            let relative =
+                relative
+                    .checked_sub(self.cluster_moved_by)
+                    .ok_or(ConvertError::Malformed(
+                        "a block is too far from its cluster",
+                    ))?;
+            new[header_len..header_len + 2].copy_from_slice(&relative.to_be_bytes());
+            ebml::write_element(out, id, &new);
+        } else {
+            out.extend_from_slice(block.raw);
+        }
+        Ok(true)
+    }
+
+    /// One block: converted if it's the video track's, copied as it is if not. Says whether it was kept.
     fn block(
         &mut self,
         id: u32,
@@ -303,14 +415,13 @@ impl StreamRewriter {
         video: u64,
         cluster_time: u64,
         out: &mut Vec<u8>,
-    ) -> Result<(), ConvertError> {
+    ) -> Result<bool, ConvertError> {
         let frame = self.frames.stats.frames;
         let at_frame = |fault: FrameFault| ConvertError::Frame { frame, fault };
         let (track, header_len) =
             read_size(block.payload)?.ok_or_else(|| at_frame(FrameFault::BadBlock))?;
         if track != Some(video) {
-            out.extend_from_slice(block.raw);
-            return Ok(());
+            return self.other_track_block(id, block, header_len, cluster_time, out);
         }
         let Some(rest) = block.payload.get(header_len..) else {
             return Err(at_frame(FrameFault::BadBlock));
@@ -322,13 +433,29 @@ impl StreamRewriter {
             return Err(at_frame(FrameFault::Laced));
         }
         let packet = &rest[3..];
+        let shows_at = cluster_time as i64 + i64::from(i16::from_be_bytes([time_high, time_low]));
+        if let Some(gate) = self.gate {
+            let random_access =
+                first_slice_type(packet, self.frames.length_size).is_some_and(is_random_access);
+            if random_access && shows_at > gate.key_ms {
+                return Err(ConvertError::MissedStart {
+                    wanted_ms: gate.key_ms,
+                    reached_ms: shows_at,
+                });
+            }
+            if !random_access || shows_at < gate.key_ms {
+                self.frames.stats.frames_before_start += 1;
+                return Ok(false);
+            }
+            self.gate = None;
+        }
         if self.at_run_start {
             let kind = first_slice_type(packet, self.frames.length_size);
             let first_frame = frame == 0 && self.frames.stats.undecodable_leading_dropped == 0;
             if !first_frame {
                 if kind.is_some_and(is_rasl) {
                     self.frames.stats.undecodable_leading_dropped += 1;
-                    return Ok(());
+                    return Ok(false);
                 }
                 self.at_run_start = kind.is_some_and(is_leading);
             }
@@ -336,7 +463,7 @@ impl StreamRewriter {
         let options = self.frames.options;
         if options.wrong(Mutant::DropFrame) && frame == 5 {
             self.frames.stats.frames += 1;
-            return Ok(());
+            return Ok(false);
         }
         let mut time = [time_high, time_low];
         if options.wrong(Mutant::ShiftTimestamps) {
@@ -346,16 +473,37 @@ impl StreamRewriter {
             let counted = (frame as i64) * 42 - cluster_time as i64;
             time = (counted as i16).to_be_bytes();
         }
-        self.frames.time_ms =
-            cluster_time as i64 + i64::from(i16::from_be_bytes([time_high, time_low]));
+        let time = i16::from_be_bytes(time)
+            .checked_sub(self.cluster_moved_by)
+            .ok_or(ConvertError::Malformed(
+                "a block is too far from its cluster",
+            ))?
+            .to_be_bytes();
+        self.frames.time_ms = shows_at;
         let mut new = Vec::with_capacity(block.payload.len());
         new.extend_from_slice(&block.payload[..header_len]);
         new.extend_from_slice(&time);
         new.push(flags);
         self.frames.rewrite(packet, &mut new).map_err(at_frame)?;
         ebml::write_element(out, id, &new);
-        Ok(())
+        let latest = &mut self.frames.stats.latest_frame_ms;
+        *latest = Some(latest.map_or(shows_at, |t| t.max(shows_at)));
+        Ok(true)
     }
+}
+
+/// A stream's length isn't known when its header goes out, and a stream after a seek is shorter than
+/// the film. So its header doesn't give one, even if what came in did.
+fn info_without_duration(payload: &[u8], out: &mut Vec<u8>) -> Result<(), ConvertError> {
+    let mut new = Vec::with_capacity(payload.len());
+    for child in children(payload) {
+        let child = child?;
+        if child.id != ID_DURATION {
+            new.extend_from_slice(child.raw);
+        }
+    }
+    ebml::write_element(out, ID_INFO, &new);
+    Ok(())
 }
 
 pub(crate) fn track_field(entry: &[u8], id: u32) -> Result<Option<u64>, ConvertError> {
@@ -423,15 +571,19 @@ fn hevc_length_size(hvcc: &[u8]) -> Result<usize, ConvertError> {
     Ok(length_size)
 }
 
-fn is_dolby_vision_mapping(mapping: &[u8]) -> Result<bool, ConvertError> {
+fn mapping_type(mapping: &[u8]) -> Result<Option<u64>, ConvertError> {
     for child in children(mapping) {
         let child = child?;
         if child.id == ID_MAPPING_TYPE {
-            let kind = read_uint(child.payload)?;
-            return Ok(kind == FOURCC_DVCC || kind == FOURCC_DVVC);
+            return read_uint(child.payload).map(Some);
         }
     }
-    Ok(false)
+    Ok(None)
+}
+
+fn is_dolby_vision_mapping(mapping: &[u8]) -> Result<bool, ConvertError> {
+    let kind = mapping_type(mapping)?;
+    Ok(kind == Some(FOURCC_DVCC) || kind == Some(FOURCC_DVVC))
 }
 
 fn converted_mapping(mapping: &[u8], options: Options) -> Result<Vec<u8>, ConvertError> {
@@ -552,6 +704,47 @@ pub fn read_video_packets(file: &[u8]) -> Result<VideoPackets, ConvertError> {
         length_size,
         packets,
     })
+}
+
+/// One track's blocks from a whole Matroska file, read into memory: time in milliseconds, whether it
+/// says it's a keyframe, and its bytes. For tests and the self-test. Segments and clusters must say
+/// how long they are, except for a Segment of unknown length, which runs to the end of the data.
+pub fn read_track_blocks(
+    file: &[u8],
+    track: u64,
+) -> Result<Vec<(i64, bool, Vec<u8>)>, ConvertError> {
+    let head = read_head(file)?.ok_or(ConvertError::NotMatroska)?;
+    let end = head.len + head.size.ok_or(ConvertError::NotMatroska)? as usize;
+    let rest = file.get(end..).ok_or(ConvertError::NotMatroska)?;
+    let head = read_head(rest)?.ok_or(ConvertError::NotMatroska)?;
+    if head.id != ID_SEGMENT {
+        return Err(ConvertError::NotMatroska);
+    }
+    let mut packets = vec![];
+    for child in children(&rest[head.len..]) {
+        let child = child?;
+        if child.id != ID_CLUSTER {
+            continue;
+        }
+        let mut time = 0i64;
+        for item in children(child.payload) {
+            let item = item?;
+            match item.id {
+                ID_TIMESTAMP => time = read_uint(item.payload)? as i64,
+                ID_SIMPLE_BLOCK => read_block(item.payload, track, time, true, &mut packets)?,
+                ID_BLOCK_GROUP => {
+                    for inner in children(item.payload) {
+                        let inner = inner?;
+                        if inner.id == ID_BLOCK {
+                            read_block(inner.payload, track, time, false, &mut packets)?;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(packets)
 }
 
 fn read_block(

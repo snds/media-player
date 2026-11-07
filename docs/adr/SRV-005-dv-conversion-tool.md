@@ -168,3 +168,24 @@ Not added to the backlog. IDs get assigned on import.
 | Known-answer DV tests in CI, using upstream's samples | test | P0, 1 | SRV-011 | Library upgrade fails CI if any expected output changes |
 | Split SRV-005 into tool choice and FEL mode | docs | P0, 0 | — | Backlog matches Sean's decision |
 | Review `DV.FEL_DROPPED` wording | design | P1, 2 | SRV-250 | Text correct on all P8-only devices |
+
+## 12. The same conversion as a live Matroska stream (SRV-264, 2026-11-06)
+
+HLS with fragmented MP4 can't carry TrueHD to the players that matter, so that route converts it and Atmos is lost. This route keeps both ([DR-56](../../product/00-product-plan.md#120-decision-log)). It's the first half of path (a) with nothing after it: FFmpeg reads the source's packets, the rewriter converts as they pass, and the bytes go out over HTTP. `server/crates/transcode/src/dv_matroska.rs` holds the code and its full reasoning. These are the choices a later reader might want to change.
+
+| Question | Choice | Why |
+|---|---|---|
+| Reader | FFmpeg, as on the HLS route | It's the existing tested path, and every packet's bytes and time came through unchanged across one whole film. It does lose Matroska's discardable flag, and adds a keyframe flag to random access frames the source doesn't flag. An in-process reader could drop FFmpeg, and needs its own handling of tracks and unusual files |
+| `HEAD` | Answers with headers and starts nothing | A process for no bytes helps nobody |
+| `Range: bytes=0-` | Plain 200, the whole stream | FFmpeg-based players send it first, and it means what a plain `GET` means |
+| Any other `Range` | 416, `Accept-Ranges: none` | The stream's made as it's sent, so there are no stable byte offsets. Ignoring the range would hand a resuming player the film's start |
+| Seek | `?start_ms=`, a new request that replaces the old one | One viewer is at one place, so one session never runs two readers |
+| Reader's start on a seek | A keyframe at least 500 ms before the target, and everything before the target is thrown away | FFmpeg lands a keyframe early, gives the first frames times of its own (41 ms out on the film), skips sound to its next major sync, and gives that packet the picture's time (84 ms out). All of that stays in the part thrown away |
+| RASL frames after a seek | Left out, as at a film's start ([DR-60](../../product/00-product-plan.md#120-decision-log)). RADL frames stay | They show before the keyframe and need pictures this stream doesn't have. On HLS they stay, because a player coming from the segment before has those pictures. Here nothing comes before |
+| Sound after a seek | Packets from the first picture on | So the two begin together. TrueHD can only be decoded from a major sync, so what's heard can start later: up to 102 ms on the film. Those packets are still sent, and aren't cut on a decoder's account |
+| Times | The film's own, on every frame | As on every Dolby Vision route. Whether a real player accepts a first frame timed at 90 minutes is open, in [AND-156](../../backlog/android.md) |
+| Header | Segment of unknown length, no Duration, no Cues, no SeekHead | None of them can be known when the header goes out. The enhancement layer's `hvcE` configuration goes too, because that layer has gone. The first picture's time goes in `X-Stream-Start-Ms` |
+| HTTP/1.0 | Refused with 505 | It has no chunks, so a failed stream would look like one that ended |
+| Failure | The body is cut off with no final chunk. Before the first frame it's a 500. `FailedRoute` is in `GET {id}/stream/status` | A truncated film mustn't look like a finished one. `DvRewrite` for the conversion, `Repackage { Matroska }` for the source or the reader. No restart: a player has the bytes and can ask again |
+
+Not verified here: any real device, Dolby Vision on a screen, a player other than FFmpeg, a slow disk, or a real network. A plain copy with TrueHD isn't built ([SRV-283](../../backlog/server.md)). `ServerAbilities::today()` still says false, because it describes the LGPL build's own reach and the server binary doesn't use this crate yet (SRV-273).

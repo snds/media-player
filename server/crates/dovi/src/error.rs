@@ -47,6 +47,16 @@ pub enum ConvertError {
     /// Nothing to convert: no frames came through.
     #[error("the stream ended with no video frames")]
     NoFrames,
+    /// A stream asked to open on one keyframe went past it, so the index and the file disagree.
+    #[error(
+        "the stream should open on the keyframe at {wanted_ms} ms, and reached one at {reached_ms} ms"
+    )]
+    MissedStart {
+        /// The keyframe asked for.
+        wanted_ms: i64,
+        /// The keyframe found after it.
+        reached_ms: i64,
+    },
     /// One frame can't be converted, so nothing after it gets sent either.
     #[error("frame {frame} can't be converted: {fault}")]
     Frame {

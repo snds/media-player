@@ -505,8 +505,7 @@ async fn sound_copied_along_keeps_its_bytes_and_times() {
 }
 
 /// The bytes between the two FFmpegs are a valid Matroska stream, with the converted configuration
-/// and the sound untouched. It's the interface streamed Matroska (SRV-264) would start from: nothing
-/// here serves it to anyone, and `abilities` doesn't claim it.
+/// and the sound untouched. `tests/dv_matroska.rs` tests the route that serves this stream (SRV-264).
 #[tokio::test]
 async fn the_stream_between_the_two_ffmpegs_is_good_matroska() {
     let Some(tools) = tools() else { return };

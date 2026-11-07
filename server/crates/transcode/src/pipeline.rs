@@ -54,6 +54,12 @@ pub enum PlanError {
     /// The Dolby Vision rewrite failed its self-test.
     #[error("the Dolby Vision conversion failed its self-test: {0}")]
     DvRewriteBroken(String),
+    /// The Matroska stream failed its self-test.
+    #[error("the Matroska stream failed its self-test: {0}")]
+    MatroskaStreamBroken(String),
+    /// Streamed Matroska only exists with the rewrite today, which leaves plain copies (SRV-283).
+    #[error("streamed Matroska is only built for a Dolby Vision rewrite")]
+    MatroskaWithoutRewrite,
     /// The file's facts don't fit the plan.
     #[error("the media info doesn't fit the plan: {0}")]
     BadMedia(&'static str),
@@ -77,6 +83,11 @@ impl PlanError {
             PlanError::Container(container) => Some(FailedRoute::Repackage {
                 container: *container,
             }),
+            PlanError::MatroskaStreamBroken(_) | PlanError::MatroskaWithoutRewrite => {
+                Some(FailedRoute::Repackage {
+                    container: Container::Matroska,
+                })
+            }
             _ => None,
         }
     }
@@ -589,6 +600,7 @@ mod tests {
             audio: vec![AudioCodec::Aac],
             can_package: true,
             dv_rewrite: Err("not tested here".into()),
+            matroska_stream: Err("not tested here".into()),
         }
     }
 

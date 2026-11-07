@@ -59,6 +59,19 @@ pub enum Mutant {
         /// Which frame.
         frame: u64,
     },
+    /// One bit flips in every block of the other tracks at this time, in milliseconds. That's the
+    /// sound, which is otherwise copied without being looked at.
+    FlipOtherTrackBitAt {
+        /// The block's time.
+        ms: i64,
+    },
+    /// Every block of the other tracks at this time goes missing.
+    DropOtherTrackBlockAt {
+        /// The block's time.
+        ms: i64,
+    },
+    /// Every block of the other tracks moves by a millisecond.
+    ShiftOtherTrackTimestamps,
 }
 
 /// How to convert.
@@ -117,6 +130,14 @@ pub struct Stats {
     pub undecodable_leading_dropped: u64,
     /// The most the rewriter has held in memory at one time, in bytes.
     pub peak_buffered_bytes: u64,
+    /// Blocks of other tracks copied, which is the sound.
+    pub other_blocks: u64,
+    /// Video frames read before a [`crate::StartGate`]'s keyframe and left out.
+    pub frames_before_start: u64,
+    /// Blocks of other tracks timed before a [`crate::StartGate`]'s first picture and left out.
+    pub other_blocks_before_start: u64,
+    /// The latest show time of any frame so far, in milliseconds.
+    pub latest_frame_ms: Option<i64>,
 }
 
 /// Walks a frame's length-prefixed NAL units. Each item is one unit, or a fault if the lengths don't
@@ -166,6 +187,11 @@ pub(crate) fn is_rasl(slice_type: u8) -> bool {
 /// HEVC's leading frames: RASL, and RADL, which can be decoded from the keyframe alone.
 pub(crate) fn is_leading(slice_type: u8) -> bool {
     matches!(slice_type, 6..=9)
+}
+
+/// HEVC's random access pictures: where decoding can begin.
+pub(crate) fn is_random_access(slice_type: u8) -> bool {
+    matches!(slice_type, 16..=23)
 }
 
 fn nal_layer(nal: &[u8]) -> u8 {
