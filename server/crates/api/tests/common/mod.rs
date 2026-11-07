@@ -1,6 +1,8 @@
 //! What the API test files share: a real router on a temporary SQLite file, with no socket.
 #![allow(dead_code)]
 
+pub mod playback;
+
 use std::net::SocketAddr;
 use std::sync::Arc;
 

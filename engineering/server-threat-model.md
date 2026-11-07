@@ -143,7 +143,7 @@ flowchart LR
 
 - **Hostile media files.** Every file in a library is untrusted input to FFmpeg. Separate processes (spike finding, [SRV-248](../backlog/server.md)) limit a crash. Also consider running them without network access, as the spike's LGPL build did (`--disable-network`), with low privileges and a file allow-list. If we link FFmpeg into a helper, as SRV-249's options may need, keep that helper isolated.
 - **Script in metadata.** Titles, filenames and subtitles reach the admin console. Script there could act as an admin. Use a strict Content Security Policy.
-- **Path traversal.** The admin folder browser and file-serving routes must stay inside allowed paths, including through symlinks.
+- **Path traversal.** The admin folder browser and file-serving routes must stay inside allowed paths, including through symlinks. Playback does this: the path is built on the server from the folder and the stored relative path, every symlink is resolved, and it has to stay inside the folder (`server/crates/api/src/media_files.rs`, SRV-060 and SRV-076, tested with `..` and with a symlink out). Someone with write access to the library could still swap a file for a symlink between that check and the open. Not handled, because they already hold the library.
 - **Stored share passwords.** Network-share credentials need care in the database and in backups.
 - **Our supply chain.** Installers, image signing and auto-update ([SRV-241](../backlog/server.md), [SRV-196](../backlog/server.md)).
 - **Public demo server** ([SRV-236](../backlog/server.md)). Keep its accounts and data away from anything else of ours.

@@ -189,6 +189,9 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
 
     let playback = Arc::new(playback_state(&config).await?);
     let reaper_task = tokio::spawn(run_session_reaper(playback.clone(), shutdown.clone()));
+    // It takes many seconds, so it doesn't hold up starting. Until it's done, a new session is told to try
+    // again in a moment.
+    let abilities_task = tokio::spawn(playback.clone().learn_abilities());
 
     // Earlier builds left a bootstrap admin token here. Nothing reads it now.
     let _ = fs::remove_file(config.data_dir.join("admin-token"));
@@ -251,6 +254,7 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
     let _ = runner_task.await;
     let _ = maintenance_task.await;
     let _ = reaper_task.await;
+    abilities_task.abort();
     playback.stop_all().await;
     db.close().await;
     tracing::info!("server stopped");
@@ -259,11 +263,12 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
 
 /// Playback's state. FFmpeg is found the way `ffprobe` is, because `scan.ffprobe_path` names one and
 /// the other sits beside it. A server with no usable FFmpeg still starts, and every session answers as
-/// if it doesn't exist. Only a folder that can't be made stops startup.
+/// if it doesn't exist. Direct play needs no FFmpeg, so it still works if `ffprobe` can read a file's
+/// facts. Only a folder that can't be made stops startup.
 async fn playback_state(config: &mp_config::Config) -> Result<Playback, String> {
     let Some(ffprobe) = config.ffprobe_path.clone() else {
         tracing::warn!(
-            "scan.ffprobe_path isn't set, so there's no FFmpeg, and no playback sessions"
+            "scan.ffprobe_path isn't set, so there's no FFmpeg, and nothing can be planned"
         );
         return Ok(Playback::without_ffmpeg());
     };
@@ -281,8 +286,8 @@ async fn playback_state(config: &mp_config::Config) -> Result<Playback, String> 
                 FfmpegError::TimedOut(_) => "it took too long to answer".to_string(),
                 other => other.to_string(),
             };
-            tracing::warn!(%why, "FFmpeg beside scan.ffprobe_path can't be used, so there are no playback sessions");
-            return Ok(Playback::without_ffmpeg());
+            tracing::warn!(%why, "FFmpeg beside scan.ffprobe_path can't be used, so there's only direct play");
+            return Ok(Playback::without_ffmpeg().with_ffprobe(tools));
         }
     }
     let root = config.data_dir.join("playback-sessions");

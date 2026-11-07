@@ -3,7 +3,7 @@
   "info": {
     "title": "Media server API",
     "description": "HTTP API of the self-hosted media server. Routes outside the public list need an access token.",
-    "version": "1.0.0-alpha.2"
+    "version": "1.0.0-alpha.3"
   },
   "paths": {
     "/.well-known/server": {
@@ -1561,13 +1561,138 @@
         ]
       }
     },
+    "/api/v1/playback/sessions": {
+      "post": {
+        "tags": [
+          "playback"
+        ],
+        "summary": "Start playing a file.",
+        "description": "The server decides how, from what the device reports, the caller's limits and what this server has\nreally tested. `201` has a session, and `200` means nothing can play, with the reasons and what else could\nbe picked. A file the caller can't reach answers just as one that doesn't exist. Starting again on the\nsame device stops its old session, which is how a player resumes after a long pause.",
+        "operationId": "start_playback_session",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartPlaybackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Nothing can play this on this device, and nothing was started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackAnswer"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "A session is ready",
+            "headers": {
+              "location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The session, for stopping it"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body or the capability report is wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This caller has no such file",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The file is missing, unreadable, or changed since the last scan",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A limit is in the way, and `code` says which: `PLAYBACK.TOO_MANY_STREAMS` for this profile, `PLAYBACK.SERVER_BUSY` for the server. Sends `Retry-After`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "It couldn't be started",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is still testing what it can do, or can't read this file's facts now. Sends `Retry-After` when that's known",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
     "/api/v1/playback/sessions/{session_id}": {
       "delete": {
         "tags": [
           "playback"
         ],
         "summary": "Stop a playback session.",
-        "description": "Stops its FFmpeg, deletes what it made, and cuts any stream it's sending. Only the account and\nprofile it belongs to can do this. No role has a permission that covers other people's playback yet.",
+        "description": "Stops its FFmpeg, deletes what it made, and cuts any stream it's sending. A direct-play session has\nnothing running, so stopping it only frees its place in the profile's streams. Only the account and\nprofile it belongs to can do this. No role has a permission that covers other people's playback yet.",
         "operationId": "stop_playback_session",
         "parameters": [
           {
@@ -2476,6 +2601,76 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/media/files/{file_id}": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "Get the original file.",
+        "description": "For direct play. It takes one `Range` at a time, and a player can seek with it. It's reached by library\naccess, like starting a session is, and someone who can't reach the file gets what a file that doesn't\nexist gets. Its length and `ETag` come from the file itself. A device signed out mid-file is cut off.",
+        "operationId": "get_media_file",
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "description": "The file",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The whole file",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "One range of it",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This caller has no such file, or it isn't on disk. No body"
+          },
+          "409": {
+            "description": "It isn't what the last scan found, or that scan couldn't read it. No body"
+          },
+          "416": {
+            "description": "Several ranges, or one this file can't answer. No body"
+          },
+          "500": {
+            "description": "It couldn't be read. No body"
           }
         },
         "security": [
@@ -3983,6 +4178,388 @@
           "username": "sam"
         }
       },
+      "PlaybackAlternative": {
+        "type": "object",
+        "description": "One other way of playing this, already checked against what this server can really run.",
+        "required": [
+          "kind",
+          "choice",
+          "mode",
+          "expected"
+        ],
+        "properties": {
+          "choice": {
+            "description": "Send this back as `choice` to get it. The serde form of `core_decision::UserChoice`."
+          },
+          "expected": {
+            "$ref": "#/components/schemas/PlaybackExpected",
+            "description": "What the person should expect."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PlaybackAlternativeKind",
+            "description": "What it is."
+          },
+          "mode": {
+            "$ref": "#/components/schemas/PlaybackMode",
+            "description": "How the film would get to the device."
+          }
+        },
+        "example": {
+          "choice": {
+            "convert_video": true
+          },
+          "expected": {
+            "channels": 2,
+            "has_atmos": false,
+            "picture": "sdr"
+          },
+          "kind": "convert_on_server",
+          "mode": "transcode"
+        }
+      },
+      "PlaybackAlternativeKind": {
+        "type": "string",
+        "description": "Something the person can pick instead.",
+        "enum": [
+          "other_version",
+          "other_audio_track",
+          "convert_audio_only",
+          "turn_subtitles_off",
+          "other_engine",
+          "play_base_layer",
+          "convert_on_server",
+          "lower_quality"
+        ]
+      },
+      "PlaybackAnswer": {
+        "type": "object",
+        "description": "The answer to a start: a session to play, or why there isn't one.",
+        "required": [
+          "status",
+          "plan",
+          "reasons",
+          "alternatives",
+          "decision_rules_version"
+        ],
+        "properties": {
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlaybackAlternative"
+            },
+            "description": "What else could be picked."
+          },
+          "decision_rules_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Which rules made this, so that a client's own answer can be told apart from the server's.",
+            "minimum": 0
+          },
+          "mode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlaybackMode",
+                "description": "How it reaches the device. Left out if nothing was started."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlaybackPlanFacts",
+            "description": "What's going to happen."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlaybackReason"
+            },
+            "description": "Why, in codes and plain words."
+          },
+          "session_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The session. Left out if nothing was started."
+          },
+          "status": {
+            "$ref": "#/components/schemas/PlaybackStatus",
+            "description": "Whether anything can play."
+          },
+          "urls": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlaybackUrls",
+                "description": "Where to go next. Left out if nothing was started."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "example": {
+          "alternatives": [],
+          "decision_rules_version": 5,
+          "mode": "direct_play",
+          "plan": {
+            "audio": {
+              "Copy": {
+                "track": 1
+              }
+            },
+            "delivery": "DirectPlay",
+            "engine": "avplayer",
+            "expected": {
+              "channels": 6,
+              "has_atmos": false,
+              "picture": "hdr10"
+            },
+            "ladder_step": 1,
+            "subtitles": "Off",
+            "version_id": "file_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "video": "Copy"
+          },
+          "reasons": [],
+          "session_id": "01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "status": "ready",
+          "urls": {
+            "kind": "file",
+            "play": "/media/files/file_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "stop": "/api/v1/playback/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+          }
+        }
+      },
+      "PlaybackExpected": {
+        "type": "object",
+        "description": "What the person should expect.",
+        "required": [
+          "picture",
+          "has_atmos",
+          "channels"
+        ],
+        "properties": {
+          "channels": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Channels of sound.",
+            "minimum": 0
+          },
+          "has_atmos": {
+            "type": "boolean",
+            "description": "Atmos reaches the room."
+          },
+          "picture": {
+            "$ref": "#/components/schemas/PlaybackPicture",
+            "description": "The picture."
+          }
+        },
+        "example": {
+          "channels": 6,
+          "has_atmos": false,
+          "picture": "hdr10"
+        }
+      },
+      "PlaybackMode": {
+        "type": "string",
+        "description": "How the film gets to the device.",
+        "enum": [
+          "direct_play",
+          "direct_stream",
+          "transcode"
+        ]
+      },
+      "PlaybackPicture": {
+        "type": "string",
+        "description": "What the screen will show.",
+        "enum": [
+          "none",
+          "sdr",
+          "hlg_as_sdr",
+          "hlg",
+          "hdr10",
+          "hdr10_plus",
+          "dolby_vision"
+        ]
+      },
+      "PlaybackPlanFacts": {
+        "type": "object",
+        "description": "The plan's facts. Each free-form one here is that field of `core_decision::PlaybackPlan` in its serde\nform, because the apps read it with the same crate.",
+        "required": [
+          "delivery",
+          "video",
+          "audio",
+          "subtitles",
+          "expected",
+          "ladder_step"
+        ],
+        "properties": {
+          "audio": {
+            "description": "`AudioAction`."
+          },
+          "delivery": {
+            "description": "`Delivery`."
+          },
+          "display_request": {
+            "description": "`DisplayRequest`, when the screen should change mode."
+          },
+          "engine": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Which engine on the device this plan is for."
+          },
+          "expected": {
+            "$ref": "#/components/schemas/PlaybackExpected",
+            "description": "What the person should expect."
+          },
+          "ladder_step": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Which rung of the ladder this reached, 1 to 8. 0 if nothing can play.",
+            "minimum": 0
+          },
+          "subtitle_error": {
+            "description": "`SubtitleError`, when a wanted track can't be shown and the film plays on."
+          },
+          "subtitles": {
+            "description": "`SubAction`."
+          },
+          "version_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Which version of the item. Today that's the file."
+          },
+          "video": {
+            "description": "`VideoAction`."
+          }
+        },
+        "example": {
+          "audio": {
+            "Copy": {
+              "track": 1
+            }
+          },
+          "delivery": "DirectPlay",
+          "engine": "avplayer",
+          "expected": {
+            "channels": 6,
+            "has_atmos": false,
+            "picture": "hdr10"
+          },
+          "ladder_step": 1,
+          "subtitles": "Off",
+          "version_id": "file_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "video": "Copy"
+        }
+      },
+      "PlaybackReason": {
+        "type": "object",
+        "description": "One thing the decision did or the server had to do.",
+        "required": [
+          "code",
+          "severity",
+          "message",
+          "params"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The stable code. Clients branch on this, never on the words."
+          },
+          "message": {
+            "type": "string",
+            "description": "Plain words. Fallback text until CORE-047 gives each client its own."
+          },
+          "params": {
+            "type": "object",
+            "description": "Details, such as a limit in kbps. Never a path or a title.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "severity": {
+            "$ref": "#/components/schemas/PlaybackSeverity",
+            "description": "Who it's for. `blocking` is the only one presented as a stop, and `subtitle_error` is shown with\nthe film still playing."
+          }
+        },
+        "example": {
+          "code": "DV.PROFILE7_CONVERTED",
+          "message": "This Dolby Vision file was converted to a form this device can play.",
+          "params": {},
+          "severity": "diagnostic"
+        }
+      },
+      "PlaybackSeverity": {
+        "type": "string",
+        "description": "Who a reason is for.",
+        "enum": [
+          "admin",
+          "diagnostic",
+          "subtitle_error",
+          "blocking"
+        ]
+      },
+      "PlaybackStatus": {
+        "type": "string",
+        "description": "Whether anything can play.",
+        "enum": [
+          "ready",
+          "unplayable"
+        ]
+      },
+      "PlaybackUrlKind": {
+        "type": "string",
+        "description": "What kind of thing `play` is.",
+        "enum": [
+          "file",
+          "hls",
+          "matroska"
+        ]
+      },
+      "PlaybackUrls": {
+        "type": "object",
+        "description": "Where to go next. All relative to the server's own address, and all take the bearer token.",
+        "required": [
+          "kind",
+          "play",
+          "stop"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/PlaybackUrlKind",
+            "description": "What `play` is."
+          },
+          "play": {
+            "type": "string",
+            "description": "What the player opens."
+          },
+          "stop": {
+            "type": "string",
+            "description": "`DELETE` this to stop."
+          },
+          "stream_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How a Matroska stream is going, which also says which route to report if it failed."
+          }
+        },
+        "example": {
+          "kind": "hls",
+          "play": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/master.m3u8",
+          "stop": "/api/v1/playback/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+        }
+      },
       "PollDeviceCodeRequest": {
         "type": "object",
         "description": "A device asking whether it has been approved.",
@@ -4383,7 +4960,7 @@
           ],
           "name": "Media server",
           "server_id": "srv_7d3k9q2m8x4v1n6b0c5z7t2r9w",
-          "spec_version": "1.0.0-alpha.2",
+          "spec_version": "1.0.0-alpha.3",
           "version": "0.1"
         }
       },
@@ -4582,6 +5159,54 @@
         "example": {
           "device_name": "Living Room TV",
           "platform": "tvos"
+        }
+      },
+      "StartPlaybackRequest": {
+        "type": "object",
+        "description": "A request to play one file.",
+        "required": [
+          "file_id",
+          "capabilities"
+        ],
+        "properties": {
+          "capabilities": {
+            "type": "object",
+            "description": "What this device can play, as the client just measured it. It's the Rust type\n`core_capabilities::DeviceCaps` in its serde form, which the shared core writes. This is free-form\nhere because a typed copy would be several hundred lines kept in step by hand. The server keeps no\ndevice profiles, and never reads `model`."
+          },
+          "choice": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "What the person chose, in the serde form of `core_decision::UserChoice`, all its fields. Left out,\nthe defaults. An alternative in the answer carries the choice that gives it."
+          },
+          "file_id": {
+            "type": "string",
+            "description": "The file to play. There's no item model yet, so a file and its one version."
+          },
+          "measured_kbps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The network speed the client measured, if it has. Without one, nothing is assumed.",
+            "minimum": 0
+          },
+          "start_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Where to start, on the film's own clock. A player resuming after a long pause sends its position.",
+            "minimum": 0
+          }
+        },
+        "example": {
+          "capabilities": {
+            "schema_version": 3,
+            "surface": "web"
+          },
+          "file_id": "file_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "start_ms": 0
         }
       },
       "StartedDeviceCode": {
@@ -5110,7 +5735,7 @@
     },
     {
       "name": "media",
-      "description": "What a player fetches for its own session. Errors other than sign-in are plain status codes"
+      "description": "What a player fetches: its session's output, or the original file. Errors other than sign-in are plain status codes"
     }
   ]
 }

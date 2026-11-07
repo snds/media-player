@@ -8,11 +8,16 @@ use std::time::Duration;
 
 use serde::Serialize;
 use thiserror::Error;
+use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 
 /// The newest major version this server has been tested with, and the oldest it will drive. Only
 /// 9.0.2 has actually run. Anything older gets refused with a message rather than half-working.
 pub const MIN_MAJOR: u32 = 9;
+
+/// What the server's own settings start with in the environment. `mp_config::ENV_PREFIX` says the same,
+/// and this crate doesn't depend on that one.
+const SERVER_ENV_PREFIX: &str = "MP_SERVER_";
 
 /// Failures while asking FFmpeg something.
 #[derive(Debug, Error)]
@@ -180,6 +185,60 @@ where
         stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
         stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
     })
+}
+
+/// As [`capture_for`], for a program whose output a hostile file can steer. Only stdout is kept, up to
+/// `most_bytes`, and its stderr goes nowhere, because it quotes file names. `Ok(None)` means it wrote
+/// more than that. Settings a server takes from its environment aren't handed to the child, because
+/// they can hold a database password.
+pub async fn capture_bounded<I, S>(
+    program: &Path,
+    args: I,
+    limit: Duration,
+    most_bytes: u64,
+) -> Result<Option<Captured>, FfmpegError>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
+    let start_failed = |source| FfmpegError::Start {
+        path: program.to_owned(),
+        source,
+    };
+    let mut command = Command::new(program);
+    command
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    for (name, _) in std::env::vars_os() {
+        if name.to_string_lossy().starts_with(SERVER_ENV_PREFIX) {
+            command.env_remove(name);
+        }
+    }
+    let mut child = command.spawn().map_err(start_failed)?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| start_failed(std::io::Error::other("no stdout")))?;
+    let run = async {
+        let mut output = Vec::new();
+        stdout.take(most_bytes + 1).read_to_end(&mut output).await?;
+        if output.len() as u64 > most_bytes {
+            return Ok(None);
+        }
+        let status = child.wait().await?;
+        Ok(Some(Captured {
+            success: status.success(),
+            stdout: String::from_utf8_lossy(&output).into_owned(),
+            stderr: String::new(),
+        }))
+    };
+    tokio::time::timeout(limit, run)
+        .await
+        .map_err(|_| FfmpegError::TimedOut(program.to_owned()))?
+        .map_err(start_failed)
 }
 
 fn parse_version(text: &str) -> Result<(u32, String), FfmpegError> {

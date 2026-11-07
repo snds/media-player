@@ -334,6 +334,21 @@ fn no_sessions_here(server: &Server) {
     let (status, body) = server.admin("DELETE", "/api/v1/playback/sessions/any", None);
     assert_eq!(status, 404, "{body}");
     assert_eq!(body["code"], "PLAYBACK.SESSION_NOT_FOUND");
+    // The route that starts one is there, behind sign-in. It's tested fully in `mp-api`.
+    let (status, body) = server.request(
+        "POST",
+        "/api/v1/playback/sessions",
+        Some(&json!({"file_id": "file_x"})),
+        None,
+    );
+    assert_eq!(status, 401, "{body}");
+    let (status, body) = server.admin(
+        "POST",
+        "/api/v1/playback/sessions",
+        Some(&json!({"file_id": "file_x"})),
+    );
+    assert_eq!(status, 400, "{body}");
+    assert_eq!(body["code"], "REQUEST.INVALID_BODY");
     let (status, body) = server.admin("GET", "/api/v1/libraries", None);
     assert_eq!(status, 200, "{body}");
 }
@@ -345,7 +360,7 @@ fn a_server_with_no_ffmpeg_starts_and_has_no_sessions() {
     let server = start(&data, &[]);
     no_sessions_here(&server);
     assert!(
-        server.logs().contains("no playback sessions"),
+        server.logs().contains("nothing can be planned"),
         "{}",
         server.logs()
     );
@@ -367,7 +382,7 @@ fn a_server_with_ffprobe_alone_starts_and_has_no_sessions() {
     );
     no_sessions_here(&server);
     let logs = server.logs();
-    assert!(logs.contains("no playback sessions"), "{logs}");
+    assert!(logs.contains("there's only direct play"), "{logs}");
     assert!(
         !logs.contains(&dir.path().display().to_string()),
         "a local path leaked:\n{logs}"
@@ -388,7 +403,7 @@ fn fake_ffmpeg_beside(ffprobe: &Path) {
 }
 
 /// With an FFmpeg, its working folder is under the data folder and private, what a crash left there
-/// goes, and the keyframe cache stays. Nothing can start a session yet, so there are still none.
+/// goes, and the keyframe cache stays. Nothing here starts a session, so there are still none.
 #[cfg(unix)]
 #[test]
 fn a_server_with_ffmpeg_makes_its_working_folder_and_clears_leftovers() {

@@ -453,6 +453,11 @@ impl LiveStream {
 pub struct StreamStopper(CancellationToken);
 
 impl StreamStopper {
+    /// One that stops whatever else watches this token, such as a file being sent.
+    pub fn from_token(token: CancellationToken) -> StreamStopper {
+        StreamStopper(token)
+    }
+
     /// Stops the stream. Whatever is still in the buffer doesn't go out.
     pub fn stop(&self) {
         self.0.cancel();

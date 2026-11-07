@@ -231,6 +231,9 @@ fn sample_body(method: &str, path: &str) -> Option<Value> {
         }
         "/api/v1/admin/config" => json!({"settings": {}}),
         "/api/v1/sync/events" => json!({"events": []}),
+        "/api/v1/playback/sessions" => {
+            common::playback::start_body("file_x", &common::playback::hdr10_tv())
+        }
         "/api/v1/auth/confirm" => json!({"password": "wrong"}),
         "/api/v1/auth/change-password" => {
             json!({"current_password": "wrong", "new_password": "a new long passphrase"})
@@ -274,6 +277,7 @@ fn operations_on(
                 .replace("{job_id}", "job_x")
                 .replace("{device_id}", "dev_x")
                 .replace("{session_id}", session_id)
+                .replace("{file_id}", "file_x")
                 .replace("{file}", "00000.m4s");
             out.push((
                 op["operationId"].as_str().unwrap().to_string(),
@@ -382,8 +386,8 @@ async fn no_refused_caller_reaches_any_signed_in_route() {
     let media_routes = walk.iter().filter(|(_, _, both)| both.contains("/media/"));
     assert_eq!(
         media_routes.count(),
-        12,
-        "six routes, with GET and HEAD each"
+        14,
+        "seven routes, with GET and HEAD each"
     );
 
     // Nothing from the URL counts, even a good token.

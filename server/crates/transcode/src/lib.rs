@@ -11,6 +11,8 @@
 //!
 //! The usual path: [`SelfTest::run`] at startup, `core_decision::decide` with those abilities, then
 //! [`session::SessionManager::start_from_plan`], which picks the route the plan calls for.
+//! `mp-api`'s `POST /api/v1/playback/sessions` is the real path through all that (SRV-060). It also knows
+//! which plans `start_from_plan` has no route for.
 //!
 //! What runs here was tested on one Mac with VideoToolbox and OpenH264. The Intel, NVIDIA, AMD and
 //! Rockchip arguments are written from FFmpeg's public documentation and have never run. See

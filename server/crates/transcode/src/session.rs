@@ -688,6 +688,16 @@ impl SessionManager {
         self
     }
 
+    /// The folder sessions live under.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// The programs it runs.
+    pub fn tools(&self) -> &FfmpegTools {
+        &self.tools
+    }
+
     fn remember(&self, session: ActiveSession) {
         if let Ok(mut map) = self.sessions.lock() {
             map.insert(session.id().to_owned(), session);

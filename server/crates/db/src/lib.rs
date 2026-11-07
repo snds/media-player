@@ -26,7 +26,7 @@ mod tokens;
 pub use accounts::{CreatedUser, FirstDevice, NewProfile, NewUser, ProfileRow, UserRow};
 pub use audit::{AuditRow, NewAudit};
 pub use device_codes::{DeviceCodeRow, NewDeviceCode};
-pub use files::{FileRow, FileState, NewStream, ProbedFile, StreamRow};
+pub use files::{FileRow, FileState, NewStream, PlayableFile, ProbedFile, StreamRow};
 pub use jobs::{JobRow, NewJob};
 pub use libraries::{FolderRow, LibraryFilter, LibraryRow, NewFolder, NewLibrary};
 pub use sync_log::{SyncHead, SyncLogRow, SyncWrite};

@@ -85,6 +85,8 @@ jobs:
           workspaces: server
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # SRV-218: clients report what they can do, and the server keeps no device profiles.
+      - run: scripts/check-capability-contract.py
 
   licences:
     name: Licences, sources and advisories
@@ -191,7 +193,7 @@ jobs:
       # check inside the tests, since it can name a build made for testing, so this step is the check.
       - run: scripts/check-ffmpeg-lgpl.sh "$MP_TEST_FFMPEG"
       - run: cargo test -p mp-transcode --locked --no-run
-      - run: cargo test -p mp-api --test media --test media_logs --locked --no-run
+      - run: cargo test -p mp-api --test media --test media_logs --test playback_ffmpeg --locked --no-run
       # One test at a time: real encoding on a 4-core machine with the tests running together can miss
       # the self-test's speed gate or the 3-second restart limit for no reason in the code. On this Mac's
       # 4 efficiency cores, at 4 at a time those failed and one at a time they passed.
@@ -203,7 +205,7 @@ jobs:
       - name: API tests with FFmpeg required
         if: ${{ !cancelled() }}
         shell: bash
-        run: cargo test -p mp-api --test media --test media_logs --locked --no-fail-fast -- --nocapture --test-threads=1 2>&1 | tee -a "$RUNNER_TEMP/transcode.log"
+        run: cargo test -p mp-api --test media --test media_logs --test playback_ffmpeg --locked --no-fail-fast -- --nocapture --test-threads=1 2>&1 | tee -a "$RUNNER_TEMP/transcode.log"
       # Fails on any skip beyond its list, and says what ran.
       - name: Count the skips
         if: ${{ !cancelled() }}

@@ -1,3 +1,4 @@
+use crate::libraries::LibraryFilter;
 use crate::{Db, DbError, new_id};
 
 /// What a scan needs to know to decide whether a file changed.
@@ -94,7 +95,57 @@ pub struct StreamRow {
     pub is_forced: i64,
 }
 
+/// What playing one file needs to know about it, and the folder it lives in.
+#[derive(Debug, Clone, sqlx::FromRow)]
+#[allow(missing_docs)]
+pub struct PlayableFile {
+    pub id: String,
+    pub library_id: String,
+    pub folder_path: String,
+    pub relative_path: String,
+    pub size_bytes: i64,
+    pub modified_at_ms: i64,
+    pub probe_status: String,
+    pub container: Option<String>,
+    pub missing_since_ms: Option<i64>,
+}
+
 impl Db {
+    /// One file, if the filter lets this caller reach its library. A file that doesn't exist and one
+    /// the caller can't reach come out the same, in SQL, so nothing above this can tell them apart.
+    pub async fn playable_file(
+        &self,
+        file_id: &str,
+        filter: LibraryFilter<'_>,
+    ) -> Result<Option<PlayableFile>, DbError> {
+        const COLUMNS: &str = "SELECT f.id, f.library_id, d.path AS folder_path, f.relative_path,
+                    f.size_bytes, f.modified_at_ms, f.probe_status, f.container, f.missing_since_ms
+             FROM media_files f
+             JOIN library_folders d ON d.id = f.folder_id";
+        Ok(match filter {
+            LibraryFilter::Nothing => None,
+            LibraryFilter::All => {
+                sqlx::query_as::<_, PlayableFile>(sqlx::AssertSqlSafe(format!(
+                    "{COLUMNS} WHERE f.id = $1"
+                )))
+                .bind(file_id)
+                .fetch_optional(&self.pool)
+                .await?
+            }
+            LibraryFilter::GrantedTo(profile_id) => {
+                sqlx::query_as::<_, PlayableFile>(sqlx::AssertSqlSafe(format!(
+                    "{COLUMNS}
+                     JOIN profile_library_access a ON a.library_id = f.library_id
+                     WHERE f.id = $1 AND a.profile_id = $2"
+                )))
+                .bind(file_id)
+                .bind(profile_id)
+                .fetch_optional(&self.pool)
+                .await?
+            }
+        })
+    }
+
     /// The stored state of a file, if the scan has seen it before.
     pub async fn file_state(
         &self,

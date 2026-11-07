@@ -26,6 +26,12 @@ const METHODS: &[&str] = &["get", "put", "post", "delete", "patch", "head", "opt
 /// Where media lives, outside `/api/v1/` (style guide sections 2 and 10). The rest of `/media/` stays
 /// unusable until someone adds it here.
 const MEDIA_SESSIONS: &str = "/media/sessions/{session_id}/";
+/// The original file, for direct play (SRV-076). The only other way into `/media/`.
+const MEDIA_FILE: &str = "/media/files/{file_id}";
+/// Routes the API has and `mp_transcode::http`'s router with no sign-in doesn't, and won't. Starting a session
+/// needs a caller, and sending a file needs a library check, so neither makes sense without sign-in.
+const ONLY_IN_THE_API: &[(&str, &str)] =
+    &[("post", "/api/v1/playback/sessions"), ("get", MEDIA_FILE)];
 /// The answers a player gets on those routes as a plain status code, because it can't read a problem
 /// document (style guide section 10). The other errors, sign-in above all, stay problem documents.
 const MEDIA_PLAIN_ERRORS: &[&str] = &["404", "409", "416", "500", "504", "505"];
@@ -33,7 +39,8 @@ const MEDIA_PLAIN_ERRORS: &[&str] = &["404", "409", "416", "500", "504", "505"];
 /// The problem-document rule, with the one allowance it has.
 fn must_be_a_problem_document(path: &str, status: &str) -> bool {
     (status.starts_with('4') || status.starts_with('5'))
-        && !(path.starts_with(MEDIA_SESSIONS) && MEDIA_PLAIN_ERRORS.contains(&status))
+        && !((path.starts_with(MEDIA_SESSIONS) || path == MEDIA_FILE)
+            && MEDIA_PLAIN_ERRORS.contains(&status))
 }
 
 fn spec() -> Value {
@@ -79,7 +86,8 @@ fn paths_have_the_prefix_and_are_kebab_case() {
         assert!(
             path.starts_with("/api/v1/")
                 || PUBLIC_ROUTES.contains(&path.as_str())
-                || path.starts_with(MEDIA_SESSIONS),
+                || path.starts_with(MEDIA_SESSIONS)
+                || path == MEDIA_FILE,
             "{path}"
         );
         for segment in path.split('/').filter(|s| !s.is_empty()) {
@@ -157,11 +165,18 @@ fn the_media_allowance_covers_only_media_and_never_sign_in() {
     assert!(must_be_a_problem_document(media, "401"));
     assert!(must_be_a_problem_document(media, "403"));
     assert!(!must_be_a_problem_document(media, "200"));
+    assert!(!must_be_a_problem_document(MEDIA_FILE, "404"));
+    assert!(!must_be_a_problem_document(MEDIA_FILE, "416"));
+    assert!(must_be_a_problem_document(MEDIA_FILE, "401"));
+    assert!(must_be_a_problem_document(MEDIA_FILE, "403"));
     for elsewhere in [
         "/api/v1/playback/sessions/{session_id}",
+        "/api/v1/playback/sessions",
         "/api/v1/libraries",
         "/media/other",
         "/media/sessions",
+        "/media/files",
+        "/media/files/{file_id}/more",
     ] {
         assert!(must_be_a_problem_document(elsewhere, "404"), "{elsewhere}");
     }
@@ -188,11 +203,66 @@ fn the_api_and_the_router_without_sign_in_have_the_same_routes() {
         .into_iter()
         .filter(|(path, _, _)| path.starts_with("/media/") || path.starts_with("/api/v1/playback/"))
         .map(|(path, method, _)| (method, path))
+        .filter(|(method, path)| !ONLY_IN_THE_API.contains(&(method.as_str(), path.as_str())))
         .collect();
     let mut router: Vec<(String, String)> = Route::ALL.into_iter().map(in_the_api).collect();
     api.sort();
     router.sort();
     assert_eq!(api, router);
+}
+
+/// That list can't quietly hold a route that doesn't exist, or one with its sign-in left off.
+#[test]
+fn the_routes_only_in_the_api_exist_and_are_signed_in() {
+    let spec = spec();
+    for (method, path) in ONLY_IN_THE_API {
+        let op = &spec["paths"][path][method];
+        assert_eq!(
+            op["security"],
+            serde_json::json!([{"access_token": []}]),
+            "{method} {path}"
+        );
+    }
+}
+
+/// A start's answer is a typed object at the top, and only the parts core owns are free-form.
+#[test]
+fn starting_a_session_has_typed_schemas_at_the_top() {
+    let spec = spec();
+    let op = &spec["paths"]["/api/v1/playback/sessions"]["post"];
+    assert_eq!(
+        op["requestBody"]["content"]["application/json"]["schema"]["$ref"],
+        "#/components/schemas/StartPlaybackRequest"
+    );
+    for status in ["200", "201"] {
+        assert_eq!(
+            op["responses"][status]["content"]["application/json"]["schema"]["$ref"],
+            "#/components/schemas/PlaybackAnswer",
+            "{status}"
+        );
+    }
+    let request = &spec["components"]["schemas"]["StartPlaybackRequest"]["properties"];
+    for field in [
+        "file_id",
+        "capabilities",
+        "choice",
+        "start_ms",
+        "measured_kbps",
+    ] {
+        assert!(request[field].is_object(), "{field}");
+    }
+    assert!(
+        request["capabilities"]["description"]
+            .as_str()
+            .unwrap()
+            .contains("core_capabilities::DeviceCaps")
+    );
+    assert!(
+        request["choice"]["description"]
+            .as_str()
+            .unwrap()
+            .contains("core_decision::UserChoice")
+    );
 }
 
 /// Every media route takes the normal token and says what a refusal looks like. None is public.
@@ -222,7 +292,7 @@ fn media_routes_are_all_signed_in() {
             "{method} {path}"
         );
     }
-    assert_eq!(seen, Route::ALL.len());
+    assert_eq!(seen, Route::ALL.len() + ONLY_IN_THE_API.len());
 }
 
 #[test]
@@ -252,7 +322,8 @@ fn schemas_are_named_with_examples_and_snake_case_fields() {
             for value in schema["enum"].as_array().unwrap() {
                 let text = value.as_str().unwrap();
                 assert!(
-                    text.chars().all(|c| c.is_ascii_lowercase() || c == '_'),
+                    text.chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'),
                     "{name}: {text}"
                 );
             }

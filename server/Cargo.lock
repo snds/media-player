@@ -985,9 +985,14 @@ dependencies = [
 name = "mp-api"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum",
  "base64 0.23.1",
+ "core-capabilities",
+ "core-decision",
+ "core-mediainfo",
  "core-sync",
+ "futures-util",
  "mp-auth",
  "mp-config",
  "mp-db",
@@ -1005,6 +1010,7 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
+ "tokio-util",
  "tower",
  "tracing",
  "ulid",

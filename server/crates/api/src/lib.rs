@@ -25,17 +25,22 @@ use utoipa_axum::routes;
 
 mod authn;
 mod extract;
+mod media_files;
 mod middleware;
 mod paging;
+mod plan_search;
 mod playback;
 pub mod problem;
 mod routes;
 
 pub use authn::SetupGate;
-pub use playback::{Playback, RegisterError};
+pub use playback::{
+    KnownAbilities, MAX_FFMPEG_SESSIONS, MediaFacts, MediaProbe, Playback, ProbeFailure,
+    RegisterError,
+};
 
 /// The exact API spec version. Discovery reports it, and it is `info.version` in the document.
-pub const SPEC_VERSION: &str = "1.0.0-alpha.2";
+pub const SPEC_VERSION: &str = "1.0.0-alpha.3";
 /// The name of the security scheme for access tokens.
 const TOKEN_SCHEME: &str = "access_token";
 /// Largest accepted JSON body. SRV-026 will make limits per route.
@@ -72,7 +77,7 @@ pub struct AppState {
 #[openapi(
     info(
         title = "Media server API",
-        version = "1.0.0-alpha.2",
+        version = "1.0.0-alpha.3",
         description = "HTTP API of the self-hosted media server. Routes outside the public list need an access token."
     ),
     tags(
@@ -86,7 +91,7 @@ pub struct AppState {
         (name = "libraries", description = "Libraries, folders, scans and scanned files"),
         (name = "jobs", description = "Background work"),
         (name = "playback", description = "Playback sessions"),
-        (name = "media", description = "What a player fetches for its own session. Errors other than sign-in are plain status codes"),
+        (name = "media", description = "What a player fetches: its session's output, or the original file. Errors other than sign-in are plain status codes"),
     ),
     modifiers(&SecuritySchemes)
 )]
@@ -160,7 +165,9 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(routes::media::get_media_segment))
         .routes(routes!(routes::media::get_media_stream))
         .routes(routes!(routes::media::get_media_stream_status))
+        .routes(routes!(routes::media::get_media_file))
         .routes(routes!(routes::media::stop_playback_session))
+        .routes(routes!(routes::playback::start_playback_session))
         .split_for_parts()
 }
 

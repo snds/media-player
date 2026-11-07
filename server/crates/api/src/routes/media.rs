@@ -1,8 +1,9 @@
-//! What a player fetches for its own session (SRV-273), and stopping a session.
+//! What a player fetches: its own session's output (SRV-273), the original file (SRV-076), and stopping a
+//! session.
 //!
-//! The media routes live at `/media/sessions/{id}/...`, outside the API's prefix, because signed URLs
-//! (SRV-223) will one day be allowed there and nowhere else (style guide sections 2, 8 and 10). They
-//! take the same bearer token as everything else for now. No token in a URL works here yet.
+//! The media routes live at `/media/...`, outside the API's prefix, because signed URLs (SRV-223) will one
+//! day be allowed there and nowhere else (style guide sections 2, 8 and 10). They take the same bearer token
+//! as everything else for now. No token in a URL works here yet.
 //!
 //! Each handler checks first and only then calls `mp_transcode::http`:
 //!
@@ -22,24 +23,52 @@
 //! to refresh. A client that has stopped reading has its reader stopped at once, and it finds out when
 //! it reads again, after what the socket already holds. The socket itself stays open until then, since
 //! nothing here can close it from outside.
+//!
+//! **The original file** (`/media/files/{file_id}`) is checked by library access, not by session, and it
+//! answers ranges itself. What it does with HTTP, and why:
+//!
+//! - One range: 206, with `Content-Range`. `bytes=-N` is the last N bytes. A range past the end is cut to
+//!   the end. One that starts past the end is 416.
+//! - Several ranges, or a `bytes=` value it can't read: 416. Nothing a player does needs several, and the
+//!   other correct answer, the whole file, could be 60 GB nobody wanted. Any other unit isn't ours to read,
+//!   so it's ignored, as HTTP says, and the answer is the whole file.
+//! - `If-Range` with this file's `ETag` lets the range through. Anything else, a date too, gives the whole
+//!   file, because it can't be sure the two are the same bytes.
+//! - `Cache-Control: no-store`, so no shared cache keeps it. The bytes are read as they go, never all
+//!   at once.
+//! - A file whose size or time isn't what the last scan stored is 409, because it may not be the film
+//!   that was planned for. If it shrinks or changes partway, the connection is cut, so a player sees an
+//!   incomplete response and never a mix of two files. A file replaced by a rename goes on being
+//!   sent as the old one, which is still whole.
+//! - Being signed out cuts it, like `stream.mkv`, with the same limit for a client that isn't reading.
 
+use std::io::SeekFrom;
+use std::sync::Arc;
 use std::time::Duration;
 
+use axum::body::Body;
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, Method, StatusCode, Version};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Version, header};
 use axum::response::{IntoResponse, Response};
 use mp_auth::Auth;
 use mp_transcode::{StreamStopper, http};
 use serde::Deserialize;
+use tokio::io::{AsyncReadExt, AsyncSeekExt};
+use tokio_util::sync::{CancellationToken, DropGuard};
 use utoipa::ToSchema;
 
 use crate::AppState;
 use crate::authn::Signed;
+use crate::media_files::{DiskProblem, on_disk, reachable_file, scan_stamp};
+use crate::playback::ReadingFile;
 use crate::problem::{ApiError, Problem};
 
 /// Checks that went wrong this many times in a row count as a sign-out, which keeps SRV-035's 60 seconds
 /// true when the database can't answer.
 const FAILED_CHECKS_ALLOWED: u32 = 1;
+/// What each read of a file holds at most, on its way to the socket. Also how often it looks to see that
+/// the file hasn't changed.
+const FILE_READ_BYTES: usize = 256 * 1024;
 
 fn no_such_session() -> Response {
     StatusCode::NOT_FOUND.into_response()
@@ -333,9 +362,273 @@ fn session_not_found() -> ApiError {
     )
 }
 
+/// One byte range of a file of a known length, both ends included.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ByteRange {
+    first: u64,
+    last: u64,
+}
+
+/// What a `Range` header asks of a file of this length.
+#[derive(Debug, PartialEq, Eq)]
+enum RangeAsked {
+    /// The whole file: no header, or a unit that isn't ours.
+    Whole,
+    /// This one range.
+    One(ByteRange),
+    /// Several ranges, none that fits, or nothing that can be read.
+    Refused,
+}
+
+fn read_range(header: Option<&HeaderValue>, length: u64) -> RangeAsked {
+    let Some(header) = header else {
+        return RangeAsked::Whole;
+    };
+    let Ok(text) = header.to_str() else {
+        return RangeAsked::Refused;
+    };
+    let Some((unit, spec)) = text.trim().split_once('=') else {
+        return RangeAsked::Refused;
+    };
+    if !unit.trim().eq_ignore_ascii_case("bytes") {
+        return RangeAsked::Whole;
+    }
+    if spec.contains(',') {
+        return RangeAsked::Refused;
+    }
+    let Some((first, last)) = spec.trim().split_once('-') else {
+        return RangeAsked::Refused;
+    };
+    let number = |text: &str| -> Option<u64> {
+        // `u64::parse` takes a leading `+`, and a range can't have one.
+        (!text.is_empty() && text.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| text.parse().ok())
+            .flatten()
+    };
+    let range = match (first, last) {
+        ("", suffix) => match number(suffix) {
+            Some(n) if n > 0 && length > 0 => Some(ByteRange {
+                first: length.saturating_sub(n),
+                last: length - 1,
+            }),
+            _ => None,
+        },
+        (first, "") => number(first)
+            .filter(|f| *f < length)
+            .map(|first| ByteRange {
+                first,
+                last: length - 1,
+            }),
+        (first, last) => match (number(first), number(last)) {
+            (Some(first), Some(last)) if first <= last && first < length => Some(ByteRange {
+                first,
+                last: last.min(length - 1),
+            }),
+            _ => None,
+        },
+    };
+    range.map_or(RangeAsked::Refused, RangeAsked::One)
+}
+
+/// The kind of file, from what the scan's probe called its container. Never one a browser would run.
+fn media_type(container: Option<&str>) -> &'static str {
+    let family = container.unwrap_or("");
+    let has = |name: &str| family.split(',').any(|part| part == name);
+    if has("matroska") || has("webm") {
+        "video/x-matroska"
+    } else if has("mp4") || has("mov") {
+        "video/mp4"
+    } else if has("mpegts") {
+        "video/mp2t"
+    } else {
+        "application/octet-stream"
+    }
+}
+
+/// The bytes of one answer. Ends with an error, which cuts the connection, if anything goes wrong.
+struct FileBody {
+    file: tokio::fs::File,
+    left: u64,
+    stamp: (i64, i64),
+    cut: CancellationToken,
+    /// Ends the watch on this device when the body goes, whichever way that happens.
+    _ended: DropGuard,
+    _reading: ReadingFile,
+}
+
+impl FileBody {
+    async fn next_chunk(&mut self) -> std::io::Result<Vec<u8>> {
+        let metadata = self.file.metadata().await?;
+        if scan_stamp(&metadata) != self.stamp {
+            return Err(std::io::Error::other("the file changed while it was sent"));
+        }
+        let most = usize::try_from(self.left).map_or(FILE_READ_BYTES, |l| l.min(FILE_READ_BYTES));
+        let mut chunk = vec![0; most];
+        let read = tokio::select! {
+            () = self.cut.cancelled() => {
+                return Err(std::io::Error::other("the transfer was stopped"));
+            }
+            read = self.file.read(&mut chunk) => read?,
+        };
+        if read == 0 {
+            return Err(std::io::Error::other("the file ended early"));
+        }
+        chunk.truncate(read);
+        self.left -= read as u64;
+        Ok(chunk)
+    }
+}
+
+fn file_body(body: FileBody) -> Body {
+    Body::from_stream(futures_util::stream::try_unfold(
+        body,
+        |mut body| async move {
+            if body.left == 0 {
+                return Ok::<_, std::io::Error>(None);
+            }
+            let chunk = body.next_chunk().await?;
+            Ok(Some((chunk, body)))
+        },
+    ))
+}
+
+/// Get the original file.
+///
+/// For direct play. It takes one `Range` at a time, and a player can seek with it. It's reached by library
+/// access, like starting a session is, and someone who can't reach the file gets what a file that doesn't
+/// exist gets. Its length and `ETag` come from the file itself. A device signed out mid-file is cut off.
+#[utoipa::path(
+    get,
+    path = "/media/files/{file_id}",
+    operation_id = "get_media_file",
+    tag = "media",
+    security(("access_token" = [])),
+    params(("file_id" = String, Path, description = "The file")),
+    responses(
+        (status = 200, description = "The whole file", body = String, content_type = "application/octet-stream"),
+        (status = 206, description = "One range of it", body = String, content_type = "application/octet-stream"),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "This caller has no such file, or it isn't on disk. No body"),
+        (status = 409, description = "It isn't what the last scan found, or that scan couldn't read it. No body"),
+        (status = 416, description = "Several ranges, or one this file can't answer. No body"),
+        (status = 500, description = "It couldn't be read. No body"),
+    )
+)]
+pub(crate) async fn get_media_file(
+    Signed(caller): Signed,
+    State(state): State<AppState>,
+    Path(file_id): Path<String>,
+    method: Method,
+    headers: HeaderMap,
+) -> Response {
+    let file = match reachable_file(&state.db, &caller, &file_id).await {
+        Ok(Some(file)) => file,
+        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
+        Err(error) => {
+            tracing::error!(%error, "couldn't look up a file to send");
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+    };
+    if file.missing_since_ms.is_some() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    if file.probe_status != "ok" {
+        return StatusCode::CONFLICT.into_response();
+    }
+    let found = match on_disk(&file).await {
+        Ok(found) => found,
+        Err(DiskProblem::Gone | DiskProblem::OutsideFolder) => {
+            return StatusCode::NOT_FOUND.into_response();
+        }
+        Err(DiskProblem::Changed) => return StatusCode::CONFLICT.into_response(),
+    };
+    let length = found.size_bytes as u64;
+    let etag = format!("\"{:x}-{:x}\"", found.size_bytes, found.modified_at_ms);
+    let etag_value = HeaderValue::from_str(&etag).unwrap_or(HeaderValue::from_static("\"0\""));
+    let range_allowed = headers
+        .get(header::IF_RANGE)
+        .is_none_or(|sent| sent.as_bytes() == etag.as_bytes());
+    let asked = if range_allowed {
+        read_range(headers.get(header::RANGE), length)
+    } else {
+        RangeAsked::Whole
+    };
+    let (status, first, sent, content_range) = match asked {
+        RangeAsked::Whole => (StatusCode::OK, 0, length, None),
+        RangeAsked::One(range) => (
+            StatusCode::PARTIAL_CONTENT,
+            range.first,
+            range.last - range.first + 1,
+            Some(format!("bytes {}-{}/{length}", range.first, range.last)),
+        ),
+        RangeAsked::Refused => {
+            return (
+                StatusCode::RANGE_NOT_SATISFIABLE,
+                [
+                    (header::ACCEPT_RANGES, "bytes".to_owned()),
+                    (header::CONTENT_RANGE, format!("bytes */{length}")),
+                ],
+            )
+                .into_response();
+        }
+    };
+    let mut response = Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, media_type(file.container.as_deref()))
+        .header(header::CONTENT_LENGTH, sent)
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::CACHE_CONTROL, "no-store")
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header(header::ETAG, etag_value);
+    if let Some(content_range) = content_range {
+        response = response.header(header::CONTENT_RANGE, content_range);
+    }
+    let body = if method == Method::HEAD {
+        Body::empty()
+    } else {
+        let opened = open_at(&found.path, first).await;
+        let Ok(file_handle) = opened else {
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        };
+        // What's open now could already be a newer file than was looked at.
+        let opened_stamp = file_handle.metadata().await.map(|m| scan_stamp(&m));
+        let stamp = (found.size_bytes, found.modified_at_ms);
+        if opened_stamp.ok() != Some(stamp) {
+            return StatusCode::CONFLICT.into_response();
+        }
+        let cut = CancellationToken::new();
+        tokio::spawn(watch_stream(
+            state.auth.clone(),
+            caller.device_id.clone(),
+            state.playback.stream_recheck(),
+            StreamStopper::from_token(cut.clone()),
+        ));
+        file_body(FileBody {
+            file: file_handle,
+            left: sent,
+            stamp,
+            _ended: cut.clone().drop_guard(),
+            cut,
+            _reading: Arc::clone(&state.playback).reading_file(&caller, &file.id),
+        })
+    };
+    response
+        .body(body)
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+async fn open_at(path: &std::path::Path, first: u64) -> std::io::Result<tokio::fs::File> {
+    let mut file = tokio::fs::File::open(path).await?;
+    if first > 0 {
+        file.seek(SeekFrom::Start(first)).await?;
+    }
+    Ok(file)
+}
+
 /// Stop a playback session.
 ///
-/// Stops its FFmpeg, deletes what it made, and cuts any stream it's sending. Only the account and
+/// Stops its FFmpeg, deletes what it made, and cuts any stream it's sending. A direct-play session has
+/// nothing running, so stopping it only frees its place in the profile's streams. Only the account and
 /// profile it belongs to can do this. No role has a permission that covers other people's playback yet.
 #[utoipa::path(
     delete,
@@ -355,6 +648,9 @@ pub(crate) async fn stop_playback_session(
     State(state): State<AppState>,
     Path(session_id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
+    if state.playback.stop_direct(&session_id, &caller) {
+        return Ok(StatusCode::NO_CONTENT);
+    }
     let manager = state
         .playback
         .reachable_by(&session_id, &caller)
@@ -368,5 +664,70 @@ pub(crate) async fn stop_playback_session(
             tracing::error!(%error, "a session didn't stop cleanly");
             Err(ApiError::internal())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn range(text: &str, length: u64) -> RangeAsked {
+        read_range(Some(&HeaderValue::from_str(text).unwrap()), length)
+    }
+
+    fn one(first: u64, last: u64) -> RangeAsked {
+        RangeAsked::One(ByteRange { first, last })
+    }
+
+    #[test]
+    fn ranges_read_as_http_says() {
+        assert_eq!(read_range(None, 100), RangeAsked::Whole);
+        assert_eq!(range("bytes=0-", 100), one(0, 99));
+        assert_eq!(range("bytes=0-0", 100), one(0, 0));
+        assert_eq!(range("bytes=99-", 100), one(99, 99));
+        assert_eq!(range("bytes=10-19", 100), one(10, 19));
+        assert_eq!(range("BYTES=10-19", 100), one(10, 19));
+        assert_eq!(range("bytes=10-1000", 100), one(10, 99));
+        assert_eq!(range("bytes=-1", 100), one(99, 99));
+        assert_eq!(range("bytes=-1000", 100), one(0, 99));
+        // Another unit isn't ours to read, so it's ignored.
+        assert_eq!(range("seconds=1-2", 100), RangeAsked::Whole);
+    }
+
+    #[test]
+    fn what_cant_be_answered_is_refused() {
+        for bad in [
+            "bytes=100-",
+            "bytes=100-200",
+            "bytes=-0",
+            "bytes=5-2",
+            "bytes=0-1,5-6",
+            "bytes=abc",
+            "bytes=a-b",
+            "bytes=+1-2",
+            "bytes=-",
+            "bytes=",
+            "bytes",
+            "bytes=18446744073709551616-",
+        ] {
+            assert_eq!(range(bad, 100), RangeAsked::Refused, "{bad}");
+        }
+    }
+
+    #[test]
+    fn an_empty_file_has_no_ranges() {
+        assert_eq!(read_range(None, 0), RangeAsked::Whole);
+        for bad in ["bytes=0-", "bytes=0-0", "bytes=-1"] {
+            assert_eq!(range(bad, 0), RangeAsked::Refused, "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_file_is_never_sent_as_something_a_browser_runs() {
+        assert_eq!(media_type(Some("matroska,webm")), "video/x-matroska");
+        assert_eq!(media_type(Some("mov,mp4,m4a,3gp,3g2,mj2")), "video/mp4");
+        assert_eq!(media_type(Some("mpegts")), "video/mp2t");
+        assert_eq!(media_type(Some("html")), "application/octet-stream");
+        assert_eq!(media_type(None), "application/octet-stream");
     }
 }

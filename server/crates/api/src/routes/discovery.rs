@@ -19,7 +19,7 @@ use crate::AppState;
     "name": "Media server",
     "version": "0.1",
     "api_versions": ["v1"],
-    "spec_version": "1.0.0-alpha.2",
+    "spec_version": "1.0.0-alpha.3",
     "auth_methods": ["password", "device_code"]
 }))]
 pub(crate) struct ServerDiscovery {

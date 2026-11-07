@@ -44,6 +44,7 @@ base64 = "0.23"
 # Pinned exactly, as ADR SRV-005 says: one main author, so an upgrade is a decision, and the
 # known-answer tests in crates/dovi must pass first.
 dolby_vision = "=3.4.0"
+futures-util = { version = "0.3", default-features = false }
 getrandom = "0.4"
 hex = "0.4"
 regex = "1"

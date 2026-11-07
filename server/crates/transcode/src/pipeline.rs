@@ -359,6 +359,10 @@ impl Job {
                 a.extend(["-b:a".into(), format!("{rate}k").into()]);
             }
         }
+        // The source's title and comments would go into the init segment, and from there to anyone who
+        // can read the session's output (SRV-060 checked: they did). Chapters can name things too. This also
+        // drops the sound track's language tag. Nothing reads it from this output today.
+        a.extend(["-map_metadata", "-1", "-map_chapters", "-1"].map(OsString::from));
         a.extend(["-vf".into(), OsString::from(filter)]);
         a.extend(
             self.encoder
@@ -517,48 +521,61 @@ pub fn parse_claimed_peak(ffprobe_json: &str) -> Option<u32> {
     })
 }
 
+/// How long each of the two ffprobe runs in [`probe_source`] may take.
+pub const PROBE_LIMIT: std::time::Duration = std::time::Duration::from_secs(20);
+
 /// Runs ffprobe for the facts a plan needs. Returns the parsed media and the claimed peak.
+///
+/// There are two runs, because `-select_streams` narrows `-show_streams` too. The first frame's data goes
+/// into the parser as `frames`, because HDR10+ only shows there, and so does the ST 2086 or MaxCLL that
+/// tells an untagged HDR10 file from SDR. Without it, that file would plan as SDR with nothing to show
+/// it went wrong. Files are untrusted, so the output has a size limit and only local files can be read.
 pub async fn probe_source(
     tools: &crate::FfmpegTools,
     source: &Path,
 ) -> Result<(MediaInfo, Option<u32>), crate::FfmpegError> {
     let bad = |e: String| crate::FfmpegError::BadOutput(e);
-    let path = source.to_string_lossy().into_owned();
-    let limit = std::time::Duration::from_secs(20);
-    let streams = crate::ffmpeg::capture_for(
-        &tools.ffprobe,
-        [
-            "-v",
-            "error",
-            "-of",
-            "json",
-            "-show_format",
-            "-show_streams",
-            &path,
-        ],
-        limit,
-    )
+    let path = source.as_os_str();
+    let most = core_mediainfo::ffprobe::MAX_INPUT_BYTES as u64;
+    let run = async |view: &[&str]| {
+        let mut args: Vec<&std::ffi::OsStr> = ["-v", "error", "-of", "json"]
+            .iter()
+            .chain(view)
+            .chain(&["-protocol_whitelist", "file", "-i"])
+            .map(std::ffi::OsStr::new)
+            .collect();
+        args.push(path);
+        crate::ffmpeg::capture_bounded(&tools.ffprobe, args, PROBE_LIMIT, most)
+            .await?
+            .ok_or_else(|| bad("ffprobe wrote too much".to_owned()))
+    };
+    let streams = run(&["-show_format", "-show_streams"]).await?;
+    let frames = run(&[
+        "-select_streams",
+        "v:0",
+        "-show_frames",
+        "-read_intervals",
+        "%+#1",
+    ])
     .await?;
-    let media =
-        core_mediainfo::ffprobe::parse(&streams.stdout).map_err(|e| bad(format!("{e:?}")))?;
-    let frames = crate::ffmpeg::capture_for(
-        &tools.ffprobe,
-        [
-            "-v",
-            "error",
-            "-of",
-            "json",
-            "-select_streams",
-            "v:0",
-            "-show_frames",
-            "-read_intervals",
-            "%+#1",
-            &path,
-        ],
-        limit,
-    )
-    .await?;
+    let media = core_mediainfo::ffprobe::parse(&with_first_frame(&streams.stdout, &frames.stdout))
+        .map_err(|e| bad(format!("{e:?}")))?;
     Ok((media, parse_claimed_peak(&frames.stdout)))
+}
+
+/// The first run's JSON with the second run's `frames` in it. If either isn't JSON, the first as it
+/// is, for the parser to judge.
+fn with_first_frame(streams: &str, frames: &str) -> String {
+    let (Ok(mut whole), Ok(extra)) = (
+        serde_json::from_str::<serde_json::Value>(streams),
+        serde_json::from_str::<serde_json::Value>(frames),
+    ) else {
+        return streams.to_owned();
+    };
+    if let (Some(whole), Some(list)) = (whole.as_object_mut(), extra.get("frames")) {
+        whole.insert("frames".to_owned(), list.clone());
+    }
+    whole.to_string()
 }
 
 #[cfg(test)]
@@ -827,7 +844,7 @@ mod tests {
         let line = line.join(" ");
         assert_eq!(
             line,
-            "-hide_banner -nostdin -v error -y -progress pipe:1 -stats_period 0.5 -hwaccel videotoolbox -protocol_whitelist file,pipe -ss 12 -i /media/film.mkv -map 0:0 -map 0:1 -c:a aac -ac 2 -b:a 192k -vf sidedata=mode=delete:type=MASTERING_DISPLAY_METADATA,sidedata=mode=delete:type=CONTENT_LIGHT_LEVEL,sidedata=mode=delete:type=DYNAMIC_HDR_PLUS,sidedata=mode=delete:type=DOVI_METADATA,sidedata=mode=delete:type=DOVI_RPU_BUFFER,scale=1920:1080:flags=bicubic:in_color_matrix=bt2020nc:in_range=tv,format=gbrp16le,lut3d=file=/c/x.cube:interp=tetrahedral,setparams=color_primaries=bt709:color_trc=bt709:colorspace=gbr:range=pc,scale=flags=bilinear:out_color_matrix=bt709:out_range=tv,format=nv12,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv -c:v h264_videotoolbox -b:v 8000k -bf 0 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv -force_key_frames expr:gte(t,n_forced*4) -output_ts_offset 12 -f hls -hls_time 4 -hls_list_size 0 -hls_playlist_type event -hls_segment_type fmp4 -hls_segment_options movflags=+frag_discont -start_number 3 -hls_fmp4_init_filename init-r1.mp4 -hls_segment_filename /s/seg%05d.m4s -hls_flags independent_segments+temp_file /s/run-r1.m3u8"
+            "-hide_banner -nostdin -v error -y -progress pipe:1 -stats_period 0.5 -hwaccel videotoolbox -protocol_whitelist file,pipe -ss 12 -i /media/film.mkv -map 0:0 -map 0:1 -c:a aac -ac 2 -b:a 192k -map_metadata -1 -map_chapters -1 -vf sidedata=mode=delete:type=MASTERING_DISPLAY_METADATA,sidedata=mode=delete:type=CONTENT_LIGHT_LEVEL,sidedata=mode=delete:type=DYNAMIC_HDR_PLUS,sidedata=mode=delete:type=DOVI_METADATA,sidedata=mode=delete:type=DOVI_RPU_BUFFER,scale=1920:1080:flags=bicubic:in_color_matrix=bt2020nc:in_range=tv,format=gbrp16le,lut3d=file=/c/x.cube:interp=tetrahedral,setparams=color_primaries=bt709:color_trc=bt709:colorspace=gbr:range=pc,scale=flags=bilinear:out_color_matrix=bt709:out_range=tv,format=nv12,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv -c:v h264_videotoolbox -b:v 8000k -bf 0 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv -force_key_frames expr:gte(t,n_forced*4) -output_ts_offset 12 -f hls -hls_time 4 -hls_list_size 0 -hls_playlist_type event -hls_segment_type fmp4 -hls_segment_options movflags=+frag_discont -start_number 3 -hls_fmp4_init_filename init-r1.mp4 -hls_segment_filename /s/seg%05d.m4s -hls_flags independent_segments+temp_file /s/run-r1.m3u8"
         );
     }
 

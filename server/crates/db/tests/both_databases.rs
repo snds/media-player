@@ -159,6 +159,27 @@ async fn exercise(db: &Db) {
         .unwrap();
     assert_eq!(state.size_bytes, 6);
 
+    let found = db
+        .playable_file(&a, mp_db::LibraryFilter::All)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(found.relative_path, "a.mkv");
+    assert_eq!(found.folder_path, folders[0].path);
+    assert_eq!(found.library_id, lib.id);
+    for hidden in [
+        mp_db::LibraryFilter::Nothing,
+        mp_db::LibraryFilter::GrantedTo("prf_nobody"),
+    ] {
+        assert!(db.playable_file(&a, hidden).await.unwrap().is_none());
+    }
+    assert!(
+        db.playable_file("file_made_up", mp_db::LibraryFilter::All)
+            .await
+            .unwrap()
+            .is_none()
+    );
+
     let page = db.files_page(&lib.id, None, 1).await.unwrap();
     assert_eq!(page.len(), 1);
     let rest = db.files_page(&lib.id, Some(&page[0].id), 10).await.unwrap();
