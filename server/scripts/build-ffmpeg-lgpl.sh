@@ -8,7 +8,7 @@
 # Hardware: VideoToolbox on macOS, tested. VA-API and Quick Sync on Linux are only attempted if
 # their libraries are found, and SKIP_LINUX_HW=1 leaves them out whatever is installed. CI sets that,
 # so its build doesn't change with what the machine image happens to hold. **Linux: written for
-# .github/workflows/server.yml (SRV-276), and it hasn't run yet: the first result comes from GitHub.**
+# .github/workflows/server.yml (SRV-276), which runs it on Ubuntu 24.04. No other Linux has run it.**
 # On x86, FFmpeg and OpenH264 both need nasm. See spikes/server-transcode/RESULT.md.
 #
 # OpenH264 is BSD-licensed. Cisco's patent cover applies only to Cisco's own binary, and this builds
