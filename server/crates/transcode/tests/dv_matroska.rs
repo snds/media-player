@@ -1259,12 +1259,10 @@ async fn failing_before_the_first_frame_is_a_500_with_the_route() {
     assert_eq!(response.status, 500);
     let json: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(json["failure"]["route"], "DvRewrite");
-    assert!(
-        json["failure"]["why"]
-            .as_str()
-            .unwrap()
-            .contains("no Dolby Vision metadata")
-    );
+    // The reason stays on the server. A client gets the route, and it can hold FFmpeg's own words.
+    assert_eq!(json["failure"].get("why"), None);
+    let failure = served.session.failure().expect("no failure recorded");
+    assert!(failure.why.contains("no Dolby Vision metadata"));
     assert_eq!(served.session.active_runs(), 0);
 }
 

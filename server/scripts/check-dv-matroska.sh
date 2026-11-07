@@ -43,8 +43,8 @@ case "${1:-}" in
     MP_REQUIRE_TRANSCODE=1 cargo test -p mp-transcode --locked --test dv_matroska --no-fail-fast -- --nocapture
     ;;
   no-faults)
-    # With no dev-dependencies, which is what a shipped build is. The server doesn't use this crate at
-    # all yet (SRV-273). This keeps saying so when it does.
+    # With no dev-dependencies, which is what a shipped build is. The server has used this crate since
+    # SRV-273, through mp-api, so this is the check that the faults don't come along with it.
     found="$(cargo tree --workspace --locked -e features,normal | grep -c rule-variants || true)"
     echo "rule-variants in normal builds of the workspace: $found"
     [[ "$found" == 0 ]]

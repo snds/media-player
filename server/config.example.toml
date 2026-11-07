@@ -22,7 +22,8 @@ level = "info"
 workers = 2
 
 [scan]
-# Full path to ffprobe. Scans fail until this is set, and the PATH is never searched.
+# Full path to ffprobe. Scans fail until this is set, and the PATH is never searched. Playback uses
+# the `ffmpeg` beside it. With no usable one the server still starts, with no playback sessions.
 ffprobe_path = ""
 probe_workers = 4
 walk_queue_capacity = 256

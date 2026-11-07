@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
-"""Reads the log of `cargo test -p mp-transcode -- --nocapture` and fails the CI job if it proves less
-than it should (SRV-276): check-transcode-log.py <log>
+"""Reads the log of `cargo test -p mp-transcode -- --nocapture`, with `cargo test -p mp-api --test media
+--test media_logs -- --nocapture` added to it, and fails the CI job if it proves less than it should
+(SRV-276, SRV-273): check-transcode-log.py <log>
 
 A test that can't run prints a line with SKIPPED: and passes. Each skip allowed on Linux CI is listed
 here by its exact words, with the reason. Any other skip fails the job. So does a test binary that
@@ -16,8 +17,9 @@ ALLOWED_SKIPS = {
     "hdr_kept_clip_keeps_metadata: MP_TEST_HDR_CLIP not set. Metadata survival wasn't tested in this run.":
         "Run by hand with a real HEVC clip. No such clip is in the repo, and FFV1 can't carry the metadata.",
 }
+# tests/media.rs and tests/media_logs.rs are mp-api's: the same sessions through sign-in.
 BINARIES = ["src/lib.rs", "tests/dv_matroska.rs", "tests/dv_rewrite.rs", "tests/dv_session.rs",
-            "tests/hdr_to_sdr.rs", "tests/zlib_tracks.rs"]
+            "tests/hdr_to_sdr.rs", "tests/zlib_tracks.rs", "tests/media.rs", "tests/media_logs.rs"]
 RESULT = re.compile(r"test result: (\w+)\. (\d+) passed; (\d+) failed; (\d+) ignored")
 RAN = re.compile(r"RAN hdr10_becomes_correct_sdr on: \[(.*)\]")
 COLOUR = re.compile(r"\x1b\[[0-9;]*m")

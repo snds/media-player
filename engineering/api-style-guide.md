@@ -232,7 +232,8 @@ These break the JSON rules on purpose, and they follow these rules instead:
 - Support HTTP range requests on direct play ([SRV-076](../backlog/server.md)).
 - Use standard HLS and DASH file types.
 - Use signed URLs ([SRV-223](../backlog/server.md)), with CORS for the registered receiver only ([SRV-227](../backlog/server.md)).
-- Errors use plain status codes, because players can't read problem documents. The session timeline records the detail.
+- Errors use plain status codes, because players can't read problem documents. The session timeline records the detail. A refused sign-in is still a problem document, because the app's own network layer needs its `fix`.
+- Until SRV-223 they take the same bearer token as the API, and no token in a URL works ([SRV-273](../backlog/server.md)). Stopping a session is an ordinary API call: `DELETE /api/v1/playback/sessions/{session_id}`.
 
 ## 11. OpenAPI rules for generated clients
 

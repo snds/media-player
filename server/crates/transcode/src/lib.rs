@@ -31,7 +31,9 @@ pub mod supervisor;
 pub mod tonemap;
 
 pub use dv_index::{Boundaries, SegmentPlan};
-pub use dv_matroska::{DvMatroskaSession, LiveStream, MatroskaConfig, StreamFailure, StreamStatus};
+pub use dv_matroska::{
+    DvMatroskaSession, LiveStream, MatroskaConfig, StreamFailure, StreamStatus, StreamStopper,
+};
 pub use dv_remux::{DvJob, DvRemux, DvRemuxConfig, DvRemuxError};
 pub use dv_session::{DvSession, DvSessionConfig, IndependentClaim};
 pub use encoders::{Backend, EncoderInfo, EncoderResult, EncoderStatus, SelfTest};

@@ -113,7 +113,8 @@ jobs:
           path: server/crates/**/*.cdx.json
           if-no-files-found: error
 
-  # SRV-276: the transcode tests against a real LGPL FFmpeg, instead of printing SKIPPED and passing.
+  # SRV-276: the transcode tests against a real LGPL FFmpeg, instead of printing SKIPPED and passing, and
+  # the same for the API's tests of those routes behind sign-in (SRV-273).
   #
   # Two jobs, because a cold FFmpeg build can run past the 15 minutes the ticket allows a PR check. Only
   # the build job gets longer, and when the cache has this build it finishes in seconds. The test job
@@ -190,6 +191,7 @@ jobs:
       # check inside the tests, since it can name a build made for testing, so this step is the check.
       - run: scripts/check-ffmpeg-lgpl.sh "$MP_TEST_FFMPEG"
       - run: cargo test -p mp-transcode --locked --no-run
+      - run: cargo test -p mp-api --test media --test media_logs --locked --no-run
       # One test at a time: real encoding on a 4-core machine with the tests running together can miss
       # the self-test's speed gate or the 3-second restart limit for no reason in the code. On this Mac's
       # 4 efficiency cores, at 4 at a time those failed and one at a time they passed.
@@ -197,6 +199,11 @@ jobs:
       - name: Tests with FFmpeg required
         shell: bash
         run: cargo test -p mp-transcode --locked --no-fail-fast -- --nocapture --test-threads=1 2>&1 | tee "$RUNNER_TEMP/transcode.log"
+      # Only the API's tests that need FFmpeg. The rest of mp-api runs in build-test, and has no need of it.
+      - name: API tests with FFmpeg required
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: cargo test -p mp-api --test media --test media_logs --locked --no-fail-fast -- --nocapture --test-threads=1 2>&1 | tee -a "$RUNNER_TEMP/transcode.log"
       # Fails on any skip beyond its list, and says what ran.
       - name: Count the skips
         if: ${{ !cancelled() }}

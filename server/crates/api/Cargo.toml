@@ -21,6 +21,7 @@ mp-jobs.workspace = true
 mp-library.workspace = true
 mp-scanner.workspace = true
 mp-sync.workspace = true
+mp-transcode.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 time.workspace = true
@@ -31,6 +32,7 @@ utoipa.workspace = true
 utoipa-axum.workspace = true
 
 [dev-dependencies]
+mp-dovi.workspace = true
 sqlx.workspace = true
 tempfile.workspace = true
 tower.workspace = true

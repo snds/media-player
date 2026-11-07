@@ -3,8 +3,11 @@
 
 mod common;
 
+use std::time::Duration;
+
 use axum::http::{StatusCode, header};
 use common::{App, OWNER_PASSWORD, PASSWORD, SETUP_CODE, assert_problem, token};
+use mp_api::RegisterError;
 use mp_config::Layers;
 use serde_json::{Value, json};
 
@@ -238,6 +241,17 @@ fn sample_body(method: &str, path: &str) -> Option<Value> {
 
 /// Every operation in the API document, with real IDs in its path.
 fn operations(owner_id: &str, profile_id: &str, library_id: &str) -> Vec<(String, String, String)> {
+    operations_on(owner_id, profile_id, library_id, "ses_x")
+}
+
+/// The same, naming this playback session. A `GET` under `/media/` comes twice, because it answers
+/// `HEAD` as well, and that has to be refused just the same.
+fn operations_on(
+    owner_id: &str,
+    profile_id: &str,
+    library_id: &str,
+    session_id: &str,
+) -> Vec<(String, String, String)> {
     let spec: Value = serde_json::from_str(&mp_api::openapi_json()).unwrap();
     let mut out = Vec::new();
     for (path, item) in spec["paths"].as_object().unwrap() {
@@ -258,12 +272,21 @@ fn operations(owner_id: &str, profile_id: &str, library_id: &str) -> Vec<(String
                 .replace("{profile_id}", profile_id)
                 .replace("{library_id}", library_id)
                 .replace("{job_id}", "job_x")
-                .replace("{device_id}", "dev_x");
+                .replace("{device_id}", "dev_x")
+                .replace("{session_id}", session_id)
+                .replace("{file}", "00000.m4s");
             out.push((
                 op["operationId"].as_str().unwrap().to_string(),
                 method.clone(),
                 path.clone() + "|" + &uri,
             ));
+            if path.starts_with("/media/") && method == "get" {
+                out.push((
+                    op["operationId"].as_str().unwrap().to_string(),
+                    "head".to_string(),
+                    path.clone() + "|" + &uri,
+                ));
+            }
         }
     }
     assert!(out.len() > 20, "the list reads the document");
@@ -323,11 +346,373 @@ async fn no_token_reaches_any_signed_in_route() {
                     bearer,
                 )
                 .await;
-            assert_eq!(status, StatusCode::UNAUTHORIZED, "{operation}: {body}");
-            assert_problem(&headers, &body, status, "AUTH.TOKEN_INVALID");
+            assert_eq!(
+                status,
+                StatusCode::UNAUTHORIZED,
+                "{method} {operation}: {body}"
+            );
+            if method != "head" {
+                assert_problem(&headers, &body, status, "AUTH.TOKEN_INVALID");
+            }
             assert_eq!(headers[header::WWW_AUTHENTICATE], "Bearer");
         }
     }
+}
+
+/// `uri` with a query added to whatever it has.
+fn with_query(uri: &str, query: &str) -> String {
+    let joiner = if uri.contains('?') { '&' } else { '?' };
+    format!("{uri}{joiner}{query}")
+}
+
+/// Walks every signed-in route, as `no_token_reaches_any_signed_in_route` does, for each other way of
+/// not being allowed in. The session here is real and its owner is signed in, so a refusal can't be
+/// down to there being nothing to reach, and at the end its owner gets in, so the refusals can't be down
+/// to the session being broken.
+#[tokio::test]
+async fn no_refused_caller_reaches_any_signed_in_route() {
+    let fixture = common::playback_with_no_ffmpeg();
+    let app = common::claimed_with(Layers::default(), fixture.playback).await;
+    let session = common::matroska_session(&app, fixture.folder.path()).await;
+    let (owner, _) = app.user("viewer", "member").await;
+    app.playback
+        .register_session(&session, &app.principal(&owner).await)
+        .unwrap();
+    let walk = operations_on("usr_x", "prf_x", "lib_x", &session);
+    let media_routes = walk.iter().filter(|(_, _, both)| both.contains("/media/"));
+    assert_eq!(
+        media_routes.count(),
+        12,
+        "six routes, with GET and HEAD each"
+    );
+
+    // Nothing from the URL counts, even a good token.
+    let good = token(&owner).to_string();
+    for (operation, method, both) in &walk {
+        let (path, uri) = both.split_once('|').unwrap();
+        for query in [
+            "access_token",
+            "token",
+            "api_key",
+            "bearer",
+            "authorization",
+        ] {
+            let uri = with_query(uri, &format!("{query}={good}"));
+            let body = sample_body(method, path);
+            let (status, _, body) = app.send(&method.to_uppercase(), &uri, body, None).await;
+            assert_eq!(
+                status,
+                StatusCode::UNAUTHORIZED,
+                "{method} {operation}: {body}"
+            );
+        }
+    }
+
+    // A foreign `Host`, with a good token. The router refuses before anything else.
+    for (operation, method, both) in &walk {
+        let (path, uri) = both.split_once('|').unwrap();
+        let mut request = App::build(
+            &method.to_uppercase(),
+            uri,
+            sample_body(method, path),
+            Some(&good),
+            None,
+        );
+        request
+            .headers_mut()
+            .insert(header::HOST, "evil.example:8096".parse().unwrap());
+        let (status, _, body) = app.request(request).await;
+        assert_eq!(
+            status,
+            StatusCode::BAD_REQUEST,
+            "{method} {operation}: {body}"
+        );
+    }
+
+    // An expired token, then a revoked device, then a disabled user, each their own account.
+    let (expired, _) = app.user("expired", "member").await;
+    sqlx::query("UPDATE device_tokens SET expires_at_ms = 1 WHERE device_id = $1")
+        .bind(expired["device_id"].as_str().unwrap())
+        .execute(app.db.pool())
+        .await
+        .unwrap();
+    let (revoked, _) = app.user("revoked", "member").await;
+    let revoke = format!(
+        "/api/v1/devices/{}/revoke",
+        revoked["device_id"].as_str().unwrap()
+    );
+    let (status, _, _) = app.call("POST", &revoke, None, true).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (disabled_user, _) = app.create_user("disabled", "member").await;
+    let disabled = app.sign_in("disabled").await;
+    let disable = format!("/api/v1/users/{}", disabled_user["id"].as_str().unwrap());
+    let (status, _, _) = app
+        .call("PATCH", &disable, Some(json!({"is_disabled": true})), true)
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    for (who, tokens, code) in [
+        ("expired", &expired, "AUTH.TOKEN_EXPIRED"),
+        ("revoked", &revoked, "AUTH.TOKEN_REVOKED"),
+        ("disabled", &disabled, "AUTH.TOKEN_REVOKED"),
+    ] {
+        for (operation, method, both) in &walk {
+            let (path, uri) = both.split_once('|').unwrap();
+            let (status, headers, body) = app
+                .send(
+                    &method.to_uppercase(),
+                    uri,
+                    sample_body(method, path),
+                    Some(token(tokens)),
+                )
+                .await;
+            assert_eq!(
+                status,
+                StatusCode::UNAUTHORIZED,
+                "{who} {method} {operation}: {body}"
+            );
+            if method != "head" {
+                assert_problem(&headers, &body, status, code);
+            }
+        }
+    }
+
+    // Its owner still gets in, on the routes a session that hasn't streamed can answer.
+    let status_uri = format!("/media/sessions/{session}/stream/status");
+    let (status, _, body) = app.send("GET", &status_uri, None, Some(&good)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["running"], false);
+    let stream_uri = format!("/media/sessions/{session}/stream.mkv");
+    let (status, headers, _) = app.send("HEAD", &stream_uri, None, Some(&good)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers[header::CONTENT_TYPE], "video/x-matroska");
+    assert_eq!(headers[header::ACCEPT_RANGES], "none");
+}
+
+#[tokio::test]
+async fn an_unclaimed_server_refuses_every_media_route() {
+    let fixture = common::playback_with_no_ffmpeg();
+    let app = common::unclaimed_with(Layers::default(), fixture.playback).await;
+    let session = common::matroska_session(&app, fixture.folder.path()).await;
+    for (operation, method, both) in operations_on("usr_x", "prf_x", "lib_x", &session) {
+        let (path, uri) = both.split_once('|').unwrap();
+        if !path.starts_with("/media/") && !path.starts_with("/api/v1/playback/") {
+            continue;
+        }
+        let (status, headers, body) = app
+            .send(
+                &method.to_uppercase(),
+                uri,
+                sample_body(&method, path),
+                None,
+            )
+            .await;
+        assert_eq!(
+            status,
+            StatusCode::FORBIDDEN,
+            "{method} {operation}: {body}"
+        );
+        if method != "head" {
+            assert_problem(&headers, &body, status, "SETUP.REQUIRED");
+        }
+    }
+}
+
+// --- Whose playback session it is (SRV-273) ---
+
+/// What everyone but its owner gets on a session. It's the same as for a session that doesn't exist.
+async fn looks_like_nothing(app: &App, session: &str, bearer: &str, who: &str) {
+    for uri in [
+        format!("/media/sessions/{session}/master.m3u8"),
+        format!("/media/sessions/{session}/media.m3u8"),
+        format!("/media/sessions/{session}/init.mp4"),
+        format!("/media/sessions/{session}/seg/00000.m4s"),
+        format!("/media/sessions/{session}/stream.mkv"),
+        format!("/media/sessions/{session}/stream/status"),
+    ] {
+        for method in ["GET", "HEAD"] {
+            let (status, headers, body) = app.send(method, &uri, None, Some(bearer)).await;
+            assert_eq!(
+                status,
+                StatusCode::NOT_FOUND,
+                "{who} {method} {uri}: {body}"
+            );
+            assert_eq!(body, Value::Null, "{who} {method} {uri}: a plain status");
+            assert_eq!(
+                headers.get(header::CONTENT_TYPE),
+                None,
+                "{who} {method} {uri}"
+            );
+        }
+    }
+    // Stopping is an ordinary API call. It reads just as it does for a made-up ID.
+    let (status, headers, mut body) = app
+        .send(
+            "DELETE",
+            &format!("/api/v1/playback/sessions/{session}"),
+            None,
+            Some(bearer),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{who}: {body}");
+    assert_problem(&headers, &body, status, "PLAYBACK.SESSION_NOT_FOUND");
+    let (_, _, mut made_up) = app
+        .send(
+            "DELETE",
+            "/api/v1/playback/sessions/01KMADEUPMADEUPMADEUPMADEU",
+            None,
+            Some(bearer),
+        )
+        .await;
+    body["correlation_id"] = Value::Null;
+    made_up["correlation_id"] = Value::Null;
+    assert_eq!(body, made_up, "{who}: an ID must reveal nothing");
+}
+
+#[tokio::test]
+async fn only_the_account_and_profile_that_own_a_session_reach_it() {
+    let fixture = common::playback_with_no_ffmpeg();
+    let app = common::claimed_with(Layers::default(), fixture.playback).await;
+    let session = common::matroska_session(&app, fixture.folder.path()).await;
+    let (viewer_user, viewer_profile) = app.create_user("viewer", "member").await;
+    let viewer = app.sign_in("viewer").await;
+    let (status, _, _) = app
+        .send(
+            "GET",
+            &format!("/media/sessions/{session}/stream/status"),
+            None,
+            Some(token(&viewer)),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "not registered yet");
+    app.playback
+        .register_session(&session, &app.principal(&viewer).await)
+        .unwrap();
+
+    let status_uri = format!("/media/sessions/{session}/stream/status");
+    let (status, _, body) = app
+        .send("GET", &status_uri, None, Some(token(&viewer)))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+
+    // Another account.
+    let (stranger, _) = app.user("stranger", "member").await;
+    looks_like_nothing(&app, &session, token(&stranger), "another account").await;
+
+    // The same account, on another profile.
+    let uri = format!(
+        "/api/v1/users/{}/profiles",
+        viewer_user["id"].as_str().unwrap()
+    );
+    let (status, _, kids) = app
+        .send(
+            "POST",
+            &uri,
+            Some(json!({"name": "Kids"})),
+            Some(token(&viewer)),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{kids}");
+    let tablet = app
+        .pair(token(&viewer), kids["id"].as_str().unwrap(), false)
+        .await;
+    looks_like_nothing(&app, &session, token(&tablet), "another profile").await;
+
+    // The server's owner and an admin. No permission covers other people's playback yet.
+    looks_like_nothing(&app, &session, &owner_token(&app), "the server's owner").await;
+    let (admin, _) = app.user("admin", "admin").await;
+    looks_like_nothing(&app, &session, token(&admin), "an admin").await;
+
+    // After all that it's still there, and any device on the same profile reaches it.
+    let tv = app
+        .pair(
+            token(&viewer),
+            viewer_profile["id"].as_str().unwrap(),
+            false,
+        )
+        .await;
+    let second_phone = app.sign_in("viewer").await;
+    for (who, tokens) in [("a TV", &tv), ("a second phone", &second_phone)] {
+        let (status, _, body) = app
+            .send("GET", &status_uri, None, Some(token(tokens)))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{who}: {body}");
+    }
+
+    // Any of them can stop it, and then it's gone for everyone.
+    let stop = format!("/api/v1/playback/sessions/{session}");
+    let (status, _, body) = app.send("DELETE", &stop, None, Some(token(&tv))).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
+    looks_like_nothing(&app, &session, token(&viewer), "its owner, afterwards").await;
+    assert!(app.playback.manager().unwrap().get(&session).is_none());
+}
+
+#[tokio::test]
+async fn a_session_never_registered_is_unreachable_for_everyone() {
+    let fixture = common::playback_with_no_ffmpeg();
+    let app = common::claimed_with(Layers::default(), fixture.playback).await;
+    let session = common::matroska_session(&app, fixture.folder.path()).await;
+    let (member, _) = app.user("member", "member").await;
+    let (admin, _) = app.user("admin", "admin").await;
+    for (who, bearer) in [
+        ("the server's owner", owner_token(&app)),
+        ("an admin", token(&admin).to_string()),
+        ("a member", token(&member).to_string()),
+    ] {
+        looks_like_nothing(&app, &session, &bearer, who).await;
+    }
+    assert!(
+        app.playback.manager().unwrap().get(&session).is_some(),
+        "nobody could stop it either"
+    );
+}
+
+#[tokio::test]
+async fn registering_a_session_is_once_only_and_needs_a_real_session() {
+    let fixture = common::playback_with_no_ffmpeg();
+    let app = common::claimed_with(Layers::default(), fixture.playback).await;
+    let session = common::matroska_session(&app, fixture.folder.path()).await;
+    let (first, _) = app.user("first", "member").await;
+    let (second, _) = app.user("second", "member").await;
+    let first_who = app.principal(&first).await;
+    let second_who = app.principal(&second).await;
+    assert_eq!(
+        app.playback.register_session("made-up", &first_who),
+        Err(RegisterError::NoSuchSession)
+    );
+    app.playback.register_session(&session, &first_who).unwrap();
+    assert_eq!(
+        app.playback.register_session(&session, &second_who),
+        Err(RegisterError::AlreadyOwned)
+    );
+    looks_like_nothing(&app, &session, token(&second), "the one who lost").await;
+
+    // Once it's gone, its owner is forgotten too, so the record can't grow without end.
+    assert_eq!(app.playback.reap_idle(Duration::ZERO).await, 1);
+    looks_like_nothing(&app, &session, token(&first), "its owner, once reaped").await;
+}
+
+#[tokio::test]
+async fn a_server_with_no_ffmpeg_answers_as_if_no_session_exists() {
+    let app = app().await;
+    let (member, _) = app.user("member", "member").await;
+    assert_eq!(
+        app.playback
+            .register_session("any", &app.principal(&member).await),
+        Err(RegisterError::NoSuchSession)
+    );
+    looks_like_nothing(&app, "any", token(&member), "a member").await;
+    let (status, headers, body) = app
+        .send("GET", "/media/sessions/any/stream/status", None, None)
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "sign-in still comes first"
+    );
+    assert_problem(&headers, &body, status, "AUTH.TOKEN_INVALID");
+    // Nothing else minds.
+    let (status, _, _) = app.get("/api/v1/libraries").await;
+    assert_eq!(status, StatusCode::OK);
 }
 
 #[tokio::test]

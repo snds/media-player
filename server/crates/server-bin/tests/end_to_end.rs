@@ -325,6 +325,156 @@ fn the_openapi_subcommand_prints_the_saved_document() {
 /// SRV-014 from outside the process, at the noisiest level: drive real requests and a real scan
 /// with sentinel values in paths, query strings and headers, then search everything written to
 /// stderr.
+/// What a server with no FFmpeg says about playback, which is the same whatever the reason.
+fn no_sessions_here(server: &Server) {
+    let (status, body) = server.request("GET", "/media/sessions/any/stream/status", None, None);
+    assert_eq!(status, 401, "{body}");
+    let (status, body) = server.admin("GET", "/media/sessions/any/stream/status", None);
+    assert_eq!(status, 404, "{body}");
+    let (status, body) = server.admin("DELETE", "/api/v1/playback/sessions/any", None);
+    assert_eq!(status, 404, "{body}");
+    assert_eq!(body["code"], "PLAYBACK.SESSION_NOT_FOUND");
+    let (status, body) = server.admin("GET", "/api/v1/libraries", None);
+    assert_eq!(status, 200, "{body}");
+}
+
+#[test]
+fn a_server_with_no_ffmpeg_starts_and_has_no_sessions() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("data");
+    let server = start(&data, &[]);
+    no_sessions_here(&server);
+    assert!(
+        server.logs().contains("no playback sessions"),
+        "{}",
+        server.logs()
+    );
+    assert!(!data.join("playback-sessions").exists());
+}
+
+/// The ffprobe here is real as far as the config can tell, and there's no ffmpeg beside it.
+#[cfg(unix)]
+#[test]
+fn a_server_with_ffprobe_alone_starts_and_has_no_sessions() {
+    let dir = tempfile::tempdir().unwrap();
+    let ffprobe = fake_ffprobe(dir.path());
+    let server = start(
+        &dir.path().join("data"),
+        &[(
+            "MP_SERVER_SCAN__FFPROBE_PATH",
+            ffprobe.display().to_string(),
+        )],
+    );
+    no_sessions_here(&server);
+    let logs = server.logs();
+    assert!(logs.contains("no playback sessions"), "{logs}");
+    assert!(
+        !logs.contains(&dir.path().display().to_string()),
+        "a local path leaked:\n{logs}"
+    );
+}
+
+/// A stand-in that answers the questions `FfmpegTools::identify` asks and can't do anything else.
+#[cfg(unix)]
+fn fake_ffmpeg_beside(ffprobe: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let path = ffprobe.with_file_name("ffmpeg");
+    std::fs::write(
+        &path,
+        "#!/bin/sh\ncase \"$2\" in -version) echo 'ffmpeg version 9.0.2 Copyright'; echo 'configuration: --enable-static';; esac\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// With an FFmpeg, its working folder is under the data folder and private, what a crash left there
+/// goes, and the keyframe cache stays. Nothing can start a session yet, so there are still none.
+#[cfg(unix)]
+#[test]
+fn a_server_with_ffmpeg_makes_its_working_folder_and_clears_leftovers() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let ffprobe = dir.path().join("ffprobe");
+    std::fs::copy(fake_ffprobe(dir.path()), &ffprobe).unwrap();
+    fake_ffmpeg_beside(&ffprobe);
+    let data = dir.path().join("data");
+    let env = [(
+        "MP_SERVER_SCAN__FFPROBE_PATH",
+        ffprobe.display().to_string(),
+    )];
+    let folder = data.join("playback-sessions");
+    {
+        let server = start(&data, &env);
+        no_sessions_here(&server);
+        assert!(
+            server.logs().contains("FFmpeg is ready"),
+            "{}",
+            server.logs()
+        );
+        let mode = std::fs::metadata(&folder).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700, "the working folder must be private");
+    }
+    let leftover = folder.join("01KA0000000000000000000000");
+    std::fs::create_dir(&leftover).unwrap();
+    std::fs::write(leftover.join("seg00000.m4s"), "x").unwrap();
+    let keyframes = folder.join("keyframes");
+    std::fs::create_dir(&keyframes).unwrap();
+    let server = start(&data, &env);
+    no_sessions_here(&server);
+    assert!(!leftover.exists());
+    assert!(keyframes.exists());
+}
+
+/// Asks the server to stop as a service manager would, and says how long it took.
+#[cfg(unix)]
+fn stop_with_sigterm(server: &mut Server, limit: Duration) -> Duration {
+    let started = Instant::now();
+    let sent = Command::new("kill")
+        .args(["-TERM", &server.child.id().to_string()])
+        .status()
+        .unwrap();
+    assert!(sent.success());
+    loop {
+        if let Some(status) = server.child.try_wait().unwrap() {
+            assert!(status.success(), "{status}, {}", server.logs());
+            return started.elapsed();
+        }
+        assert!(
+            started.elapsed() < limit,
+            "still running: {}",
+            server.logs()
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Stopping waits for running requests, but not for ever. A client that asks for far more than the
+/// socket holds and doesn't read any of it stands in here for one that has stopped reading a stream,
+/// which can't be set up in the real binary until SRV-060.
+#[cfg(unix)]
+#[test]
+fn a_stopping_server_doesnt_wait_for_ever_for_a_client_that_wont_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut server = start(&dir.path().join("data"), &[]);
+    let mut stuck = TcpStream::connect(&server.address).unwrap();
+    let one = format!(
+        "GET /api/v1/openapi.json HTTP/1.1\r\nHost: {}\r\n\r\n",
+        server.address
+    );
+    stuck.write_all(one.repeat(500).as_bytes()).unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    let took = stop_with_sigterm(&mut server, Duration::from_secs(25));
+    assert!(
+        server
+            .logs()
+            .contains("stopped with connections still open"),
+        "it stopped in {} ms some other way: {}",
+        took.as_millis(),
+        server.logs()
+    );
+    eprintln!("  stopped in {} ms", took.as_millis());
+}
+
 #[cfg(unix)]
 #[test]
 fn media_paths_and_tokens_never_reach_the_real_logs() {
@@ -381,6 +531,17 @@ fn media_paths_and_tokens_never_reach_the_real_logs() {
         "/no/such/SENTINELPATHROUTE.mkv?api_key=SENTINELQUERY",
         None,
         Some("SENTINELBEARER"),
+    );
+    server.request(
+        "GET",
+        "/media/sessions/SENTINELSESSION/seg/SENTINELFILE.m4s?start_ms=1&token=SENTINELQUERY",
+        None,
+        Some("SENTINELBEARER"),
+    );
+    server.admin(
+        "GET",
+        "/media/sessions/SENTINELSESSION/stream.mkv?start_ms=1&token=SENTINELQUERY",
+        None,
     );
     server.admin(
         "POST",

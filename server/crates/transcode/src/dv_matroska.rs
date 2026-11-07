@@ -386,6 +386,7 @@ impl DvMatroskaSession {
             });
             (cancel, ready, whole, far_end)
         };
+        let stopper = cancel.clone();
         // From here on, this request going away for any reason stops the run.
         let guard = cancel.drop_guard();
         match tokio::time::timeout(self.config.first_frame_wait, ready).await {
@@ -395,6 +396,7 @@ impl DvMatroskaSession {
             Ok(Ok(Ok(()))) => Ok(LiveStream {
                 far_end,
                 whole,
+                stopper,
                 shared: self.shared.clone(),
                 first_picture_ms: entry.first_picture_ms,
                 _guard: guard,
@@ -427,6 +429,7 @@ fn touch(shared: &Shared) {
 pub struct LiveStream {
     far_end: DuplexStream,
     whole: Arc<AtomicBool>,
+    stopper: CancellationToken,
     shared: Arc<Shared>,
     first_picture_ms: i64,
     _guard: DropGuard,
@@ -437,6 +440,29 @@ impl LiveStream {
     pub fn first_picture_ms(&self) -> i64 {
         self.first_picture_ms
     }
+
+    /// What stops this stream from outside. It works even when nobody is reading.
+    pub fn stopper(&self) -> StreamStopper {
+        StreamStopper(self.stopper.clone())
+    }
+}
+
+/// Stops one stream from outside, as an incomplete response, and its reader goes with it. It only ever
+/// touches this stream, and not one that later replaced it on the same session.
+#[derive(Clone)]
+pub struct StreamStopper(CancellationToken);
+
+impl StreamStopper {
+    /// Stops the stream. Whatever is still in the buffer doesn't go out.
+    pub fn stop(&self) {
+        self.0.cancel();
+    }
+
+    /// Comes back once the stream has been stopped, replaced or dropped. A stream that reached the
+    /// film's end comes back here too, when its response is done with it.
+    pub async fn stopped(&self) {
+        self.0.cancelled().await;
+    }
 }
 
 impl AsyncRead for LiveStream {
@@ -446,6 +472,9 @@ impl AsyncRead for LiveStream {
         buf: &mut ReadBuf<'_>,
     ) -> Poll<std::io::Result<()>> {
         let this = self.get_mut();
+        if this.stopper.is_cancelled() && !this.whole.load(Ordering::SeqCst) {
+            return Poll::Ready(Err(std::io::Error::other("the stream was stopped")));
+        }
         let before = buf.filled().len();
         ready!(Pin::new(&mut this.far_end).poll_read(cx, buf))?;
         if buf.filled().len() == before && !this.whole.load(Ordering::SeqCst) {

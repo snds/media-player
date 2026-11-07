@@ -840,6 +840,25 @@ impl SessionManager {
         ids.len()
     }
 
+    /// Deletes what a server that crashed left under `root`: the folders of sessions nobody can reach
+    /// now. Only folders named like a session go, so the keyframe cache stays. Call it before anything
+    /// starts. Returns how many went.
+    pub fn remove_leftovers(root: &Path) -> usize {
+        let Ok(entries) = std::fs::read_dir(root) else {
+            return 0;
+        };
+        entries
+            .filter_map(Result::ok)
+            .filter(|e| e.path().is_dir())
+            .filter(|e| {
+                e.file_name()
+                    .to_str()
+                    .is_some_and(|n| ulid::Ulid::from_string(n).is_ok())
+            })
+            .filter(|e| std::fs::remove_dir_all(e.path()).is_ok())
+            .count()
+    }
+
     /// Stops everything, for shutdown.
     pub async fn stop_all(&self) {
         let all: Vec<ActiveSession> = self
@@ -854,7 +873,22 @@ impl SessionManager {
 
 #[cfg(test)]
 mod tests {
-    use super::{neutralise_edit_lists, total_segments};
+    use super::{SessionManager, neutralise_edit_lists, total_segments};
+
+    #[test]
+    fn leftovers_go_and_the_keyframe_cache_stays() {
+        let root = tempfile::tempdir().unwrap();
+        let session = root.path().join(ulid::Ulid::generate().to_string());
+        std::fs::create_dir_all(session.join("nested")).unwrap();
+        let keyframes = root.path().join("keyframes");
+        std::fs::create_dir(&keyframes).unwrap();
+        let file = root.path().join(ulid::Ulid::generate().to_string() + "x");
+        std::fs::write(&file, b"not a session folder").unwrap();
+        assert_eq!(SessionManager::remove_leftovers(root.path()), 1);
+        assert!(!session.exists());
+        assert!(keyframes.exists() && file.exists());
+        assert_eq!(SessionManager::remove_leftovers(&root.path().join("no")), 0);
+    }
 
     #[test]
     fn edit_lists_become_free_space_and_nothing_else_changes() {

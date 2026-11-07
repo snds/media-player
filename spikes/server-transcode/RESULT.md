@@ -195,7 +195,7 @@ Everything below is in [server/crates/transcode](../../server/crates/transcode/)
 | [SRV-070](../../backlog/server.md) Supervisor | "Crashed FFmpeg restarts and the session resumes within 3 s" | **Met on this Mac.** A killed FFmpeg resumed in 0.64 s, on an easy picture. Hung and repeatedly crashing processes are handled. Gap: if the server itself is killed, a running FFmpeg isn't stopped |
 | [SRV-071](../../backlog/server.md) Self-test | "Overview shows working encoders; broken driver flagged with fix" | **Half.** Real encode, decoded and compared, per encoder, with a fix message. It really flagged VideoToolbox as broken inside a sandbox. A stand-in also proved the VAAPI case. Not on the Overview screen yet. Not re-run on driver change |
 | [SRV-077](../../backlog/server.md) Tone-map | "SDR output matches the reference named in SRV-266 within a stated tolerance" | **Route built, CPU only, ticket open.** The ticket says GPU, and SRV-266 hasn't named a reference. Uses this spike's reference, flagged in the code |
-| [SRV-074](../../backlog/server.md) HLS | "Apple, Android, browsers play output; seek < 1 s on LAN" | **Part.** Transcode sessions only: no remux or audio-only sessions. macOS plays them, with no other client tried. Seek: 0.55 to 0.69 s on patches, **1.15 s on moving 4K, over the limit**. Routes have no sign-in and aren't in `mp-api` yet |
+| [SRV-074](../../backlog/server.md) HLS | "Apple, Android, browsers play output; seek < 1 s on LAN" | **Part.** Transcode sessions only: no remux or audio-only sessions. macOS plays them, with no other client tried. Seek: 0.55 to 0.69 s on patches, **1.15 s on moving 4K, over the limit**. Routes are in `mp-api` with sign-in and OpenAPI since [SRV-273](../../backlog/server.md) |
 | [SRV-217](../../backlog/server.md) Typed pipelines | "Pipelines are typed data; each back-end generator has golden tests; no hand-built FFmpeg command strings (lint)" | **Part.** Typed job and golden tests. No lint. Filter text is built in one module |
 | [SRV-072](../../backlog/server.md) Intel, NVIDIA | "3 concurrent 4K→1080p transcodes on N100 without buffering" | **Not met, not run.** Arguments are written from public docs and pinned by tests. No Linux build, no hardware |
 | [SRV-073](../../backlog/server.md) VideoToolbox | "Each path passes the transcode test suite on reference hardware" | **Passes on this one Mac** |
@@ -254,7 +254,7 @@ These aren't made. They're outside this spike's folders.
 |---|---|---|
 | GPU tone-map, or a proven CPU alternative, on N100 | P0 | 3 streams at once above real time on an N100, within the same colour tolerance. Name the route |
 | Run this suite on an N100 with Quick Sync | P0 | Self-test passes, colours within tolerance, speed recorded |
-| Mount HLS routes in `mp-api` with sign-in and OpenAPI | P0 | Spec test passes. No route reachable without auth |
+| Mount HLS routes in `mp-api` with sign-in and OpenAPI ([SRV-273](../../backlog/server.md), since built) | P0 | Spec test passes. No route reachable without auth |
 | Harder self-test using the real tone-map and a real size | P1 | Reports the largest size that stays above real time |
 | Stop FFmpeg if the server is killed outright | P1 | No FFmpeg left running after `kill -9` of the server |
 | Build and CI job for the LGPL FFmpeg on Linux | P0 | The integration test runs in CI with `MP_REQUIRE_TRANSCODE=1` instead of skipping |

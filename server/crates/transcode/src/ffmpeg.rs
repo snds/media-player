@@ -69,6 +69,18 @@ impl FfmpegTools {
         FfmpegTools { ffmpeg, ffprobe }
     }
 
+    /// Uses `ffmpeg` from the same folder as `ffprobe`. The server's config names `ffprobe`.
+    pub fn beside_ffprobe(ffprobe: impl Into<PathBuf>) -> FfmpegTools {
+        let ffprobe = ffprobe.into();
+        let name = if ffprobe.extension().is_some_and(|e| e == "exe") {
+            "ffmpeg.exe"
+        } else {
+            "ffmpeg"
+        };
+        let ffmpeg = ffprobe.with_file_name(name);
+        FfmpegTools { ffmpeg, ffprobe }
+    }
+
     /// Asks the program what it is. Refuses a version too old to drive.
     pub async fn identify(&self) -> Result<BuildInfo, FfmpegError> {
         let version = capture(&self.ffmpeg, ["-hide_banner", "-version"]).await?;
@@ -222,6 +234,14 @@ fn names_in_table(text: &str) -> BTreeSet<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_tool_is_found_beside_the_other() {
+        let tools = FfmpegTools::beside_ffprobe("/opt/ff/ffprobe");
+        assert_eq!(tools.ffmpeg, Path::new("/opt/ff/ffmpeg"));
+        let tools = FfmpegTools::beside_ffprobe("C:/ff/ffprobe.exe");
+        assert_eq!(tools.ffmpeg, Path::new("C:/ff/ffmpeg.exe"));
+    }
 
     #[test]
     fn licence_comes_from_whole_flags() {

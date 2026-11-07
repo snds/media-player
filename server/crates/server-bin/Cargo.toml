@@ -22,6 +22,7 @@ mp-diagnostics.workspace = true
 mp-jobs.workspace = true
 mp-scanner.workspace = true
 mp-sync.workspace = true
+mp-transcode.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true

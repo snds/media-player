@@ -14,15 +14,26 @@ use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use mp_api::{AppState, SetupGate};
+use mp_api::{AppState, Playback, SetupGate};
 use mp_auth::{Auth, CLEANUP_JOB_KIND, CleanupJobHandler};
 use mp_config::{ConfigHandle, ENV_CONFIG_FILE, Layers};
 use mp_db::Db;
 use mp_jobs::{Priority, Queue, Runner};
 use mp_scanner::{FfprobeProbe, PlaybackGate, Probe, SCAN_JOB_KIND, ScanJobHandler};
 use mp_sync::{COMPACT_JOB_KIND, CompactJobHandler, SyncLog};
+use mp_transcode::{FfmpegError, FfmpegTools, SessionConfig, SessionManager};
 use tokio_util::sync::CancellationToken;
+
+/// How long a session may sit with nobody asking for anything before it's stopped (working number). A
+/// player back from a longer pause starts a new one.
+const SESSION_IDLE_LIMIT: Duration = Duration::from_secs(10 * 60);
+/// How often idle sessions are looked for.
+const SESSION_REAP_EVERY: Duration = Duration::from_secs(60);
+/// How long connections get to finish once the server is stopping. A client that has stopped reading
+/// would otherwise hold the server open for as long as it stayed connected.
+const SHUTDOWN_GRACE: Duration = Duration::from_secs(10);
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -176,6 +187,9 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
 
     let maintenance_task = tokio::spawn(run_maintenance(queue.clone(), shutdown.clone()));
 
+    let playback = Arc::new(playback_state(&config).await?);
+    let reaper_task = tokio::spawn(run_session_reaper(playback.clone(), shutdown.clone()));
+
     // Earlier builds left a bootstrap admin token here. Nothing reads it now.
     let _ = fs::remove_file(config.data_dir.join("admin-token"));
     let setup_path = config.data_dir.join("setup-code");
@@ -204,6 +218,7 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
         log_handle: Some(log_handle),
         config_write: Default::default(),
         openapi_json: Arc::new(mp_api::openapi_json()),
+        playback: playback.clone(),
     };
     let listener = tokio::net::TcpListener::bind(config.bind)
         .await
@@ -215,21 +230,87 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
     tracing::info!(address = %address, "server started");
 
     let stop = shutdown.clone();
+    let stopping_sessions = playback.clone();
     // The peer address is what sign-in limits count against. Forwarded headers are never read.
     let app = mp_api::router(state).into_make_service_with_connect_info::<std::net::SocketAddr>();
-    axum::serve(listener, app)
-        .with_graceful_shutdown(async move {
-            wait_for_signal().await;
-            stop.cancel();
-        })
-        .await
-        .map_err(|e| e.to_string())?;
+    let served = axum::serve(listener, app).with_graceful_shutdown(async move {
+        wait_for_signal().await;
+        stop.cancel();
+        // Shutting down waits for running requests, and a stream can run for hours.
+        stopping_sessions.stop_all().await;
+    });
+    let out_of_time = shutdown.clone();
+    tokio::select! {
+        outcome = async move { served.await } => outcome.map_err(|e| e.to_string())?,
+        () = async move {
+            out_of_time.cancelled().await;
+            tokio::time::sleep(SHUTDOWN_GRACE).await;
+        } => tracing::warn!("stopped with connections still open"),
+    }
     shutdown.cancel();
     let _ = runner_task.await;
     let _ = maintenance_task.await;
+    let _ = reaper_task.await;
+    playback.stop_all().await;
     db.close().await;
     tracing::info!("server stopped");
     Ok(())
+}
+
+/// Playback's state. FFmpeg is found the way `ffprobe` is, because `scan.ffprobe_path` names one and
+/// the other sits beside it. A server with no usable FFmpeg still starts, and every session answers as
+/// if it doesn't exist. Only a folder that can't be made stops startup.
+async fn playback_state(config: &mp_config::Config) -> Result<Playback, String> {
+    let Some(ffprobe) = config.ffprobe_path.clone() else {
+        tracing::warn!(
+            "scan.ffprobe_path isn't set, so there's no FFmpeg, and no playback sessions"
+        );
+        return Ok(Playback::without_ffmpeg());
+    };
+    let tools = FfmpegTools::beside_ffprobe(ffprobe);
+    match tools.identify().await {
+        Ok(build) => tracing::info!(
+            version = %build.version,
+            licence = ?build.licence,
+            "FFmpeg is ready for playback sessions"
+        ),
+        Err(error) => {
+            // Its own wording of these two names the file, and logs never do.
+            let why = match error {
+                FfmpegError::Start { source, .. } => source.to_string(),
+                FfmpegError::TimedOut(_) => "it took too long to answer".to_string(),
+                other => other.to_string(),
+            };
+            tracing::warn!(%why, "FFmpeg beside scan.ffprobe_path can't be used, so there are no playback sessions");
+            return Ok(Playback::without_ffmpeg());
+        }
+    }
+    let root = config.data_dir.join("playback-sessions");
+    make_private_dir(&root)
+        .map_err(|e| format!("Could not create a folder in the data folder for playback: {e}"))?;
+    let leftovers = SessionManager::remove_leftovers(&root);
+    if leftovers > 0 {
+        tracing::warn!(
+            leftovers,
+            "removed playback sessions left by the previous process"
+        );
+    }
+    let manager = SessionManager::new(tools, root, SessionConfig::default());
+    Ok(Playback::new(Arc::new(manager)))
+}
+
+/// Stops sessions nobody has asked anything of for a while.
+async fn run_session_reaper(playback: Arc<Playback>, stop: CancellationToken) {
+    loop {
+        tokio::select! {
+            () = stop.cancelled() => return,
+            () = tokio::time::sleep(SESSION_REAP_EVERY) => {}
+        }
+        let reaped = playback.reap_idle(SESSION_IDLE_LIMIT).await;
+        if reaped > 0 {
+            tracing::info!(reaped, "stopped idle playback sessions");
+        }
+    }
 }
 
 fn base_layers(config_file: Option<&Path>) -> Result<Layers, String> {

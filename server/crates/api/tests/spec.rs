@@ -6,6 +6,7 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 
+use mp_transcode::http::Route;
 use serde_json::Value;
 
 /// The written list of routes open to anyone (threat model RA-1). Adding to it is a security
@@ -21,6 +22,19 @@ const PUBLIC_ROUTES: &[&str] = &[
     "/api/v1/device-codes/token",
 ];
 const METHODS: &[&str] = &["get", "put", "post", "delete", "patch", "head", "options"];
+
+/// Where media lives, outside `/api/v1/` (style guide sections 2 and 10). The rest of `/media/` stays
+/// unusable until someone adds it here.
+const MEDIA_SESSIONS: &str = "/media/sessions/{session_id}/";
+/// The answers a player gets on those routes as a plain status code, because it can't read a problem
+/// document (style guide section 10). The other errors, sign-in above all, stay problem documents.
+const MEDIA_PLAIN_ERRORS: &[&str] = &["404", "409", "416", "500", "504", "505"];
+
+/// The problem-document rule, with the one allowance it has.
+fn must_be_a_problem_document(path: &str, status: &str) -> bool {
+    (status.starts_with('4') || status.starts_with('5'))
+        && !(path.starts_with(MEDIA_SESSIONS) && MEDIA_PLAIN_ERRORS.contains(&status))
+}
 
 fn spec() -> Value {
     serde_json::from_str(&mp_api::openapi_json()).unwrap()
@@ -63,7 +77,9 @@ fn it_is_openapi_3_1() {
 fn paths_have_the_prefix_and_are_kebab_case() {
     for path in spec()["paths"].as_object().unwrap().keys() {
         assert!(
-            path.starts_with("/api/v1/") || PUBLIC_ROUTES.contains(&path.as_str()),
+            path.starts_with("/api/v1/")
+                || PUBLIC_ROUTES.contains(&path.as_str())
+                || path.starts_with(MEDIA_SESSIONS),
             "{path}"
         );
         for segment in path.split('/').filter(|s| !s.is_empty()) {
@@ -122,7 +138,7 @@ fn errors_are_problem_documents_with_a_code() {
     assert!(required.contains(&Value::from("code")));
     for (path, method, op) in operations(&spec) {
         for (status, response) in op["responses"].as_object().unwrap() {
-            if status.starts_with('4') || status.starts_with('5') {
+            if must_be_a_problem_document(&path, status) {
                 let schema = &response["content"]["application/problem+json"]["schema"]["$ref"];
                 assert_eq!(
                     schema, "#/components/schemas/Problem",
@@ -131,6 +147,82 @@ fn errors_are_problem_documents_with_a_code() {
             }
         }
     }
+}
+
+#[test]
+fn the_media_allowance_covers_only_media_and_never_sign_in() {
+    let media = "/media/sessions/{session_id}/stream.mkv";
+    assert!(!must_be_a_problem_document(media, "404"));
+    assert!(!must_be_a_problem_document(media, "505"));
+    assert!(must_be_a_problem_document(media, "401"));
+    assert!(must_be_a_problem_document(media, "403"));
+    assert!(!must_be_a_problem_document(media, "200"));
+    for elsewhere in [
+        "/api/v1/playback/sessions/{session_id}",
+        "/api/v1/libraries",
+        "/media/other",
+        "/media/sessions",
+    ] {
+        assert!(must_be_a_problem_document(elsewhere, "404"), "{elsewhere}");
+    }
+}
+
+/// Where each of `mp_transcode::http`'s routes must be in this API. Only stopping isn't media.
+fn in_the_api(route: Route) -> (String, String) {
+    let method = route.method().as_str().to_ascii_lowercase();
+    let path = match route {
+        Route::Stop => "/api/v1/playback/sessions/{session_id}".to_string(),
+        other => {
+            let tail = other.path().strip_prefix("/{id}/").unwrap();
+            format!("{MEDIA_SESSIONS}{tail}")
+        }
+    };
+    (method, path)
+}
+
+/// A route added to the router with no sign-in, or to the API, fails here until it's in both.
+#[test]
+fn the_api_and_the_router_without_sign_in_have_the_same_routes() {
+    let spec = spec();
+    let mut api: Vec<(String, String)> = operations(&spec)
+        .into_iter()
+        .filter(|(path, _, _)| path.starts_with("/media/") || path.starts_with("/api/v1/playback/"))
+        .map(|(path, method, _)| (method, path))
+        .collect();
+    let mut router: Vec<(String, String)> = Route::ALL.into_iter().map(in_the_api).collect();
+    api.sort();
+    router.sort();
+    assert_eq!(api, router);
+}
+
+/// Every media route takes the normal token and says what a refusal looks like. None is public.
+#[test]
+fn media_routes_are_all_signed_in() {
+    assert!(
+        !PUBLIC_ROUTES
+            .iter()
+            .any(|route| route.starts_with("/media") || route.contains("playback")),
+        "media can't be public"
+    );
+    let spec = spec();
+    let mut seen = 0;
+    for (path, method, op) in operations(&spec) {
+        if !path.starts_with("/media/") && !path.starts_with("/api/v1/playback/") {
+            continue;
+        }
+        seen += 1;
+        assert_eq!(
+            op["security"],
+            serde_json::json!([{"access_token": []}]),
+            "{method} {path}"
+        );
+        assert_eq!(
+            op["responses"]["401"]["content"]["application/problem+json"]["schema"]["$ref"],
+            "#/components/schemas/Problem",
+            "{method} {path}"
+        );
+    }
+    assert_eq!(seen, Route::ALL.len());
 }
 
 #[test]

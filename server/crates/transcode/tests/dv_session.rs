@@ -1608,7 +1608,7 @@ async fn media_of(tools: &FfmpegTools, path: &Path) -> MediaInfo {
 }
 
 /// A plan calling for this route gets it, through the same manager and routes as a transcode, over a
-/// real socket. No sign-in here, as with transcode: that's SRV-273.
+/// real socket. No sign-in here, as with transcode: `crates/api/tests/media.rs` has it behind sign-in.
 #[tokio::test]
 async fn a_plan_for_this_route_gets_it_over_http() {
     let Some(tools) = tools() else { return };

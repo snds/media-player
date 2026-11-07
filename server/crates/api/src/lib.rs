@@ -27,10 +27,12 @@ mod authn;
 mod extract;
 mod middleware;
 mod paging;
+mod playback;
 pub mod problem;
 mod routes;
 
 pub use authn::SetupGate;
+pub use playback::{Playback, RegisterError};
 
 /// The exact API spec version. Discovery reports it, and it is `info.version` in the document.
 pub const SPEC_VERSION: &str = "1.0.0-alpha.2";
@@ -62,6 +64,8 @@ pub struct AppState {
     pub config_write: Arc<Mutex<()>>,
     /// The OpenAPI document, rendered once.
     pub openapi_json: Arc<String>,
+    /// Playback sessions, and who each one belongs to.
+    pub playback: Arc<Playback>,
 }
 
 #[derive(OpenApi)]
@@ -81,6 +85,8 @@ pub struct AppState {
         (name = "admin", description = "Server settings and the audit log"),
         (name = "libraries", description = "Libraries, folders, scans and scanned files"),
         (name = "jobs", description = "Background work"),
+        (name = "playback", description = "Playback sessions"),
+        (name = "media", description = "What a player fetches for its own session. Errors other than sign-in are plain status codes"),
     ),
     modifiers(&SecuritySchemes)
 )]
@@ -148,6 +154,13 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(routes::libraries::start_library_scan))
         .routes(routes!(routes::libraries::list_library_files))
         .routes(routes!(routes::jobs::get_job))
+        .routes(routes!(routes::media::get_media_master_playlist))
+        .routes(routes!(routes::media::get_media_playlist))
+        .routes(routes!(routes::media::get_media_init_segment))
+        .routes(routes!(routes::media::get_media_segment))
+        .routes(routes!(routes::media::get_media_stream))
+        .routes(routes!(routes::media::get_media_stream_status))
+        .routes(routes!(routes::media::stop_playback_session))
         .split_for_parts()
 }
 

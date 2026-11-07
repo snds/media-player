@@ -490,6 +490,21 @@ impl Auth {
         principal_from(session)
     }
 
+    /// Whether this device is still signed in and its account still enabled, with no token in hand.
+    /// It's for a request that runs for hours, whose token has long expired by the end. Only signing
+    /// out or disabling the account ends it, because a running request has no way to refresh.
+    /// A device that isn't there any more isn't signed in.
+    pub async fn device_is_signed_in(&self, device_id: &str) -> Result<bool, AuthError> {
+        let Some(device) = self.db.device(device_id).await? else {
+            return Ok(false);
+        };
+        if device.revoked_at_ms.is_some() {
+            return Ok(false);
+        }
+        let user = self.db.user(&device.user_id).await?;
+        Ok(user.is_some_and(|u| u.disabled_at_ms.is_none()))
+    }
+
     /// Swaps a refresh token for a new pair. A token that comes back after being used means two
     /// parties held it, so the device is revoked (threat model TOK-3, RFC 9700).
     pub async fn refresh(&self, refresh_token: &str) -> Result<IssuedTokens, AuthError> {

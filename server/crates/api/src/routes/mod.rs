@@ -8,6 +8,7 @@ pub(crate) mod devices;
 pub(crate) mod discovery;
 pub(crate) mod jobs;
 pub(crate) mod libraries;
+pub(crate) mod media;
 pub(crate) mod setup;
 pub(crate) mod sync;
 pub(crate) mod users;

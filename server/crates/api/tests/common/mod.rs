@@ -8,12 +8,14 @@ use axum::Router;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode, header};
-use mp_api::{AppState, SetupGate, router};
+use mp_api::{AppState, Playback, SetupGate, router};
 use mp_auth::Auth;
 use mp_config::{ConfigHandle, Layers};
 use mp_db::Db;
 use mp_jobs::Queue;
 use mp_sync::SyncLog;
+use mp_transcode::pipeline::AudioStep;
+use mp_transcode::{DvJob, FfmpegTools, SessionConfig, SessionManager};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -26,28 +28,40 @@ pub struct App {
     pub media: std::path::PathBuf,
     pub router: Router,
     pub db: Db,
+    /// The same sign-in service the router uses.
+    pub auth: Auth,
+    /// The same playback state the router uses.
+    pub playback: Arc<Playback>,
     /// The owner's tokens, when the app was set up.
     pub owner: Option<Value>,
 }
 
 /// An app with no owner yet.
 pub async fn unclaimed(layers: Layers) -> App {
+    unclaimed_with(layers, Playback::without_ffmpeg()).await
+}
+
+/// An app with no owner yet, and this playback state.
+pub async fn unclaimed_with(layers: Layers, playback: Playback) -> App {
     let dir = tempfile::tempdir().unwrap();
     let url = mp_db::sqlite_url(&dir.path().join("api.db"));
     let db = Db::connect(&url, 4).await.unwrap();
     db.migrate().await.unwrap();
     let server_id = db.server_id().await.unwrap();
+    let auth = Auth::new(db.clone());
+    let playback = Arc::new(playback);
     let state = AppState {
         db: db.clone(),
         config: ConfigHandle::new(layers).unwrap(),
         queue: Queue::new(db.clone()),
         server_id,
-        auth: Auth::new(db.clone()),
+        auth: auth.clone(),
         sync: SyncLog::new(db.clone()),
         setup: Arc::new(SetupGate::waiting_for(SETUP_CODE, None)),
         log_handle: None,
         config_write: Default::default(),
         openapi_json: Arc::new(mp_api::openapi_json()),
+        playback: playback.clone(),
     };
     let media = dir.path().join("media");
     std::fs::create_dir_all(&media).unwrap();
@@ -56,13 +70,20 @@ pub async fn unclaimed(layers: Layers) -> App {
         media,
         router: router(state),
         db,
+        auth,
+        playback,
         owner: None,
     }
 }
 
 /// An app whose owner has just signed in.
 pub async fn claimed(layers: Layers) -> App {
-    let mut app = unclaimed(layers).await;
+    claimed_with(layers, Playback::without_ffmpeg()).await
+}
+
+/// An app whose owner has just signed in, with this playback state.
+pub async fn claimed_with(layers: Layers, playback: Playback) -> App {
+    let mut app = unclaimed_with(layers, playback).await;
     let (status, _, tokens) = app
         .send(
             "POST",
@@ -80,6 +101,42 @@ pub async fn claimed(layers: Layers) -> App {
     assert_eq!(status, StatusCode::CREATED, "{tokens}");
     app.owner = Some(tokens);
     app
+}
+
+/// A playback state with a real manager and a FFmpeg that doesn't exist. A Matroska session starts
+/// nothing until it's asked to stream, so tests of who may reach one need no FFmpeg at all.
+pub struct NoFfmpeg {
+    pub playback: Playback,
+    pub folder: tempfile::TempDir,
+}
+
+pub fn playback_with_no_ffmpeg() -> NoFfmpeg {
+    let folder = tempfile::tempdir().unwrap();
+    let manager = SessionManager::new(
+        FfmpegTools::beside(folder.path().join("no-such-ffmpeg")),
+        folder.path().join("sessions"),
+        SessionConfig::default(),
+    );
+    NoFfmpeg {
+        playback: Playback::new(Arc::new(manager)),
+        folder,
+    }
+}
+
+/// Writes a small synthetic Dolby Vision film and makes a real Matroska session of it, with no owner.
+pub async fn matroska_session(app: &App, folder: &std::path::Path) -> String {
+    let source = folder.join(format!("{}.mkv", ulid::Ulid::generate()));
+    let clip = mp_dovi::synth::p7_clip(mp_dovi::synth::Layer::Mel, &[]).unwrap();
+    std::fs::write(&source, clip).unwrap();
+    let job = DvJob {
+        source,
+        video_stream: 0,
+        audio: AudioStep::None,
+        options: Default::default(),
+    };
+    let manager = app.playback.manager().unwrap();
+    let session = manager.start_dv_matroska(job, 0).await.unwrap();
+    session.id().to_owned()
 }
 
 pub fn token(tokens: &Value) -> &str {
@@ -209,6 +266,11 @@ impl App {
     pub async fn user(&self, username: &str, role: &str) -> (Value, Value) {
         let (_, profile) = self.create_user(username, role).await;
         (self.sign_in(username).await, profile)
+    }
+
+    /// Who this token belongs to, as a handler would see them.
+    pub async fn principal(&self, tokens: &Value) -> mp_auth::policy::Principal {
+        self.auth.authenticate(token(tokens)).await.unwrap()
     }
 
     /// Pairs a fake TV by device code onto a profile, approved by `approver`. Returns its tokens.

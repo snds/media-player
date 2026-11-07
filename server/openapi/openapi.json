@@ -1561,6 +1561,57 @@
         ]
       }
     },
+    "/api/v1/playback/sessions/{session_id}": {
+      "delete": {
+        "tags": [
+          "playback"
+        ],
+        "summary": "Stop a playback session.",
+        "description": "Stops its FFmpeg, deletes what it made, and cuts any stream it's sending. Only the account and\nprofile it belongs to can do this. No role has a permission that covers other people's playback yet.",
+        "operationId": "stop_playback_session",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "The session",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Stopped"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This profile has no such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
     "/api/v1/profiles/{profile_id}/library-access": {
       "put": {
         "tags": [
@@ -2425,6 +2476,381 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/media/sessions/{session_id}/init.mp4": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "Get a session's init segment.",
+        "description": "Waits for it to be made, like the first segment.",
+        "operationId": "get_media_init_segment",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "The session",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The init segment",
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This profile has no such session. No body"
+          },
+          "500": {
+            "description": "The session failed. No body"
+          },
+          "504": {
+            "description": "It took too long. No body"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/media/sessions/{session_id}/master.m3u8": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "Get a session's master playlist.",
+        "description": "Waits for the first segment, because the playlist's codecs come from what was really written. Its\nURIs are relative, so a player stays under this session's path.",
+        "operationId": "get_media_master_playlist",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "The session",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The playlist",
+            "content": {
+              "application/vnd.apple.mpegurl": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This profile has no such session. No body"
+          },
+          "500": {
+            "description": "The session failed. No body"
+          },
+          "504": {
+            "description": "The first segment took too long. No body"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/media/sessions/{session_id}/media.m3u8": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "Get a session's media playlist.",
+        "description": "The whole film is listed from its length, before it's made. URIs are relative.",
+        "operationId": "get_media_playlist",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "The session",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The playlist",
+            "content": {
+              "application/vnd.apple.mpegurl": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This profile has no such session. No body"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/media/sessions/{session_id}/seg/{file}": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "Get one segment.",
+        "description": "Waits for it to be made. Asking far from where the session is making them is a seek.",
+        "operationId": "get_media_segment",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "The session",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "description": "The name in the playlist, such as `00012.m4s`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The segment",
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This profile has no such session, or the film has no such segment. No body"
+          },
+          "500": {
+            "description": "The session failed. No body"
+          },
+          "504": {
+            "description": "It took too long. No body"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/media/sessions/{session_id}/stream.mkv": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "Get a session's film as one Matroska stream.",
+        "description": "Its length isn't known, so it's chunked, and only ends with the final chunk if the film was sent\nwhole. Anything else, signing out included, cuts the connection, which a player sees as an incomplete\nresponse. `Range: bytes=0-` is the same as no `Range`. `HEAD` gives the same headers and starts\nnothing.",
+        "operationId": "get_media_stream",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "The session",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "start_ms",
+            "in": "query",
+            "description": "Start at the keyframe at or before this time. With none, the session's own start",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stream",
+            "headers": {
+              "x-stream-start-ms": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "description": "When the first picture shows, on the film's own clock"
+              }
+            },
+            "content": {
+              "video/x-matroska": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This profile has no such stream. No body"
+          },
+          "409": {
+            "description": "A newer request on this session took over. No body"
+          },
+          "416": {
+            "description": "A `Range` other than the whole stream. It has no stable byte offsets. No body"
+          },
+          "500": {
+            "description": "It failed before the first frame",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaStreamStatus"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The first frame took too long. No body"
+          },
+          "505": {
+            "description": "HTTP/1.0 has no chunks, so a stream that failed would look like one that ended. No body"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/media/sessions/{session_id}/stream/status": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "Get how a session's latest stream stands.",
+        "description": "If it failed, this says which way of playing failed, and not why. The reason stays in the log.",
+        "operationId": "get_media_stream_status",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "The session",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How it stands",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaStreamStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This profile has no such stream. No body"
           }
         },
         "security": [
@@ -3407,6 +3833,96 @@
           "kind": "video",
           "stream_index": 0,
           "width": 3840
+        }
+      },
+      "MediaStreamFailure": {
+        "type": "object",
+        "description": "Which way of playing a stream failed on. The reason stays in the server's log.",
+        "required": [
+          "route"
+        ],
+        "properties": {
+          "route": {
+            "description": "The route to leave out next time, in the form the shared decision engine reads."
+          }
+        },
+        "example": {
+          "route": "DvRewrite"
+        }
+      },
+      "MediaStreamStatus": {
+        "type": "object",
+        "description": "How a session's latest stream stands. This only describes it: `mp_transcode::http::ClientStatus`\nwrites it, and a test in `tests/media.rs` holds the two together.",
+        "required": [
+          "running",
+          "ended_whole",
+          "frames",
+          "sound_blocks",
+          "rasl_left_out",
+          "bytes"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes it has sent on.",
+            "minimum": 0
+          },
+          "ended_whole": {
+            "type": "boolean",
+            "description": "The latest stream reached the film's end and was all handed over."
+          },
+          "failure": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MediaStreamFailure",
+                "description": "Which way of playing failed, if it failed."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "frames": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Frames converted in the latest stream.",
+            "minimum": 0
+          },
+          "latest_frame_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The latest show time of any frame it has handed over."
+          },
+          "rasl_left_out": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Frames left out at its start, because they can't be decoded from there.",
+            "minimum": 0
+          },
+          "running": {
+            "type": "boolean",
+            "description": "A stream is going."
+          },
+          "sound_blocks": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Sound blocks copied in the latest stream.",
+            "minimum": 0
+          }
+        },
+        "example": {
+          "bytes": 83886080,
+          "ended_whole": false,
+          "failure": null,
+          "frames": 1200,
+          "latest_frame_ms": 50050,
+          "rasl_left_out": 0,
+          "running": true,
+          "sound_blocks": 60000
         }
       },
       "NewSyncDeviceId": {
@@ -4587,6 +5103,14 @@
     {
       "name": "jobs",
       "description": "Background work"
+    },
+    {
+      "name": "playback",
+      "description": "Playback sessions"
+    },
+    {
+      "name": "media",
+      "description": "What a player fetches for its own session. Errors other than sign-in are plain status codes"
     }
   ]
 }
