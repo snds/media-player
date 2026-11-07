@@ -14,6 +14,9 @@
 //! `MP_DV_CHECK_WRONG=picture-mid-film` flips one bit of the keyframe halfway through the film, and
 //! `sound-mid-film` one bit of the sound packets at that time. Only `--whole` can reach them. Each must
 //! then fail, at the packet this check works out from the source before it's reached.
+//!
+//! `check` needs `ps` and `pgrep` to measure memory and to see a reader has gone. Without them those would
+//! read as nothing running, which looks like a pass, so it refuses to run anywhere but Unix.
 
 #[path = "../tests/support/mod.rs"]
 mod support;
@@ -624,6 +627,10 @@ fn real_reader(
 }
 
 async fn check(args: Args) {
+    if !cfg!(unix) {
+        eprintln!("this check needs ps and pgrep, so it only runs on Unix. Nothing was checked.");
+        std::process::exit(2);
+    }
     let film = PathBuf::from(&args.film);
     std::fs::create_dir_all(&args.work).unwrap();
     let tools = FfmpegTools::beside(&args.ffmpeg);

@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use mp_dovi::synth::{Fault, Layer, p7_clip, p7_clip_repeated, rpu_nal};
 use mp_dovi::{FelMapping, Mutant, Options, StreamRewriter};
-use mp_transcode::dv_remux::{self, DvJob, DvRemux, DvRemuxConfig};
+use mp_transcode::dv_remux::{DvJob, DvRemux, DvRemuxConfig};
 use mp_transcode::ffmpeg::capture_for;
 use mp_transcode::pipeline::AudioStep;
 use mp_transcode::{FfmpegTools, ProcessState};
@@ -690,6 +690,7 @@ async fn a_crash_restarts_and_the_output_is_still_right() {
 #[cfg(unix)]
 #[tokio::test]
 async fn the_self_test_tells_a_working_ffmpeg_from_a_broken_one() {
+    use mp_transcode::dv_remux;
     use std::os::unix::fs::PermissionsExt;
     let Some(tools) = tools() else { return };
     let dir = tempfile::tempdir().unwrap();

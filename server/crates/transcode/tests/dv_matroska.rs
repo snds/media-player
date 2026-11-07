@@ -860,7 +860,7 @@ async fn an_idle_session_goes_with_its_reader() {
         1
     );
     assert_eq!(served.session.active_runs(), 0);
-    assert!(!process_exists(pid));
+    assert_process(pid, false, "the reader outlived its session");
     let (_, stream) = tokio::task::spawn_blocking(move || stream.body())
         .await
         .unwrap();
@@ -958,17 +958,24 @@ async fn hls_routes_arent_there_for_a_stream_session() {
     assert_eq!(response.status, 404);
 }
 
-/// A process's still there, by `ps`, which doesn't care what the code thinks.
-fn process_exists(pid: u32) -> bool {
-    std::process::Command::new("ps")
-        .args(["-p", &pid.to_string(), "-o", "stat="])
-        .output()
-        .map(|o| {
-            let state = String::from_utf8_lossy(&o.stdout);
-            let state = state.trim();
-            !state.is_empty() && !state.starts_with('Z')
-        })
-        .unwrap_or(false)
+/// Says whether a process is there, by `ps`, which doesn't care what the code thinks. Windows has no `ps`,
+/// so there the tests rest on `active_runs` and `reader_pid` alone, and nothing outside the code looks.
+fn assert_process(pid: u32, there: bool, what: &str) {
+    #[cfg(unix)]
+    {
+        let found = std::process::Command::new("ps")
+            .args(["-p", &pid.to_string(), "-o", "stat="])
+            .output()
+            .map(|o| {
+                let state = String::from_utf8_lossy(&o.stdout);
+                let state = state.trim();
+                !state.is_empty() && !state.starts_with('Z')
+            })
+            .unwrap_or(false);
+        assert_eq!(found, there, "{what}");
+    }
+    #[cfg(not(unix))]
+    let _ = (pid, there, what);
 }
 
 async fn wait_until(what: &str, limit: Duration, mut done: impl FnMut() -> bool) {
@@ -1020,7 +1027,7 @@ async fn a_slow_reader_slows_the_source_and_hanging_up_leaves_nothing() {
             .unwrap();
     assert_eq!(stream.status, 200);
     let pid = served.session.reader_pid().expect("a reader is running");
-    assert!(process_exists(pid));
+    assert_process(pid, true, "no reader is running");
 
     // Read nothing. It goes as far as the buffers and stops, far short of the whole clip.
     let session = served.session.clone();
@@ -1047,7 +1054,7 @@ async fn a_slow_reader_slows_the_source_and_hanging_up_leaves_nothing() {
         "{held} of {} bytes with nobody reading",
         bytes.len()
     );
-    assert!(process_exists(pid), "a slow reader isn't a reason to stop");
+    assert_process(pid, true, "a slow reader isn't a reason to stop");
 
     // Read a good deal, and it carries on past that.
     let read = tokio::task::spawn_blocking(move || {
@@ -1081,7 +1088,7 @@ async fn a_slow_reader_slows_the_source_and_hanging_up_leaves_nothing() {
         || session.active_runs() == 0,
     )
     .await;
-    assert!(!process_exists(pid), "the reader outlived its client");
+    assert_process(pid, false, "the reader outlived its client");
     eprintln!(
         "  gone {} ms after hanging up",
         before_hang_up.elapsed().as_millis()
@@ -1092,7 +1099,7 @@ async fn a_slow_reader_slows_the_source_and_hanging_up_leaves_nothing() {
     assert_eq!(status.failure, None, "hanging up isn't a failure");
     let left: Vec<_> = files_under(served.root.path())
         .into_iter()
-        .filter(|p| !p.to_string_lossy().contains("/keyframes/"))
+        .filter(|p| !p.components().any(|c| c.as_os_str() == "keyframes"))
         .collect();
     assert!(left.is_empty(), "{left:?}");
 }
@@ -1128,7 +1135,7 @@ async fn a_new_request_replaces_the_stream_and_the_old_one_is_cut_off() {
     assert_eq!(second.status, 200);
     assert_eq!(served.session.active_runs(), 1);
     assert_ne!(served.session.reader_pid(), Some(first_pid));
-    assert!(!process_exists(first_pid));
+    assert_process(first_pid, false, "the replaced reader is still there");
     let (_, first) = tokio::task::spawn_blocking(move || first.body())
         .await
         .unwrap();
@@ -1261,7 +1268,9 @@ async fn failing_before_the_first_frame_is_a_500_with_the_route() {
     assert_eq!(served.session.active_runs(), 0);
 }
 
-/// A reader that dies partway stops the stream too, with its route. This stands in for a crash.
+/// A reader that dies partway stops the stream too, with its route. This stands in for a crash. It kills
+/// the process with `kill`, so it only runs where that is.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_reader_that_dies_stops_the_stream() {
     let Some(tools) = tools() else { return };
@@ -1639,15 +1648,18 @@ async fn the_self_test_passes_and_fails_for_the_right_reasons() {
             .unwrap_err();
         assert!(err.contains(words), "{mutant:?}: {err}");
     }
-    // An FFmpeg that isn't one.
-    let fake = dir.path().join("ffmpeg");
-    std::fs::write(&fake, "#!/bin/sh\nexit 1\n").unwrap();
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let err = self_test_with(&FfmpegTools::beside(&fake), dir.path(), Options::default())
-        .await
-        .unwrap_err();
-    eprintln!("  with a fake FFmpeg: {err}");
+    // An FFmpeg that isn't one. A shell script, so only where those run.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let fake = dir.path().join("ffmpeg");
+        std::fs::write(&fake, "#!/bin/sh\nexit 1\n").unwrap();
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let err = self_test_with(&FfmpegTools::beside(&fake), dir.path(), Options::default())
+            .await
+            .unwrap_err();
+        eprintln!("  with a fake FFmpeg: {err}");
+    }
 }
 
 /// A real decoder reads the live stream, from the start and from a seek point, piped from a socket. Our
