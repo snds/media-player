@@ -54,6 +54,12 @@ pub enum PlanError {
     /// The Dolby Vision rewrite failed its self-test.
     #[error("the Dolby Vision conversion failed its self-test: {0}")]
     DvRewriteBroken(String),
+    /// The plain remux failed its self-test.
+    #[error("the plain remux failed its self-test: {0}")]
+    PlainRemuxBroken(String),
+    /// A plain remux of something it isn't built for. The engine is told it can't, so it looks again.
+    #[error("a plain remux isn't built for {0}")]
+    PlainRemuxNotBuilt(&'static str),
     /// The Matroska stream failed its self-test.
     #[error("the Matroska stream failed its self-test: {0}")]
     MatroskaStreamBroken(String),
@@ -83,6 +89,11 @@ impl PlanError {
             PlanError::Container(container) => Some(FailedRoute::Repackage {
                 container: *container,
             }),
+            PlanError::PlainRemuxBroken(_) | PlanError::PlainRemuxNotBuilt(_) => {
+                Some(FailedRoute::Repackage {
+                    container: Container::FragmentedMp4Hls,
+                })
+            }
             PlanError::MatroskaStreamBroken(_) | PlanError::MatroskaWithoutRewrite => {
                 Some(FailedRoute::Repackage {
                     container: Container::Matroska,
@@ -616,6 +627,7 @@ mod tests {
             tone_map,
             audio: vec![AudioCodec::Aac],
             can_package: true,
+            plain_remux: Ok(()),
             dv_rewrite: Err("not tested here".into()),
             matroska_stream: Err("not tested here".into()),
         }

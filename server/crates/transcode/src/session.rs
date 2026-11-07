@@ -6,10 +6,11 @@
 //! stopped until the player catches up.
 //!
 //! A Dolby Vision profile 7 film goes through [`crate::dv_session`] instead, or [`crate::dv_matroska`]
-//! when its plan keeps TrueHD, and [`SessionManager`] runs all three, so a plan gets the route it calls
-//! for.
+//! when its plan keeps TrueHD. A film whose picture only needs a new container goes through the same
+//! session as Dolby Vision with no rewriter, [`crate::plain_remux`], with its sound copied or converted
+//! (SRV-074, SRV-079). [`SessionManager`] runs them all, so a plan gets the route it calls for.
 //!
-//! Not here yet: the cache size cap (SRV-078), audio-only and plain remux sessions (SRV-079, SRV-074).
+//! Not here yet: the cache size cap (SRV-078), and a plain remux into streamed Matroska (SRV-283).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -22,13 +23,14 @@ use core_mediainfo::{Container, MediaInfo, codec_string};
 use thiserror::Error;
 use tokio::sync::Mutex as AsyncMutex;
 
-use crate::dv_index::{IndexOrigin, cache_path, load_index};
+use crate::dv_index::{IndexOrigin, cache_path, load_index, load_remux_index};
 use crate::dv_matroska::{DvMatroskaSession, MatroskaConfig, StreamFailure};
 use crate::dv_remux::DvJob;
-use crate::dv_session::{DvSession, DvSessionConfig};
+use crate::dv_session::{DvSession, DvSessionConfig, RemuxSession};
 use crate::encoders::SelfTest;
 use crate::ffmpeg::FfmpegTools;
 use crate::pipeline::{Job, PlanError};
+use crate::plain_remux::PlainJob;
 use crate::supervisor::{ProcessState, Supervised, SupervisorConfig};
 
 /// Why a session couldn't give what was asked.
@@ -43,6 +45,9 @@ pub enum SessionError {
     /// The Dolby Vision conversion gave up, or its output isn't what's promised. The text says why.
     #[error("the Dolby Vision conversion failed: {0}")]
     DvFailed(String),
+    /// The plain remux gave up, or its output isn't what's promised. The text says why.
+    #[error("the remux failed: {0}")]
+    RemuxFailed(String),
     /// Nothing came in time.
     #[error("the segment took too long")]
     TimedOut,
@@ -74,6 +79,9 @@ impl SessionError {
     pub fn failed_route(&self) -> Option<FailedRoute> {
         match self {
             SessionError::DvFailed(_) | SessionError::Index(_) => Some(FailedRoute::DvRewrite),
+            SessionError::RemuxFailed(_) => Some(FailedRoute::Repackage {
+                container: Container::FragmentedMp4Hls,
+            }),
             SessionError::Plan(e) => e.failed_route(),
             SessionError::Stream(failure) => Some(failure.route),
             _ => None,
@@ -495,6 +503,15 @@ impl Drop for Session {
     }
 }
 
+/// Frames a second, as the probe found them.
+fn frame_rate_of(media: &MediaInfo) -> Option<f64> {
+    media
+        .main_video()
+        .and_then(|v| v.frame_rate)
+        .filter(|r| r.den > 0)
+        .map(|r| f64::from(r.num) / f64::from(r.den))
+}
+
 /// Turns every edit list in an init segment into free space, in place. A run that started after a
 /// seek writes one saying "this track starts late", and a player keeping that init segment would
 /// shift every later segment by it. The segments' own timestamps hold the real times. No output here
@@ -551,6 +568,8 @@ pub enum ActiveSession {
     DolbyVision(Arc<DvSession>),
     /// The same, sent as one Matroska stream, with its TrueHD copied.
     DolbyVisionMatroska(Arc<DvMatroskaSession>),
+    /// The picture copied as it is, into HLS, with the sound copied or converted.
+    Remux(Arc<RemuxSession>),
 }
 
 impl ActiveSession {
@@ -560,6 +579,7 @@ impl ActiveSession {
             ActiveSession::Transcode(s) => s.id(),
             ActiveSession::DolbyVision(s) => s.id(),
             ActiveSession::DolbyVisionMatroska(s) => s.id(),
+            ActiveSession::Remux(s) => s.id(),
         }
     }
 
@@ -569,6 +589,7 @@ impl ActiveSession {
             ActiveSession::Transcode(s) => s.idle(),
             ActiveSession::DolbyVision(s) => s.idle(),
             ActiveSession::DolbyVisionMatroska(s) => s.idle(),
+            ActiveSession::Remux(s) => s.idle(),
         }
     }
 
@@ -576,7 +597,7 @@ impl ActiveSession {
     pub async fn master_playlist(&self) -> Result<String, SessionError> {
         match self {
             ActiveSession::Transcode(s) => s.master_playlist().await,
-            ActiveSession::DolbyVision(s) => s.master_playlist().await,
+            ActiveSession::DolbyVision(s) | ActiveSession::Remux(s) => s.master_playlist().await,
             ActiveSession::DolbyVisionMatroska(_) => Err(SessionError::OtherRoute),
         }
     }
@@ -585,7 +606,7 @@ impl ActiveSession {
     pub fn media_playlist(&self) -> Option<String> {
         match self {
             ActiveSession::Transcode(s) => Some(s.media_playlist()),
-            ActiveSession::DolbyVision(s) => Some(s.media_playlist()),
+            ActiveSession::DolbyVision(s) | ActiveSession::Remux(s) => Some(s.media_playlist()),
             ActiveSession::DolbyVisionMatroska(_) => None,
         }
     }
@@ -594,7 +615,7 @@ impl ActiveSession {
     pub async fn init_segment(&self) -> Result<PathBuf, SessionError> {
         match self {
             ActiveSession::Transcode(s) => s.init_segment().await,
-            ActiveSession::DolbyVision(s) => s.init_segment().await,
+            ActiveSession::DolbyVision(s) | ActiveSession::Remux(s) => s.init_segment().await,
             ActiveSession::DolbyVisionMatroska(_) => Err(SessionError::OtherRoute),
         }
     }
@@ -603,7 +624,7 @@ impl ActiveSession {
     pub async fn segment(&self, n: u32) -> Result<PathBuf, SessionError> {
         match self {
             ActiveSession::Transcode(s) => s.segment(n).await,
-            ActiveSession::DolbyVision(s) => s.segment(n).await,
+            ActiveSession::DolbyVision(s) | ActiveSession::Remux(s) => s.segment(n).await,
             ActiveSession::DolbyVisionMatroska(_) => Err(SessionError::OtherRoute),
         }
     }
@@ -612,7 +633,7 @@ impl ActiveSession {
     pub async fn stop(&self) -> Result<(), SessionError> {
         match self {
             ActiveSession::Transcode(s) => s.stop().await,
-            ActiveSession::DolbyVision(s) => s.stop().await,
+            ActiveSession::DolbyVision(s) | ActiveSession::Remux(s) => s.stop().await,
             ActiveSession::DolbyVisionMatroska(s) => {
                 s.stop().await;
                 Ok(())
@@ -632,6 +653,8 @@ pub enum PlanRoute {
     DolbyVisionMatroska,
     /// Streamed Matroska with no rewrite, which isn't built (SRV-283). Refused with its route.
     PlainMatroska,
+    /// Copy the picture into HLS, the sound copied or converted: [`RemuxSession`] with no rewriter.
+    PlainRemux,
 }
 
 impl PlanRoute {
@@ -648,6 +671,9 @@ impl PlanRoute {
             (true, true) => PlanRoute::DolbyVisionMatroska,
             (true, false) => PlanRoute::DolbyVision,
             (false, true) => PlanRoute::PlainMatroska,
+            (false, false) if matches!(plan.delivery, Delivery::DirectStream { .. }) => {
+                PlanRoute::PlainRemux
+            }
             (false, false) => PlanRoute::Transcode,
         }
     }
@@ -659,6 +685,7 @@ pub struct SessionManager {
     root: PathBuf,
     config: SessionConfig,
     dv_config: DvSessionConfig,
+    remux_config: DvSessionConfig,
     matroska_config: MatroskaConfig,
     sessions: Mutex<HashMap<String, ActiveSession>>,
 }
@@ -671,6 +698,7 @@ impl SessionManager {
             root,
             config,
             dv_config: DvSessionConfig::default(),
+            remux_config: DvSessionConfig::default(),
             matroska_config: MatroskaConfig::default(),
             sessions: Mutex::new(HashMap::new()),
         }
@@ -679,6 +707,12 @@ impl SessionManager {
     /// With these settings for Dolby Vision sessions.
     pub fn with_dv_config(mut self, dv_config: DvSessionConfig) -> SessionManager {
         self.dv_config = dv_config;
+        self
+    }
+
+    /// With these settings for plain remux sessions.
+    pub fn with_remux_config(mut self, remux_config: DvSessionConfig) -> SessionManager {
+        self.remux_config = remux_config;
         self
     }
 
@@ -780,6 +814,44 @@ impl SessionManager {
         Ok(s)
     }
 
+    /// Starts a plain remux. A film's keyframes come from `<root>/keyframes` after the first time, as a
+    /// Dolby Vision film's do. Any failure here names the plain remux as the route that failed.
+    pub async fn start_plain(
+        &self,
+        job: PlainJob,
+        frame_rate: Option<f64>,
+        start_ms: u64,
+    ) -> Result<Arc<RemuxSession>, SessionError> {
+        let cache_dir = self.root.join("keyframes");
+        let (index, origin) =
+            load_remux_index(&self.tools, &job.source, job.video_stream, Some(&cache_dir))
+                .await
+                .map_err(|e| {
+                    SessionError::RemuxFailed(format!("the film's keyframes couldn't be read: {e}"))
+                })?;
+        tracing::info!(
+            keyframes = index.keyframes.keyframes.len(),
+            source = ?index.keyframes.source,
+            decode_offsets = index.decode_offsets.is_some(),
+            cached = origin == IndexOrigin::Cached,
+            "keyframe index"
+        );
+        let cached_index = cache_path(&cache_dir, &job.source, job.video_stream);
+        let s = RemuxSession::start_plain(
+            self.tools.clone(),
+            job,
+            &self.root,
+            self.remux_config,
+            index,
+            frame_rate,
+            Some(cached_index),
+            start_ms,
+        )
+        .await?;
+        self.remember(ActiveSession::Remux(s.clone()));
+        Ok(s)
+    }
+
     /// Starts whichever session this plan calls for. An `Err` here may carry a route to report back to
     /// the decision engine, through [`SessionError::failed_route`], so it can look for another way.
     ///
@@ -798,12 +870,7 @@ impl SessionManager {
         match PlanRoute::of(plan) {
             PlanRoute::DolbyVision => {
                 let job = DvJob::from_plan(plan, media, report, source)?;
-                let frame_rate = media
-                    .main_video()
-                    .and_then(|v| v.frame_rate)
-                    .filter(|r| r.den > 0)
-                    .map(|r| f64::from(r.num) / f64::from(r.den));
-                let s = self.start_dv(job, frame_rate, start_ms).await?;
+                let s = self.start_dv(job, frame_rate_of(media), start_ms).await?;
                 Ok(ActiveSession::DolbyVision(s))
             }
             PlanRoute::DolbyVisionMatroska => {
@@ -812,6 +879,13 @@ impl SessionManager {
                 Ok(ActiveSession::DolbyVisionMatroska(s))
             }
             PlanRoute::PlainMatroska => Err(PlanError::MatroskaWithoutRewrite.into()),
+            PlanRoute::PlainRemux => {
+                let job = PlainJob::from_plan(plan, media, report, source)?;
+                let s = self
+                    .start_plain(job, frame_rate_of(media), start_ms)
+                    .await?;
+                Ok(ActiveSession::Remux(s))
+            }
             PlanRoute::Transcode => {
                 let job = Job::from_plan(plan, media, report, source, claimed_peak_nits, cube_dir)?;
                 Ok(ActiveSession::Transcode(self.start(job, start_ms).await?))

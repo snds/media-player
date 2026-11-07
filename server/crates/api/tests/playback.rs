@@ -836,7 +836,14 @@ fn codes_of(answer: &Value) -> Vec<String> {
         .collect()
 }
 
-/// A device that takes HEVC or H.264 in HLS, and no Matroska, so this film has to be encoded.
+/// A film in MPEG-2, which no device here decodes, so it has to be encoded.
+fn mpeg2_mkv() -> MediaInfo {
+    let mut film = sdr_h264_mkv();
+    film.video[0].codec = VideoCodec::Mpeg2;
+    film
+}
+
+/// A device that takes HEVC or H.264 in HLS, and no Matroska.
 fn hls_device_with_both_codecs() -> core_capabilities::DeviceCaps {
     let mut caps = hdr10_tv();
     caps.engines[0]
@@ -857,7 +864,7 @@ async fn a_route_that_refuses_at_start_gets_the_next_plan() {
         },
         report: Some(Arc::new(report(&[("h264_videotoolbox", false)]))),
     };
-    let (app, _keep, ids) = app_with(known, vec![("film", sdr_h264_mkv())]).await;
+    let (app, _keep, ids) = app_with(known, vec![("film", mpeg2_mkv())]).await;
     let (status, _, answer) = app
         .start_session(
             &owner(&app),
@@ -898,7 +905,7 @@ async fn when_every_route_refuses_the_answer_is_unplayable() {
         },
         report: Some(Arc::new(report(&[]))),
     };
-    let (app, _keep, ids) = app_with(known, vec![("film", sdr_h264_mkv())]).await;
+    let (app, _keep, ids) = app_with(known, vec![("film", mpeg2_mkv())]).await;
     let (status, _, answer) = app
         .start_session(
             &owner(&app),
@@ -941,10 +948,10 @@ async fn a_start_error_with_no_route_ends_it() {
     assert_eq!(app.playback.session_count(), 0);
 }
 
-/// Plain remux isn't built, so a plan that needs one becomes a conversion. The picture really is
-/// re-encoded, the answer says so, and it doesn't say anyone asked for it.
+/// SRV-074: a plan that needs only a new container is a plain remux. The picture is copied, nothing says it
+/// was converted, and the session is an HLS one.
 #[tokio::test]
-async fn a_plain_remux_converts_and_says_so() {
+async fn a_plain_remux_copies_the_picture_and_says_nothing_of_converting() {
     let (app, _keep, ids) = app_with(
         KnownAbilities::from_report(mac_report()),
         vec![("film", sdr_h264_mkv())],
@@ -952,6 +959,42 @@ async fn a_plain_remux_converts_and_says_so() {
     .await;
     let (status, _, answer) = app
         .start_session(&owner(&app), start_body(&ids["film"], &sdr_browser()))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{answer}");
+    assert_eq!(answer["mode"], "direct_stream");
+    assert_eq!(answer["plan"]["video"], "Copy", "{answer}");
+    let codes = codes_of(&answer);
+    assert!(!codes.contains(&"ROUTE.NOT_BUILT".to_owned()), "{codes:?}");
+    assert!(
+        !codes.contains(&"ROUTE.CONVERTED_INSTEAD".to_owned()),
+        "{codes:?}"
+    );
+    assert_eq!(answer["urls"]["kind"], "hls");
+    let id = answer["session_id"].as_str().unwrap();
+    assert!(matches!(
+        app.playback.manager().unwrap().get(id),
+        Some(mp_transcode::ActiveSession::Remux(_))
+    ));
+    app.playback.stop_all().await;
+}
+
+/// A picture the plain remux isn't built for, which the device decodes: the engine's remux is ruled out,
+/// so it converts, and says why, and doesn't say anyone asked for it.
+#[tokio::test]
+async fn a_remux_that_isnt_built_converts_and_says_so() {
+    let mut film = sdr_h264_mkv();
+    film.video[0].codec = VideoCodec::Vp9;
+    let mut device = sdr_browser();
+    let mut vp9 = device.engines[0].video[0].clone();
+    vp9.codec = VideoCodec::Vp9;
+    device.engines[0].video.push(vp9);
+    let (app, _keep, ids) = app_with(
+        KnownAbilities::from_report(mac_report()),
+        vec![("film", film)],
+    )
+    .await;
+    let (status, _, answer) = app
+        .start_session(&owner(&app), start_body(&ids["film"], &device))
         .await;
     assert_eq!(status, StatusCode::CREATED, "{answer}");
     assert_eq!(answer["mode"], "transcode");

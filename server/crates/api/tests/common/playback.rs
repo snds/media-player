@@ -373,6 +373,7 @@ pub fn report(encoders: &[(&str, bool)]) -> SelfTest {
         tone_map: Ok(()),
         audio: vec![AudioCodec::Eac3, AudioCodec::Aac, AudioCodec::Ac3],
         can_package: true,
+        plain_remux: Ok(()),
         dv_rewrite: Ok(()),
         matroska_stream: Ok(()),
     }

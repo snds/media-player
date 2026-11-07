@@ -132,6 +132,7 @@ fn failed(e: &SessionError) -> Response {
         SessionError::Superseded => StatusCode::CONFLICT,
         SessionError::Failed(_)
         | SessionError::DvFailed(_)
+        | SessionError::RemuxFailed(_)
         | SessionError::Stream(_)
         | SessionError::Index(_)
         | SessionError::Plan(_)

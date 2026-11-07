@@ -711,9 +711,9 @@ impl Run<'_> {
                 self.playback.stop_all_of(to_stop).await;
                 let kind = match session {
                     ActiveSession::DolbyVisionMatroska(_) => PlaybackUrlKind::Matroska,
-                    ActiveSession::Transcode(_) | ActiveSession::DolbyVision(_) => {
-                        PlaybackUrlKind::Hls
-                    }
+                    ActiveSession::Transcode(_)
+                    | ActiveSession::DolbyVision(_)
+                    | ActiveSession::Remux(_) => PlaybackUrlKind::Hls,
                 };
                 Ok(Running { id, kind })
             }
@@ -733,6 +733,7 @@ fn error_kind(error: &SessionError) -> &'static str {
         SessionError::NoSuchSegment(_) => "no_such_segment",
         SessionError::Failed(_) => "ffmpeg_failed",
         SessionError::DvFailed(_) => "dv_failed",
+        SessionError::RemuxFailed(_) => "remux_failed",
         SessionError::TimedOut => "timed_out",
         SessionError::Stopped => "stopped",
         SessionError::Index(_) => "index_failed",
@@ -892,7 +893,7 @@ fn reason_of_note(note: ServerNote) -> PlaybackReason {
     let (code, message, params): (&str, &str, Vec<(&str, String)>) = match note {
         ServerNote::PlainRemuxNotBuilt => (
             "ROUTE.NOT_BUILT",
-            "This server can't repackage a file without converting it yet.",
+            "This server can't yet repackage a file like this one without converting it.",
             vec![("route", "plain_remux".to_owned())],
         ),
         ServerNote::PlainMatroskaNotBuilt => (
@@ -902,7 +903,7 @@ fn reason_of_note(note: ServerNote) -> PlaybackReason {
         ),
         ServerNote::ConvertedForLackOfRemux => (
             "ROUTE.CONVERTED_INSTEAD",
-            "The picture is being converted only because repackaging isn't built yet, so quality may be lower than the file's.",
+            "The picture is being converted only because this server couldn't repackage this file without converting it, so quality may be lower than the file's.",
             vec![],
         ),
         ServerNote::SubtitlesNotCarried { track } => (

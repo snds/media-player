@@ -346,19 +346,13 @@ async fn an_encoded_session_goes_from_post_to_real_bytes_and_stops() {
     assert_eq!(served.app.playback.session_count(), 0);
 }
 
-/// Plain remux isn't built, so a film that only needed one really gets encoded, and it plays, and says so.
-#[tokio::test]
-async fn a_film_that_only_needs_a_remux_is_encoded_and_says_why() {
-    let Some(tools) = tools() else { return };
-    let served = serve(&tools).await;
-    let (viewer, _) = served.app.user("viewer", "member").await;
-    let bearer = token(&viewer);
-    // H.264 made by whichever encoder passed, in Matroska, for a device that reads only HLS.
-    let report = real_report(&tools).await;
+/// Four seconds of H.264, made by whichever encoder passed, in Matroska, with a sine wave in `sound`, and a
+/// title that mustn't get out.
+async fn h264_film(tools: &FfmpegTools, out: &Path, sound: &str) {
+    let report = real_report(tools).await;
     let Some(encoder) = report.choose(VideoCodec::H264, 8) else {
         panic!("no H.264 encoder passed, and every supported build has one");
     };
-    let path = folder_of(&served.library).join("film.mkv");
     let run = mp_transcode::ffmpeg::capture_for(
         &tools.ffmpeg,
         [
@@ -367,38 +361,217 @@ async fn a_film_that_only_needs_a_remux_is_encoded_and_says_why() {
             "error",
             "-y",
             "-filter_complex",
-            "testsrc2=s=640x360:r=24:d=4,format=yuv420p[v]",
+            "testsrc2=s=640x360:r=24:d=4,format=yuv420p[v];sine=frequency=440:duration=4[a]",
             "-map",
             "[v]",
+            "-map",
+            "[a]",
             "-c:v",
             encoder.info.name,
             "-b:v",
             "2M",
-            path.to_str().unwrap(),
+            "-g",
+            "24",
+            "-c:a",
+            sound,
+            "-metadata",
+            "title=SECRETTITLE of the film",
+            out.to_str().unwrap(),
         ],
         Duration::from_secs(60),
     )
     .await
     .unwrap();
     assert!(run.success, "{}", run.stderr);
+}
+
+/// Each packet of one stream, in decode order: its size and its bytes' MD5, from FFmpeg's `framemd5` with
+/// `-c copy`, so nothing is decoded.
+async fn packet_hashes(tools: &FfmpegTools, file: &Path, stream: &str) -> Vec<String> {
+    let run = mp_transcode::ffmpeg::capture_for(
+        &tools.ffmpeg,
+        [
+            "-hide_banner",
+            "-nostdin",
+            "-v",
+            "error",
+            "-i",
+            file.to_str().unwrap(),
+            "-map",
+            stream,
+            "-c",
+            "copy",
+            "-f",
+            "framemd5",
+            "-",
+        ],
+        Duration::from_secs(60),
+    )
+    .await
+    .unwrap();
+    assert!(run.success, "{}", run.stderr);
+    run.stdout
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| {
+            let f: Vec<&str> = l.split(',').map(str::trim).collect();
+            format!("{} {}", f[4], f[5])
+        })
+        .collect()
+}
+
+/// What a player fetches from an HLS answer: the master playlist, the media playlist, the init segment
+/// and every segment, joined into one file as it would play them.
+async fn fetch_all_of(
+    served: &Served,
+    answer: &Value,
+    bearer: &str,
+    into: &Path,
+) -> (String, String) {
+    let master_path = answer["urls"]["play"].as_str().unwrap();
+    let (status, master) = fetch(served.addr, master_path, bearer).await;
+    assert_eq!(status, 200);
+    let master = String::from_utf8(master).unwrap();
+    let base = master_path.trim_end_matches("master.m3u8");
+    let (status, media) = fetch(served.addr, &format!("{base}media.m3u8"), bearer).await;
+    assert_eq!(status, 200);
+    let media = String::from_utf8(media).unwrap();
+    let (status, mut all) = fetch(served.addr, &format!("{base}init.mp4"), bearer).await;
+    assert_eq!(status, 200);
+    for uri in media.lines().filter(|l| l.ends_with(".m4s")) {
+        let (status, segment) = fetch(served.addr, &format!("{base}{uri}"), bearer).await;
+        assert_eq!(status, 200, "{uri}");
+        all.extend(segment);
+    }
+    for (what, bytes) in [
+        ("the playlists", format!("{master}{media}").into_bytes()),
+        ("the media", all.clone()),
+    ] {
+        for word in ["SECRETTITLE", "SECRETFILE"] {
+            assert!(!contains(&bytes, word), "{what} hold {word}");
+        }
+    }
+    std::fs::write(into, all).unwrap();
+    (master, media)
+}
+
+/// SRV-074: a film that only needs a new container gets one. POST, then everything a player fetches, and
+/// every picture packet is the source's own, byte for byte, so nothing was re-encoded. The sound is copied
+/// too.
+#[tokio::test]
+async fn a_film_that_only_needs_a_remux_is_remuxed_and_its_picture_untouched() {
+    let Some(tools) = tools() else { return };
+    let served = serve(&tools).await;
+    let (viewer, _) = served.app.user("viewer", "member").await;
+    let bearer = token(&viewer);
+    let path = folder_of(&served.library).join("SECRETFILE.mkv");
+    h264_film(&tools, &path, "aac").await;
+    let file = store_row(
+        &served.app,
+        &served.library,
+        "SECRETFILE.mkv",
+        "matroska,webm",
+    )
+    .await;
+    let (status, answer) = start(&served, bearer, &start_body(&file, &hls_h264_device())).await;
+    assert_eq!(status, 201, "{answer}");
+    assert_eq!(answer["mode"], "direct_stream", "{answer}");
+    assert_eq!(answer["plan"]["video"], "Copy", "{answer}");
+    assert_eq!(answer["plan"]["audio"]["Copy"]["track"], 1, "{answer}");
+    assert_eq!(answer["urls"]["kind"], "hls");
+    let codes = codes(&answer);
+    assert!(
+        !codes.contains(&"ROUTE.CONVERTED_INSTEAD".to_owned()),
+        "{codes:?}"
+    );
+    assert!(!codes.contains(&"ROUTE.NOT_BUILT".to_owned()), "{codes:?}");
+    assert!(!answer.to_string().contains("SECRET"), "{answer}");
+    let id = answer["session_id"].as_str().unwrap();
+    assert!(matches!(
+        served.manager.get(id),
+        Some(mp_transcode::ActiveSession::Remux(_))
+    ));
+    let scratch = tempfile::tempdir().unwrap();
+    let whole = scratch.path().join("played.mp4");
+    let (master, _) = fetch_all_of(&served, &answer, bearer, &whole).await;
+    assert!(master.contains("CODECS=\"avc1."), "{master}");
+    assert!(master.contains(",mp4a.40.2\""), "{master}");
+    assert!(master.contains("VIDEO-RANGE=SDR"), "{master}");
+    let source = packet_hashes(&tools, &path, "0:v:0").await;
+    assert!(source.len() >= 90, "{} pictures", source.len());
+    assert_eq!(
+        packet_hashes(&tools, &whole, "0:v:0").await,
+        source,
+        "the picture changed"
+    );
+    assert_eq!(
+        packet_hashes(&tools, &whole, "0:a:0").await,
+        packet_hashes(&tools, &path, "0:a:0").await,
+        "the sound changed"
+    );
+    let stopped = open(
+        served.addr,
+        "DELETE",
+        answer["urls"]["stop"].as_str().unwrap(),
+        bearer,
+        None,
+    )
+    .await;
+    assert_eq!(stopped.status, 204);
+    assert!(served.manager.get(id).is_none());
+    assert_eq!(served.app.playback.session_count(), 0);
+}
+
+/// SRV-079: sound the device can't play is converted, and the picture is still the source's own packets.
+#[tokio::test]
+async fn sound_only_is_converted_and_the_picture_untouched() {
+    let Some(tools) = tools() else { return };
+    let served = serve(&tools).await;
+    let (viewer, _) = served.app.user("viewer", "member").await;
+    let bearer = token(&viewer);
+    let path = folder_of(&served.library).join("film.mkv");
+    h264_film(&tools, &path, "ac3").await;
     let file = store_row(&served.app, &served.library, "film.mkv", "matroska,webm").await;
     let (status, answer) = start(&served, bearer, &start_body(&file, &hls_h264_device())).await;
     assert_eq!(status, 201, "{answer}");
-    assert_eq!(answer["mode"], "transcode", "{answer}");
+    assert_eq!(answer["mode"], "direct_stream", "{answer}");
+    assert_eq!(answer["plan"]["video"], "Copy", "{answer}");
+    assert_eq!(
+        answer["plan"]["audio"]["Transcode"]["codec"], "Aac",
+        "{answer}"
+    );
     let codes = codes(&answer);
     assert!(
-        codes.contains(&"ROUTE.CONVERTED_INSTEAD".to_owned()),
+        !codes.contains(&"ROUTE.CONVERTED_INSTEAD".to_owned()),
         "{codes:?}"
     );
-    assert!(!codes.contains(&"USER.REQUESTED".to_owned()), "{codes:?}");
-    let (status, master) = fetch(
-        served.addr,
-        answer["urls"]["play"].as_str().unwrap(),
-        bearer,
+    let scratch = tempfile::tempdir().unwrap();
+    let whole = scratch.path().join("played.mp4");
+    let (master, _) = fetch_all_of(&served, &answer, bearer, &whole).await;
+    assert!(master.contains(",mp4a.40.2\""), "{master}");
+    assert_eq!(
+        packet_hashes(&tools, &whole, "0:v:0").await,
+        packet_hashes(&tools, &path, "0:v:0").await,
+        "the picture changed"
+    );
+    let probe = mp_transcode::ffmpeg::capture_for(
+        &tools.ffprobe,
+        [
+            "-v",
+            "error",
+            "-select_streams",
+            "a:0",
+            "-show_entries",
+            "stream=codec_name",
+            "-of",
+            "csv=p=0",
+            whole.to_str().unwrap(),
+        ],
+        Duration::from_secs(20),
     )
-    .await;
-    assert_eq!(status, 200);
-    assert!(contains(&master, "EXT-X-STREAM-INF"));
+    .await
+    .unwrap();
+    assert_eq!(probe.stdout.trim(), "aac");
     served.app.playback.stop_all().await;
 }
 

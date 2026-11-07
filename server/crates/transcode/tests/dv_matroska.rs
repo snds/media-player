@@ -1412,6 +1412,7 @@ fn report(matroska_stream: Result<(), String>) -> SelfTest {
         tone_map: Ok(()),
         audio: vec![AudioCodec::Aac, AudioCodec::Eac3],
         can_package: true,
+        plain_remux: Ok(()),
         dv_rewrite: Ok(()),
         matroska_stream,
     }

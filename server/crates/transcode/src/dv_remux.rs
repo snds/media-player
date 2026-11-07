@@ -152,46 +152,7 @@ impl DvJob {
                 "a rewrite of a file that isn't profile 7",
             ));
         }
-        let audio = match plan.audio {
-            AudioAction::None => AudioStep::None,
-            AudioAction::Copy { track }
-            | AudioAction::Passthrough { track, .. }
-            | AudioAction::ClientDecodeToPcm { track, .. } => {
-                // The engine converts anything this route can't carry, so this means a plan and a
-                // file that don't belong together. Writing it anyway would lose the sound, quietly.
-                let codec = media
-                    .audio
-                    .iter()
-                    .find(|a| a.index == track)
-                    .map(|a| a.codec)
-                    .ok_or(PlanError::BadMedia(
-                        "the plan's sound track isn't in the file",
-                    ))?;
-                if !holds_audio(Container::FragmentedMp4Hls, codec) {
-                    return Err(PlanError::AudioDoesNotFit(codec));
-                }
-                AudioStep::Copy { stream: track }
-            }
-            AudioAction::Transcode {
-                track,
-                codec,
-                channels,
-            } => {
-                if !report.audio.contains(&codec) || audio_encoder(codec).is_none() {
-                    return Err(PlanError::NoAudioEncoder(codec));
-                }
-                if !media.audio.iter().any(|a| a.index == track) {
-                    return Err(PlanError::BadMedia(
-                        "the plan's sound track isn't in the file",
-                    ));
-                }
-                AudioStep::Encode {
-                    stream: track,
-                    codec,
-                    channels,
-                }
-            }
-        };
+        let audio = hls_audio_step(plan, media, report)?;
         Ok(DvJob {
             source: source.to_owned(),
             video_stream: track.index,
@@ -369,21 +330,7 @@ impl DvJob {
         ]
         .map(OsString::from)
         .into();
-        match self.audio {
-            AudioStep::None => a.push("-an".into()),
-            AudioStep::Copy { .. } => {
-                a.extend(["-map", "0:a:0", "-c:a", "copy"].map(OsString::from));
-            }
-            AudioStep::Encode {
-                codec, channels, ..
-            } => {
-                let (name, kbps) = audio_encoder(codec).unwrap_or(("aac", 128));
-                a.extend(["-map", "0:a:0", "-c:a", name, "-ac"].map(OsString::from));
-                a.push(channels.to_string().into());
-                let rate = kbps.min(u32::from(channels) * 96).max(96);
-                a.extend(["-b:a".into(), format!("{rate}k").into()]);
-            }
-        }
+        a.extend(hls_audio_args(self.audio, "0:a:0"));
         a.extend(
             [
                 "-movflags",
@@ -396,6 +343,77 @@ impl DvJob {
         );
         a
     }
+}
+
+/// The sound for a route into fragmented MP4 HLS, from a plan: copied if fMP4 can carry it, converted if the
+/// plan says to and an encoder passed its self-test.
+pub(crate) fn hls_audio_step(
+    plan: &PlaybackPlan,
+    media: &MediaInfo,
+    report: &SelfTest,
+) -> Result<AudioStep, PlanError> {
+    Ok(match plan.audio {
+        AudioAction::None => AudioStep::None,
+        AudioAction::Copy { track }
+        | AudioAction::Passthrough { track, .. }
+        | AudioAction::ClientDecodeToPcm { track, .. } => {
+            // The engine converts anything this route can't carry, so this means a plan and a file that
+            // don't belong together. Writing it anyway would lose the sound, quietly.
+            let codec = media
+                .audio
+                .iter()
+                .find(|a| a.index == track)
+                .map(|a| a.codec)
+                .ok_or(PlanError::BadMedia(
+                    "the plan's sound track isn't in the file",
+                ))?;
+            if !holds_audio(Container::FragmentedMp4Hls, codec) {
+                return Err(PlanError::AudioDoesNotFit(codec));
+            }
+            AudioStep::Copy { stream: track }
+        }
+        AudioAction::Transcode {
+            track,
+            codec,
+            channels,
+        } => {
+            if !report.audio.contains(&codec) || audio_encoder(codec).is_none() {
+                return Err(PlanError::NoAudioEncoder(codec));
+            }
+            if !media.audio.iter().any(|a| a.index == track) {
+                return Err(PlanError::BadMedia(
+                    "the plan's sound track isn't in the file",
+                ));
+            }
+            AudioStep::Encode {
+                stream: track,
+                codec,
+                channels,
+            }
+        }
+    })
+}
+
+/// FFmpeg's words for writing the sound, after `-map 0:v:0` or its like: the arguments that follow the
+/// picture's, up to the muxer's. `input` is how the sound is mapped from that FFmpeg's input.
+pub(crate) fn hls_audio_args(audio: AudioStep, input: &str) -> Vec<OsString> {
+    let mut a: Vec<OsString> = vec![];
+    match audio {
+        AudioStep::None => a.push("-an".into()),
+        AudioStep::Copy { .. } => {
+            a.extend(["-map", input, "-c:a", "copy"].map(OsString::from));
+        }
+        AudioStep::Encode {
+            codec, channels, ..
+        } => {
+            let (name, kbps) = audio_encoder(codec).unwrap_or(("aac", 128));
+            a.extend(["-map", input, "-c:a", name, "-ac"].map(OsString::from));
+            a.push(channels.to_string().into());
+            let rate = kbps.min(u32::from(channels) * 96).max(96);
+            a.extend(["-b:a".into(), format!("{rate}k").into()]);
+        }
+    }
+    a
 }
 
 /// Settings for one conversion.
@@ -1126,6 +1144,7 @@ mod tests {
             tone_map: Ok(()),
             audio: vec![AudioCodec::Aac],
             can_package: true,
+            plain_remux: Ok(()),
             dv_rewrite,
             matroska_stream: Ok(()),
         }

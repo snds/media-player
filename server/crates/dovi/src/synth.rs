@@ -108,12 +108,22 @@ pub enum Fault {
 
 /// A clip's Matroska file, whole.
 pub fn p7_clip(layer: Layer, faults: &[Fault]) -> Result<Vec<u8>, ConvertError> {
-    p7_clip_from(&read_video_packets(BASE_CLIP)?, layer, faults, Other::None)
+    clip_from(
+        &read_video_packets(BASE_CLIP)?,
+        Some(layer),
+        faults,
+        Other::None,
+    )
 }
 
 /// As [`p7_clip`], with a second track of small fake audio blocks between the frames.
 pub fn p7_clip_with_other_track(layer: Layer) -> Result<Vec<u8>, ConvertError> {
-    p7_clip_from(&read_video_packets(BASE_CLIP)?, layer, &[], Other::Fake)
+    clip_from(
+        &read_video_packets(BASE_CLIP)?,
+        Some(layer),
+        &[],
+        Other::Fake,
+    )
 }
 
 /// As [`p7_clip`], with the clip's frames repeated this many times one after another, for a test that
@@ -131,12 +141,17 @@ pub fn p7_clip_repeated(layer: Layer, times: usize) -> Result<Vec<u8>, ConvertEr
                 .map(move |(t, key, data)| (t + n * span, *key, data.clone()))
         })
         .collect();
-    p7_clip_from(&long, layer, &[], Other::None)
+    clip_from(&long, Some(layer), &[], Other::None)
 }
 
 /// As [`p7_clip`], from any other HEVC Matroska file, for measuring speed at a real bitrate.
 pub fn p7_clip_from_file(base_file: &[u8], layer: Layer) -> Result<Vec<u8>, ConvertError> {
-    p7_clip_from(&read_video_packets(base_file)?, layer, &[], Other::None)
+    clip_from(
+        &read_video_packets(base_file)?,
+        Some(layer),
+        &[],
+        Other::None,
+    )
 }
 
 /// As [`p7_clip`], with Matroska's colour tags on the track, numbered as in CICP, the way a real film's
@@ -147,13 +162,120 @@ pub fn p7_clip_with_colour(
     transfer: u64,
     matrix: u64,
 ) -> Result<Vec<u8>, ConvertError> {
+    let mut base = read_video_packets(BASE_CLIP)?;
+    let colour = Colour {
+        primaries,
+        transfer,
+        matrix,
+        max_cll: None,
+        max_fall: None,
+        mastering: None,
+    };
+    set_colour(&mut base, &colour)?;
+    clip_from(&base, Some(layer), &[], Other::None)
+}
+
+/// A track's colour tags and static HDR metadata, as Matroska's `Colour` element holds them. Numbers are
+/// as in CICP.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Colour {
+    /// 9 is BT.2020.
+    pub primaries: u64,
+    /// 16 is PQ, 18 is HLG.
+    pub transfer: u64,
+    /// 9 is BT.2020 non-constant.
+    pub matrix: u64,
+    /// Brightest pixel, in nits.
+    pub max_cll: Option<u64>,
+    /// Brightest frame on average, in nits.
+    pub max_fall: Option<u64>,
+    /// The mastering display.
+    pub mastering: Option<Mastering>,
+}
+
+/// A mastering display, as SMPTE ST 2086 describes it.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Mastering {
+    /// Red, green and blue, as CIE 1931 x and y.
+    pub primaries: [(f32, f32); 3],
+    /// The white point, as x and y.
+    pub white: (f32, f32),
+    /// In nits.
+    pub max_luminance: f32,
+    /// In nits.
+    pub min_luminance: f32,
+}
+
+impl Colour {
+    /// HDR10 as most films are tagged: BT.2020, PQ, a P3 mastering display of 1000 nits.
+    pub fn hdr10() -> Colour {
+        Colour {
+            primaries: 9,
+            transfer: 16,
+            matrix: 9,
+            max_cll: Some(1000),
+            max_fall: Some(400),
+            mastering: Some(Mastering {
+                primaries: [(0.68, 0.32), (0.265, 0.69), (0.15, 0.06)],
+                white: (0.3127, 0.329),
+                max_luminance: 1000.0,
+                min_luminance: 0.005,
+            }),
+        }
+    }
+
+    /// HLG: BT.2020, with no static metadata.
+    pub fn hlg() -> Colour {
+        Colour {
+            primaries: 9,
+            transfer: 18,
+            matrix: 9,
+            max_cll: None,
+            max_fall: None,
+            mastering: None,
+        }
+    }
+
+    fn element(&self) -> Vec<u8> {
+        let mut colour = vec![];
+        write_uint_element(&mut colour, 0x55B1, self.matrix);
+        write_uint_element(&mut colour, 0x55BA, self.transfer);
+        write_uint_element(&mut colour, 0x55BB, self.primaries);
+        if let Some(cll) = self.max_cll {
+            write_uint_element(&mut colour, 0x55BC, cll);
+        }
+        if let Some(fall) = self.max_fall {
+            write_uint_element(&mut colour, 0x55BD, fall);
+        }
+        if let Some(m) = self.mastering {
+            let mut meta = vec![];
+            let float =
+                |out: &mut Vec<u8>, id: u32, v: f32| write_element(out, id, &v.to_be_bytes());
+            let [(rx, ry), (gx, gy), (bx, by)] = m.primaries;
+            for (id, v) in [
+                (0x55D1, rx),
+                (0x55D2, ry),
+                (0x55D3, gx),
+                (0x55D4, gy),
+                (0x55D5, bx),
+                (0x55D6, by),
+                (0x55D7, m.white.0),
+                (0x55D8, m.white.1),
+                (0x55D9, m.max_luminance),
+                (0x55DA, m.min_luminance),
+            ] {
+                float(&mut meta, id, v);
+            }
+            write_element(&mut colour, 0x55D0, &meta);
+        }
+        colour
+    }
+}
+
+/// Puts a `Colour` element on the base clip's track, in place of any it had. The picture doesn't change.
+fn set_colour(base: &mut VideoPackets, colour: &Colour) -> Result<(), ConvertError> {
     const ID_VIDEO: u32 = 0xE0;
     const ID_COLOUR: u32 = 0x55B0;
-    let mut base = read_video_packets(BASE_CLIP)?;
-    let mut colour = vec![];
-    write_uint_element(&mut colour, 0x55B1, matrix);
-    write_uint_element(&mut colour, 0x55BA, transfer);
-    write_uint_element(&mut colour, 0x55BB, primaries);
     let mut entry = vec![];
     let mut found = false;
     for child in ebml::children(&base.track_entry) {
@@ -170,14 +292,32 @@ pub fn p7_clip_with_colour(
                 video.extend_from_slice(inner.raw);
             }
         }
-        write_element(&mut video, ID_COLOUR, &colour);
+        write_element(&mut video, ID_COLOUR, &colour.element());
         write_element(&mut entry, ID_VIDEO, &video);
     }
     if !found {
         return Err(ConvertError::Malformed("the base clip's track isn't video"));
     }
     base.track_entry = entry;
-    p7_clip_from(&base, layer, &[], Other::None)
+    Ok(())
+}
+
+/// The base clip as plain HEVC, with no Dolby Vision at all: for a remux that copies the picture. With
+/// `colour`, the track carries those tags and that metadata.
+pub fn plain_hevc_clip(colour: Option<Colour>) -> Result<Vec<u8>, ConvertError> {
+    let mut base = read_video_packets(BASE_CLIP)?;
+    if let Some(colour) = colour {
+        set_colour(&mut base, &colour)?;
+    }
+    clip_from(&base, None, &[], Other::None)
+}
+
+/// As [`plain_hevc_clip`], opening at this frame. Open at a keyframe with RASL frames after it, and the
+/// file starts the way a cut from a longer film does.
+pub fn plain_hevc_clip_from_frame(first: usize) -> Result<Vec<u8>, ConvertError> {
+    let mut base = read_video_packets(BASE_CLIP)?;
+    base.packets.drain(..first);
+    clip_from(&base, None, &[], Other::None)
 }
 
 /// As [`p7_clip`], with each frame in a BlockGroup, next to a BlockDuration, instead of a SimpleBlock.
@@ -221,7 +361,7 @@ pub fn p7_clip_in_block_groups(layer: Layer) -> Result<Vec<u8>, ConvertError> {
 pub fn p7_clip_from_frame(layer: Layer, first: usize) -> Result<Vec<u8>, ConvertError> {
     let mut base = read_video_packets(BASE_CLIP)?;
     base.packets.drain(..first);
-    p7_clip_from(&base, layer, &[], Other::None)
+    clip_from(&base, Some(layer), &[], Other::None)
 }
 
 /// As [`p7_clip`], with each frame in this many slices. Only the first has the original's content: the
@@ -250,7 +390,7 @@ pub fn p7_clip_multi_slice(layer: Layer, slices: u8) -> Result<Vec<u8>, ConvertE
         }
         *packet = new;
     }
-    p7_clip_from(&base, layer, &[], Other::None)
+    clip_from(&base, Some(layer), &[], Other::None)
 }
 
 /// As [`p7_clip_from_frame`], with the leading frames straight after that first frame marked RADL
@@ -274,7 +414,7 @@ pub fn p7_clip_from_frame_with_radl(layer: Layer, first: usize) -> Result<Vec<u8
             at += size + len;
         }
     }
-    p7_clip_from(&base, layer, &[], Other::None)
+    clip_from(&base, Some(layer), &[], Other::None)
 }
 
 /// One block of a sound track: its time in milliseconds, whether it says it's a keyframe, and its bytes.
@@ -330,7 +470,7 @@ pub fn p7_clip_with_sound(
                 .map(move |(t, key, data)| (t + n * span, *key, data.clone()))
         })
         .collect();
-    p7_clip_from(&long, layer, faults, Other::Sound(sound))
+    clip_from(&long, Some(layer), faults, Other::Sound(sound))
 }
 
 /// The block of the fake audio track that goes with frame `n`, for checking it arrives unchanged.
@@ -417,9 +557,9 @@ fn write_sound_block(
     Ok(())
 }
 
-fn p7_clip_from(
+fn clip_from(
     base: &VideoPackets,
-    layer: Layer,
+    layer: Option<Layer>,
     faults: &[Fault],
     other: Other<'_>,
 ) -> Result<Vec<u8>, ConvertError> {
@@ -428,7 +568,7 @@ fn p7_clip_from(
         Fault::ConfigProfile(p) => Some(*p),
         _ => None,
     });
-    if !faults.contains(&Fault::NoConfig) {
+    if layer.is_some() && !faults.contains(&Fault::NoConfig) {
         let mut record = DoviConfig::profile7_record(6);
         if let Some(profile) = config_profile {
             record[2] = (profile << 1) | (record[2] & 1);
@@ -501,7 +641,12 @@ fn p7_clip_from(
         block.extend_from_slice(&((time - cluster_time) as i16).to_be_bytes());
         let laced = faults.contains(&Fault::Laced(n));
         block.push(u8::from(*key) << 7 | if laced { 0b0010 } else { 0 });
-        block.extend_from_slice(&frame_with_layers(base, packet, n, layer, faults)?);
+        match layer {
+            Some(layer) => {
+                block.extend_from_slice(&frame_with_layers(base, packet, n, layer, faults)?);
+            }
+            None => block.extend_from_slice(packet),
+        }
         write_element(&mut cluster, ID_SIMPLE_BLOCK, &block);
         while let Some(next) = sound.next_if(|b| b.0 <= latest) {
             write_sound_block(&mut cluster, cluster_time, next)?;

@@ -1,6 +1,12 @@
-//! A Dolby Vision profile 7 film as a whole HLS session: the playlist up front, segments on demand,
-//! seek, and cleanup (SRV-081). It's [`crate::dv_remux`]'s two FFmpegs and rewriter, run the way
-//! [`crate::session::Session`] runs an encoder, with these differences:
+//! A remuxed film as a whole HLS session: the playlist up front, segments on demand, seek, and cleanup.
+//! [`RemuxSession`] runs either of two routes, and everything below holds for both:
+//!
+//! - **Dolby Vision profile 7 rewritten to 8.1** (SRV-081): [`crate::dv_remux`]'s two FFmpegs with the
+//!   rewriter between them.
+//! - **A plain remux** (SRV-074, SRV-079): one FFmpeg, the picture copied, the sound copied or converted.
+//!   [`crate::plain_remux`] says what's particular to it.
+//!
+//! Either is run the way [`crate::session::Session`] runs an encoder, with these differences:
 //!
 //! - **The playlist comes from a keyframe index**, because a remux can only cut where the source has a
 //!   keyframe. [`crate::dv_index::SegmentPlan`] decides every segment before any video is made. A
@@ -25,7 +31,7 @@
 //!
 //! What's left that depends on the run is each fragment's number in its `mfhd` box, and the cutter
 //! sets that from the plan. Tests compare the bytes, and a run reaching a segment that's already there
-//! compares them too, and counts any difference in [`DvSession::differences`].
+//! compares them too, and counts any difference in [`RemuxSession::differences`].
 //!
 //! **Where the bytes can still differ, in the sound only:**
 //!
@@ -42,6 +48,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
+use core_mediainfo::VideoCodec;
 use mp_dovi::Stats;
 use mp_dovi::index::KeyframeIndex;
 use tokio::io::AsyncReadExt;
@@ -49,12 +56,13 @@ use tokio::process::{ChildStdin, ChildStdout};
 use tokio::sync::Mutex as AsyncMutex;
 use tokio::sync::watch;
 
-use crate::dv_index::{Boundaries, SegmentPlan};
+use crate::dv_index::{Boundaries, DecodeOffsets, RemuxIndex, SegmentPlan};
 use crate::dv_remux::{
     CHUNK_BYTES, DvJob, bad_output, check_init, feed_writer, next_box, write_whole,
 };
 use crate::ffmpeg::FfmpegTools;
-use crate::fmp4::{Init, StreamFacts, moof_frames, set_sequence_number};
+use crate::fmp4::{Init, StreamFacts, moof_frames, set_sequence_number, shift_decode_times};
+use crate::plain_remux::{PlainJob, check_plain_init, plain_master_text};
 use crate::session::{SessionError, neutralise_edit_lists};
 use crate::supervisor::{Feed, FeedError, FeedStarter, ProcessState, Supervised, SupervisorConfig};
 
@@ -114,9 +122,30 @@ impl Default for DvSessionConfig {
     }
 }
 
+/// What a run does between the source and the cutter.
+#[derive(Clone, PartialEq, Debug)]
+pub enum RemuxRoute {
+    /// Dolby Vision profile 7 rewritten to 8.1: two FFmpegs with the rewriter between them.
+    DolbyVision(DvJob),
+    /// The source's own picture, untouched, through one FFmpeg.
+    Plain(PlainJob),
+}
+
+/// What the cutter checks a run's init segment for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Expect {
+    /// Dolby Vision 8.1.
+    DolbyVision,
+    /// This codec, with no claim of Dolby Vision.
+    Plain(VideoCodec),
+}
+
 /// What every run of a session shares.
 struct Shared {
     dir: PathBuf,
+    expect: Expect,
+    /// Where the source stores decode times: what puts every run on one clock.
+    offsets: Option<DecodeOffsets>,
     plan: Arc<SegmentPlan>,
     stats: Mutex<Stats>,
     /// Segments a run reached that were already there, and matched.
@@ -143,11 +172,11 @@ struct Run {
 }
 
 /// One viewer's film.
-pub struct DvSession {
+pub struct RemuxSession {
     id: String,
     dir: PathBuf,
     tools: FfmpegTools,
-    job: DvJob,
+    route: RemuxRoute,
     config: DvSessionConfig,
     index: Arc<KeyframeIndex>,
     shared: Arc<Shared>,
@@ -166,9 +195,12 @@ pub struct DvSession {
     stopped: AtomicBool,
 }
 
-impl DvSession {
-    /// Creates the session folder under `root`, and starts at the segment holding `start_ms`.
-    /// `frame_rate` is what the source's probe said, for a track whose header doesn't say.
+/// The name this had when Dolby Vision was its only route.
+pub type DvSession = RemuxSession;
+
+impl RemuxSession {
+    /// Creates the session folder under `root`, and starts converting Dolby Vision at the segment holding
+    /// `start_ms`. `frame_rate` is what the source's probe said, for a track whose header doesn't say.
     /// `cached_index` is where `index` was cached, if it was, so a wrong one can be thrown away.
     #[allow(clippy::too_many_arguments)]
     pub async fn start(
@@ -180,24 +212,86 @@ impl DvSession {
         frame_rate: Option<f64>,
         cached_index: Option<PathBuf>,
         start_ms: u64,
-    ) -> Result<Arc<DvSession>, SessionError> {
+    ) -> Result<Arc<RemuxSession>, SessionError> {
+        let route = RemuxRoute::DolbyVision(job);
+        RemuxSession::start_route(
+            tools,
+            route,
+            root,
+            config,
+            index,
+            None,
+            frame_rate,
+            cached_index,
+            start_ms,
+        )
+        .await
+    }
+
+    /// As [`RemuxSession::start`], for a plain remux: the picture copied as it is.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn start_plain(
+        tools: FfmpegTools,
+        job: PlainJob,
+        root: &Path,
+        config: DvSessionConfig,
+        index: RemuxIndex,
+        frame_rate: Option<f64>,
+        cached_index: Option<PathBuf>,
+        start_ms: u64,
+    ) -> Result<Arc<RemuxSession>, SessionError> {
+        let route = RemuxRoute::Plain(job);
+        RemuxSession::start_route(
+            tools,
+            route,
+            root,
+            config,
+            index.keyframes,
+            index.decode_offsets,
+            frame_rate,
+            cached_index,
+            start_ms,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn start_route(
+        tools: FfmpegTools,
+        route: RemuxRoute,
+        root: &Path,
+        config: DvSessionConfig,
+        index: KeyframeIndex,
+        offsets: Option<DecodeOffsets>,
+        frame_rate: Option<f64>,
+        cached_index: Option<PathBuf>,
+        start_ms: u64,
+    ) -> Result<Arc<RemuxSession>, SessionError> {
         let id = ulid::Ulid::generate().to_string();
         let dir = root.join(&id);
         tokio::fs::create_dir_all(&dir).await?;
-        let plan = Arc::new(SegmentPlan::new(
-            &index,
-            config.segment_secs,
-            config.boundaries,
-        ));
+        let (plan, expect) = match &route {
+            RemuxRoute::DolbyVision(_) => (
+                SegmentPlan::new(&index, config.segment_secs, config.boundaries),
+                Expect::DolbyVision,
+            ),
+            RemuxRoute::Plain(job) => (
+                SegmentPlan::for_copy(&index, config.segment_secs, config.boundaries),
+                Expect::Plain(job.codec),
+            ),
+        };
+        let plan = Arc::new(plan);
         let first = plan.segment_at(start_ms);
-        let session = Arc::new(DvSession {
+        let session = Arc::new(RemuxSession {
             id,
             tools,
-            job,
+            route,
             config,
             index: Arc::new(index),
             shared: Arc::new(Shared {
                 dir: dir.clone(),
+                expect,
+                offsets,
                 plan,
                 stats: Mutex::new(Stats::default()),
                 same: AtomicU64::new(0),
@@ -260,7 +354,12 @@ impl DvSession {
         }
     }
 
-    /// What the rewriter has done, in the latest run.
+    /// What it runs.
+    pub fn route(&self) -> &RemuxRoute {
+        &self.route
+    }
+
+    /// What the rewriter has done, in the latest run. All zeros on a plain remux, which has none.
     pub fn stats(&self) -> Stats {
         self.shared.stats.lock().map_or(Stats::default(), |s| *s)
     }
@@ -319,24 +418,36 @@ impl DvSession {
         }
         self.runs_started.fetch_add(1, Ordering::Relaxed);
         let position = Arc::new(AtomicU32::new(start));
-        let args_for_writer = self.job.writer_args();
+        let preroll: Vec<Option<u64>> = (0..self.total_segments())
+            .map(|n| self.read_from(n))
+            .collect();
+        let process = match &self.route {
+            RemuxRoute::DolbyVision(job) => {
+                self.start_dv_run(job, start, preroll, position.clone())
+            }
+            RemuxRoute::Plain(job) => self.start_plain_run(job, start, preroll, position.clone()),
+        };
+        *slot = Some(Run {
+            first: start,
+            position,
+            process,
+        });
+    }
+
+    fn start_dv_run(
+        &self,
+        job: &DvJob,
+        start: u32,
+        preroll: Vec<Option<u64>>,
+        position: Arc<AtomicU32>,
+    ) -> Supervised {
+        let args_for_writer = job.writer_args();
         let feed: FeedStarter = {
             let ffmpeg = self.tools.ffmpeg.clone();
-            let job = self.job.clone();
+            let job = job.clone();
             let shared = self.shared.clone();
-            let position = position.clone();
-            let preroll: Vec<Option<u64>> = (0..self.total_segments())
-                .map(|n| self.read_from(n))
-                .collect();
             Box::new(move |attempt, stdin, stdout| {
-                // After a crash, carry on from the first segment still missing.
-                let total = shared.plan.segments.len() as u32;
-                let mut from = start;
-                if attempt > 0 {
-                    while from + 1 < total && shared.segment_path(from).exists() {
-                        from += 1;
-                    }
-                }
+                let from = resume_point(&shared, start, attempt);
                 position.store(from, Ordering::Relaxed);
                 let reader_args = job.reader_args_at(preroll[from as usize]);
                 let (alive_tx, alive) = watch::channel(());
@@ -354,17 +465,55 @@ impl DvSession {
                 Feed { task, alive }
             })
         };
-        let process = Supervised::start_fed(
+        Supervised::start_fed(
             self.tools.ffmpeg.clone(),
             self.config.supervisor,
             move |_attempt| args_for_writer.clone(),
             feed,
-        );
-        *slot = Some(Run {
-            first: start,
-            position,
-            process,
-        });
+        )
+    }
+
+    /// One FFmpeg, whose arguments say where to start. They're worked out first, and the feed is told.
+    fn start_plain_run(
+        &self,
+        job: &PlainJob,
+        start: u32,
+        preroll: Vec<Option<u64>>,
+        position: Arc<AtomicU32>,
+    ) -> Supervised {
+        let from_here = Arc::new(AtomicU32::new(start));
+        let args = {
+            let job = job.clone();
+            let shared = self.shared.clone();
+            let from_here = from_here.clone();
+            move |attempt| {
+                let from = resume_point(&shared, start, attempt);
+                from_here.store(from, Ordering::Relaxed);
+                job.args_at(preroll[from as usize])
+            }
+        };
+        let feed: FeedStarter = {
+            let shared = self.shared.clone();
+            Box::new(move |_attempt, stdin, stdout| {
+                // It reads the file itself. Closing its input now changes nothing for it.
+                drop(stdin);
+                let from = from_here.load(Ordering::Relaxed);
+                position.store(from, Ordering::Relaxed);
+                let (alive_tx, alive) = watch::channel(());
+                let shared = shared.clone();
+                let position = position.clone();
+                let task = tokio::spawn(async move {
+                    cut_to_plan(stdout, &shared, from, &position, &alive_tx, Ending::Trailer).await
+                });
+                Feed { task, alive }
+            })
+        };
+        Supervised::start_fed(
+            self.tools.ffmpeg.clone(),
+            self.config.supervisor,
+            args,
+            feed,
+        )
     }
 
     fn failed(&self, text: String) -> SessionError {
@@ -374,7 +523,10 @@ impl DvSession {
         {
             let _ = std::fs::remove_file(path);
         }
-        SessionError::DvFailed(text)
+        match self.route {
+            RemuxRoute::DolbyVision(_) => SessionError::DvFailed(text),
+            RemuxRoute::Plain(_) => SessionError::RemuxFailed(text),
+        }
     }
 
     /// One segment's file, waiting for it to be made. Asking for one the run isn't near starts a new
@@ -493,10 +645,26 @@ impl DvSession {
     /// The picture is labelled `hvc1` with Dolby Vision as a supplement, not `dvh1`. That's the label
     /// that played on every Apple target in SRV-002, and it says what's true of the stream: a player
     /// with no Dolby Vision has an ordinary HDR10 stream here.
+    ///
+    /// A plain remux is labelled as what it is: `avc1` or `hvc1`, and its range from the init segment's
+    /// `colr` box. See [`plain_master_text`].
     pub async fn master_playlist(&self) -> Result<String, SessionError> {
         let init = tokio::fs::read(self.init_segment().await?).await?;
         let (peak, average) = self.shared.plan.bandwidth();
-        master_text(&init, self.frame_rate(), peak, average).map_err(SessionError::DvFailed)
+        match &self.route {
+            RemuxRoute::DolbyVision(_) => {
+                master_text(&init, self.frame_rate(), peak, average).map_err(SessionError::DvFailed)
+            }
+            RemuxRoute::Plain(job) => plain_master_text(
+                &init,
+                job.codec,
+                job.range,
+                self.frame_rate(),
+                peak,
+                average,
+            )
+            .map_err(SessionError::RemuxFailed),
+        }
     }
 
     /// Frames a second, from the track's header, or else from the source's probe.
@@ -576,7 +744,7 @@ impl DvSession {
     }
 }
 
-impl Drop for DvSession {
+impl Drop for RemuxSession {
     fn drop(&mut self) {
         if !self.stopped.load(Ordering::Relaxed) {
             let _ = std::fs::remove_dir_all(&self.dir);
@@ -599,7 +767,7 @@ impl Drop for Waiting {
 
 /// Stops a run once it's far enough ahead of the player, and keeps the disk within its limit. Ends with
 /// the session.
-async fn watch_over(session: Weak<DvSession>) {
+async fn watch_over(session: Weak<RemuxSession>) {
     loop {
         tokio::time::sleep(Duration::from_millis(100)).await;
         let Some(s) = session.upgrade() else { return };
@@ -619,6 +787,27 @@ async fn watch_over(session: Weak<DvSession>) {
             run.process.stop().await;
         }
     }
+}
+
+/// Where an attempt starts: where the run was asked to, or after a crash, the first segment still missing.
+fn resume_point(shared: &Shared, start: u32, attempt: u32) -> u32 {
+    let total = shared.plan.segments.len() as u32;
+    let mut from = start;
+    if attempt > 0 {
+        while from + 1 < total && shared.segment_path(from).exists() {
+            from += 1;
+        }
+    }
+    from
+}
+
+/// How the cutter knows a stream that stopped had reached its end, and didn't just stop.
+#[derive(Clone, Copy, Debug)]
+enum Ending<'a> {
+    /// The feeder says it gave the second FFmpeg the whole of its input.
+    Fed(&'a AtomicBool),
+    /// FFmpeg wrote its `mfra` box, which it only does as it finishes.
+    Trailer,
 }
 
 /// The media playlist's text.
@@ -670,7 +859,7 @@ pub fn master_text(
             ));
         }
     };
-    let mut codecs = vec![facts.hevc_codec];
+    let mut codecs = vec![facts.video_codec];
     codecs.extend(facts.audio_codec);
     let rate = frame_rate
         .filter(|r| *r > 0.0)
@@ -714,7 +903,7 @@ async fn pump(
         first_wanted,
         &position,
         &alive,
-        &fed_to_the_end,
+        Ending::Fed(&fed_to_the_end),
     );
     tokio::try_join!(feed, cut)?;
     Ok(())
@@ -726,7 +915,7 @@ async fn cut_to_plan(
     first_wanted: u32,
     position: &AtomicU32,
     alive: &watch::Sender<()>,
-    fed_to_the_end: &AtomicBool,
+    ending: Ending<'_>,
 ) -> Result<(), FeedError> {
     let mut cutter = Cutter::new(shared, first_wanted, position);
     let mut buf = Vec::with_capacity(CHUNK_BYTES);
@@ -745,7 +934,11 @@ async fn cut_to_plan(
         }
         let _ = alive.send(());
     }
-    if !fed_to_the_end.load(Ordering::SeqCst) {
+    let finished = match ending {
+        Ending::Fed(fed_to_the_end) => fed_to_the_end.load(Ordering::SeqCst),
+        Ending::Trailer => cutter.saw_trailer,
+    };
+    if !finished {
         // It stopped early, and its own exit says why.
         return Err(FeedError::ReaderGone);
     }
@@ -772,6 +965,11 @@ struct Cutter<'a> {
     /// The segment being built: its number, its bytes, its earliest show time, its fragments.
     open: Option<(u32, Vec<u8>, i64, u32)>,
     last_end_ms: i64,
+    /// FFmpeg wrote its closing `mfra` box.
+    saw_trailer: bool,
+    /// How far this run's decode times move to be on the clock of a run from the start. Known from its
+    /// first fragment.
+    delta: Option<i64>,
 }
 
 impl<'a> Cutter<'a> {
@@ -785,6 +983,8 @@ impl<'a> Cutter<'a> {
             pending_moof: None,
             open: None,
             last_end_ms: 0,
+            saw_trailer: false,
+            delta: None,
         }
     }
 
@@ -810,6 +1010,10 @@ impl<'a> Cutter<'a> {
                 self.init_bytes.extend_from_slice(&whole);
                 Ok(())
             }
+            b"mfra" => {
+                self.saw_trailer = true;
+                Ok(())
+            }
             _ => Ok(()),
         }
     }
@@ -818,8 +1022,18 @@ impl<'a> Cutter<'a> {
     /// where that run happened to start, which isn't for a player to act on. The fragments' own
     /// times are right on their own.
     async fn write_init(&mut self) -> Result<(), FeedError> {
-        check_init(&self.init_bytes)
-            .map_err(|e| FeedError::Refused(format!("the output isn't Dolby Vision 8.1: {e}")))?;
+        match self.shared.expect {
+            Expect::DolbyVision => {
+                check_init(&self.init_bytes).map_err(|e| {
+                    FeedError::Refused(format!("the output isn't Dolby Vision 8.1: {e}"))
+                })?;
+            }
+            Expect::Plain(codec) => {
+                check_plain_init(&self.init_bytes, codec).map_err(|e| {
+                    FeedError::Refused(format!("the output isn't what was asked for: {e}"))
+                })?;
+            }
+        }
         let init = Init::parse(&self.init_bytes).map_err(|e| FeedError::Refused(bad_output(&e)))?;
         self.init = Some(init);
         let mut bytes = self.init_bytes.clone();
@@ -849,6 +1063,26 @@ impl<'a> Cutter<'a> {
         let frames =
             moof_frames(&init, &moof[8..]).map_err(|e| FeedError::Refused(bad_output(&e)))?;
         let ms = |t: i64| (init.seconds(t) * 1000.0).round() as i64;
+        if self.delta.is_none()
+            && let Some(first) = frames.first()
+        {
+            let delta = match &self.shared.offsets {
+                None => 0,
+                Some(offsets) => offsets
+                    .delta(ms(first.pts), init.timescale)
+                    .ok_or_else(|| {
+                        self.mismatch(format!(
+                            "the run started at {} ms, which isn't a keyframe the index knows",
+                            ms(first.pts)
+                        ))
+                    })?,
+            };
+            self.delta = Some(delta);
+        }
+        if let Some(delta) = self.delta.filter(|d| *d != 0) {
+            shift_decode_times(&mut moof, init.track, delta)
+                .map_err(|e| FeedError::Refused(bad_output(&e)))?;
+        }
         let plan = &self.shared.plan;
         // The stored order is decode order, so the first frame is the fragment's keyframe.
         if let Some(first) = frames.first() {
@@ -906,8 +1140,15 @@ impl<'a> Cutter<'a> {
         let Some((n, bytes, earliest, _)) = self.open.take() else {
             return Ok(());
         };
-        let listed = self.shared.plan.segments[n as usize].earliest_ms;
-        if (earliest - listed).abs() > 1 {
+        let planned = self.shared.plan.segments[n as usize];
+        let listed = planned.earliest_ms;
+        // A file that opens on a keyframe with leading frames: those can't be decoded, having nothing
+        // before them, and FFmpeg guesses their times when it copies them, from no decode times at all in
+        // Matroska. Somewhere from the earliest of them to the keyframe is all that can be said.
+        let opening_guess = n == 0
+            && matches!(self.shared.expect, Expect::Plain(_))
+            && (listed - 1..=planned.key_ms + 1).contains(&earliest);
+        if (earliest - listed).abs() > 1 && !opening_guess {
             return Err(self.mismatch(format!(
                 "segment {n} should show from {listed} ms, and its first frame shows at {earliest} ms"
             )));

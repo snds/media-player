@@ -259,6 +259,10 @@ pub struct SelfTest {
     pub audio: Vec<AudioCodec>,
     /// HLS and MP4 muxers are in the build.
     pub can_package: bool,
+    /// A synthetic HEVC clip with B-frames really came out as HLS with the picture untouched: every frame
+    /// at its own time, from Matroska and from MP4, and the same bytes from a run that started in the
+    /// middle. `Err` says what went wrong.
+    pub plain_remux: Result<(), String>,
     /// A synthetic Dolby Vision profile 7 clip really came out as 8.1 HLS. `Err` says what went wrong.
     pub dv_rewrite: Result<(), String>,
     /// A synthetic Dolby Vision profile 7 clip with TrueHD really came out as a Matroska stream, and read
@@ -321,6 +325,10 @@ impl SelfTest {
             }
         }
         let can_package = build.muxers.contains("hls") && build.muxers.contains("mp4");
+        let plain_remux = crate::plain_remux::self_test(tools, &build, work_dir).await;
+        if let Err(reason) = &plain_remux {
+            tracing::warn!(%reason, "the plain remux failed its self-test");
+        }
         let dv_rewrite = crate::dv_remux::self_test(tools, &build, work_dir).await;
         if let Err(reason) = &dv_rewrite {
             tracing::warn!(%reason, "the Dolby Vision conversion failed its self-test");
@@ -335,6 +343,7 @@ impl SelfTest {
             tone_map,
             audio,
             can_package,
+            plain_remux,
             dv_rewrite,
             matroska_stream,
         })
@@ -363,7 +372,8 @@ impl SelfTest {
             vec![]
         };
         ServerAbilities {
-            remux: self.can_package,
+            // A remux of any kind, Dolby Vision's included, only after a plain one really worked.
+            remux: self.can_package && self.plain_remux.is_ok(),
             dv_rewrite: self.can_package && self.dv_rewrite.is_ok(),
             matroska_stream: self.matroska_stream.is_ok(),
             video_encoders,
@@ -780,9 +790,21 @@ mod fallback {
             tone_map: Ok(()),
             audio: vec![],
             can_package: true,
+            plain_remux: Ok(()),
             dv_rewrite: Ok(()),
             matroska_stream: Ok(()),
         }
+    }
+
+    #[test]
+    fn remux_is_only_offered_once_a_plain_remux_really_worked() {
+        let mut r = report(|_| EncoderStatus::NotInBuild);
+        assert!(r.abilities().remux);
+        r.plain_remux = Err("the frames came out at the wrong times".into());
+        assert!(!r.abilities().remux);
+        r.plain_remux = Ok(());
+        r.can_package = false;
+        assert!(!r.abilities().remux);
     }
 
     fn broken() -> EncoderStatus {
@@ -916,7 +938,10 @@ exit 1
         assert!(report.tone_map.is_err());
         let abilities = report.abilities();
         assert!(abilities.video_encoders.is_empty());
-        assert!(abilities.remux);
+        // This script lists the muxers, and can't remux anything. Only a remux that really worked counts.
+        assert!(report.can_package);
+        assert!(report.plain_remux.is_err());
+        assert!(!abilities.remux);
         assert!(!abilities.p5_reshape && !abilities.hlg_to_pq && !abilities.dv_rewrite);
     }
 

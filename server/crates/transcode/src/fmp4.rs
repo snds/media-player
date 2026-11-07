@@ -263,6 +263,112 @@ pub(crate) fn set_sequence_number(moof: &mut [u8], number: u32) -> Result<(), St
     Ok(())
 }
 
+/// Moves one track's decode times in a `moof` box, head included, by `delta` ticks, and leaves every show
+/// time where it was: the `tfdt` goes up by `delta`, and each sample's composition offset down by it.
+///
+/// FFmpeg's MP4 writer starts a run's decode times so its first frame decodes when it shows. A source that
+/// stores its own decode times, with one keyframe's offset unlike the rest, then gives each run a clock of
+/// its own. This puts every run on one clock. A `trun` with no composition offsets can't be moved: that's
+/// an error, because the show times would move with it.
+pub(crate) fn shift_decode_times(moof: &mut [u8], track: u32, delta: i64) -> Result<(), String> {
+    if delta == 0 {
+        return Ok(());
+    }
+    for (start, end) in child_ranges(moof, 8)? {
+        if &moof[start + 4..start + 8] == b"traf" {
+            shift_traf(&mut moof[start..end], track, delta)?;
+        }
+    }
+    Ok(())
+}
+
+/// Where each box starts and ends, inside `data` from `from`.
+fn child_ranges(data: &[u8], from: usize) -> Result<Vec<(usize, usize)>, String> {
+    let mut out = vec![];
+    let mut at = from;
+    while at < data.len() {
+        let Some(BoxHead { total, .. }) = read_box_head(&data[at..])? else {
+            return Err("a box runs past the end of its parent".into());
+        };
+        if at + total > data.len() || total < 8 {
+            return Err("a box runs past the end of its parent".into());
+        }
+        out.push((at, at + total));
+        at += total;
+    }
+    Ok(out)
+}
+
+fn shift_traf(traf: &mut [u8], track: u32, delta: i64) -> Result<(), String> {
+    let children = child_ranges(traf, 8)?;
+    let named = |traf: &[u8], name: &[u8]| {
+        children
+            .iter()
+            .copied()
+            .filter(|(s, _)| &traf[s + 4..s + 8] == name)
+            .collect::<Vec<_>>()
+    };
+    let Some((tfhd, _)) = named(traf, b"tfhd").first().copied() else {
+        return Err("there's no tfhd box".into());
+    };
+    if u32_at(traf, tfhd + 12)? != track {
+        return Ok(());
+    }
+    let Some((tfdt, _)) = named(traf, b"tfdt").first().copied() else {
+        return Err("there's no tfdt box".into());
+    };
+    let body = tfdt + 8;
+    if traf[body] == 1 {
+        let moved = (u64_at(traf, body + 4)? as i64)
+            .checked_add(delta)
+            .filter(|t| *t >= 0)
+            .ok_or("a decode time would go below zero")?;
+        traf[body + 4..body + 12].copy_from_slice(&(moved as u64).to_be_bytes());
+    } else {
+        let moved = u32::try_from(i64::from(u32_at(traf, body + 4)?) + delta)
+            .map_err(|_| "a decode time doesn't fit its box")?;
+        traf[body + 4..body + 8].copy_from_slice(&moved.to_be_bytes());
+    }
+    for (trun, _) in named(traf, b"trun") {
+        let body = trun + 8;
+        let flags = u32_at(traf, body)? & 0xff_ffff;
+        if flags & 0x800 == 0 {
+            return Err("a trun box has no composition offsets to move".into());
+        }
+        let signed = traf[body] == 1;
+        let mut at = body + 8;
+        for (bit, width) in [(0x1, 4), (0x4, 4)] {
+            if flags & bit != 0 {
+                at += width;
+            }
+        }
+        let count = u32_at(traf, body + 4)?;
+        let mut offsets = vec![];
+        for _ in 0..count {
+            for bit in [0x100, 0x200, 0x400] {
+                if flags & bit != 0 {
+                    at += 4;
+                }
+            }
+            let raw = u32_at(traf, at)?;
+            let old = if signed {
+                i64::from(raw as i32)
+            } else {
+                i64::from(raw)
+            };
+            let new = i32::try_from(old - delta).map_err(|_| "a composition offset doesn't fit")?;
+            offsets.push((at, new));
+            at += 4;
+        }
+        // Version 1 reads the offsets as signed, which the moved ones may need.
+        traf[body] = 1;
+        for (at, new) in offsets {
+            traf[at..at + 4].copy_from_slice(&new.to_be_bytes());
+        }
+    }
+    Ok(())
+}
+
 /// What an init segment says a player needs to know, read from the bytes that were really written.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct StreamFacts {
@@ -272,12 +378,21 @@ pub struct StreamFacts {
     pub height: u32,
     /// The sample entry's four letters.
     pub video_entry: String,
-    /// RFC 6381 string for the HEVC stream alone, from its `hvcC` box.
-    pub hevc_codec: String,
+    /// RFC 6381 string for the picture alone, from its `hvcC` or `avcC` box. Dolby Vision, if any, goes
+    /// separately.
+    pub video_codec: String,
     /// Dolby Vision profile and level, from its `dvvC` box, if it has one.
     pub dolby_vision: Option<(u8, u8)>,
-    /// CICP transfer characteristic from a `colr` box, if it has one. 16 is PQ.
+    /// CICP transfer characteristic from a `colr` box, if it has one. 16 is PQ, 18 is HLG.
     pub transfer: Option<u16>,
+    /// CICP colour primaries from the same box. 9 is BT.2020.
+    pub primaries: Option<u16>,
+    /// CICP matrix coefficients from the same box. 9 is BT.2020 non-constant.
+    pub matrix: Option<u16>,
+    /// It has an `mdcv` box: the mastering display's colours and brightness.
+    pub mastering_display: bool,
+    /// It has a `clli` box: the brightest pixel and frame.
+    pub content_light: bool,
     /// RFC 6381 string for the sound, if there's a sound track.
     pub audio_codec: Option<String>,
 }
@@ -309,25 +424,40 @@ impl StreamFacts {
         let width = u32::from(u16_at(entry, 24)?);
         let height = u32::from(u16_at(entry, 26)?);
         let inside = entry.get(78..).ok_or("a video sample entry is cut short")?;
-        let hvcc = child(inside, "hvcC")?;
+        let video_codec = match entry_kind {
+            b"hvc1" | b"hev1" => hevc_codec_string(entry_kind, child(inside, "hvcC")?)?,
+            b"avc1" | b"avc3" => avc_codec_string(entry_kind, child(inside, "avcC")?)?,
+            other => {
+                return Err(format!(
+                    "there's no codec string for {}",
+                    String::from_utf8_lossy(other)
+                ));
+            }
+        };
         let mut dolby_vision = None;
         if let Ok(dvvc) = child(inside, "dvvC") {
             let config = mp_dovi::DoviConfig::parse(dvvc).map_err(|e| e.to_string())?;
             dolby_vision = Some((config.profile, config.level));
         }
-        let mut transfer = None;
+        let (mut primaries, mut transfer, mut matrix) = (None, None, None);
         if let Ok(colr) = child(inside, "colr")
             && colr.get(..4) == Some(b"nclx".as_slice())
         {
+            primaries = Some(u16_at(colr, 4)?);
             transfer = Some(u16_at(colr, 6)?);
+            matrix = Some(u16_at(colr, 8)?);
         }
         Ok(StreamFacts {
             width,
             height,
             video_entry: String::from_utf8_lossy(entry_kind).into_owned(),
-            hevc_codec: hevc_codec_string(hvcc)?,
+            video_codec,
             dolby_vision,
             transfer,
+            primaries,
+            matrix,
+            mastering_display: child(inside, "mdcv").is_ok(),
+            content_light: child(inside, "clli").is_ok(),
             audio_codec: audio.map(|(k, e)| audio_codec_string(k, e)).transpose()?,
         })
     }
@@ -340,9 +470,9 @@ fn u16_at(body: &[u8], at: usize) -> Result<u16, String> {
         .ok_or_else(|| "a box is cut short".to_owned())
 }
 
-/// ISO 14496-15 annex E: `hvc1.` then the profile, the compatibility flags in reverse bit order, the
-/// tier and level, and the constraint bytes with zeros off the end.
-fn hevc_codec_string(hvcc: &[u8]) -> Result<String, String> {
+/// ISO 14496-15 annex E: the sample entry's name, then the profile, the compatibility flags in reverse bit
+/// order, the tier and level, and the constraint bytes with zeros off the end.
+fn hevc_codec_string(entry: &[u8], hvcc: &[u8]) -> Result<String, String> {
     let head = hvcc.get(..13).ok_or("an hvcC box is cut short")?;
     let space = match head[1] >> 6 {
         0 => "",
@@ -354,7 +484,8 @@ fn hevc_codec_string(hvcc: &[u8]) -> Result<String, String> {
     let compat = u32::from_be_bytes([head[2], head[3], head[4], head[5]]).reverse_bits();
     let tier = if head[1] & 0x20 != 0 { 'H' } else { 'L' };
     let level = head[12];
-    let mut out = format!("hvc1.{space}{idc}.{compat:X}.{tier}{level}");
+    let name = String::from_utf8_lossy(entry);
+    let mut out = format!("{name}.{space}{idc}.{compat:X}.{tier}{level}");
     let constraints = &head[6..12];
     let used = constraints
         .iter()
@@ -364,6 +495,19 @@ fn hevc_codec_string(hvcc: &[u8]) -> Result<String, String> {
         out.push_str(&format!(".{byte:02X}"));
     }
     Ok(out)
+}
+
+/// RFC 6381 for H.264: the sample entry's name, then the profile, the constraint flags and the level from
+/// the `avcC` box, two hex digits each.
+fn avc_codec_string(entry: &[u8], avcc: &[u8]) -> Result<String, String> {
+    let head = avcc.get(..4).ok_or("an avcC box is cut short")?;
+    Ok(format!(
+        "{}.{:02X}{:02X}{:02X}",
+        String::from_utf8_lossy(entry),
+        head[1],
+        head[2],
+        head[3]
+    ))
 }
 
 fn audio_codec_string(kind: &[u8], entry: &[u8]) -> Result<String, String> {
@@ -496,6 +640,43 @@ mod tests {
         );
     }
 
+    /// The fragment from `signed_offsets_give_the_right_show_times`, moved: the same show times, decode
+    /// times 500 ticks later.
+    #[test]
+    fn moving_decode_times_keeps_show_times() {
+        let init = Init::parse(&init_bytes()).unwrap();
+        let tfhd = [&[0u8, 2, 0, 0][..], &7u32.to_be_bytes()].concat();
+        let mut tfdt = vec![1, 0, 0, 0];
+        tfdt.extend_from_slice(&1000u64.to_be_bytes());
+        // Version 0, unsigned offsets, as a writer may leave them.
+        let mut trun = vec![0, 0, 8, 0];
+        trun.extend_from_slice(&2u32.to_be_bytes());
+        trun.extend_from_slice(&2000u32.to_be_bytes());
+        trun.extend_from_slice(&0u32.to_be_bytes());
+        let traf = [
+            make(b"tfhd", &tfhd),
+            make(b"tfdt", &tfdt),
+            make(b"trun", &trun),
+        ]
+        .concat();
+        let mfhd = make(b"mfhd", &[0, 0, 0, 0, 0, 0, 0, 1]);
+        let mut moof = make(b"moof", &[mfhd, make(b"traf", &traf)].concat());
+        let before = moof_frames(&init, &moof[8..]).unwrap();
+        shift_decode_times(&mut moof, 7, 500).unwrap();
+        let after = moof_frames(&init, &moof[8..]).unwrap();
+        assert_eq!(
+            before.iter().map(|f| f.pts).collect::<Vec<_>>(),
+            after.iter().map(|f| f.pts).collect::<Vec<_>>()
+        );
+        assert!(before.iter().zip(&after).all(|(b, a)| a.dts == b.dts + 500));
+        // Another track's fragment is left alone.
+        let copy = moof.clone();
+        shift_decode_times(&mut moof, 8, 500).unwrap();
+        assert_eq!(moof, copy);
+        // Below zero is refused.
+        assert!(shift_decode_times(&mut moof, 7, -10_000).is_err());
+    }
+
     #[test]
     fn a_box_running_past_its_parent_is_an_error() {
         let mut bad = make(b"moov", &[1, 2, 3]);
@@ -510,17 +691,42 @@ mod tests {
     #[test]
     fn hevc_codec_strings() {
         let mut hvcc = vec![1u8, 2, 0x20, 0, 0, 0, 0xb0, 0, 0, 0, 0, 0, 153];
-        assert_eq!(hevc_codec_string(&hvcc).unwrap(), "hvc1.2.4.L153.B0");
+        assert_eq!(
+            hevc_codec_string(b"hvc1", &hvcc).unwrap(),
+            "hvc1.2.4.L153.B0"
+        );
         hvcc[1] = 0x22;
-        assert_eq!(hevc_codec_string(&hvcc).unwrap(), "hvc1.2.4.H153.B0");
+        assert_eq!(
+            hevc_codec_string(b"hvc1", &hvcc).unwrap(),
+            "hvc1.2.4.H153.B0"
+        );
         hvcc[1] = 2;
         hvcc[2] = 0x60;
-        assert_eq!(hevc_codec_string(&hvcc).unwrap(), "hvc1.2.6.L153.B0");
+        assert_eq!(
+            hevc_codec_string(b"hvc1", &hvcc).unwrap(),
+            "hvc1.2.6.L153.B0"
+        );
         hvcc[6] = 0;
-        assert_eq!(hevc_codec_string(&hvcc).unwrap(), "hvc1.2.6.L153");
+        assert_eq!(hevc_codec_string(b"hvc1", &hvcc).unwrap(), "hvc1.2.6.L153");
         hvcc[7] = 0x10;
-        assert_eq!(hevc_codec_string(&hvcc).unwrap(), "hvc1.2.6.L153.00.10");
-        assert!(hevc_codec_string(&[1, 2]).is_err());
+        assert_eq!(
+            hevc_codec_string(b"hvc1", &hvcc).unwrap(),
+            "hvc1.2.6.L153.00.10"
+        );
+        assert!(hevc_codec_string(b"hvc1", &[1, 2]).is_err());
+    }
+
+    #[test]
+    fn avc_strings_come_from_the_config() {
+        assert_eq!(
+            avc_codec_string(b"avc1", &[1, 0x64, 0x00, 0x1f, 0xff]).unwrap(),
+            "avc1.64001F"
+        );
+        assert_eq!(
+            avc_codec_string(b"avc1", &[1, 0x42, 0xc0, 0x0d]).unwrap(),
+            "avc1.42C00D"
+        );
+        assert!(avc_codec_string(b"avc1", &[1, 2]).is_err());
     }
 
     #[test]

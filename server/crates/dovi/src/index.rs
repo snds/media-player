@@ -97,6 +97,9 @@ pub enum IndexSource {
     Cues,
     /// A walk over every block in the file.
     Scan,
+    /// FFmpeg's own list of the track's packets, read by the caller. This crate never makes one: it's
+    /// how `mp-transcode` indexes what this crate can't read, such as H.264, or anything in MP4.
+    Packets,
 }
 
 /// Why a cue list wasn't used. Only for saying so.
