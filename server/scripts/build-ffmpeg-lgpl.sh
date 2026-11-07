@@ -1,11 +1,15 @@
 #!/bin/sh
 # Builds the FFmpeg the server ships: LGPL only, from pinned source, as a separate program.
-# Output goes to target/ffmpeg-lgpl (bin/ffmpeg, bin/ffprobe, BUILD-INFO.txt).
+# Output goes to target/ffmpeg-lgpl (bin/ffmpeg, bin/ffprobe, BUILD-INFO.txt). FFMPEG_LGPL_OUT and
+# FFMPEG_LGPL_WORK move the output and the build folder, and must be absolute paths. CI uses them, so
+# the build lives outside Cargo's target folder.
 #
 # Never adds --enable-gpl or --enable-nonfree, and stops if either appears. No x264, no x265.
 # Hardware: VideoToolbox on macOS, tested. VA-API and Quick Sync on Linux are only attempted if
-# their libraries are found. **Nobody has run this on Linux yet**, and x86 builds of OpenH264 also
-# need nasm. See spikes/server-transcode/RESULT.md.
+# their libraries are found, and SKIP_LINUX_HW=1 leaves them out whatever is installed. CI sets that,
+# so its build doesn't change with what the machine image happens to hold. **Linux: written for
+# .github/workflows/server.yml (SRV-276), and it hasn't run yet: the first result comes from GitHub.**
+# On x86, FFmpeg and OpenH264 both need nasm. See spikes/server-transcode/RESULT.md.
 #
 # OpenH264 is BSD-licensed. Cisco's patent cover applies only to Cisco's own binary, and this builds
 # from source. Working assumption while the legal check list is open: fine to build and test, not to
@@ -29,8 +33,8 @@ ZLIB_URL=https://github.com/madler/zlib/releases/download/v$ZLIB_VERSION/zlib-$Z
 
 here=$(cd "$(dirname "$0")" && pwd)
 server=$(dirname "$here")
-work=$server/target/ffmpeg-build
-out=$server/target/ffmpeg-lgpl
+work=${FFMPEG_LGPL_WORK:-$server/target/ffmpeg-build}
+out=${FFMPEG_LGPL_OUT:-$server/target/ffmpeg-lgpl}
 prefix=$work/prefix
 jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 uname_s=$(uname -s)
@@ -53,6 +57,9 @@ fetch() { # name url checksum
   tar -xf "$file" -C "$work/src/$1" --strip-components=1
 }
 
+case "$work:$out" in /*:/*) ;; *) die "FFMPEG_LGPL_WORK and FFMPEG_LGPL_OUT must be absolute paths" ;; esac
+case "$uname_m" in x86_64|amd64|i?86) command -v nasm >/dev/null || die "FFmpeg and OpenH264 on x86 need nasm" ;; esac
+
 mkdir -p "$work/logs" "$prefix"
 rm -rf "$out"
 
@@ -68,14 +75,18 @@ encoders="aac,ac3,eac3,flac,pcm_s16le,pcm_s24le,mov_text,webvtt,ffv1,rawvideo,wr
 if [ "${SKIP_OPENH264:-0}" != 1 ]; then
   fetch openh264 "https://github.com/cisco/openh264/archive/refs/tags/v$OPENH264_VERSION.tar.gz" "$OPENH264_SHA256"
   case "$uname_s" in Darwin) o_os=darwin; cxx=-lc++ ;; *) o_os=linux; cxx=-lstdc++ ;; esac
-  case "$uname_m" in arm64|aarch64) o_arch=arm64 ;; *) o_arch=$uname_m; command -v nasm >/dev/null || die "OpenH264 on x86 needs nasm" ;; esac
+  case "$uname_m" in arm64|aarch64) o_arch=arm64 ;; *) o_arch=$uname_m ;; esac
   (cd "$work/src/openh264" && make -j"$jobs" OS=$o_os ARCH=$o_arch PREFIX="$prefix" BUILDTYPE=Release install-static) > "$work/logs/openh264.log" 2>&1 || die "OpenH264 build failed: see $work/logs/openh264.log"
-  # Its .pc file names the wrong C++ library on macOS.
+  # Its .pc file names the wrong C++ library on macOS. On Linux this changes nothing.
   sed "s/-lstdc++/$cxx/" "$prefix/lib/pkgconfig/openh264.pc" > "$prefix/lib/pkgconfig/openh264.pc.new"
   mv "$prefix/lib/pkgconfig/openh264.pc.new" "$prefix/lib/pkgconfig/openh264.pc"
   extra="$extra --enable-libopenh264"
   encoders="$encoders,libopenh264"
 fi
+
+# Reads only the .pc files built above, so nothing on the machine can change the result.
+pkg_config=$here/pkg-config-shim.py
+ffmpeg_pc_libdir=$prefix/lib/pkgconfig
 
 case "$uname_s" in
   Darwin)
@@ -83,14 +94,22 @@ case "$uname_s" in
     encoders="$encoders,h264_videotoolbox,hevc_videotoolbox"
     ;;
   Linux)
-    # Unverified. Enabled only if the system has these development files.
-    if command -v pkg-config >/dev/null && pkg-config --exists libva libdrm 2>/dev/null; then
-      extra="$extra --enable-vaapi --enable-libdrm"
-      encoders="$encoders,h264_vaapi,hevc_vaapi"
-    fi
-    if command -v pkg-config >/dev/null && pkg-config --exists vpl 2>/dev/null; then
-      extra="$extra --enable-libvpl"
-      encoders="$encoders,h264_qsv,hevc_qsv"
+    # Unverified, and CI skips it. Enabled only if the system has these development files. Those are
+    # outside the prefix, where the stand-in can't see them, so this route uses the real pkg-config.
+    if [ "${SKIP_LINUX_HW:-0}" != 1 ] && command -v pkg-config >/dev/null; then
+      if pkg-config --exists libva libdrm 2>/dev/null; then
+        extra="$extra --enable-vaapi --enable-libdrm"
+        encoders="$encoders,h264_vaapi,hevc_vaapi"
+        pkg_config=pkg-config
+      fi
+      if pkg-config --exists vpl 2>/dev/null; then
+        extra="$extra --enable-libvpl"
+        encoders="$encoders,h264_qsv,hevc_qsv"
+        pkg_config=pkg-config
+      fi
+      if [ "$pkg_config" = pkg-config ]; then
+        ffmpeg_pc_libdir=$prefix/lib/pkgconfig:$(pkg-config --variable pc_path pkg-config)
+      fi
     fi
     ;;
 esac
@@ -100,8 +119,8 @@ fetch ffmpeg "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz" "$FFMPE
 # shellcheck disable=SC2086
 (
   cd "$work/src/ffmpeg"
-  PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig" ./configure --prefix="$out" \
-    --pkg-config="$here/pkg-config-shim.py" --pkg-config-flags=--static \
+  PKG_CONFIG_LIBDIR="$ffmpeg_pc_libdir" ./configure --prefix="$out" \
+    --pkg-config="$pkg_config" --pkg-config-flags=--static \
     --extra-cflags="-I$prefix/include" --extra-ldflags="-L$prefix/lib" \
     --disable-doc --disable-debug --disable-shared --enable-static --disable-autodetect \
     --disable-network --disable-ffplay --disable-indevs --disable-outdevs --disable-devices \

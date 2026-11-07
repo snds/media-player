@@ -1,5 +1,6 @@
 #!/usr/bin/python3 -I
-"""A tiny stand-in for pkg-config, which this Mac doesn't have. FFmpeg's configure only needs
+"""A tiny stand-in for pkg-config, which this Mac doesn't have, on Linux too so a build reads only the
+libraries it built itself. FFmpeg's configure only needs
 --exists, --cflags and --libs, optionally with --static, and one package with an optional version
 test. Written for the spike and the server build script: reads .pc files in PKG_CONFIG_LIBDIR."""
 import os

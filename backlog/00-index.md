@@ -1,6 +1,6 @@
 # Backlog index
 
-_Answer first:_ **1093 tickets in 156 epics, across 9 backlog files.** Start with the **Phase 0 critical path** below: 12 program decisions and 37 spikes. Their results decide whether the plans hold.
+_Answer first:_ **1095 tickets in 156 epics, across 9 backlog files.** Start with the **Phase 0 critical path** below: 12 program decisions and 37 spikes. Their results decide whether the plans hold.
 Everything is also in [tickets.csv](tickets.csv) for import into GitHub Issues, Linear or Jira. Regenerate it with `python3 -I tools/backlog_to_csv.py` (add `--check` to validate only).
 
 Ticket format, priorities and sizes: [program plan §8](../plans/00-program-plan.md#8-backlog-structure). Phases: [program plan §4](../plans/00-program-plan.md#4-phases).
@@ -11,7 +11,7 @@ Ticket format, priorities and sizes: [program plan §8](../plans/00-program-plan
 | Backlog | Plan | Tickets | P0 | P1 | P2 | P3 |
 |---|---|---|---|---|---|---|
 | [program.md](program.md) (`PGM`) | [00-program-plan](../plans/00-program-plan.md) | 37 | 30 | 6 | 1 | 0 |
-| [server.md](server.md) (`SRV`) | [01-server](../plans/01-server.md) | 210 | 136 | 60 | 12 | 2 |
+| [server.md](server.md) (`SRV`) | [01-server](../plans/01-server.md) | 212 | 136 | 62 | 12 | 2 |
 | [core.md](core.md) (`CORE`) | [02-shared-core](../plans/02-shared-core.md) | 141 | 106 | 29 | 6 | 0 |
 | [web.md](web.md) (`WEB`, `TVW`) | [03-web-and-tv-web](../plans/03-web-and-tv-web.md) | 137 | 101 | 24 | 7 | 5 |
 | [desktop.md](desktop.md) (`DSK`) | [04-desktop-windows-linux](../plans/04-desktop-windows-linux.md) | 74 | 43 | 19 | 5 | 7 |
@@ -19,9 +19,9 @@ Ticket format, priorities and sizes: [program plan §8](../plans/00-program-plan
 | [android.md](android.md) (`AND`) | [06-android](../plans/06-android.md) | 160 | 102 | 45 | 10 | 3 |
 | [design-system.md](design-system.md) (`DS`) | [07-design-system](../plans/07-design-system.md) | 133 | 96 | 30 | 5 | 2 |
 | [cloud.md](cloud.md) (`CLD`) | [08-cloud-services](../plans/08-cloud-services.md) | 41 | 25 | 11 | 4 | 1 |
-| **Total** | | **1093** | **734** | **272** | **66** | **21** |
+| **Total** | | **1095** | **734** | **274** | **66** | **21** |
 
-By type: 542 feature · 125 infra · 101 test · 92 design · 60 spike · 53 docs · 46 decision. By size: 452 S · 468 M · 92 L · 6 XL (the XL ones must be split before work starts).
+By type: 581 feature · 133 infra · 119 test · 93 design · 60 spike · 57 docs · 52 decision. By size: 511 S · 484 M · 94 L · 6 XL (the XL ones must be split before work starts).
 
 ## Phase 0 critical path (do these first)
 
@@ -170,7 +170,7 @@ Device lab and reference media ([PGM-E03](program.md#pgm-e03--device-lab-and-ref
 | [CORE-E13 Planning set v2: storage, identity and networking](core.md#core-e13--planning-set-v2-2026-10-29-storage-identity-and-networking) | Shared core | 10 | 9 | 1 | 0 | 0 |
 | [CORE-E15 Planning set v2: experience behaviours](core.md#core-e15--planning-set-v2-2026-10-29-experience-behaviours) | Shared core | 10 | 3 | 3 | 4 | 0 |
 | [CORE-E16 Spike findings: UniFFI bindings](core.md#core-e16--spike-findings-2026-11-03-uniffi-bindings) | Shared core | 2 | 1 | 1 | 0 | 0 |
-| [SRV-E26 Spike findings: media pipeline](server.md#srv-e26--spike-findings-2026-11-03-media-pipeline) | Server | 12 | 6 | 6 | 0 | 0 |
+| [SRV-E26 Spike findings: media pipeline](server.md#srv-e26--spike-findings-2026-11-03-media-pipeline) | Server | 39 | 17 | 22 | 0 | 0 |
 | [AND-E24 Spike findings: UniFFI bindings](android.md#and-e24--spike-findings-2026-11-03-uniffi-bindings) | Android | 1 | 1 | 0 | 0 | 0 |
 | [WEB-E08 Planning set v2: browser app, setup and casting](web.md#web-e08--planning-set-v2-2026-10-29-browser-app-setup-and-casting) | Web + TV web | 8 | 3 | 4 | 1 | 0 |
 | [TVW-E12 Planning set v2: Tizen](web.md#tvw-e12--planning-set-v2-2026-10-29-tizen) | Web + TV web | 7 | 4 | 1 | 2 | 0 |

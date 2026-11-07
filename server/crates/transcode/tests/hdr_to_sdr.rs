@@ -2,8 +2,14 @@
 //!
 //! These need an LGPL FFmpeg from `scripts/build-ffmpeg-lgpl.sh`, or `MP_TEST_FFMPEG` pointing at one.
 //! With neither, each test prints SKIPPED and passes, so a green run on such a machine proves
-//! nothing here. CI has no such build today. `MP_REQUIRE_TRANSCODE=1` turns the skip into a failure.
-//! They never use whatever `ffmpeg` is on the PATH: that might be a GPL build.
+//! nothing here. `MP_REQUIRE_TRANSCODE=1` turns the skip into a failure. They never use whatever
+//! `ffmpeg` is on the PATH: that might be a GPL build.
+//!
+//! Only the `transcode-linux` job in CI has such a build (SRV-276), and every other job still skips.
+//! That job has only OpenH264, so it also sets `MP_REQUIRE_ENCODERS=libopenh264`, which fails a test
+//! if any encoder named there isn't offered. Two tests here can't run in that job, and print why:
+//! `hdr_kept_stays_10_bit_pq_with_right_colours` and `hdr_kept_clip_keeps_metadata`.
+//! `scripts/check-transcode-log.py` names them, and fails the job on any other skip.
 //!
 //! Hardware encoders fail their self-test inside a sandbox, on macOS at least, and the tests then
 //! carry on with what's left. The summary line each test prints says which encoders really ran.
@@ -13,8 +19,8 @@ use std::time::{Duration, Instant};
 
 use core_capabilities::{CAPS_SCHEMA_VERSION, DeviceCaps, DeviceModel};
 use core_decision::{
-    AudioAction, Network, Policy, Request, Route, ServerAbilities, ToneMapTarget, UserChoice,
-    Version, VideoAction, decide,
+    AudioAction, Network, PlanStatus, Policy, Request, Route, ServerAbilities, ToneMapTarget,
+    UserChoice, Version, VideoAction, decide,
 };
 use core_mediainfo::VideoCodec;
 use mp_transcode::colour::{self, LUMA_709, LUMA_2020};
@@ -23,7 +29,7 @@ use mp_transcode::pipeline::{AudioStep, Job, Tone, probe_source};
 use mp_transcode::session::{Session, SessionConfig, SessionManager, neutralise_edit_lists};
 #[cfg(unix)]
 use mp_transcode::supervisor::ProcessState;
-use mp_transcode::{FfmpegTools, Licence, SelfTest};
+use mp_transcode::{Backend, EncoderStatus, FfmpegTools, Licence, SelfTest};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -66,18 +72,53 @@ async fn working_report(tools: &FfmpegTools, dir: &Path) -> Option<SelfTest> {
         .await
         .expect("FFmpeg should identify itself");
     assert_eq!(report.tone_map, Ok(()), "tone-map self-test");
+    // A slow machine shows up here too: a software encoder can work and still not be offered.
+    let found = || -> Vec<String> {
+        report
+            .encoders
+            .iter()
+            .filter(|e| !matches!(e.status, EncoderStatus::NotInBuild))
+            .map(|e| format!("{}: {:?}", e.info.name, e.status))
+            .collect()
+    };
+    if let Ok(names) = std::env::var("MP_REQUIRE_ENCODERS") {
+        for name in names.split(',').map(str::trim).filter(|n| !n.is_empty()) {
+            assert!(
+                report
+                    .encoders
+                    .iter()
+                    .any(|e| e.info.name == name && e.offered()),
+                "MP_REQUIRE_ENCODERS names {name}, and it isn't offered. In this build: {:?}",
+                found()
+            );
+        }
+    }
     if report.encoders.iter().any(|e| e.offered()) {
         Some(report)
     } else {
         assert!(
             std::env::var_os("MP_REQUIRE_TRANSCODE").is_none(),
-            "MP_REQUIRE_TRANSCODE is set and no encoder passed"
+            "MP_REQUIRE_TRANSCODE is set and no encoder passed. In this build: {:?}",
+            found()
         );
         eprintln!(
             "SKIPPED: FFmpeg found, and no video encoder passed its self-test. Nothing was tested."
         );
         None
     }
+}
+
+/// A video codec this server offers, for a test that doesn't mind which. `None` means skip.
+fn any_codec(report: &SelfTest, test: &str) -> Option<VideoCodec> {
+    let codec = report.abilities().video_encoders.first().copied();
+    if codec.is_none() {
+        assert!(
+            std::env::var_os("MP_REQUIRE_TRANSCODE").is_none(),
+            "MP_REQUIRE_TRANSCODE is set and {test} found no video encoder on offer"
+        );
+        eprintln!("SKIPPED: {test}: the server offers no video encoder. Nothing was tested.");
+    }
+    codec
 }
 
 fn srgb_linear(v: f64) -> f64 {
@@ -610,6 +651,129 @@ async fn hdr10_becomes_correct_sdr_on_every_working_encoder() {
     assert!(!ran.is_empty());
 }
 
+/// What the engine plans from these abilities, for a test that wants the plan and no job.
+async fn plan_only(
+    tools: &FfmpegTools,
+    report: &SelfTest,
+    source: &Path,
+    caps: DeviceCaps,
+) -> core_decision::PlaybackPlan {
+    let (media, _) = probe_source(tools, source).await.unwrap();
+    decide(&Request {
+        versions: vec![Version {
+            id: "main".into(),
+            media,
+        }],
+        caps,
+        policy: Policy::default(),
+        network: Network {
+            route: Route::Lan,
+            measured_kbps: None,
+        },
+        server: report.abilities(),
+        choice: UserChoice::default(),
+        subtitle_settings: Default::default(),
+    })
+}
+
+/// OpenH264 is the fallback when no hardware encoder passes: the real self-test's result, the real
+/// engine's plan, and a real encode. With hardware working, the job must not use it.
+#[tokio::test]
+async fn the_software_fallback_runs_only_when_no_hardware_passes() {
+    let Some(tools) = tools() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let Some(report) = working_report(&tools, &dir.path().join("t")).await else {
+        return;
+    };
+    let openh264 = |e: &mp_transcode::EncoderResult| e.info.name == "libopenh264" && e.offered();
+    if !report.encoders.iter().any(openh264) {
+        assert!(
+            std::env::var_os("MP_REQUIRE_TRANSCODE").is_none(),
+            "MP_REQUIRE_TRANSCODE is set and OpenH264 isn't offered"
+        );
+        eprintln!(
+            "SKIPPED: the_software_fallback_runs_only_when_no_hardware_passes: OpenH264 isn't offered here."
+        );
+        return;
+    }
+    let source = make_source(&tools, dir.path(), Source::Pq, 4).await;
+    let cubes = dir.path().join("c");
+
+    let hardware = report.encoders.iter().find(|e| {
+        e.info.codec == VideoCodec::H264 && e.offered() && e.info.backend != Backend::Software
+    });
+    if let Some(hardware) = hardware {
+        let caps = screen_caps(VideoCodec::H264, 8, false);
+        let (_, job) = plan_job(&tools, &report, &source, caps, &cubes, None).await;
+        assert_eq!(job.encoder.name, hardware.info.name);
+        eprintln!("  with hardware passing, the job used {}", job.encoder.name);
+    } else {
+        eprintln!("  no hardware passed here, so this run proves only the fallback half");
+    }
+
+    // The same machine with every hardware encoder failed.
+    let fallback = only_encoder(&report, "libopenh264");
+    assert_eq!(fallback.abilities().video_encoders, vec![VideoCodec::H264]);
+    let caps = screen_caps(VideoCodec::H264, 8, false);
+    let (plan, job) = plan_job(&tools, &fallback, &source, caps, &cubes, None).await;
+    assert_eq!(job.encoder.name, "libopenh264");
+    assert!(
+        matches!(
+            plan.video,
+            VideoAction::ToneMap {
+                to: ToneMapTarget::Sdr,
+                ..
+            }
+        ),
+        "{:?}",
+        plan.video
+    );
+    let session = Session::start(
+        tools.clone(),
+        job,
+        &dir.path().join("s"),
+        SessionConfig::default(),
+        0,
+    )
+    .await
+    .unwrap();
+    let joined = fetch_all(&session, dir.path()).await;
+    assert_sdr_tags(&stream_facts(&tools, &joined).await, "h264");
+    session.stop().await.unwrap();
+
+    // What the fallback gives. A device that only takes HEVC gets a refusal, not a job that can't run.
+    let plan = plan_only(
+        &tools,
+        &fallback,
+        &source,
+        screen_caps(VideoCodec::H264, 8, true),
+    )
+    .await;
+    assert!(
+        matches!(plan.video, VideoAction::ToneMap { to: ToneMapTarget::Sdr, encode } if encode.codec == VideoCodec::H264 && encode.bit_depth == 8),
+        "HDR10 screen that decodes H.264: {:?}",
+        plan.video
+    );
+    for (what, caps) in [
+        (
+            "10-bit HEVC, HDR10 screen",
+            screen_caps(VideoCodec::Hevc, 10, true),
+        ),
+        (
+            "8-bit HEVC, SDR screen",
+            screen_caps(VideoCodec::Hevc, 8, false),
+        ),
+    ] {
+        let plan = plan_only(&tools, &fallback, &source, caps).await;
+        assert_eq!(
+            plan.status,
+            PlanStatus::Unplayable,
+            "{what}: {:?}",
+            plan.video
+        );
+    }
+}
+
 /// Sound the device can't play gets converted in the same session, and stays in the output.
 #[tokio::test]
 async fn audio_is_converted_when_the_plan_says_so() {
@@ -618,7 +782,7 @@ async fn audio_is_converted_when_the_plan_says_so() {
     let Some(report) = working_report(&tools, &dir.path().join("t")).await else {
         return;
     };
-    let Some(codec) = report.abilities().video_encoders.first().copied() else {
+    let Some(codec) = any_codec(&report, "audio_is_converted_when_the_plan_says_so") else {
         return;
     };
     let source = make_source_with_audio(&tools, dir.path(), Source::Pq, 4, "flac").await;
@@ -707,7 +871,7 @@ async fn hlg_becomes_correct_sdr() {
     let Some(report) = working_report(&tools, &dir.path().join("t")).await else {
         return;
     };
-    let Some(codec) = report.abilities().video_encoders.first().copied() else {
+    let Some(codec) = any_codec(&report, "hlg_becomes_correct_sdr") else {
         return;
     };
     let source = make_source(&tools, dir.path(), Source::Hlg, 3).await;
@@ -768,7 +932,9 @@ async fn hdr_kept_stays_10_bit_pq_with_right_colours() {
         return;
     };
     if report.choose(VideoCodec::Hevc, 10).is_none() {
-        eprintln!("SKIPPED: no encoder here passed at 10 bits. HDR kept wasn't tested.");
+        eprintln!(
+            "SKIPPED: hdr_kept_stays_10_bit_pq_with_right_colours: no encoder here passed at 10 bits. HDR kept wasn't tested."
+        );
         return;
     }
     let source = make_source(&tools, dir.path(), Source::Pq, 3).await;
@@ -825,7 +991,7 @@ async fn hdr_kept_clip_keeps_metadata() {
     let Some(tools) = tools() else { return };
     let Some(clip) = std::env::var_os("MP_TEST_HDR_CLIP").map(PathBuf::from) else {
         eprintln!(
-            "SKIPPED: MP_TEST_HDR_CLIP not set. Metadata survival wasn't tested in this run."
+            "SKIPPED: hdr_kept_clip_keeps_metadata: MP_TEST_HDR_CLIP not set. Metadata survival wasn't tested in this run."
         );
         return;
     };
@@ -834,7 +1000,7 @@ async fn hdr_kept_clip_keeps_metadata() {
         return;
     };
     if report.choose(VideoCodec::Hevc, 10).is_none() {
-        eprintln!("SKIPPED: no encoder here passed at 10 bits.");
+        eprintln!("SKIPPED: hdr_kept_clip_keeps_metadata: no encoder here passed at 10 bits.");
         return;
     }
     // Built by hand: this clip plays as it is on a device that decodes HEVC, so no plan re-encodes it.
@@ -914,7 +1080,10 @@ async fn a_seek_restarts_at_the_right_time_and_segments_stay_consistent() {
     let Some(report) = working_report(&tools, &dir.path().join("t")).await else {
         return;
     };
-    let Some(codec) = report.abilities().video_encoders.first().copied() else {
+    let Some(codec) = any_codec(
+        &report,
+        "a_seek_restarts_at_the_right_time_and_segments_stay_consistent",
+    ) else {
         return;
     };
     let source = make_source(&tools, dir.path(), Source::Pq, 30).await;
@@ -992,7 +1161,10 @@ async fn a_killed_ffmpeg_restarts_and_the_session_resumes_within_3_seconds() {
     let Some(report) = working_report(&tools, &dir.path().join("t")).await else {
         return;
     };
-    let Some(codec) = report.abilities().video_encoders.first().copied() else {
+    let Some(codec) = any_codec(
+        &report,
+        "a_killed_ffmpeg_restarts_and_the_session_resumes_within_3_seconds",
+    ) else {
         return;
     };
     let source = make_source(&tools, dir.path(), Source::Pq, 40).await;
@@ -1065,7 +1237,8 @@ async fn parking_and_stop_leave_nothing_running_or_on_disk() {
     let Some(report) = working_report(&tools, &dir.path().join("t")).await else {
         return;
     };
-    let Some(codec) = report.abilities().video_encoders.first().copied() else {
+    let Some(codec) = any_codec(&report, "parking_and_stop_leave_nothing_running_or_on_disk")
+    else {
         return;
     };
     let source = make_source(&tools, dir.path(), Source::Pq, 30).await;
@@ -1210,7 +1383,7 @@ async fn the_http_routes_serve_a_session_and_stop_it() {
     let Some(report) = working_report(&tools, &dir.path().join("t")).await else {
         return;
     };
-    let Some(codec) = report.abilities().video_encoders.first().copied() else {
+    let Some(codec) = any_codec(&report, "the_http_routes_serve_a_session_and_stop_it") else {
         return;
     };
     let source = make_source(&tools, dir.path(), Source::Pq, 4).await;

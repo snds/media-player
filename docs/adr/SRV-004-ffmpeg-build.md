@@ -75,6 +75,8 @@ From [FFmpeg's legal page](https://ffmpeg.org/legal.html), read 2026-11-04:
 
 **If owners on no-GPU boxes turn out to matter a lot,** look at OpenH264 next, and only after counsel on its patent conditions.
 
+**Update, 2026-11-06: Sean decided a software fallback is expected in the product, and that encoder is OpenH264.** It was already in the build. Hardware stays first, and OpenH264 is used only when no hardware encoder passes the self-test and it clears the self-test's speed gate. No other encoder was added, because the only LGPL-compatible software HEVC encoder FFmpeg has is Kvazaar, and FFmpeg's wrapper for it takes 8-bit only, so it can't keep HDR. It would add 8-bit HEVC, slower, and with HEVC's patent position on top. The patent question stays open, so counsel still reads this before anything is published: [legal check list](../legal-check-list.md), rows 25 and 29. Decided under [SRV-276](../../backlog/server.md).
+
 ## 6. Rules if accepted
 
 1. **Build flags.** Never `--enable-gpl` or `--enable-nonfree` in anything we publish.

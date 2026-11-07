@@ -1,0 +1,86 @@
+#!/usr/bin/python3 -I
+"""Reads the log of `cargo test -p mp-transcode -- --nocapture` and fails the CI job if it proves less
+than it should (SRV-276): check-transcode-log.py <log>
+
+A test that can't run prints a line with SKIPPED: and passes. Each skip allowed on Linux CI is listed
+here by its exact words, with the reason. Any other skip fails the job. So does a test binary that
+didn't run, an ignored test, or an encoder in MP_REQUIRE_ENCODERS that the main test didn't really use.
+"""
+import os
+import re
+import sys
+
+ALLOWED_SKIPS = {
+    "hdr_kept_stays_10_bit_pq_with_right_colours: no encoder here passed at 10 bits. HDR kept wasn't tested.":
+        "Keeping HDR needs a 10-bit HEVC encoder. Linux CI has no GPU, and OpenH264 is 8-bit H.264 only.",
+    "hdr_kept_clip_keeps_metadata: MP_TEST_HDR_CLIP not set. Metadata survival wasn't tested in this run.":
+        "Run by hand with a real HEVC clip. No such clip is in the repo, and FFV1 can't carry the metadata.",
+}
+BINARIES = ["src/lib.rs", "tests/dv_matroska.rs", "tests/dv_rewrite.rs", "tests/dv_session.rs",
+            "tests/hdr_to_sdr.rs", "tests/zlib_tracks.rs"]
+RESULT = re.compile(r"test result: (\w+)\. (\d+) passed; (\d+) failed; (\d+) ignored")
+RAN = re.compile(r"RAN hdr10_becomes_correct_sdr on: \[(.*)\]")
+COLOUR = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def check(text, required):
+    problems, skips, ran = [], {}, None
+    passed = failed = ignored = 0
+    for line in COLOUR.sub("", text).splitlines():
+        # Running one at a time, a test's first line shares the line with "test name ... ".
+        if "SKIPPED:" in line:
+            words = line.split("SKIPPED:", 1)[1].strip()
+            skips[words] = skips.get(words, 0) + 1
+        m = RESULT.search(line)
+        if m:
+            passed, failed, ignored = passed + int(m[2]), failed + int(m[3]), ignored + int(m[4])
+        m = RAN.search(line)
+        if m:
+            ran = re.findall(r'"([^"]+)"', m[1])
+
+    print(f"Tests: {passed} passed, {failed} failed, {ignored} ignored")
+    print(f"SKIPPED lines: {sum(skips.values())}, allowed: {len(ALLOWED_SKIPS)}")
+    for words, count in sorted(skips.items()):
+        reason = ALLOWED_SKIPS.get(words)
+        print(f"  {count} x {words}")
+        print(f"      {reason or 'NOT ON THE LIST'}")
+        if reason is None:
+            problems.append(f"a skip that isn't on the list: {words}")
+        elif count > 1:
+            problems.append(f"{count} skips where the list allows 1: {words}")
+    for words in ALLOWED_SKIPS:
+        if words not in skips:
+            print(f"  Note: this listed skip didn't happen, so the list can shrink: {words}")
+
+    for binary in BINARIES:
+        if not re.search(rf"Running (unittests )?{re.escape(binary)}\b", COLOUR.sub("", text)):
+            problems.append(f"{binary} didn't run")
+    if passed == 0:
+        problems.append("no test passed")
+    if failed:
+        problems.append(f"{failed} failed")
+    if ignored:
+        problems.append(f"{ignored} ignored, and none is allowed")
+    print(f"The main test ran on: {ran}")
+    for name in required:
+        if name not in (ran or []):
+            problems.append(f"MP_REQUIRE_ENCODERS names {name}, and hdr10_becomes_correct_sdr didn't run on it")
+    return problems
+
+
+def main(argv):
+    if len(argv) != 1:
+        print("usage: check-transcode-log.py <log>", file=sys.stderr)
+        return 2
+    with open(argv[0], encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    required = [n.strip() for n in os.environ.get("MP_REQUIRE_ENCODERS", "").split(",") if n.strip()]
+    problems = check(text, required)
+    for p in problems:
+        print(f"FAILED: {p}")
+    if not problems:
+        print("check-transcode-log: passed.")
+    return 1 if problems else 0
+
+
+sys.exit(main(sys.argv[1:]))

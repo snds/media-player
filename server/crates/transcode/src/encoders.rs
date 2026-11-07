@@ -67,7 +67,8 @@ const fn enc(name: &'static str, codec: VideoCodec, backend: Backend) -> Encoder
     }
 }
 
-/// Hardware first, because [`SelfTest::choose`] takes the first that works. `libx264` and `libx265`
+/// Hardware first, because [`SelfTest::choose`] takes the first that works. So `libopenh264`, the
+/// software fallback in our own build, runs only when no hardware encoder passes. `libx264` and `libx265`
 /// only ever appear in an owner-supplied build. We don't ship them.
 pub const CANDIDATES: [EncoderInfo; 18] = [
     enc("hevc_videotoolbox", VideoCodec::Hevc, Backend::VideoToolbox),
@@ -744,6 +745,131 @@ mod tests {
             ten_bit: true,
         };
         assert!(!av1.offered());
+    }
+}
+
+/// Software is the fallback: used only when no hardware encoder passes, and only if it's fast enough.
+#[cfg(test)]
+mod fallback {
+    use super::*;
+
+    const WORKS: EncoderStatus = EncoderStatus::Working {
+        fps: 200.0,
+        psnr_db: 40.0,
+    };
+
+    /// A report over the real list in its real order, with the status each encoder is given.
+    fn report(status: impl Fn(&EncoderInfo) -> EncoderStatus) -> SelfTest {
+        SelfTest {
+            build: BuildInfo {
+                version: "9.0.2".into(),
+                licence: crate::ffmpeg::Licence::Lgpl,
+                configuration: String::new(),
+                encoders: Default::default(),
+                filters: Default::default(),
+                muxers: Default::default(),
+            },
+            encoders: CANDIDATES
+                .iter()
+                .map(|info| EncoderResult {
+                    info: *info,
+                    status: status(info),
+                    ten_bit: info.codec == VideoCodec::Hevc && status(info) == WORKS,
+                })
+                .collect(),
+            tone_map: Ok(()),
+            audio: vec![],
+            can_package: true,
+            dv_rewrite: Ok(()),
+            matroska_stream: Ok(()),
+        }
+    }
+
+    fn broken() -> EncoderStatus {
+        EncoderStatus::Broken {
+            reason: "driver said no".into(),
+            fix: "fix it".into(),
+        }
+    }
+
+    /// The build's own software encoder and whatever hardware `hardware` names.
+    fn with_openh264(hardware: EncoderStatus) -> SelfTest {
+        report(|info| match (info.backend, info.name) {
+            (Backend::Software, "libopenh264") => WORKS,
+            (Backend::Software, _) => EncoderStatus::NotInBuild,
+            _ => hardware.clone(),
+        })
+    }
+
+    #[test]
+    fn every_hardware_encoder_comes_before_every_software_one() {
+        let last_hardware = CANDIDATES
+            .iter()
+            .rposition(|e| e.backend != Backend::Software)
+            .unwrap();
+        let first_software = CANDIDATES
+            .iter()
+            .position(|e| e.backend == Backend::Software)
+            .unwrap();
+        assert!(last_hardware < first_software);
+    }
+
+    #[test]
+    fn working_hardware_is_chosen_over_openh264() {
+        let report = with_openh264(WORKS);
+        let chosen = report.choose(VideoCodec::H264, 8).unwrap();
+        assert_ne!(chosen.info.backend, Backend::Software, "{chosen:?}");
+    }
+
+    #[test]
+    fn openh264_is_chosen_when_no_hardware_passes() {
+        for hardware in [broken(), EncoderStatus::NoDevice, EncoderStatus::NotInBuild] {
+            let report = with_openh264(hardware);
+            assert_eq!(
+                report.choose(VideoCodec::H264, 8).unwrap().info.name,
+                "libopenh264"
+            );
+            assert_eq!(report.abilities().video_encoders, vec![VideoCodec::H264]);
+        }
+    }
+
+    /// One working hardware encoder is enough to keep the fallback out of that codec.
+    #[test]
+    fn one_passing_hardware_encoder_keeps_openh264_out() {
+        let report = report(|info| match info.name {
+            "h264_vaapi" | "libopenh264" => WORKS,
+            _ => broken(),
+        });
+        assert_eq!(
+            report.choose(VideoCodec::H264, 8).unwrap().info.name,
+            "h264_vaapi"
+        );
+    }
+
+    /// What the fallback can't do. The engine has to hear this, or it plans a job nothing can run.
+    #[test]
+    fn openh264_offers_no_hevc_and_no_10_bit() {
+        let report = with_openh264(broken());
+        assert!(report.choose(VideoCodec::Hevc, 8).is_none());
+        assert!(report.choose(VideoCodec::Hevc, 10).is_none());
+        assert!(report.choose(VideoCodec::H264, 10).is_none());
+    }
+
+    #[test]
+    fn a_fallback_under_the_speed_gate_or_failing_its_test_is_not_offered() {
+        let at = |fps: f64| {
+            report(|info| match info.name {
+                "libopenh264" => EncoderStatus::Working { fps, psnr_db: 40.0 },
+                _ => EncoderStatus::NoDevice,
+            })
+        };
+        assert!(at(SOFTWARE_MIN_FPS).choose(VideoCodec::H264, 8).is_some());
+        let slow = at(SOFTWARE_MIN_FPS - 0.1);
+        assert!(slow.choose(VideoCodec::H264, 8).is_none());
+        assert!(slow.abilities().video_encoders.is_empty());
+        let failed = report(|_| broken());
+        assert!(failed.choose(VideoCodec::H264, 8).is_none());
+        assert!(failed.abilities().video_encoders.is_empty());
     }
 }
 
