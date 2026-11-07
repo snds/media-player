@@ -49,7 +49,14 @@ fetch() { # name url checksum
   dir=$work/dl/$1
   file=$dir/$(basename "$2")
   mkdir -p "$dir"
-  [ -f "$file" ] || curl -sSLf --retry 3 -o "$file" "$2"
+  # --retry alone leaves out a connection reset, which ffmpeg.org gave GitHub's machine on the first CI
+  # run. The checksum below catches anything wrong, so retrying every error is safe. Saved under another
+  # name first, so a download that dies leaves nothing a later run would take for the whole file.
+  if [ ! -f "$file" ]; then
+    echo "Downloading $2"
+    curl -sSLf --retry 6 --retry-all-errors --retry-delay 20 --connect-timeout 30 -o "$file.part" "$2"
+    mv "$file.part" "$file"
+  fi
   got=$(sha256 "$file")
   [ "$got" = "$3" ] || die "checksum mismatch for $file: got $got, pinned $3"
   rm -rf "$work/src/$1"
