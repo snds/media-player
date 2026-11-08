@@ -2,17 +2,12 @@
 
 mod common;
 
-use common::{FakeServer, Reply, TopOfRange, Waits, closed_address, json, problem};
+use common::{FakeServer, Reply, TopOfRange, Waits, caps, closed_address, json, problem};
 use core_api_client::generated::{LibraryContentType, PasswordSignIn, PlaybackStatus};
 use core_api_client::transport::TransportErrorKind;
 use core_api_client::{ApiClient, ApiError, PlainHttp, PlaybackStart, RetryPolicy};
-use core_capabilities::{
-    AudioOutputReport, AudioRoute, CAPS_SCHEMA_VERSION, DeviceCaps, DeviceClass, DeviceModel,
-    DisplayCapsReport, DisplayMode, DisplaySource, DynamicRange, Fact, Provenance, SwitchPolicy,
-    Tri,
-};
+use core_capabilities::DeviceCaps;
 use core_decision::UserChoice;
-use core_mediainfo::Rational;
 use serde_json::json as j;
 use std::time::Duration;
 
@@ -39,44 +34,6 @@ fn sign_in_request() -> PasswordSignIn {
         device_name: "Test device".to_owned(),
         platform: "test".to_owned(),
         profile_id: None,
-    }
-}
-
-/// A small, made-up capability report. Its content doesn't matter here, only that it
-/// arrives in `core_capabilities::DeviceCaps` serde form.
-fn caps() -> DeviceCaps {
-    let mode = DisplayMode {
-        width: 1920,
-        height: 1080,
-        refresh: Rational::new(60, 1),
-        dynamic_range: DynamicRange::Sdr,
-    };
-    DeviceCaps {
-        schema_version: CAPS_SCHEMA_VERSION,
-        surface: "test".to_owned(),
-        device_class: DeviceClass::App,
-        model: DeviceModel::default(),
-        engines: vec![],
-        display: DisplayCapsReport {
-            hdr_accepted: vec![],
-            converts_hdr_for_sdr: Fact::not_checked(),
-            current: mode,
-            modes: vec![mode],
-            switching: SwitchPolicy::None,
-            peak_nits: None,
-            source: DisplaySource::Unknown,
-        },
-        audio_out: AudioOutputReport {
-            route: AudioRoute::Speaker,
-            passthrough: vec![],
-            pcm_max_channels: Fact::new(2, Tri::Yes, Provenance::Probe),
-            spatial: Fact::not_claimed(),
-            mat_available: Fact::not_claimed(),
-            latency_ms: None,
-        },
-        quirks_applied: vec![],
-        probed_at_ms: 1_000,
-        caps_version: 1,
     }
 }
 
