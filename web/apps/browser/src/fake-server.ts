@@ -25,6 +25,28 @@ export const tokens: components['schemas']['TokenSet'] = {
   profile_sync_id: 1,
 };
 
+export const discovery: components['schemas']['ServerDiscovery'] = {
+  server_id: 'srv_1',
+  name: 'Media server',
+  version: '0.1',
+  api_versions: ['v1'],
+  spec_version: '1.0.0',
+  auth_methods: ['password'],
+};
+
+/** The session for a sign-in bound to `profileId`. Only the fields the app reads are filled in properly. */
+export const session = (profileId = 'prf_1', userId = 'usr_1') =>
+  ({
+    user_id: userId,
+    account_role: 'owner',
+    effective_role: 'owner',
+    device_id: 'dev_1',
+    device_access: 'full',
+    sync_device_ids: [1],
+    permissions: [],
+    profile: { id: profileId },
+  }) as unknown as components['schemas']['Session'];
+
 export const films: Library = { id: 'lib_1', name: 'Films', content_type: 'movies', created_at: '2026-11-07T00:00:00Z', folders: [] };
 
 export const clip: MediaFile = {

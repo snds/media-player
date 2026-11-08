@@ -1,9 +1,10 @@
 import { createSignal, For, Match, onCleanup, onMount, Show, Switch, untrack, type JSX } from 'solid-js';
 import type { Library, MediaFile, StartPlaybackResult } from '@web/api';
 import type { DeviceCaps } from '@web/capabilities';
+import { CachedReads, noCache, type CacheStore, type From } from '@web/data';
 import type { PlayerAdapter } from '@web/player';
 import { StreamDetails, type DSMode } from '@web/ui';
-import { connect, fileName, listFiles, listLibraries, mediaRefFor, sayError, signIn, start, stopSession } from './server';
+import { connect, fileName, listFiles, listLibraries, mediaRefFor, readScope, sayError, signIn, signOut, start, stopSession } from './server';
 
 /** What the app needs from the outside, so tests can stand in for the browser and the player. */
 export interface AppDeps {
@@ -15,6 +16,8 @@ export interface AppDeps {
   /** A player on this element. Its `id` is the engine's name in the report, such as `mse`. */
   createPlayer(video: HTMLVideoElement): PlayerAdapter;
   sleep?: (ms: number) => Promise<void>;
+  /** The cache for libraries and files (WEB-011). Without one, every read goes to the network. */
+  cache?: Promise<CacheStore>;
 }
 
 type Screen =
@@ -48,6 +51,33 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   const [screen, setScreen] = createSignal<Screen>({ name: 'sign-in' });
   const [error, setError] = createSignal<string>();
   const [busy, setBusy] = createSignal<string>();
+  const cache = untrack(() => props.deps.cache) ?? Promise.resolve(noCache);
+  // Cache-first reads for whoever is signed in. Replaced at each sign-in, and forgotten at sign-out.
+  let reads: CachedReads | undefined;
+  // Counts moves between screens, so a late answer for a screen already left doesn't pull the user back.
+  let moves = 0;
+  const go = (next: Screen) => {
+    moves++;
+    setScreen(next);
+  };
+
+  /**
+   * Shows a list from the cache at once, if it has one, then the server's. `place` makes the screen
+   * for a value. Only the move that asked may change the screen.
+   */
+  const cacheFirst = async <T,>(key: string, fetchFresh: () => Promise<T>, place: (value: T) => Screen) => {
+    const move = ++moves;
+    const show = (value: T, from: From) => {
+      if (move !== moves) return;
+      setScreen(place(value));
+      if (from === 'cache') setBusy('Showing what was saved. Checking the server for changes…');
+    };
+    if (!reads) {
+      show(await fetchFresh(), 'network');
+      return;
+    }
+    await reads.read(key, fetchFresh, show);
+  };
 
   const run = async (label: string, task: () => Promise<void>) => {
     setError(undefined);
@@ -67,18 +97,31 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     void run('Signing in…', async () => {
       const tokens = await signIn(server.client, String(form.get('username') ?? ''), String(form.get('password') ?? ''));
       server.setToken(tokens.access_token);
-      setScreen({ name: 'libraries', libraries: await listLibraries(server.client) });
+      const [store, scope] = await Promise.all([cache, readScope(server.client)]);
+      reads = new CachedReads(store, scope);
+      await showLibraries();
     });
   };
 
-  const openLibrary = (library: Library) =>
-    void run('Loading files…', async () => {
-      setScreen({ name: 'files', library, files: await listFiles(server.client, library.id) });
-    });
+  const showLibraries = () =>
+    cacheFirst('libraries', () => listLibraries(server.client), (libraries): Screen => ({ name: 'libraries', libraries }));
 
-  const backToLibraries = () =>
-    void run('Loading libraries…', async () => {
-      setScreen({ name: 'libraries', libraries: await listLibraries(server.client) });
+  const openLibrary = (library: Library) =>
+    void run('Loading files…', () =>
+      cacheFirst(`files:${library.id}`, () => listFiles(server.client, library.id), (files): Screen => ({ name: 'files', library, files })),
+    );
+
+  const backToLibraries = () => void run('Loading libraries…', showLibraries);
+
+  const onSignOut = () =>
+    void run('Signing out…', async () => {
+      const leaving = reads;
+      reads = undefined;
+      go({ name: 'sign-in' });
+      await signOut(server.client);
+      server.setToken(undefined);
+      // Nothing of this account stays in the browser.
+      await leaving?.forget();
     });
 
   return (
@@ -92,6 +135,11 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
         <p class="app__error" role="alert">
           {error()}
         </p>
+      </Show>
+      <Show when={screen().name !== 'sign-in'}>
+        <button class="app__back" type="button" onClick={onSignOut}>
+          Sign out
+        </button>
       </Show>
       <Switch>
         <Match when={screen().name === 'sign-in'}>
@@ -154,7 +202,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
                           class="app__item"
                           type="button"
                           disabled={file.is_missing || file.probe_status !== 'ok'}
-                          onClick={() => setScreen({ name: 'details', library: s().library, file })}
+                          onClick={() => go({ name: 'details', library: s().library, file })}
                         >
                           {fileName(file)}
                         </button>
@@ -183,7 +231,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
                 <dt>Sound</dt>
                 <dd>{streamLine(s().file, 'audio')}</dd>
               </dl>
-              <button class="app__button" type="button" onClick={() => setScreen({ name: 'player', library: s().library, file: s().file })}>
+              <button class="app__button" type="button" onClick={() => go({ name: 'player', library: s().library, file: s().file })}>
                 Play
               </button>
             </section>
@@ -195,7 +243,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
               file={s().file}
               deps={props.deps}
               server={server}
-              onBack={() => setScreen({ name: 'details', library: s().library, file: s().file })}
+              onBack={() => go({ name: 'details', library: s().library, file: s().file })}
             />
           )}
         </Match>

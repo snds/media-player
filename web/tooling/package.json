@@ -7,6 +7,7 @@
   "scripts": { "typecheck": "tsc -p ." },
   "devDependencies": {
     "@ds/tokens": "link:../../tokens",
-    "@types/node": "24.19.2"
+    "@types/node": "24.19.2",
+    "vite": "8.3.5"
   }
 }

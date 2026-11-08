@@ -1,0 +1,106 @@
+// WEB-007: the browser app's download budgets (engineering/surfaces/web.md, "Initial JS (gzipped) ≤ 180 KB").
+// The app is built here, in memory, and the test fails when the first download grows past its budget, when
+// hls.js or the capability probe slips into it, or when Vite reports a dynamic import that splits nothing.
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import { build, createLogger, type Rollup } from 'vite';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const APP = path.join(WEB, 'apps/browser');
+
+/** Bytes, gzipped. 1 KB is counted as 1,000 bytes, the stricter reading. */
+export const BUDGETS = {
+  /** Every script the page loads before anything is pressed: the entry and what it imports. */
+  initialJs: 180_000,
+  /** Any one chunk loaded later, such as hls.js on the first play. */
+  lazyChunk: 200_000,
+} as const;
+// The TV budget (220 KB) waits for the TV build target (TVW-005); there is no TV build to measure yet.
+
+/** Code that must load only when needed, never in the first download. */
+const LAZY_ONLY = [
+  { name: 'hls.js', test: /[\\/]node_modules[\\/](\.pnpm[\\/]hls\.js@[^\\/]+[\\/]node_modules[\\/])?hls\.js[\\/]/ },
+  { name: '@web/capabilities', test: /[\\/]packages[\\/]capabilities[\\/]src[\\/]/ },
+];
+
+type Chunk = Rollup.OutputChunk;
+
+let chunks: Chunk[];
+let html: string;
+let warnings: string[];
+
+beforeAll(async () => {
+  warnings = [];
+  const logger = createLogger('warn', { allowClearScreen: false });
+  const warn = logger.warn.bind(logger);
+  logger.warn = (msg, options) => {
+    warnings.push(msg);
+    warn(msg, options);
+  };
+  const result = await build({
+    root: APP,
+    configFile: path.join(APP, 'vite.config.ts'),
+    customLogger: logger,
+    logLevel: 'warn',
+    build: { write: false },
+  });
+  const outputs = (Array.isArray(result) ? result : [result]) as Rollup.RollupOutput[];
+  const files = outputs.flatMap((o) => o.output);
+  chunks = files.filter((f): f is Chunk => f.type === 'chunk');
+  const page = files.find((f) => f.fileName === 'index.html');
+  if (!page || page.type !== 'asset') throw new Error('The build made no index.html.');
+  html = String(page.source);
+}, 120_000);
+
+const gz = (chunk: Chunk) => gzipSync(chunk.code, { level: 9 }).length;
+
+/** The scripts index.html loads, and everything they import statically. */
+function initialChunks(): Chunk[] {
+  const byName = new Map(chunks.map((c) => [c.fileName, c]));
+  const named = [...html.matchAll(/<(?:script[^>]*\bsrc|link[^>]*\brel="modulepreload"[^>]*\bhref)="\/?([^"]+\.js)"/g)].map((m) => m[1]!);
+  const seen = new Set<string>();
+  const visit = (name: string) => {
+    if (seen.has(name)) return;
+    const chunk = byName.get(name);
+    if (!chunk) throw new Error(`index.html loads ${name}, which the build didn't make.`);
+    seen.add(name);
+    chunk.imports.forEach(visit);
+  };
+  named.forEach(visit);
+  return [...seen].map((n) => byName.get(n)!);
+}
+
+describe('WEB-007: download budgets for the browser app', () => {
+  it('finds the entry script in index.html', () => {
+    const initial = initialChunks();
+    expect(initial.some((c) => c.isEntry)).toBe(true);
+  });
+
+  it(`keeps the first download within ${BUDGETS.initialJs / 1000} KB gzipped`, () => {
+    const initial = initialChunks();
+    const total = initial.reduce((sum, c) => sum + gz(c), 0);
+    const detail = initial.map((c) => `${c.fileName}: ${gz(c)} B`).join(', ');
+    expect(total, `Initial JS is ${total} B gzipped (${detail}).`).toBeLessThanOrEqual(BUDGETS.initialJs);
+  });
+
+  it(`keeps each chunk loaded later within ${BUDGETS.lazyChunk / 1000} KB gzipped`, () => {
+    const initial = new Set(initialChunks().map((c) => c.fileName));
+    const later = chunks.filter((c) => !initial.has(c.fileName));
+    expect(later.length).toBeGreaterThan(0);
+    for (const c of later) expect(gz(c), `${c.fileName} is ${gz(c)} B gzipped.`).toBeLessThanOrEqual(BUDGETS.lazyChunk);
+  });
+
+  for (const lazy of LAZY_ONLY) {
+    it(`leaves ${lazy.name} out of the first download, for a later chunk`, () => {
+      const inFirst = initialChunks().filter((c) => c.moduleIds.some((id) => lazy.test.test(id)));
+      expect(inFirst.map((c) => c.fileName)).toEqual([]);
+      expect(chunks.some((c) => c.moduleIds.some((id) => lazy.test.test(id)))).toBe(true);
+    });
+  }
+
+  it('has no dynamic import that splits nothing, because the same module is also imported statically', () => {
+    expect(warnings.filter((w) => w.includes('INEFFECTIVE_DYNAMIC_IMPORT') || /dynamic import will not move/i.test(w))).toEqual([]);
+  });
+});
