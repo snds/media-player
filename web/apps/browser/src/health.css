@@ -1,0 +1,77 @@
+/* SRV-048: the server health card on the admin overview. Fetched with the overview, not in the first download.
+   Tokens only. The design system has no warning or error colour yet (DS-005, DS-006), so loudness is told by
+   the frame: calm has a thin line, a low limit a thicker one, and a refusal a thick accent bar on its leading
+   edge, on a raised surface, with its state in the accent colour. The words say it too, for anyone who can't
+   see the frame. */
+.app__health {
+  padding: var(--size-space-md);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--size-radius-md);
+}
+
+.app__health[data-tone='attention'] {
+  border-inline-start: var(--size-space-xs) solid var(--color-border-subtle);
+}
+
+.app__health[data-tone='urgent'] {
+  border-inline-start: var(--size-space-sm) solid var(--color-accent);
+  background: var(--color-surface-overlay);
+}
+
+.app__health-state {
+  font: var(--type-label);
+  letter-spacing: var(--type-label-letter-spacing);
+}
+
+.app__health[data-tone='urgent'] .app__health-state {
+  color: var(--color-accent);
+}
+
+.app__health-fix {
+  display: grid;
+  gap: var(--size-space-sm);
+}
+
+.app__health-fix-title {
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-title-letter-spacing);
+}
+
+.app__health-steps {
+  display: grid;
+  gap: var(--size-space-xs);
+  margin: 0;
+  padding-inline-start: var(--size-space-lg);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-letter-spacing);
+}
+
+/* A block of text to copy: the browser's own fixed-width font, which wraps rather than pushing the page wide. */
+.app__copy {
+  display: grid;
+  gap: var(--size-space-xs);
+}
+
+.app__copy-label {
+  margin: 0;
+  font: var(--type-label);
+  letter-spacing: var(--type-label-letter-spacing);
+}
+
+.app__copy-text {
+  margin: 0;
+  padding: var(--size-space-sm);
+  border-radius: var(--size-radius-sm);
+  background: var(--color-surface-base);
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.app__copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-space-sm);
+}
