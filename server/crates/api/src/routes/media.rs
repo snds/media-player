@@ -106,10 +106,15 @@ use crate::connection::Closer;
 use crate::extract::ApiQuery;
 use crate::media_files::{DiskProblem, on_disk, reachable_file, scan_stamp};
 use crate::paging::{PageQuery, next_cursor};
-use crate::playback::Reading;
+use crate::playback::{
+    AudioConversion, AudioWork, Conversion, Reading, SessionSummary, VideoConversion, VideoWork,
+};
 use crate::problem::{ApiError, Problem};
-use crate::routes::playback::limits_of;
+use crate::resources::{GpuReading, Reading as ResourceReading};
+use crate::routes::playback::{PlayStateView, limits_of, play_state_view};
 use crate::routes::rfc3339;
+use core_mediainfo::{AudioCodec, Container, VideoCodec};
+use mp_transcode::{Backend, EncodeProgress};
 
 /// Checks that went wrong this many times in a row count as a sign-out, which keeps SRV-035's 60 seconds
 /// true when the database can't answer.
@@ -1033,8 +1038,25 @@ impl Roles {
     "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
     "device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
     "started_at": "2026-11-07T20:00:00Z",
-    "runs_ffmpeg": false,
-    "file_id": "fil_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+    "runs_ffmpeg": true,
+    "file_id": "fil_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+    "item_id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+    "item_title": "The Film",
+    "profile_name": "Sam",
+    "device_name": "Living room TV",
+    "device_platform": "android_tv",
+    "duration_ms": 7200000,
+    "position_ms": 754000,
+    "position_reported_at": "2026-11-07T20:12:34Z",
+    "play_state": "playing",
+    "conversion": {
+        "container": "hls",
+        "video": {"work": "encode", "source_codec": "hevc", "target_codec": "h264", "width": 1920, "height": 1080},
+        "audio": {"work": "encode", "source_codec": "truehd", "target_codec": "aac", "channels": 2},
+        "encoder": {"name": "h264_videotoolbox", "hardware": true, "backend": "video_toolbox"},
+        "speed": 3.2,
+        "frames_per_second": 76.8
+    }
 }))]
 pub(crate) struct PlaybackSessionSummary {
     /// The session. Stop it with `DELETE /api/v1/playback/sessions/{session_id}`.
@@ -1052,6 +1074,422 @@ pub(crate) struct PlaybackSessionSummary {
     /// The library file it plays.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file_id: Option<String>,
+    /// The item that file belongs to, when it was matched to one by the time the session started.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item_id: Option<String>,
+    /// The item's title as stored now. An episode's own title, not its show's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item_title: Option<String>,
+    /// The profile's name. Left out if the profile has gone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile_name: Option<String>,
+    /// The device's name, as it was paired. Left out if the device has gone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device_name: Option<String>,
+    /// The device's platform, as it said when it was paired, such as `web`, `ios` or `android_tv`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device_platform: Option<String>,
+    /// The film's length in milliseconds, as the server's probe found it. Left out when unknown.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<u64>,
+    /// Where it is in the film, in milliseconds: where the player last said it was
+    /// (`PUT /api/v1/playback/sessions/{session_id}/progress`), or where it started if it hasn't said.
+    /// A screen counts on from here while `play_state` is `playing`.
+    pub position_ms: u64,
+    /// When the player last said where it was. Left out if it never has.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub position_reported_at: Option<String>,
+    /// What the player last said it was doing.
+    pub play_state: PlayStateView,
+    /// How the server converts it. Left out for direct play, where the player reads the original file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conversion: Option<SessionConversion>,
+}
+
+/// How the server converts a session (SRV-292), as planned at its start, with how fast it's going now.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({
+    "container": "matroska",
+    "video": {"work": "copy", "source_codec": "hevc", "target_codec": "hevc"},
+    "audio": {"work": "copy", "source_codec": "truehd", "target_codec": "truehd"}
+}))]
+pub(crate) struct SessionConversion {
+    /// What the player gets.
+    pub container: OutputContainer,
+    /// What happens to the picture. Left out when the output has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub video: Option<VideoConversionView>,
+    /// What happens to the sound. Left out when the output has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub audio: Option<AudioConversionView>,
+    /// The encoder, when the picture is encoded.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub encoder: Option<EncoderView>,
+    /// How many seconds of film FFmpeg makes in a second, from its latest progress report. Under 1
+    /// can't keep up with a player. Only an encode reports it, and only while FFmpeg is running: it
+    /// rests once it's far enough ahead of the player, and then this is left out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub speed: Option<f64>,
+    /// Frames FFmpeg makes in a second, from the same report.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub frames_per_second: Option<f64>,
+}
+
+/// What the player gets from a session the server converts.
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum OutputContainer {
+    /// HLS with fragmented MP4.
+    Hls,
+    /// One Matroska stream.
+    Matroska,
+}
+
+/// What happens to the picture.
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum VideoWorkView {
+    /// Copied as it is.
+    Copy,
+    /// Encoded again.
+    Encode,
+    /// Encoded again, with HDR mapped down.
+    ToneMap,
+    /// Copied, with its Dolby Vision metadata rewritten.
+    DolbyVisionRewrite,
+}
+
+/// What happens to the sound.
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum AudioWorkView {
+    /// Copied as it is.
+    Copy,
+    /// Encoded again.
+    Encode,
+}
+
+/// The picture's part of a conversion. Codecs are named as ffprobe names them, such as `h264` or
+/// `hevc`, and left out when the probe didn't say.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({"work": "tone_map", "source_codec": "hevc", "target_codec": "h264", "width": 1920, "height": 1080}))]
+pub(crate) struct VideoConversionView {
+    /// What happens to it.
+    pub work: VideoWorkView,
+    /// What the file holds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_codec: Option<String>,
+    /// What the player gets.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target_codec: Option<String>,
+    /// The width it's encoded at, when it's encoded.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width: Option<u32>,
+    /// The height it's encoded at, when it's encoded.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub height: Option<u32>,
+}
+
+/// The sound's part of a conversion, named as for the picture.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({"work": "encode", "source_codec": "ac3", "target_codec": "aac", "channels": 2}))]
+pub(crate) struct AudioConversionView {
+    /// What happens to it.
+    pub work: AudioWorkView,
+    /// What the file holds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_codec: Option<String>,
+    /// What the player gets.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target_codec: Option<String>,
+    /// The channels it's encoded to, when it's encoded.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub channels: Option<u8>,
+}
+
+/// The encoder a session's picture goes through.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({"name": "libopenh264", "hardware": false, "backend": "software"}))]
+pub(crate) struct EncoderView {
+    /// FFmpeg's name for it, such as `h264_videotoolbox` or `libopenh264`.
+    pub name: String,
+    /// Graphics hardware does the work, not the processor.
+    pub hardware: bool,
+    /// Whose hardware, or `software`.
+    pub backend: EncoderBackend,
+}
+
+/// Who does the encoding.
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum EncoderBackend {
+    /// Apple's VideoToolbox.
+    VideoToolbox,
+    /// Linux VA-API.
+    Vaapi,
+    /// Intel Quick Sync.
+    QuickSync,
+    /// NVIDIA NVENC.
+    Nvenc,
+    /// AMD AMF.
+    Amf,
+    /// Rockchip MPP.
+    Rkmpp,
+    /// The processor.
+    Software,
+}
+
+/// What the server's computer is doing (SRV-293), read at most once a second.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({
+    "cpu_cores": 4, "machine_cpu_percent": 61.5, "server_cpu_percent": 2.1,
+    "ffmpeg_cpu_percent": 48.0, "ffmpeg_processes": 2,
+    "gpus": [{"vendor": "Intel"}], "read_at": "2026-11-07T20:12:35Z"
+}))]
+pub(crate) struct ServerResources {
+    /// Logical processors.
+    pub cpu_cores: u32,
+    /// The whole machine's processor use, 0 to 100. Left out when it couldn't be read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub machine_cpu_percent: Option<f32>,
+    /// This server's own processor use, as a share of the whole machine, 0 to 100.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub server_cpu_percent: Option<f32>,
+    /// Every program the server started, which is FFmpeg and ffprobe, together, as a share of the
+    /// whole machine.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ffmpeg_cpu_percent: Option<f32>,
+    /// How many of those programs are running.
+    pub ffmpeg_processes: u32,
+    /// Graphics devices the server found. Each has `busy_percent` only where the platform gives it:
+    /// macOS always, Windows from the second reading on, Linux only for AMD cards. Intel graphics on
+    /// Linux (an N100's) and NVIDIA on Linux are listed without it, and other systems list none.
+    pub gpus: Vec<GpuUse>,
+    /// When this was read.
+    pub read_at: String,
+}
+
+/// One graphics device.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({"vendor": "Apple", "model": "Apple M2", "busy_percent": 12.0}))]
+pub(crate) struct GpuUse {
+    /// Who made it, when known: `Intel`, `AMD`, `NVIDIA`, `Apple`, or as the platform names it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vendor: Option<String>,
+    /// Its model, when the platform names it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// How busy it is, 0 to 100. Left out when this platform can't say, never guessed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub busy_percent: Option<f32>,
+}
+
+fn resources_view(reading: ResourceReading) -> ServerResources {
+    ServerResources {
+        cpu_cores: u32::try_from(reading.cpu_cores).unwrap_or(u32::MAX),
+        machine_cpu_percent: reading.machine_cpu_percent,
+        server_cpu_percent: reading.server_cpu_percent,
+        ffmpeg_cpu_percent: reading.ffmpeg_cpu_percent,
+        ffmpeg_processes: reading.ffmpeg_processes,
+        gpus: reading
+            .gpus
+            .into_iter()
+            .map(
+                |GpuReading {
+                     vendor,
+                     model,
+                     busy_percent,
+                 }| GpuUse {
+                    vendor,
+                    model,
+                    busy_percent,
+                },
+            )
+            .collect(),
+        read_at: rfc3339(reading.read_at_ms),
+    }
+}
+
+/// A video codec as ffprobe names it.
+fn video_codec_name(codec: VideoCodec) -> Option<String> {
+    Some(
+        match codec {
+            VideoCodec::H264 => "h264",
+            VideoCodec::Hevc => "hevc",
+            VideoCodec::Av1 => "av1",
+            VideoCodec::Vp9 => "vp9",
+            VideoCodec::Vp8 => "vp8",
+            VideoCodec::Mpeg2 => "mpeg2video",
+            VideoCodec::Mpeg4 => "mpeg4",
+            VideoCodec::Vc1 => "vc1",
+            VideoCodec::Other => return None,
+        }
+        .to_owned(),
+    )
+}
+
+/// An audio codec as ffprobe names it, with DTS's lossless and high-resolution kinds told apart.
+fn audio_codec_name(codec: AudioCodec) -> Option<String> {
+    Some(
+        match codec {
+            AudioCodec::Aac => "aac",
+            AudioCodec::Ac3 => "ac3",
+            AudioCodec::Eac3 => "eac3",
+            AudioCodec::TrueHd => "truehd",
+            AudioCodec::Dts => "dts",
+            AudioCodec::DtsHdHra => "dts_hd_hra",
+            AudioCodec::DtsHdMa => "dts_hd_ma",
+            AudioCodec::Flac => "flac",
+            AudioCodec::Opus => "opus",
+            AudioCodec::Vorbis => "vorbis",
+            AudioCodec::Mp3 => "mp3",
+            AudioCodec::Pcm => "pcm",
+            AudioCodec::Alac => "alac",
+            AudioCodec::Other => return None,
+        }
+        .to_owned(),
+    )
+}
+
+fn conversion_view(conversion: Conversion, now: Option<EncodeProgress>) -> SessionConversion {
+    SessionConversion {
+        container: match conversion.container {
+            Container::Matroska => OutputContainer::Matroska,
+            _ => OutputContainer::Hls,
+        },
+        video: conversion.video.map(
+            |VideoConversion {
+                 work,
+                 from,
+                 to,
+                 size,
+             }| VideoConversionView {
+                work: match work {
+                    VideoWork::Copy => VideoWorkView::Copy,
+                    VideoWork::Encode => VideoWorkView::Encode,
+                    VideoWork::ToneMap => VideoWorkView::ToneMap,
+                    VideoWork::DolbyVisionRewrite => VideoWorkView::DolbyVisionRewrite,
+                },
+                source_codec: from.and_then(video_codec_name),
+                target_codec: to.and_then(video_codec_name),
+                width: size.map(|(w, _)| w),
+                height: size.map(|(_, h)| h),
+            },
+        ),
+        audio: conversion.audio.map(
+            |AudioConversion {
+                 work,
+                 from,
+                 to,
+                 channels,
+             }| AudioConversionView {
+                work: match work {
+                    AudioWork::Copy => AudioWorkView::Copy,
+                    AudioWork::Encode => AudioWorkView::Encode,
+                },
+                source_codec: from.and_then(audio_codec_name),
+                target_codec: to.and_then(audio_codec_name),
+                channels,
+            },
+        ),
+        encoder: conversion.encoder.map(|encoder| EncoderView {
+            name: encoder.name.to_owned(),
+            hardware: encoder.backend != Backend::Software,
+            backend: match encoder.backend {
+                Backend::VideoToolbox => EncoderBackend::VideoToolbox,
+                Backend::Vaapi => EncoderBackend::Vaapi,
+                Backend::QuickSync => EncoderBackend::QuickSync,
+                Backend::Nvenc => EncoderBackend::Nvenc,
+                Backend::Amf => EncoderBackend::Amf,
+                Backend::Rkmpp => EncoderBackend::Rkmpp,
+                Backend::Software => EncoderBackend::Software,
+            },
+        }),
+        speed: now.and_then(|p| p.speed),
+        frames_per_second: now.and_then(|p| p.frames_per_second),
+    }
+}
+
+/// Names for the sessions on one page, each looked up once. What can't be found is left out.
+#[derive(Default)]
+struct Names {
+    profiles: HashMap<String, Option<String>>,
+    devices: HashMap<String, Option<(String, String)>>,
+    items: HashMap<String, Option<String>>,
+}
+
+impl Names {
+    async fn profile(&mut self, state: &AppState, id: &str) -> Result<Option<String>, ApiError> {
+        if let Some(found) = self.profiles.get(id) {
+            return Ok(found.clone());
+        }
+        let found = state.db.profile(id).await?.map(|p| p.name);
+        self.profiles.insert(id.to_owned(), found.clone());
+        Ok(found)
+    }
+
+    async fn device(
+        &mut self,
+        state: &AppState,
+        id: &str,
+    ) -> Result<Option<(String, String)>, ApiError> {
+        if let Some(found) = self.devices.get(id) {
+            return Ok(found.clone());
+        }
+        let found = state.db.device(id).await?.map(|d| (d.name, d.platform));
+        self.devices.insert(id.to_owned(), found.clone());
+        Ok(found)
+    }
+
+    async fn item(&mut self, state: &AppState, id: &str) -> Result<Option<String>, ApiError> {
+        if let Some(found) = self.items.get(id) {
+            return Ok(found.clone());
+        }
+        let found = state.db.item(id).await?.map(|i| i.title);
+        self.items.insert(id.to_owned(), found.clone());
+        Ok(found)
+    }
+
+    /// One session as the list shows it.
+    async fn view(
+        &mut self,
+        state: &AppState,
+        summary: SessionSummary,
+    ) -> Result<PlaybackSessionSummary, ApiError> {
+        let profile_name = self.profile(state, &summary.profile_id).await?;
+        let device = self.device(state, &summary.device_id).await?;
+        let item_title = match &summary.item_id {
+            Some(id) => self.item(state, id).await?,
+            None => None,
+        };
+        let conversion = match summary.conversion {
+            Some(conversion) => {
+                let now = state.playback.encode_progress(&summary.id).await;
+                Some(conversion_view(conversion, now))
+            }
+            None => None,
+        };
+        let (device_name, device_platform) = device.unzip();
+        Ok(PlaybackSessionSummary {
+            started_at: rfc3339(summary.started_at_ms),
+            id: summary.id,
+            user_id: summary.user_id,
+            profile_id: summary.profile_id,
+            device_id: summary.device_id,
+            runs_ffmpeg: summary.runs_ffmpeg,
+            file_id: summary.file_id,
+            item_id: summary.item_id,
+            item_title,
+            profile_name,
+            device_name,
+            device_platform,
+            duration_ms: summary.duration_ms,
+            position_ms: summary.position_ms,
+            position_reported_at: summary.position_reported_at_ms.map(rfc3339),
+            play_state: play_state_view(summary.play_state),
+            conversion,
+        })
+    }
 }
 
 /// How full the disk space for playback segments is (SRV-078). Every session that runs FFmpeg for HLS
@@ -1080,6 +1518,9 @@ pub(crate) struct PlaybackSessionList {
     /// The disk space segments take, on every page. Left out when the server has no FFmpeg.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub segment_cache: Option<SegmentCacheUsage>,
+    /// What the server's computer is doing, on every page (SRV-293). Left out if it couldn't be read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resources: Option<ServerResources>,
 }
 
 /// List the playback sessions running now.
@@ -1087,7 +1528,12 @@ pub(crate) struct PlaybackSessionList {
 /// Needs the right to manage playback (SRV-286). It lists the caller's own sessions and those it may
 /// stop: everyone's for the owner, and for an admin their own account's and those of accounts below
 /// admin. Sessions live in memory, so a restart empties this list. Every page also says how full the
-/// disk space for segments is (SRV-078).
+/// disk space for segments is (SRV-078), and how busy the server's processors and graphics are
+/// (SRV-293).
+///
+/// Each session says what it plays, for whom and on what, where its player last said it was, and how
+/// the server converts it (SRV-292). The event channel's `playback.session_changed` says when to read
+/// this again: a start, a change of state and an end come at once, and a position at most every 5 s.
 #[utoipa::path(
     get,
     path = "/api/v1/admin/playback-sessions",
@@ -1112,6 +1558,7 @@ pub(crate) async fn list_playback_sessions(
     let (limit, after) = page.resolve(SCOPE)?;
     let limit_count = usize::try_from(limit).unwrap_or(usize::MAX);
     let mut roles = Roles::default();
+    let mut names = Names::default();
     let mut items = Vec::new();
     for summary in state.playback.summaries() {
         if after
@@ -1123,15 +1570,7 @@ pub(crate) async fn list_playback_sessions(
         if !summary.is_of(&caller) && !roles.may_stop(&state, &caller, &summary.user_id).await? {
             continue;
         }
-        items.push(PlaybackSessionSummary {
-            started_at: rfc3339(summary.started_at_ms),
-            id: summary.id,
-            user_id: summary.user_id,
-            profile_id: summary.profile_id,
-            device_id: summary.device_id,
-            runs_ffmpeg: summary.runs_ffmpeg,
-            file_id: summary.file_id,
-        });
+        items.push(names.view(&state, summary).await?);
         if items.len() == limit_count {
             break;
         }
@@ -1150,10 +1589,12 @@ pub(crate) async fn list_playback_sessions(
             evicted_segments: usage.evicted_segments,
         }
     });
+    let resources = state.resources.read().await.map(resources_view);
     Ok(Json(PlaybackSessionList {
         items,
         next_cursor,
         segment_cache,
+        resources,
     }))
 }
 

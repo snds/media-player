@@ -63,6 +63,9 @@ sha2 = "0.11"
 # The mDNS socket (SRV-024). Sharing port 5353 with the computer's own responder needs SO_REUSEPORT,
 # which std can't set before binding. Already in the lock file through tokio.
 socket2 = { version = "0.6", features = ["all"] }
+# Processor and graphics use for the admin overview (SRV-293). Only what's read: processes and
+# processors, and graphics devices (used on macOS and Windows; Linux reads sysfs itself).
+sysinfo = { version = "0.40", default-features = false, features = ["system", "gpu"] }
 sqlx = { version = "0.9", default-features = false, features = ["any", "macros", "migrate", "postgres", "runtime-tokio", "sqlite"] }
 tempfile = "3"
 thiserror = "2"

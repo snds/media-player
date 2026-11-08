@@ -230,6 +230,8 @@ export function sessionSummary(over: Partial<components['schemas']['PlaybackSess
     file_id: 'file_1',
     started_at: '2026-11-08T10:00:00Z',
     runs_ffmpeg: false,
+    position_ms: 0,
+    play_state: 'not_reported',
     ...over,
   };
 }

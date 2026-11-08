@@ -33,12 +33,12 @@ use crate::dv_index::{IndexOrigin, cache_path, load_index, load_remux_index};
 use crate::dv_matroska::{DvMatroskaSession, MatroskaConfig, MatroskaSession, StreamFailure};
 use crate::dv_remux::DvJob;
 use crate::dv_session::{DvSession, DvSessionConfig, RemuxRoute, RemuxSession};
-use crate::encoders::SelfTest;
+use crate::encoders::{EncoderInfo, SelfTest};
 use crate::ffmpeg::FfmpegTools;
 use crate::pipeline::{Job, PlanError};
 use crate::plain_matroska::PlainMatroskaJob;
 use crate::plain_remux::PlainJob;
-use crate::supervisor::{ProcessState, Supervised, SupervisorConfig};
+use crate::supervisor::{EncodeProgress, ProcessState, Supervised, SupervisorConfig};
 
 /// Why a session couldn't give what was asked.
 #[derive(Debug, Error)]
@@ -490,6 +490,21 @@ impl Session {
         }
     }
 
+    /// The encoder this session's picture goes through.
+    pub fn encoder(&self) -> EncoderInfo {
+        self.job.encoder
+    }
+
+    /// How fast FFmpeg is encoding now. `None` while it rests because it's far enough ahead of the
+    /// player, before its first progress report, and once it has ended.
+    pub async fn encode_progress(&self) -> Option<EncodeProgress> {
+        self.control
+            .lock()
+            .await
+            .as_ref()
+            .and_then(|r| r.process.progress())
+    }
+
     /// Whether FFmpeg is running right now, for a report or a test.
     pub async fn encoder_state(&self) -> Option<ProcessState> {
         self.control
@@ -675,6 +690,15 @@ impl ActiveSession {
             ActiveSession::DolbyVisionMatroska(_) | ActiveSession::PlainMatroska(_) => {
                 Err(SessionError::OtherRoute)
             }
+        }
+    }
+
+    /// How fast FFmpeg is encoding the picture now. Only an encode reports it: the routes that copy
+    /// the picture feed FFmpeg themselves, and its output isn't progress lines.
+    pub async fn encode_progress(&self) -> Option<EncodeProgress> {
+        match self {
+            ActiveSession::Transcode(s) => s.encode_progress().await,
+            _ => None,
         }
     }
 

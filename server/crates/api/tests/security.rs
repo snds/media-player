@@ -245,6 +245,9 @@ fn sample_body(method: &str, path: &str) -> Option<Value> {
         "/api/v1/playback/sessions" => {
             common::playback::start_body("file_x", &common::playback::hdr10_tv())
         }
+        "/api/v1/playback/sessions/{session_id}/progress" => {
+            json!({"position_ms": 1000, "state": "playing"})
+        }
         "/api/v1/auth/confirm" => json!({"password": "wrong"}),
         "/api/v1/auth/change-password" => {
             json!({"current_password": "wrong", "new_password": "a new long passphrase"})

@@ -16,6 +16,7 @@ use crate::authn::{ClientAddress, EventCaller, Signed};
 use crate::problem::{ApiError, Problem};
 use crate::rate_limit::{Limit, enforce};
 use crate::routes::items::ItemKindView;
+use crate::routes::playback::PlayStateView;
 
 /// A one-time ticket that opens the event channel.
 #[derive(Debug, Serialize, ToSchema)]
@@ -47,8 +48,8 @@ pub(crate) struct EventTicket {
 }))]
 pub(crate) struct ServerEvent {
     /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,
-    /// `library.items_changed`, `watch_state.changed` or `pairing.queue_changed`. Each fills one
-    /// member of `data`.
+    /// `library.items_changed`, `watch_state.changed`, `pairing.queue_changed` or
+    /// `playback.session_changed`. Each fills one member of `data`.
     #[serde(rename = "type")]
     pub event_type: &'static str,
     /// The version of this type's `data`. It changes only when a change would break a reader.
@@ -83,6 +84,52 @@ pub(crate) struct EventData {
     /// For `pairing.queue_changed`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pairing: Option<PairingQueueChanged>,
+    /// For `playback.session_changed`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub playback_session: Option<PlaybackSessionChanged>,
+}
+
+/// A playback session started, its player said it changed state or where it is, or it ended
+/// (SRV-292). Only accounts that may see that session in `GET /api/v1/admin/playback-sessions` get
+/// it: the owner every session, an admin their own account's and those of accounts below admin. A
+/// start, a change of state and an end come at once. A position on its own comes at most every 5
+/// seconds for each session, so between events a screen counts on from `position_ms` while
+/// `play_state` is `playing`. Fetch the list for the rest, such as names and how it converts.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({
+    "session_id": "01J9ZZZZZZZZZZZZZZZZZZZZZZ", "user_id": "usr_01J9", "profile_id": "prf_01J9",
+    "device_id": "dev_01J9", "change": "state_changed", "play_state": "paused", "position_ms": 754000
+}))]
+pub(crate) struct PlaybackSessionChanged {
+    /// The session.
+    pub session_id: String,
+    /// The account it belongs to.
+    pub user_id: String,
+    /// The profile it plays for.
+    pub profile_id: String,
+    /// The device that started it.
+    pub device_id: String,
+    /// What happened.
+    pub change: SessionChangeView,
+    /// What its player last said it's doing.
+    pub play_state: PlayStateView,
+    /// Where it is in the film, in milliseconds: the player's last word, or where it started.
+    pub position_ms: u64,
+}
+
+/// What happened to a playback session.
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum SessionChangeView {
+    /// It started.
+    Started,
+    /// Its player said it's now playing, paused or buffering.
+    StateChanged,
+    /// Its player said where it is, with no change of state.
+    Position,
+    /// It ended: stopped, replaced by a new start on its device, idle too long, or the server
+    /// stopping.
+    Ended,
 }
 
 /// The first message on a connection: it's open, and how it's kept alive.

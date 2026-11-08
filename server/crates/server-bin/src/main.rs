@@ -169,13 +169,11 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
     }
     // The event channel (SRV-022). Scans report to its bus.
     let events = Arc::new(Events::new(EventSettings::default()));
-    let scan_handler = ScanJobHandler::new(
-        db.clone(),
-        config_handle.clone(),
-        probe,
-        PlaybackGate::default(),
-    )
-    .with_events(events.bus.clone());
+    // Scans give way while playback starts and runs (SRV-041): the same gate goes to both.
+    let scan_gate = PlaybackGate::default();
+    let scan_handler =
+        ScanJobHandler::new(db.clone(), config_handle.clone(), probe, scan_gate.clone())
+            .with_events(events.bus.clone());
     let shutdown = CancellationToken::new();
     let auth = Auth::new(db.clone());
     let sync = SyncLog::new(db.clone());
@@ -193,7 +191,7 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
 
     let maintenance_task = tokio::spawn(run_maintenance(queue.clone(), shutdown.clone()));
 
-    let playback = Arc::new(playback_state(&config).await?);
+    let playback = Arc::new(playback_state(&config).await?.with_scan_gate(scan_gate));
     let reaper_task = tokio::spawn(run_session_reaper(playback.clone(), shutdown.clone()));
     // It takes many seconds, so it doesn't hold up starting. Until it's done, a new session is told to try
     // again in a moment.
@@ -230,6 +228,7 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
         playback: playback.clone(),
         events: events.clone(),
         limiter: Arc::new(mp_api::RateLimiter::new(config.limits.tracked_keys)),
+        resources: mp_api::Resources::default(),
     };
     let listener = tokio::net::TcpListener::bind(config.bind)
         .await
