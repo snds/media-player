@@ -77,6 +77,10 @@ pub struct ScanProgress {
     pub files_seen: u64,
     /// Files finished with so far, whatever the result.
     pub files_done: u64,
+    /// About how many media files the scan covers in all, once it has counted them (SRV-044). The
+    /// count runs ahead of the scan, which waits on its probes, so an app can say "120 of about 4,000"
+    /// early on. `None` until the count is done.
+    pub files_expected: Option<u64>,
 }
 
 /// Where a scan stands.
@@ -360,6 +364,7 @@ mod tests {
             state: ScanState::Running,
             files_seen: n,
             files_done: n,
+            files_expected: None,
         })
     }
 

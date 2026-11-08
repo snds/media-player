@@ -433,6 +433,7 @@ async fn scan_progress_goes_only_to_those_who_may_see_jobs_on_libraries_they_rea
             state,
             files_seen: 12,
             files_done: 3,
+            files_expected: None,
         })
     };
     app.events
@@ -917,6 +918,7 @@ async fn a_client_that_stops_reading_is_dropped_at_its_queue_bound_and_a_reader_
             state: ScanState::Running,
             files_seen: sent,
             files_done: sent,
+            files_expected: None,
         }));
         sent += 1;
     }
@@ -928,6 +930,7 @@ async fn a_client_that_stops_reading_is_dropped_at_its_queue_bound_and_a_reader_
         state: ScanState::Finished,
         files_seen: sent,
         files_done: sent,
+        files_expected: None,
     }));
     let (seen, _reader) = tokio::time::timeout(WAIT, counted).await.unwrap().unwrap();
     assert_eq!(seen, sent + 1);
