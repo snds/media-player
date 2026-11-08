@@ -54,6 +54,30 @@ pub enum LibraryFilter<'a> {
     Nothing,
 }
 
+/// What a query on files or items may return: which libraries, and up to what age rating (SRV-036,
+/// SRV-291). `mp-auth` works it out from the caller, so both limits are part of the SQL, and paging
+/// counts only what the caller may see.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ContentFilter<'a> {
+    /// Which libraries.
+    pub libraries: LibraryFilter<'a>,
+    /// `Some(age)` keeps only items whose rating is known and allows this age, and files that hold
+    /// such an item. An item with no known rating, and a file with no item, are left out: unknown
+    /// isn't the same as suitable for everyone. An episode with no rating of its own takes its
+    /// season's, then its show's, as [`crate::Db::file_rating`] does. `None` is no ceiling.
+    pub max_age: Option<i64>,
+}
+
+impl<'a> From<LibraryFilter<'a>> for ContentFilter<'a> {
+    /// Libraries only, with no ceiling.
+    fn from(libraries: LibraryFilter<'a>) -> Self {
+        Self {
+            libraries,
+            max_age: None,
+        }
+    }
+}
+
 const FOLDER_COLUMNS: &str = "SELECT id, library_id, path, detected_content_type, \
      detected_confidence_pct, is_mixed, created_at_ms FROM library_folders";
 

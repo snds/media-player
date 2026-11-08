@@ -368,7 +368,8 @@ export interface paths {
         /**
          * Read one item, with where each field came from and the files that hold it.
          * @description A film or episode lists its versions, each with its tracks and edition. A show or season holds
-         *     no files: list its children with `parent_id`. A locked field is never changed by a scan.
+         *     no files: list its children with `parent_id`. A locked field is never changed by a scan. An item
+         *     the caller can't reach, by library or by rating ceiling, gives 404. File paths reach admins only.
          */
         get: operations["get_item"];
         put?: never;
@@ -453,7 +454,8 @@ export interface paths {
         };
         /**
          * List the files a scan found in a library, one page at a time.
-         * @description Each file comes with its tracks. Files no longer on disk stay listed, with `is_missing` set.
+         * @description Each file comes with its tracks. Files no longer on disk stay listed, with `is_missing` set. An admin
+         *     whose own profile has a rating ceiling sees only the files that ceiling allows.
          */
         get: operations["list_library_files"];
         put?: never;
@@ -474,7 +476,8 @@ export interface paths {
         /**
          * List a library's items, one page at a time.
          * @description With no `parent_id`, its films and shows. With a show's ID, its seasons, and with a season's,
-         *     its episodes. A scan makes and updates items.
+         *     its episodes. A scan makes and updates items. A profile with a rating ceiling sees only items
+         *     whose rating is known and allows its age. A library the caller can't reach gives 404.
          */
         get: operations["list_library_items"];
         put?: never;
@@ -1563,8 +1566,8 @@ export interface components {
             probe_error_code?: string | null;
             /** @description Whether it could be read. */
             probe_status: components["schemas"]["ProbeStatus"];
-            /** @description Its path within that folder. Admins only. */
-            relative_path: string;
+            /** @description Its path within that folder, always with `/`. Admins only: left out for anyone else. */
+            relative_path?: string | null;
             /**
              * Format: int64
              * @description Size on disk.

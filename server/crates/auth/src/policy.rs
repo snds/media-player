@@ -335,8 +335,8 @@ impl Principal {
         Ok(match self.effective_role() {
             Role::Owner | Role::Admin | Role::Curator => LibraryScope::All,
             Role::Automation => LibraryScope::Nothing,
-            // A child sees only what was granted by name. "All" can't apply, because items have no
-            // ratings yet, so a ceiling can't be checked (fail closed).
+            // A child sees only what was granted by name, and within those only what its ceiling
+            // allows ([`Principal::content_scope`]). "All" stays refused for now (SRV-291).
             Role::Child => LibraryScope::Granted(self.profile_id.clone()),
             Role::Member | Role::Guest | Role::Device => {
                 if self.all_libraries {
@@ -345,6 +345,26 @@ impl Principal {
                     LibraryScope::Granted(self.profile_id.clone())
                 }
             }
+        })
+    }
+
+    /// The oldest age rating this caller may see, if there's a limit (SRV-291). It's the profile's
+    /// `rating_ceiling_age`, whatever the role, so an admin's own profile with a ceiling is held to
+    /// it too. A child's profile with none, which the server never makes, sees nothing rated at
+    /// all (fail closed).
+    pub fn rating_ceiling(&self) -> Option<i64> {
+        match self.rating_ceiling_age {
+            Some(age) => Some(age),
+            None if self.is_child_profile => Some(NO_AGE_FITS),
+            None => None,
+        }
+    }
+
+    /// Which files and items this caller may reach: its libraries, and its rating ceiling.
+    pub fn content_scope(&self) -> Result<ContentScope, AuthError> {
+        Ok(ContentScope {
+            libraries: self.library_scope()?,
+            max_age: self.rating_ceiling(),
         })
     }
 
@@ -407,9 +427,48 @@ impl LibraryScope {
     }
 }
 
+/// A ceiling below every rating's age, which ages run from 0 to 21.
+const NO_AGE_FITS: i64 = -1;
+
+/// Which files and items a caller may reach. The database layer applies both parts in SQL.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContentScope {
+    /// Which libraries.
+    pub libraries: LibraryScope,
+    /// The oldest age rating allowed, if there's a ceiling. See [`Principal::rating_ceiling`].
+    pub max_age: Option<i64>,
+}
+
+impl ContentScope {
+    /// The form the database layer takes.
+    pub fn filter(&self) -> mp_db::ContentFilter<'_> {
+        mp_db::ContentFilter {
+            libraries: self.libraries.filter(),
+            max_age: self.max_age,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_ceiling_follows_the_profile_and_a_child_without_one_sees_nothing_rated() {
+        let mut child = principal(Role::Member, DeviceScope::Viewing, true);
+        assert_eq!(child.rating_ceiling(), Some(10));
+        child.rating_ceiling_age = None;
+        assert_eq!(child.rating_ceiling(), Some(NO_AGE_FITS));
+        let mut admin = principal(Role::Admin, DeviceScope::Full, false);
+        assert_eq!(admin.rating_ceiling(), None);
+        admin.rating_ceiling_age = Some(15);
+        assert_eq!(admin.rating_ceiling(), Some(15));
+        let scope = admin.content_scope().unwrap();
+        assert_eq!(scope.max_age, Some(15));
+        assert_eq!(scope.libraries, LibraryScope::All);
+        let tool = principal(Role::Automation, DeviceScope::Full, false);
+        assert!(tool.content_scope().is_err());
+    }
 
     fn principal(role: Role, scope: DeviceScope, is_child: bool) -> Principal {
         Principal {

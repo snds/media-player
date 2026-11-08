@@ -83,15 +83,17 @@ pub(crate) async fn on_disk(file: &PlayableFile) -> Result<OnDisk, DiskProblem> 
     })
 }
 
-/// The file, if this caller may reach it. A role with no library scope reaches nothing, and that looks
-/// just like the file not existing. There's no playback permission in the matrix yet, so
-/// `BrowseLibraries`, through `library_scope`, decides who may play.
+/// The file, if this caller may reach it: its library, and its rating under the profile's ceiling
+/// (SRV-291). A file above the ceiling, one whose rating isn't known, and one that belongs to no item
+/// are all out of reach for a profile with a ceiling. A role with no library scope reaches nothing.
+/// Each of those looks just like the file not existing. There's no playback permission in the matrix
+/// yet, so `BrowseLibraries`, through `content_scope`, decides who may play.
 pub(crate) async fn reachable_file(
     db: &mp_db::Db,
     caller: &mp_auth::policy::Principal,
     file_id: &str,
 ) -> Result<Option<PlayableFile>, mp_db::DbError> {
-    let Ok(scope) = caller.library_scope() else {
+    let Ok(scope) = caller.content_scope() else {
         return db.playable_file(file_id, LibraryFilter::Nothing).await;
     };
     db.playable_file(file_id, scope.filter()).await

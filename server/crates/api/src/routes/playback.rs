@@ -756,7 +756,7 @@ impl Run<'_> {
     /// Gives a session its owner, or stops it, so nothing runs that nobody can reach.
     async fn own_or_stop(&self, slot: Slot, session: &ActiveSession) -> Result<Running, ApiError> {
         let id = session.id().to_owned();
-        match slot.commit_ffmpeg(&id, self.caller) {
+        match slot.commit_ffmpeg(&id, self.caller, &self.file.id) {
             Ok(to_stop) => {
                 self.playback.stop_all_of(to_stop).await;
                 let kind = match session {

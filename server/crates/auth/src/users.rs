@@ -271,8 +271,9 @@ impl Auth {
         Ok(self.db.profiles_page(user_id, after, limit).await?)
     }
 
-    /// Replaces which libraries a profile may reach. Giving a child profile "all" is refused,
-    /// because items have no ratings yet, so a ceiling couldn't be applied.
+    /// Replaces which libraries a profile may reach. Giving a child profile "all" is refused. It was
+    /// refused while items had no ratings, and SRV-291 left it so: the ceiling would now hold, but
+    /// opening it is a separate choice.
     pub async fn set_library_access(
         &self,
         principal: &Principal,

@@ -90,9 +90,29 @@ export async function listFiles(client: ApiClient, libraryId: string): Promise<M
   }
 }
 
-/** A file's name, without its folders. */
-export function fileName(file: Pick<MediaFile, 'relative_path'>): string {
-  return file.relative_path.split(/[\\/]/).pop() || file.relative_path;
+/** A running time as `h:mm:ss`, or `m:ss` under an hour. */
+function runningTime(ms: number): string {
+  const total = Math.max(0, Math.round(ms / 1000));
+  const [h, m, s] = [Math.floor(total / 3600), Math.floor((total % 3600) / 60), total % 60];
+  const two = (n: number) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
+}
+
+/**
+ * What to call a file on screen. Its name without its folders, for an admin, who gets its path. Anyone
+ * else gets no path (SRV-291), so it's the item's title when the caller has one, or else a neutral label
+ * from the container and running time. Nothing is made up to look like a path.
+ */
+export function fileName(
+  file: Pick<MediaFile, 'relative_path'> & Partial<Pick<MediaFile, 'container' | 'duration_ms'>>,
+  title?: string,
+): string {
+  const path = file.relative_path;
+  if (path) return path.split(/[\\/]/).pop() || path;
+  if (title) return title;
+  const container = file.container?.split(',')[0];
+  const details = [container, file.duration_ms != null ? runningTime(file.duration_ms) : undefined].filter(Boolean);
+  return details.length ? `Video file (${details.join(', ')})` : 'Video file';
 }
 
 /**
