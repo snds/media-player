@@ -11,8 +11,9 @@
 //!   once its token is checked ([`crate::authn`]).
 //! - **Requests with no token**, requests to the routes open to anyone, and tokens the server doesn't
 //!   know share one budget per address (`limits.anonymous_per_address`), counted by [`guard`].
-//! - **Sign-in, device codes, password checks and event tickets** each have their own limits per
-//!   address and per account, counted in their handlers on top of the above. Sign-in's lockout after
+//! - **Sign-in, device codes, password checks, event tickets and pairing requests from the local
+//!   network** each have their own limits per address and per account, counted in their handlers on
+//!   top of the above. Sign-in's lockout after
 //!   wrong passwords (`mp-auth`, SRV-032) still applies too: that one counts failures, these count tries.
 //! - **Reading media is never counted.** A `GET` or `HEAD` under `/media/` (playlists, segments, a
 //!   stream, a file) skips every limit here, so a film never stalls on one. Starting a session is
@@ -158,6 +159,7 @@ pub(crate) enum Limit {
     PasswordPerAccount,
     EventTicketsPerAddress,
     EventTicketsPerAccount,
+    PairingRequestsPerAddress,
 }
 
 impl Limit {
@@ -173,6 +175,7 @@ impl Limit {
             Limit::PasswordPerAccount => "password_per_account",
             Limit::EventTicketsPerAddress => "event_tickets_per_address",
             Limit::EventTicketsPerAccount => "event_tickets_per_account",
+            Limit::PairingRequestsPerAddress => "pairing_requests_per_address",
         }
     }
 
@@ -188,6 +191,7 @@ impl Limit {
             Limit::PasswordPerAccount => limits.password_per_account,
             Limit::EventTicketsPerAddress => limits.event_tickets_per_address,
             Limit::EventTicketsPerAccount => limits.event_tickets_per_account,
+            Limit::PairingRequestsPerAddress => limits.pairing_requests_per_address,
         }
     }
 }

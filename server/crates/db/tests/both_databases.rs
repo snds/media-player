@@ -4,8 +4,8 @@
 
 use mp_db::{
     ContentFilter, ContentRating, Db, DbError, FieldSource, FileMatch, FileRating, ItemEdit,
-    ItemFacts, ItemField, LibraryFilter, MatchTarget, NewFolder, NewJob, NewLibrary, NewStream,
-    ProbedFile, SearchKind, SearchQuery, Sourced, WatchState, now_ms,
+    ItemFacts, ItemField, LanRequest, LibraryFilter, MatchTarget, NewDeviceCode, NewFolder, NewJob,
+    NewLibrary, NewStream, ProbedFile, SearchKind, SearchQuery, Sourced, WatchState, now_ms,
 };
 
 async fn exercise(db: &Db) {
@@ -302,6 +302,7 @@ async fn exercise(db: &Db) {
 
     items(db, &lib.id, &folders[0].id, &a, &b).await;
     search_and_rails(db).await;
+    pairing_queue(db).await;
 }
 
 fn facts(title: &str, source: FieldSource, keys: &[&str]) -> ItemFacts {
@@ -834,6 +835,94 @@ async fn search_and_rails(db: &Db) {
     assert!(recent.iter().any(|r| r.id == hill));
     assert_eq!(db.recently_added(all, 2).await.unwrap().len(), 2);
     assert!(db.recently_added(nothing, 50).await.unwrap().is_empty());
+}
+/// The admin queue of devices asking to pair from the local network (SRV-039).
+async fn pairing_queue(db: &Db) {
+    let now = now_ms();
+    let code = |n: u32, lan: Option<(&str, &str)>| NewDeviceCode {
+        device_code_hash: format!("hash{n}"),
+        user_code: format!("CODE{n}"),
+        device_name: "Living Room TV".into(),
+        platform: "tvos".into(),
+        poll_interval_secs: 5,
+        expires_at_ms: now + 60_000,
+        lan: lan.map(|(id, address)| LanRequest {
+            request_id: id.into(),
+            model: Some("TV 4K".into()),
+            requester_address: address.into(),
+        }),
+    };
+    db.insert_device_code(&code(1, None)).await.unwrap();
+    db.insert_device_code(&code(2, Some(("pair_a", "192.168.1.2"))))
+        .await
+        .unwrap();
+    db.insert_device_code(&code(3, Some(("pair_b", "192.168.1.2"))))
+        .await
+        .unwrap();
+    db.insert_device_code(&code(4, Some(("pair_c", "192.168.1.3"))))
+        .await
+        .unwrap();
+    assert_eq!(db.pending_lan_request_count(None, now).await.unwrap(), 3);
+    assert_eq!(
+        db.pending_lan_request_count(Some("192.168.1.2"), now)
+            .await
+            .unwrap(),
+        2
+    );
+
+    // Only queued codes, in ID order, a page at a time.
+    let page = db.pending_lan_requests_page(None, 2, now).await.unwrap();
+    let ids: Vec<_> = page.iter().map(|r| r.request_id.clone().unwrap()).collect();
+    assert_eq!(ids, ["pair_a", "pair_b"]);
+    assert_eq!(page[0].origin, "lan");
+    assert_eq!(page[0].model.as_deref(), Some("TV 4K"));
+    assert_eq!(page[0].requester_address.as_deref(), Some("192.168.1.2"));
+    let rest = db
+        .pending_lan_requests_page(Some("pair_b"), 2, now)
+        .await
+        .unwrap();
+    assert_eq!(rest.len(), 1);
+    assert_eq!(rest[0].request_id.as_deref(), Some("pair_c"));
+    let typed = db.device_code("hash1").await.unwrap().unwrap();
+    assert_eq!(typed.origin, "code");
+    assert_eq!(typed.request_id, None);
+
+    // The two other queued requests share the name, and no device has it yet.
+    assert_eq!(
+        db.devices_named("Living Room TV", "pair_a", now)
+            .await
+            .unwrap(),
+        2
+    );
+    assert_eq!(db.devices_named("Kitchen", "pair_a", now).await.unwrap(), 0);
+
+    // Answered or expired requests leave the queue.
+    assert!(db.deny_device_code("CODE2", now).await.unwrap());
+    assert!(
+        db.pending_lan_request("pair_a", now)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        db.pending_lan_request("pair_b", now)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        db.pending_lan_request("pair_b", now + 60_000)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        db.pending_lan_request_count(None, now + 60_000)
+            .await
+            .unwrap(),
+        0
+    );
+    db.delete_expired_device_codes(now + 60_000).await.unwrap();
 }
 
 #[tokio::test]

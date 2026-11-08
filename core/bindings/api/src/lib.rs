@@ -40,7 +40,9 @@ pub use types::*;
 /// `ScanProgressView` and `ChangedItemView`. Every new enum case is at the end of its enum.
 ///
 /// 2.2 added `ErrorCode::RequestRateLimited`, at the end (SRV-026).
-pub const CORE_ABI: &str = "2.2";
+///
+/// 2.3 added `ErrorCode::DeviceLanPairingUnavailable`, at the end (SRV-039).
+pub const CORE_ABI: &str = "2.3";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

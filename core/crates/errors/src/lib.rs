@@ -292,6 +292,10 @@ macro_rules! error_catalogue {
 
             // Request area: a rate limit (SRV-026). Sent with `429` and `Retry-After`.
             RequestRateLimited = 90, "REQUEST.RATE_LIMITED", ServerProblem, Blocking, true, WaitAndRetry, Everyone;
+
+            // Pairing from the local network (SRV-039). The admin queue won't take this device's
+            // request: the server isn't announcing itself, or the device isn't on its local network.
+            DeviceLanPairingUnavailable = 91, "DEVICE.LAN_PAIRING_UNAVAILABLE", ServerProblem, Blocking, false, GetNewCode, Everyone;
         }
     };
 }

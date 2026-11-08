@@ -18,6 +18,23 @@ pub struct DeviceCodeRow {
     pub scope: Option<String>,
     pub created_at_ms: i64,
     pub expires_at_ms: i64,
+    /// `code` for a code someone types in, `lan` for a request in the admin queue (SRV-039).
+    pub origin: String,
+    /// A queued request's public ID. Only `lan` codes have one.
+    pub request_id: Option<String>,
+    /// The model a queued device claims to be.
+    pub model: Option<String>,
+    /// The address a queued request came from.
+    pub requester_address: Option<String>,
+}
+
+/// What a request in the admin queue adds to a device code (SRV-039).
+#[derive(Debug, Clone)]
+#[allow(missing_docs)]
+pub struct LanRequest {
+    pub request_id: String,
+    pub model: Option<String>,
+    pub requester_address: String,
 }
 
 /// A device code to store.
@@ -30,11 +47,13 @@ pub struct NewDeviceCode {
     pub platform: String,
     pub poll_interval_secs: i64,
     pub expires_at_ms: i64,
+    /// Set for a request that waits in the admin queue.
+    pub lan: Option<LanRequest>,
 }
 
 const COLUMNS: &str = "SELECT device_code_hash, user_code, device_name, platform, state, \
      poll_interval_secs, last_poll_at_ms, approved_by_user_id, profile_id, scope, created_at_ms, \
-     expires_at_ms FROM device_codes";
+     expires_at_ms, origin, request_id, model, requester_address FROM device_codes";
 
 impl Db {
     /// Stores a new code. A short code that is already pending gives [`DbError::Conflict`], and
@@ -42,8 +61,9 @@ impl Db {
     pub async fn insert_device_code(&self, code: &NewDeviceCode) -> Result<(), DbError> {
         sqlx::query(
             "INSERT INTO device_codes (device_code_hash, user_code, device_name, platform, state,
-                 poll_interval_secs, created_at_ms, expires_at_ms)
-             VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7)",
+                 poll_interval_secs, created_at_ms, expires_at_ms, origin, request_id, model,
+                 requester_address)
+             VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, $8, $9, $10, $11)",
         )
         .bind(code.device_code_hash.as_str())
         .bind(code.user_code.as_str())
@@ -52,6 +72,10 @@ impl Db {
         .bind(code.poll_interval_secs)
         .bind(now_ms())
         .bind(code.expires_at_ms)
+        .bind(if code.lan.is_some() { "lan" } else { "code" })
+        .bind(code.lan.as_ref().map(|l| l.request_id.as_str()))
+        .bind(code.lan.as_ref().and_then(|l| l.model.as_deref()))
+        .bind(code.lan.as_ref().map(|l| l.requester_address.as_str()))
         .execute(&self.pool)
         .await
         .map_err(map_unique)?;
@@ -177,5 +201,94 @@ impl Db {
         .await?
         .rows_affected()
             == 1)
+    }
+
+    /// How many requests wait in the admin queue now: all of them, or those from one address.
+    pub async fn pending_lan_request_count(
+        &self,
+        address: Option<&str>,
+        now: i64,
+    ) -> Result<i64, DbError> {
+        let query = match address {
+            Some(address) => sqlx::query_scalar::<_, i64>(
+                "SELECT COUNT(*) FROM device_codes
+                 WHERE origin = 'lan' AND state = 'pending' AND expires_at_ms > $1
+                   AND requester_address = $2",
+            )
+            .bind(now)
+            .bind(address.to_owned()),
+            None => sqlx::query_scalar::<_, i64>(
+                "SELECT COUNT(*) FROM device_codes
+                 WHERE origin = 'lan' AND state = 'pending' AND expires_at_ms > $1",
+            )
+            .bind(now),
+        };
+        Ok(query.fetch_one(&self.pool).await?)
+    }
+
+    /// One page of the admin queue: requests still waiting, oldest first. Request IDs sort by time, to
+    /// the millisecond.
+    pub async fn pending_lan_requests_page(
+        &self,
+        after: Option<&str>,
+        limit: i64,
+        now: i64,
+    ) -> Result<Vec<DeviceCodeRow>, DbError> {
+        Ok(
+            sqlx::query_as::<_, DeviceCodeRow>(sqlx::AssertSqlSafe(format!(
+                "{COLUMNS} WHERE origin = 'lan' AND state = 'pending' AND expires_at_ms > $1
+                   AND request_id > $2 ORDER BY request_id ASC LIMIT $3"
+            )))
+            .bind(now)
+            .bind(after.unwrap_or(""))
+            .bind(limit)
+            .fetch_all(&self.pool)
+            .await?,
+        )
+    }
+
+    /// A request still waiting in the admin queue, by its ID.
+    pub async fn pending_lan_request(
+        &self,
+        request_id: &str,
+        now: i64,
+    ) -> Result<Option<DeviceCodeRow>, DbError> {
+        Ok(
+            sqlx::query_as::<_, DeviceCodeRow>(sqlx::AssertSqlSafe(format!(
+                "{COLUMNS} WHERE request_id = $1 AND origin = 'lan' AND state = 'pending'
+                   AND expires_at_ms > $2"
+            )))
+            .bind(request_id)
+            .bind(now)
+            .fetch_optional(&self.pool)
+            .await?,
+        )
+    }
+
+    /// How many others already go by this name: devices still signed in, and other requests
+    /// waiting in the admin queue. A rogue device can call itself anything (threat model INV-9).
+    pub async fn devices_named(
+        &self,
+        name: &str,
+        except_request: &str,
+        now: i64,
+    ) -> Result<i64, DbError> {
+        let devices: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM devices WHERE name = $1 AND revoked_at_ms IS NULL",
+        )
+        .bind(name)
+        .fetch_one(&self.pool)
+        .await?;
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM device_codes
+             WHERE device_name = $1 AND origin = 'lan' AND state = 'pending' AND expires_at_ms > $2
+               AND request_id <> $3",
+        )
+        .bind(name)
+        .bind(now)
+        .bind(except_request)
+        .fetch_one(&self.pool)
+        .await?;
+        Ok(devices + waiting)
     }
 }

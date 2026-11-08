@@ -177,6 +177,12 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(routes::device_codes::look_up_device_code))
         .routes(routes!(routes::device_codes::approve_device_code))
         .routes(routes!(routes::device_codes::deny_device_code))
+        .routes(routes!(
+            routes::pairing_requests::start_local_pairing_request
+        ))
+        .routes(routes!(routes::pairing_requests::list_pairing_requests))
+        .routes(routes!(routes::pairing_requests::approve_pairing_request))
+        .routes(routes!(routes::pairing_requests::deny_pairing_request))
         .routes(routes!(routes::devices::list_devices))
         .routes(routes!(routes::devices::revoke_device))
         .routes(routes!(

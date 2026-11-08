@@ -43,6 +43,25 @@ pub enum Event {
         /// The device that pushed.
         by_device_id: String,
     },
+    /// The queue of devices asking to pair from the local network changed (SRV-039). Only accounts
+    /// that manage every device see it.
+    PairingQueueChanged {
+        /// The request that came, or went.
+        request_id: String,
+        /// What happened to it.
+        change: PairingChange,
+    },
+}
+
+/// What happened to a request in the pairing queue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PairingChange {
+    /// A device asked.
+    Requested,
+    /// Someone approved it. The device gets its tokens at its next poll.
+    Approved,
+    /// Someone said no.
+    Denied,
 }
 
 /// A scan's counts so far.

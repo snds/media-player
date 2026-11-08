@@ -177,6 +177,51 @@ async fn starting_and_polling_device_codes_share_a_limit_per_address() {
 }
 
 #[tokio::test]
+async fn asking_to_pair_from_the_local_network_is_limited_per_address() {
+    let app = common::claimed(
+        Layers::default()
+            .with_file_text(
+                "[discovery]\nadvertise = true\n[limits]\nwindow_secs = 1\npairing_requests_per_address = 2\n",
+            )
+            .unwrap(),
+    )
+    .await;
+    let ask = |address: &'static str| {
+        device_code_request(
+            "/api/v1/device-codes/local-requests",
+            json!({"device_name": "TV", "platform": "tvos"}),
+            address,
+        )
+    };
+    let neighbour = "192.168.1.66";
+    for _ in 0..2 {
+        let (status, _, body) = app.request(ask(neighbour)).await;
+        assert_eq!(status, StatusCode::CREATED, "{body}");
+    }
+    let (status, headers, body) = app.request(ask(neighbour)).await;
+    assert_limited(status, &headers, &body);
+    assert!(
+        body["detail"]
+            .as_str()
+            .unwrap()
+            .contains("pairing_requests_per_address"),
+        "{body}"
+    );
+    let (status, _, _) = app.request(ask("192.168.1.67")).await;
+    assert_eq!(
+        status,
+        StatusCode::CREATED,
+        "another address has its own count"
+    );
+    // The refused one wasn't queued.
+    let (_, _, queue) = app.get("/api/v1/pairing-requests").await;
+    assert_eq!(queue["items"].as_array().unwrap().len(), 3);
+    next_window().await;
+    let (status, _, body) = app.request(ask(neighbour)).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+}
+
+#[tokio::test]
 async fn approving_device_codes_is_limited_per_account() {
     let app = common::claimed(limits("device_codes_per_account = 2")).await;
     let owner = token(app.owner.as_ref().unwrap()).to_owned();

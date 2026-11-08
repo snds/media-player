@@ -257,6 +257,8 @@ pub struct EventData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub items: Option<LibraryItemsChanged>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pairing: Option<PairingQueueChanged>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ready: Option<ConnectionReady>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scan: Option<LibraryScanProgress>,
@@ -495,6 +497,29 @@ pub struct MediaStream {
     /// Picture width in pixels.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width: Option<i64>,
+}
+
+/// What happened to a request in the pairing queue.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PairingChangeView {
+    #[serde(rename = "requested")]
+    Requested,
+    #[serde(rename = "approved")]
+    Approved,
+    #[serde(rename = "denied")]
+    Denied,
+    /// A value this client doesn't know yet. The server may add values.
+    #[serde(other)]
+    Other,
+}
+
+/// The queue of devices asking to pair from the local network changed. Only accounts that manage every device get it. Fetch `GET /api/v1/pairing-requests` again: this names the request, nothing more.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PairingQueueChanged {
+    /// What happened to it. A request that runs out sends nothing: drop it at its `expires_at`.
+    pub change: PairingChangeView,
+    /// The request.
+    pub request_id: String,
 }
 
 /// A request to sign in with a password.
@@ -866,7 +891,7 @@ pub struct ServerEvent {
     pub id: String,
     /// When the server sent it, in milliseconds since 1970.
     pub occurred_at_ms: i64,
-    /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`, `library.items_changed` or `watch_state.changed`. Each fills one member of `data`.
+    /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`, `library.items_changed`, `watch_state.changed` or `pairing.queue_changed`. Each fills one member of `data`.
     pub r#type: String,
     /// The version of this type's `data`. It changes only when a change would break a reader.
     pub version: u32,

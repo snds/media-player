@@ -15,7 +15,10 @@ mod service;
 mod users;
 
 pub use cleanup::{CLEANUP_JOB_KIND, CleanupJobHandler};
-pub use device_flow::{DeviceCodeLookup, PollOutcome, StartedDeviceCode};
+pub use device_flow::{
+    DeviceCodeLookup, MAX_QUEUED_PER_ADDRESS, MAX_QUEUED_REQUESTS, PollOutcome, QueueChange,
+    QueuedRequest, StartedDeviceCode, StartedLanRequest,
+};
 pub use media_links::{
     MEDIA_LINK_LIFE_MS, MEDIA_LINK_PARAMETER, MEDIA_LINK_PREFIX, MediaLinkKeys, MediaTarget,
 };

@@ -13,8 +13,10 @@ use crate::extract::ApiJson;
 use crate::problem::{ApiError, Problem};
 use crate::rate_limit::{Limit, enforce};
 use crate::routes::auth::TokenSet;
+use crate::routes::pairing_requests::publish;
 use crate::routes::rfc3339;
 use mp_auth::DeviceInfo;
+use mp_events::PairingChange;
 
 /// A device asking to pair.
 #[derive(Debug, Deserialize, ToSchema)]
@@ -255,7 +257,7 @@ pub(crate) async fn approve_device_code(
     ApiJson(request): ApiJson<ApproveDeviceCodeRequest>,
 ) -> Result<StatusCode, ApiError> {
     pairing_limits(&state, &principal.user_id, &address)?;
-    state
+    let queued = state
         .auth
         .approve_device_code(
             &principal,
@@ -265,6 +267,10 @@ pub(crate) async fn approve_device_code(
             &address,
         )
         .await?;
+    // A request from the admin queue can be answered by its code too, and leaves the queue then.
+    if let Some(request_id) = queued {
+        publish(&state, &request_id, PairingChange::Approved);
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -293,10 +299,13 @@ pub(crate) async fn deny_device_code(
     ApiJson(request): ApiJson<UserCodeRequest>,
 ) -> Result<StatusCode, ApiError> {
     pairing_limits(&state, &principal.user_id, &address)?;
-    state
+    let queued = state
         .auth
         .deny_device_code(&principal, &request.user_code, &address)
         .await?;
+    if let Some(request_id) = queued {
+        publish(&state, &request_id, PairingChange::Denied);
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 
