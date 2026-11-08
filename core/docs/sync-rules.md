@@ -205,3 +205,26 @@ A failure at any step shows as the `SyncStatus` problem, with its catalogue code
 **The access token is never saved and never printed.** `Action`'s Rust `Debug` blanks any field named like a token, password or secret. The core blanks every token it was given from each log line, from the log when it is read out (lines restored from before a restart included), and from a sync problem's text. An error from the JSON router never quotes a string it was given. What Swift, Kotlin and TypeScript print for their own copy of an `Action` is generated code the core doesn't control, so hosts must not log actions.
 
 **Where it is tested.** `bindings/api/tests/sync_restart.rs` restarts devices against the fake server: an offline change survives and is pushed after the restart, the device number is kept, the cursor is kept, a damaged file and a lost clock both lead to a fresh store and a new number, a different server is still refused, and a folder that can't be made runs in memory. `bindings/api/tests/secrets.rs` checks the token never shows. `sync_real_server.rs` restarts the phone part way through, against the real server.
+
+## 13. Live progress for admins is not watch history (SRV-292)
+
+**The answer first.** While a server playback session runs, the core tells the server where the player is, so an admin's list of sessions shows it live. That report is only for the admin's screen. Resume points, Continue Watching and watched marks come from the watch history in sections 2 to 6, which `SyncNow` pushes and pulls. A progress report never writes an event, never touches the queue, and the server never reads a resume point from it.
+
+**How the core learns the session.** The host starts the session itself (`POST /api/v1/playback/sessions`) and passes its `session_id` with `Action::ServerSession { item, sessionId }`, before or after `Player` `started` for that item. It lasts until the core's session for the item ends. A newer one replaces it; an empty id forgets it.
+
+**What is sent, and when** (`PUT /api/v1/playback/sessions/{id}/progress`, in [report.rs](../bindings/api/src/report.rs)):
+
+| What the player did | Sent |
+|---|---|
+| Started, paused, resumed, stalled, stall ended (a change of state) | At once: `playing`, `paused` or `buffering`, with the position |
+| Ticks and seeks (a new position, same state) | At most every 10 s (`REPORT_EVERY_MS`), counted from the last report queued |
+| Stopped, failed, or another item started | The last position once, as `paused`: the server has no stopped state. Ending the server session is the host's `DELETE`. |
+
+- **One request at a time.** A report made while another is on its way waits, and a newer one replaces it, so only the latest is ever sent.
+- **A failure waits.** 5 s after the first failure in a row, doubling to 5 minutes; a success starts again from nothing. The next try sends the latest report. A `404` means the session has ended or isn't this profile's: nothing more goes to that session until the host names it again.
+- **Playback never waits on it.** Reports go from their own thread, with a client that tries each request once with a 5 s limit. Failures show on no screen.
+- **Offline, or no session: nothing is sent.** With no server (`UseServer`) or no named session, reports are dropped, not queued. Watch history still saves as always, and syncs when the network is back.
+- **Native builds only for now.** The WebAssembly build has no threads to send from, so it sends nothing yet; a browser host can call the route itself.
+- **The 10 s is a constant**, not a `CoreConfig` field: adding a field to that record would break the ABI.
+
+**Where it is tested.** `bindings/api/tests/progress_reports.rs` runs it against the fake server: the cadence, a change of state at once, one request at a time with the ones in between dropped, the waits after failures, a `404` ending it, and nothing sent without a session or a server. The rules alone are unit tests in `report.rs`. `bindings/api/tests/progress_real_server.rs` starts a real session on a real `mp-server` with a film FFmpeg makes, and reads each state, and a position clamped to the film's end, back from `GET /api/v1/admin/playback-sessions` as the owner. It runs when `MP_SERVER_BIN` and `MP_TEST_FFMPEG` are set, and says it was skipped otherwise.

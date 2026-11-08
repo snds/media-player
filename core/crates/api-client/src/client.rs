@@ -219,6 +219,21 @@ impl<T: Transport> ApiClient<T> {
         Ok(())
     }
 
+    /// Says where a session's player is and what it's doing, for the admin view (SRV-292).
+    /// Only the session's own account and profile may; to anyone else, and once the session
+    /// has ended, the server answers `404` as for a missing session. A position past the end
+    /// counts as the end.
+    pub fn report_playback_progress(
+        &self,
+        session_id: &str,
+        progress: &api::PlaybackProgress,
+    ) -> Result<(), ApiError> {
+        let path = [("session_id", session_id)];
+        let body = Some(body(progress)?);
+        self.call(&api::REPORT_PLAYBACK_PROGRESS, &path, &[], body)?;
+        Ok(())
+    }
+
     /// A one-time ticket for the event channel (CORE-022): it works once, for this device,
     /// for about 30 seconds. A browser needs one because it can't set headers on a WebSocket.
     pub fn create_event_ticket(&self) -> Result<api::EventTicket, ApiError> {

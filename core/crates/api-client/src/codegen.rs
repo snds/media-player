@@ -27,6 +27,7 @@ pub const OPERATIONS: &[&str] = &[
     "list_library_files",
     "start_playback_session",
     "stop_playback_session",
+    "report_playback_progress",
     "create_event_ticket",
     "open_event_channel",
     "pull_sync_events",

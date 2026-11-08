@@ -1,4 +1,4 @@
-core-abi 2.5
+core-abi 2.6
 == core_api.swift
 import Foundation
 #if canImport(core_apiFFI)
@@ -1054,6 +1054,8 @@ public enum Action: Equatable, Hashable {
     case useServer(serverUrl: String, accessToken: String
     )
     case syncNow
+    case serverSession(item: String, sessionId: String
+    )
 }
 #if compiler(>=6)
 extension Action: Sendable {}
@@ -1091,6 +1093,8 @@ public struct FfiConverterTypeAction: FfiConverterRustBuffer {
         case 12: return .useServer(serverUrl: try FfiConverterString.read(from: &buf), accessToken: try FfiConverterString.read(from: &buf)
         )
         case 13: return .syncNow
+        case 14: return .serverSession(item: try FfiConverterString.read(from: &buf), sessionId: try FfiConverterString.read(from: &buf)
+        )
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -1141,6 +1145,10 @@ public struct FfiConverterTypeAction: FfiConverterRustBuffer {
             FfiConverterString.write(accessToken, into: &buf)
         case .syncNow:
             writeInt(&buf, Int32(13))
+        case let .serverSession(item,sessionId):
+            writeInt(&buf, Int32(14))
+            FfiConverterString.write(item, into: &buf)
+            FfiConverterString.write(sessionId, into: &buf)
         }
     }
 }

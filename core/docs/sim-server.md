@@ -68,9 +68,13 @@ assert!(sim.violations().is_empty());
 
 Since CORE-159 the fake keeps a sync log, like the server: pushes are stored once per event ID, in arrival order, and pulls page through them by `cursor` and `limit` (1 to 200). A repeated event is acknowledged again with the time stored first, and a time over an hour ahead of the fake's clock is replaced by its clock. Each sign-in is a new device with its own sync number, and `POST /api/v1/sync/device-ids` gives another; a push with a number that token wasn't given, or another profile, gets `403`. The session lists the token's numbers. A push tells every open event channel `watch_state.changed`. Tests read the log with `sim.api.sync_log()`.
 
+## Playback progress
+
+`PUT /api/v1/playback/sessions/{id}/progress` behaves like the server's (SRV-292). A session belongs to the profile of the token that started it; the fake has one account, so the profile stands for account and profile. Only that profile may report, and to anyone else the session answers `404 PLAYBACK.SESSION_NOT_FOUND`, the same as a missing or stopped one. A position past the film's end (the example `MediaFile`'s `duration_ms`, 60 s) counts as the end. A state other than `playing`, `paused` or `buffering`, or a missing field, is `400`. Tests read what a session's player last said with `sim.api.progress(id)`, and get a token for another profile with `sim.api.other_profile_token()`.
+
 ## What it doesn't do yet
 
-- Only the 15 calls the client covers. Media routes, devices and admin calls get `404`.
+- Only the 16 calls the client covers. Media routes, devices and admin calls get `404`.
 - Plain HTTP only, like the client. No TLS.
 - Library lists are one page. `limit` and `cursor` are accepted and ignored there.
 - Refreshing a token makes a new sync device, where the server keeps the old one.
