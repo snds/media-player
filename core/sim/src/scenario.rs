@@ -86,6 +86,9 @@ pub const SPIKE_PLAN: Rules = Rules {
     server_copy: ServerCopy::PullOnly,
 };
 
+/// DR-52 rule A, Sean's other option for CORE-148, with every other shipped rule.
+pub const RULE_A_OTHERWISE_SHIPPED: Rules = Rules::with_start_over(ResetRule::EarlierTimestamp);
+
 /// The spike's candidate reset rule, with nothing else changed.
 pub const SPIKE_OBSERVED: Rules = Rules {
     reset: ResetRule::SeenPerDevice,
@@ -468,6 +471,32 @@ pub fn matrix() -> Vec<Config> {
             ..s(
                 "p11-shipped-no-reset",
                 "Shipped rules, nobody presses Start over or Mark unwatched",
+            )
+        },
+        // CORE-148 is open, so DR-52 rule A stays one switch away. These rows run it with
+        // every other shipped rule. They must converge. Losing progress is rule A's known
+        // cost, so it is counted, not failed.
+        Config {
+            rules: RULE_A_OTHERWISE_SHIPPED,
+            ..s(
+                "r1-rule-a-10min",
+                "DR-52 rule A, everything else shipped, ±10 min skew",
+            )
+        },
+        Config {
+            rules: RULE_A_OTHERWISE_SHIPPED,
+            skew_ms: 0,
+            ..s("r2-rule-a-zero-skew", "Control: r1 with perfect clocks")
+        },
+        Config {
+            rules: RULE_A_OTHERWISE_SHIPPED,
+            compaction: ServerCompaction::KeepNeeded,
+            compaction_horizon_ms: MIN,
+            compact_every_push: true,
+            bad_clock: Some(YEAR_MS),
+            ..s(
+                "r3-rule-a-hard-compaction-1y",
+                "r1 with hard server compaction and device 0 one year ahead",
             )
         },
     ]

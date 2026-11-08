@@ -36,7 +36,7 @@ export interface Connection {
   token: () => string | undefined;
 }
 
-/** A client for this origin. The token is held in memory only, so a reload signs out. */
+/** A client for this origin with a token set by hand, for the e2e's own calls. The app uses SessionKeeper. */
 export function connect(origin: string, fetchFn?: typeof globalThis.fetch): Connection & { setToken(t: string | undefined): void } {
   let token: string | undefined;
   const client = createApiClient({ baseUrl: origin, accessToken: () => token, ...(fetchFn ? { fetch: fetchFn } : {}) });
@@ -65,11 +65,6 @@ export async function readScope(client: ApiClient): Promise<CacheScope> {
   if (!discovery.data) return fail(discovery.response, discovery.error);
   if (!session.data) return fail(session.response, session.error);
   return { serverId: discovery.data.server_id, userId: session.data.user_id, profileId: session.data.profile.id };
-}
-
-/** Signs this device out on the server. Best effort: the app forgets the token and the cache either way. */
-export async function signOut(client: ApiClient): Promise<void> {
-  await client.POST('/api/v1/auth/sign-out').catch(() => undefined);
 }
 
 export async function listLibraries(client: ApiClient): Promise<Library[]> {
@@ -145,14 +140,28 @@ export async function start(
  * What the player opens. hls.js can send the bearer token with each request, so it gets `urls.play`.
  * Anything the element fetches by itself, native HLS or a plain file, can't send a header, so it gets
  * `urls.signed_play`, which needs none (SRV-223). The token never goes into a URL.
+ *
+ * Pass the token as a function and the header follows it: the access token is swapped every 15 minutes,
+ * mid-film too, and hls.js reads the headers afresh for each request.
  */
-export function mediaRefFor(answer: PlaybackAnswer, origin: string, engine: string, token: string | undefined): MediaRef {
+export function mediaRefFor(
+  answer: PlaybackAnswer,
+  origin: string,
+  engine: string,
+  token: string | undefined | (() => string | undefined),
+): MediaRef {
   const urls = answer.urls;
   if (!urls) throw new Error('This answer started nothing, so there is nothing to open.');
   const kind = urls.kind === 'hls' ? 'hls' : 'file';
   const absolute = (path: string) => new URL(path, origin).toString();
-  if (kind === 'hls' && engine === 'mse' && token) {
-    return { url: absolute(urls.play), kind, headers: { authorization: `Bearer ${token}` } };
+  const current = typeof token === 'function' ? token : () => token;
+  if (kind === 'hls' && engine === 'mse' && current()) {
+    const headers = {
+      get authorization() {
+        return `Bearer ${current() ?? ''}`;
+      },
+    };
+    return { url: absolute(urls.play), kind, headers };
   }
   return { url: absolute(urls.signed_play), kind };
 }

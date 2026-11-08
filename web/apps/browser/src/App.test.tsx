@@ -7,8 +7,10 @@ import type { DeviceCaps } from '@web/capabilities';
 import { openCache, type CacheStore } from '@web/data';
 import { FakeAdapter, type PlayerAdapter } from '@web/player';
 import { applyMode } from '@web/ui';
-import { App, type AppDeps } from './App';
+import { App, endedMessage, type AppDeps } from './App';
 import { answer, clip, discovery, fakeFetch, films, json, problem, session, tokens } from './fake-server';
+import { STORAGE_KEY } from './session';
+import { memoryStorage } from './fake-session';
 
 const css = fs.readFileSync(createRequire(import.meta.url).resolve('@ds/tokens/tokens.css'), 'utf8');
 const read = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -26,9 +28,14 @@ const report = { schema_version: 1, surface: 'web', engines: [{ engine: 'mse' }]
 
 type Route = () => Response | Promise<Response>;
 
-function setup(overrides: Record<string, Route> = {}, engine = 'mse', cache?: Promise<CacheStore>) {
+function setup(overrides: Record<string, Route> = {}, engine = 'mse', cache?: Promise<CacheStore>, extra: Partial<AppDeps> = {}) {
+  let next = 2;
   const server = fakeFetch({
     'POST /api/v1/auth/password': () => json(200, tokens),
+    'POST /api/v1/auth/refresh': () => {
+      const n = next++;
+      return json(200, { ...tokens, access_token: `tok-${n}`, refresh_token: `ref-${n}` });
+    },
     'GET /.well-known/server': () => json(200, discovery),
     'GET /api/v1/auth/session': () => json(200, session()),
     'POST /api/v1/auth/sign-out': () => new Response(null, { status: 204 }),
@@ -56,6 +63,7 @@ function setup(overrides: Record<string, Route> = {}, engine = 'mse', cache?: Pr
     },
     sleep: async () => {},
     ...(cache ? { cache } : {}),
+    ...extra,
   };
   render(() => <App mode={{ form: 'desktop', theme: 'dark', motion: 'full' }} deps={deps} />);
   return { calls: server.calls, players, probes: () => probes };
@@ -270,6 +278,108 @@ describe('cache first (WEB-011)', () => {
     expect(screen.queryByRole('button', { name: 'Films' })).toBeNull();
     answer.release();
     await screen.findByRole('button', { name: 'Films' });
+  });
+});
+
+describe('stays signed in', () => {
+  const scope = JSON.stringify(['srv_1', 'usr_1', 'prf_1']);
+  // No real timers left behind by a test: the refresh timer has its own tests in session.test.ts.
+  const quiet = { setTimer: () => () => {} };
+
+  /** Signs in with this tab's storage and a fresh cache, waits for the libraries to be saved, then "reloads". */
+  async function signedInThenReload(storage = memoryStorage()) {
+    const { store } = await primed();
+    setup({}, 'mse', Promise.resolve(store), { storage, ...quiet });
+    signIn();
+    await screen.findByRole('button', { name: 'Films' });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    cleanup();
+    return { store, storage };
+  }
+
+  it('a reload shows the saved libraries without the sign-in form, then the server answers with a new token', async () => {
+    const { store, storage } = await signedInThenReload();
+    const answer = held(() => libs('Films', 'Shows'));
+    const { calls } = setup({ 'GET /api/v1/libraries': answer.route }, 'mse', Promise.resolve(store), { storage, ...quiet });
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
+    await screen.findByRole('button', { name: 'Films' });
+    expect(screen.getByRole('status').textContent).toContain('Showing what was saved');
+    answer.release();
+    await screen.findByRole('button', { name: 'Shows' });
+    expect(calls.map((c) => c.path)).toEqual(['/api/v1/auth/refresh', '/api/v1/libraries']);
+    expect(calls[0]).toMatchObject({ authorization: null, body: { refresh_token: 'ref-1' } });
+    expect(calls[1]!.authorization).toBe('Bearer tok-2');
+    // The same cache scope as before the reload, without asking the server who this is again.
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!)).toMatchObject({ refreshToken: 'ref-2', scope: { serverId: 'srv_1', userId: 'usr_1', profileId: 'prf_1' } });
+    expect(await store.get(scope, 'libraries')).toBeTruthy();
+  });
+
+  it('a revoked device goes back to the form, says why, and deletes that scope’s saved answers', async () => {
+    const { store } = await primed();
+    const storage = memoryStorage();
+    setup(
+      { 'GET /api/v1/libraries/lib_1/files': () => problem(401, 'AUTH.TOKEN_REVOKED', 'This device was signed out') },
+      'mse',
+      Promise.resolve(store),
+      { storage, ...quiet },
+    );
+    signIn();
+    fireEvent.click(await screen.findByRole('button', { name: 'Films' }));
+    await screen.findByRole('heading', { name: 'Sign in' });
+    expect(screen.getByRole('alert').textContent).toBe(endedMessage('revoked'));
+    await waitFor(async () => expect(await store.get(scope, 'libraries')).toBeUndefined());
+    expect(storage.getItem(STORAGE_KEY)).toBeNull();
+    // Once the failed call has finished too, the form still says why, not the call's own error.
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(screen.getByRole('alert').textContent).toBe(endedMessage('revoked'));
+  });
+
+  it('a saved sign-in the server refuses after a reload shows the form, says why, and deletes the saved answers', async () => {
+    const { store, storage } = await signedInThenReload();
+    const { calls } = setup(
+      { 'POST /api/v1/auth/refresh': () => problem(401, 'AUTH.TOKEN_EXPIRED', 'Expired') },
+      'mse',
+      Promise.resolve(store),
+      { storage, ...quiet },
+    );
+    await screen.findByRole('heading', { name: 'Sign in' });
+    expect((await screen.findByRole('alert')).textContent).toBe(endedMessage('ended'));
+    await waitFor(async () => expect(await store.get(scope, 'libraries')).toBeUndefined());
+    expect(storage.getItem(STORAGE_KEY)).toBeNull();
+    expect(calls.some((c) => c.path === '/api/v1/libraries')).toBe(false);
+  });
+
+  it('a server that is down after a reload offers to try again, and keeps the saved sign-in', async () => {
+    const { store, storage } = await signedInThenReload();
+    let down = true;
+    setup(
+      { 'POST /api/v1/auth/refresh': () => (down ? problem(503, 'SERVER.BUSY', 'The server is busy') : json(200, { ...tokens, access_token: 'tok-5', refresh_token: 'ref-5' })) },
+      'mse',
+      Promise.resolve(store),
+      { storage, ...quiet },
+    );
+    expect((await screen.findByRole('alert')).textContent).toBe('The server is busy');
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!)).toMatchObject({ refreshToken: 'ref-1' });
+    down = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findByRole('heading', { name: 'Libraries' });
+  });
+
+  it('signing out deletes the saved sign-in, so a reload shows the form', async () => {
+    const { store, storage } = await signedInThenReload();
+    const { calls } = setup({}, 'mse', Promise.resolve(store), { storage, ...quiet });
+    await screen.findByRole('button', { name: 'Films' });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('heading', { name: 'Sign in' });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(calls.find((c) => c.path === '/api/v1/auth/sign-out')).toMatchObject({ authorization: 'Bearer tok-2' });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(storage.getItem(STORAGE_KEY)).toBeNull();
+    cleanup();
+    setup({}, 'mse', Promise.resolve(store), { storage, ...quiet });
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy();
   });
 });
 
