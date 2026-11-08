@@ -57,7 +57,7 @@ impl<T: Transport> fmt::Debug for ApiClient<T> {
 }
 
 /// Percent-encodes everything but RFC 3986's unreserved characters.
-fn encode(text: &str) -> String {
+pub(crate) fn encode(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for b in text.bytes() {
         if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~') {
@@ -92,6 +92,11 @@ impl<T: Transport> ApiClient<T> {
         self.jitter = jitter;
         self.sleeper = sleeper;
         self
+    }
+
+    /// The server's address, as given to [`ApiClient::new`] without a trailing `/`.
+    pub fn base_url(&self) -> &str {
+        &self.base_url
     }
 
     pub fn policy(&self) -> &RetryPolicy {
@@ -212,6 +217,28 @@ impl<T: Transport> ApiClient<T> {
         let path = [("session_id", session_id)];
         self.call(&api::STOP_PLAYBACK_SESSION, &path, &[], None)?;
         Ok(())
+    }
+
+    /// A one-time ticket for the event channel (CORE-022): it works once, for this device,
+    /// for about 30 seconds. A browser needs one because it can't set headers on a WebSocket.
+    pub fn create_event_ticket(&self) -> Result<api::EventTicket, ApiError> {
+        let r = self.call(&api::CREATE_EVENT_TICKET, &[], &[], None)?;
+        decode(&r)
+    }
+
+    /// One page of sync events for this device's profile, after `cursor`. Applying them to
+    /// the sync engine is CORE-159; the event channel asks for a pull when watch state changes.
+    pub fn pull_sync_events(
+        &self,
+        cursor: Option<&str>,
+        limit: Option<u32>,
+    ) -> Result<api::PullReply, ApiError> {
+        let query = [
+            ("cursor", cursor.map(str::to_owned)),
+            ("limit", limit.map(|l| l.to_string())),
+        ];
+        let r = self.call(&api::PULL_SYNC_EVENTS, &[], &query, None)?;
+        decode(&r)
     }
 
     fn url(

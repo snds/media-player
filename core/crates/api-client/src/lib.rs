@@ -9,10 +9,13 @@
 //! - [`transport`] is how bytes move. The core brings its own on native targets; a
 //!   WebAssembly host supplies `fetch` through the same [`Transport`] trait.
 //!
+//! - [`events`] keeps the server's event channel open and reads what it sends (CORE-022).
+//!
 //! The full write-up is `core/docs/api-client.md`.
 
 pub mod client;
 pub mod error;
+pub mod events;
 pub mod generated;
 pub mod retry;
 pub mod transport;

@@ -20,6 +20,8 @@ core-errors = { path = "crates/errors" }
 core-diagnostics = { path = "crates/diagnostics" }
 core-api = { path = "bindings/api" }
 core-sim-server = { path = "sim/server" }
+core-websocket = { path = "crates/websocket" }
+core-api-client = { path = "crates/api-client" }
 # Exact pin. CORE-005: runtime and bindgen must move together, on purpose.
 uniffi = "=0.32.2"
 serde = { version = "1", features = ["derive"] }

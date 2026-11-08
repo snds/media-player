@@ -101,13 +101,13 @@ impl Default for PlainHttp {
     }
 }
 
-struct Target {
-    host: String,
-    port: u16,
-    path: String,
+pub(crate) struct Target {
+    pub(crate) host: String,
+    pub(crate) port: u16,
+    pub(crate) path: String,
 }
 
-fn parse_url(url: &str) -> Result<Target, TransportError> {
+pub(crate) fn parse_url(url: &str) -> Result<Target, TransportError> {
     let rest = url.strip_prefix("http://").ok_or_else(|| {
         TransportError::new(
             TransportErrorKind::Unsupported,

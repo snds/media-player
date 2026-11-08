@@ -21,7 +21,7 @@ pub struct Operation {
     pub query_params: &'static [&'static str],
     /// Whether the spec says it needs the access token.
     pub needs_token: bool,
-    /// The 2xx statuses the spec lists.
+    /// The 2xx statuses the spec lists, or `101` alone for a WebSocket upgrade.
     pub success: &'static [u16],
 }
 
@@ -135,6 +135,39 @@ pub const STOP_PLAYBACK_SESSION: Operation = Operation {
     success: &[204],
 };
 
+/// `POST /api/v1/events/tickets`
+pub const CREATE_EVENT_TICKET: Operation = Operation {
+    id: "create_event_ticket",
+    method: "POST",
+    path: "/api/v1/events/tickets",
+    path_params: &[],
+    query_params: &[],
+    needs_token: true,
+    success: &[201],
+};
+
+/// `GET /api/v1/events`
+pub const OPEN_EVENT_CHANNEL: Operation = Operation {
+    id: "open_event_channel",
+    method: "GET",
+    path: "/api/v1/events",
+    path_params: &[],
+    query_params: &[],
+    needs_token: true,
+    success: &[101],
+};
+
+/// `GET /api/v1/sync/events`
+pub const PULL_SYNC_EVENTS: Operation = Operation {
+    id: "pull_sync_events",
+    method: "GET",
+    path: "/api/v1/sync/events",
+    path_params: &[],
+    query_params: &["cursor", "limit"],
+    needs_token: true,
+    success: &[200],
+};
+
 /// Every operation above, in the generator's order.
 pub const ALL_OPERATIONS: &[Operation] = &[
     GET_SERVER_DISCOVERY,
@@ -147,7 +180,60 @@ pub const ALL_OPERATIONS: &[Operation] = &[
     LIST_LIBRARY_FILES,
     START_PLAYBACK_SESSION,
     STOP_PLAYBACK_SESSION,
+    CREATE_EVENT_TICKET,
+    OPEN_EVENT_CHANNEL,
+    PULL_SYNC_EVENTS,
 ];
+
+/// One item that changed.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ChangedItem {
+    /// New, or brought up to date.
+    pub change: ItemChangeView,
+    /// The item.
+    pub id: String,
+    /// What it is.
+    pub kind: ItemKindView,
+    /// Its show or season, if it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent_id: Option<String>,
+}
+
+/// Why the server closed a connection. The close frame carries the same as its code: 4001 to 4004 in this order, and 1001 for `server_stopping`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum CloseReasonView {
+    #[serde(rename = "signed_out")]
+    SignedOut,
+    #[serde(rename = "replaced")]
+    Replaced,
+    #[serde(rename = "too_slow")]
+    TooSlow,
+    #[serde(rename = "idle")]
+    Idle,
+    #[serde(rename = "server_stopping")]
+    ServerStopping,
+    /// A value this client doesn't know yet. The server may add values.
+    #[serde(other)]
+    Other,
+}
+
+/// The last message before the server closes the connection.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ConnectionClosing {
+    /// Why.
+    pub reason: CloseReasonView,
+}
+
+/// The first message on a connection: it's open, and how it's kept alive.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ConnectionReady {
+    /// The device this connection is for. A device has one: opening another closes this one.
+    pub device_id: String,
+    /// How often the server sends a WebSocket ping.
+    pub heartbeat_secs: u64,
+    /// A connection that sends nothing for this long, not even a pong, is closed.
+    pub idle_timeout_secs: u64,
+}
 
 /// How this device is allowed to act.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -163,6 +249,32 @@ pub enum DeviceAccess {
     Other,
 }
 
+/// What an event is about. Exactly one member is set.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EventData {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closing: Option<ConnectionClosing>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub items: Option<LibraryItemsChanged>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ready: Option<ConnectionReady>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scan: Option<LibraryScanProgress>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watch_state: Option<WatchStateChanged>,
+}
+
+/// A one-time ticket that opens the event channel.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EventTicket {
+    /// When it stops working, in milliseconds since 1970.
+    pub expires_at_ms: i64,
+    /// Opens the channel once, for this device, until `expires_at_ms`.
+    pub ticket: String,
+    /// The channel's path with the ticket in it, to open as a WebSocket on this server.
+    pub url: String,
+}
+
 /// One rejected field.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FieldError {
@@ -170,6 +282,34 @@ pub struct FieldError {
     pub code: String,
     /// The field or setting at fault.
     pub field: String,
+}
+
+/// How an item changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ItemChangeView {
+    #[serde(rename = "added")]
+    Added,
+    #[serde(rename = "updated")]
+    Updated,
+    /// A value this client doesn't know yet. The server may add values.
+    #[serde(other)]
+    Other,
+}
+
+/// What an item is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ItemKindView {
+    #[serde(rename = "movie")]
+    Movie,
+    #[serde(rename = "show")]
+    Show,
+    #[serde(rename = "season")]
+    Season,
+    #[serde(rename = "episode")]
+    Episode,
+    /// A value this client doesn't know yet. The server may add values.
+    #[serde(other)]
+    Other,
 }
 
 /// A library.
@@ -220,6 +360,15 @@ pub struct LibraryFolder {
     pub path: String,
 }
 
+/// Items a scan added or brought up to date, in one library. Only items this profile may reach are listed, by library and rating ceiling, so an event with none isn't sent.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LibraryItemsChanged {
+    /// The items. Fetch each with `GET /api/v1/items/{item_id}`.
+    pub items: Vec<ChangedItem>,
+    /// The library.
+    pub library_id: String,
+}
+
 /// One page of libraries.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LibraryList {
@@ -228,6 +377,22 @@ pub struct LibraryList {
     /// Pass this as `cursor` for the next page. Left out on the last page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_cursor: Option<String>,
+}
+
+/// How a library scan is going. Only for accounts that may see background work, on libraries they can reach.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LibraryScanProgress {
+    /// Files finished with so far, whatever the result.
+    pub files_done: u64,
+    /// Media files found so far.
+    pub files_seen: u64,
+    /// The scan's job, from `GET /api/v1/jobs/{job_id}`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job_id: Option<String>,
+    /// The library.
+    pub library_id: String,
+    /// Where it stands.
+    pub state: ScanStateView,
 }
 
 /// A file found by a scan.
@@ -634,11 +799,45 @@ pub struct Profile {
     pub user_id: String,
 }
 
+/// One page of events.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PullReply {
+    /// Events in the order they reached the server, which isn't their time order.
+    pub events: Vec<SyncEvent>,
+    /// Save this, and pass it next time. An empty page means caught up, for now.
+    pub next_cursor: String,
+    /// The server's clock.
+    pub server_now_ms: u64,
+}
+
 /// A request to swap a refresh token.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RefreshRequest {
     /// The current refresh token.
     pub refresh_token: String,
+}
+
+/// Where a scan stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ScanStateView {
+    #[serde(rename = "running")]
+    Running,
+    #[serde(rename = "finished")]
+    Finished,
+    #[serde(rename = "ended")]
+    Ended,
+    /// A value this client doesn't know yet. The server may add values.
+    #[serde(other)]
+    Other,
+}
+
+/// How far a reset reaches for one device.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SeenMark {
+    /// The device.
+    pub device_id: u64,
+    /// That device's newest event the writer had seen, for this item.
+    pub seq: u64,
 }
 
 /// What anyone may learn about this server before signing in. Module lists and owner policy (core/04 section 6) are left out on purpose and belong behind sign-in (threat model TOK-14).
@@ -656,6 +855,21 @@ pub struct ServerDiscovery {
     pub spec_version: String,
     /// Server version as major.minor. The patch level is left out so a scan of the internet can't list unpatched servers (threat model TOK-14). Admins will see the exact build.
     pub version: String,
+}
+
+/// One message on the event channel. Events are hints: after connecting again, fetch what you show, since the REST API is the truth. Ignore a `type` you don't know.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ServerEvent {
+    /// What it's about. Exactly one member is set, the one its `type` names.
+    pub data: EventData,
+    /// This event's ID.
+    pub id: String,
+    /// When the server sent it, in milliseconds since 1970.
+    pub occurred_at_ms: i64,
+    /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`, `library.items_changed` or `watch_state.changed`. Each fills one member of `data`.
+    pub r#type: String,
+    /// The version of this type's `data`. It changes only when a change would break a reader.
+    pub version: u32,
 }
 
 /// Who the caller is and what they may do.
@@ -695,6 +909,82 @@ pub struct StartPlaybackRequest {
     /// Where to start, on the film's own clock. A player resuming after a long pause sends its position.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_ms: Option<u64>,
+}
+
+/// One change to one item or playlist. Device and sequence number together are its unique ID, and pushing the same ID twice does nothing.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SyncEvent {
+    /// For `playlist_add` and `playlist_move`. Left out means the top.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after_item_id: Option<String>,
+    /// The number this device writes under.
+    pub device_id: u64,
+    /// For `watched`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_watched: Option<bool>,
+    /// The item. The server doesn't yet check that it exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item_id: Option<String>,
+    /// What it does.
+    pub kind: SyncEventKind,
+    /// The playlist.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub playlist_id: Option<String>,
+    /// For `progress`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position_secs: Option<u32>,
+    /// The caller's own profile. Anything else is refused.
+    pub profile_sync_id: u64,
+    /// For `rating`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rating: Option<u32>,
+    /// For `reset`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen: Option<Vec<SeenMark>>,
+    /// This device's own rising number.
+    pub seq: u64,
+    /// When it happened. A reply can carry a different time, which the device then adopts.
+    pub time: SyncTime,
+    /// For `track`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub track: Option<u32>,
+}
+
+/// What an event does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SyncEventKind {
+    #[serde(rename = "progress")]
+    Progress,
+    #[serde(rename = "reset")]
+    Reset,
+    #[serde(rename = "watched")]
+    Watched,
+    #[serde(rename = "rating")]
+    Rating,
+    #[serde(rename = "track")]
+    Track,
+    #[serde(rename = "continue_watching_removed")]
+    ContinueWatchingRemoved,
+    #[serde(rename = "play_counted")]
+    PlayCounted,
+    #[serde(rename = "playlist_add")]
+    PlaylistAdd,
+    #[serde(rename = "playlist_remove")]
+    PlaylistRemove,
+    #[serde(rename = "playlist_move")]
+    PlaylistMove,
+    /// A value this client doesn't know yet. The server may add values.
+    #[serde(other)]
+    Other,
+}
+
+/// A hybrid logical clock time. Compare `wall_ms`, then `counter`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SyncTime {
+    /// Separates events in one millisecond.
+    pub counter: u32,
+    /// Milliseconds since the Unix epoch, as the device's clock saw it.
+    pub wall_ms: u64,
 }
 
 /// A new pair of tokens. These are the only copies: the server stores just their hashes.
@@ -746,4 +1036,13 @@ pub enum UserRole {
     /// A value this client doesn't know yet. The server may add values.
     #[serde(other)]
     Other,
+}
+
+/// This profile's watch state changed on another of its devices. Pull sync events, and refresh home. It names no items, so it shows nothing a profile couldn't see.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WatchStateChanged {
+    /// The device that pushed the change.
+    pub by_device_id: String,
+    /// The profile, which is this connection's.
+    pub profile_id: String,
 }

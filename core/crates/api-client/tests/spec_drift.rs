@@ -87,10 +87,26 @@ fn round_trip<T: DeserializeOwned + Serialize>(name: &str, value: &Value) {
     let typed: T = serde_json::from_value(value.clone())
         .unwrap_or_else(|e| panic!("{name}: the spec's own example doesn't read: {e}\n{value}"));
     let back = serde_json::to_value(&typed).unwrap();
+    // An optional field may be left out or `null` in the spec's example; the client writes
+    // neither, and both mean the same.
     assert_eq!(
-        &back, value,
+        without_nulls(&back),
+        without_nulls(value),
         "{name}: the example changed on the way through"
     );
+}
+
+fn without_nulls(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .filter(|(_, v)| !v.is_null())
+                .map(|(k, v)| (k.clone(), without_nulls(v)))
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(without_nulls).collect()),
+        other => other.clone(),
+    }
 }
 
 macro_rules! check_all {
@@ -113,12 +129,22 @@ fn every_example_in_the_spec_reads_into_the_generated_types() {
     check_all!(
         spec,
         checked,
+        ChangedItem,
+        CloseReasonView,
+        ConnectionClosing,
+        ConnectionReady,
         DeviceAccess,
+        EventData,
+        EventTicket,
         FieldError,
+        ItemChangeView,
+        ItemKindView,
         Library,
         LibraryContentType,
         LibraryFolder,
+        LibraryItemsChanged,
         LibraryList,
+        LibraryScanProgress,
         MediaFile,
         MediaFileList,
         MediaStream,
@@ -138,12 +164,20 @@ fn every_example_in_the_spec_reads_into_the_generated_types() {
         ProbeStatus,
         Problem,
         Profile,
+        PullReply,
         RefreshRequest,
+        ScanStateView,
+        SeenMark,
         ServerDiscovery,
+        ServerEvent,
         Session,
         StartPlaybackRequest,
+        SyncEvent,
+        SyncEventKind,
+        SyncTime,
         TokenSet,
         UserRole,
+        WatchStateChanged,
     );
     // Every generated type must be on the list above, so a new one can't go unchecked.
     let generated: BTreeSet<String> = committed()
@@ -193,5 +227,15 @@ fn the_operations_carry_what_the_spec_says() {
         .collect();
     assert_eq!(needs, [true, false]);
     assert_eq!(LIST_LIBRARY_FILES.path_params, &["library_id"]);
+    // The event channel is a WebSocket: its one success is the upgrade.
+    assert_eq!(OPEN_EVENT_CHANNEL.success, &[101]);
+    assert_eq!(CREATE_EVENT_TICKET.success, &[201]);
+    assert_eq!(
+        [
+            OPEN_EVENT_CHANNEL.needs_token,
+            CREATE_EVENT_TICKET.needs_token
+        ],
+        [true, true]
+    );
     assert_eq!(SPEC_VERSION, spec()["info"]["version"]);
 }
