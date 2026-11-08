@@ -18,9 +18,14 @@
 # zlib has a permissive licence and is always on (SRV-278). mkvmerge compresses PGS subtitle tracks
 # with it by default, and without it FFmpeg can't read them. Every target builds the same pinned
 # source as a static library rather than taking the system's copy: same version everywhere, nothing
-# to install first. Run on macOS. Linux is the same steps, unrun. Windows is unrun too, and this script
-# doesn't handle Windows yet: zlib's configure accepts MinGW (its fallback is win32/Makefile.gcc), but
-# the OpenH264 step below assumes Linux on anything that isn't macOS.
+# to install first.
+#
+# Windows (SRV-285): run from an MSYS2 UCRT64 shell with MinGW-w64 GCC, make and nasm, and MSYS2's
+# own python for the pkg-config stand-in. zlib is built with its win32/Makefile.gcc, OpenH264 with
+# OS=mingw_nt, and FFmpeg with its own Windows threads, linked with -static so ffmpeg.exe needs no
+# MinGW DLL beside it. No hardware encoder is enabled there: the encoder list in
+# crates/transcode/src/encoders.rs has none for Windows yet, so OpenH264 is the only H.264 encoder.
+# **Written for .github/workflows/server.yml, which runs it on windows-2025. Nothing else has run it.**
 set -eu
 
 FFMPEG_VERSION=9.0.2
@@ -71,8 +76,19 @@ mkdir -p "$work/logs" "$prefix"
 rm -rf "$out"
 
 fetch zlib "$ZLIB_URL" "$ZLIB_SHA256"
-# -fPIC because Linux compilers often build FFmpeg's programs as position-independent.
-(cd "$work/src/zlib" && CFLAGS="-O3 -fPIC" ./configure --static --prefix="$prefix" && make -j"$jobs" install) > "$work/logs/zlib.log" 2>&1 || die "zlib build failed: see $work/logs/zlib.log"
+case "$uname_s" in
+  MINGW*|MSYS*)
+    # zlib's configure is for Unix. Its MinGW makefile builds the same static library, and FFmpeg
+    # finds zlib by header and library, not by a .pc file.
+    (cd "$work/src/zlib" && make -j"$jobs" -f win32/Makefile.gcc libz.a \
+      && mkdir -p "$prefix/include" "$prefix/lib" \
+      && cp zlib.h zconf.h "$prefix/include/" && cp libz.a "$prefix/lib/") > "$work/logs/zlib.log" 2>&1 || die "zlib build failed: see $work/logs/zlib.log"
+    ;;
+  *)
+    # -fPIC because Linux compilers often build FFmpeg's programs as position-independent.
+    (cd "$work/src/zlib" && CFLAGS="-O3 -fPIC" ./configure --static --prefix="$prefix" && make -j"$jobs" install) > "$work/logs/zlib.log" 2>&1 || die "zlib build failed: see $work/logs/zlib.log"
+    ;;
+esac
 
 # --disable-autodetect means nothing gets zlib unless it's asked for by name.
 extra="--enable-zlib"
@@ -81,7 +97,7 @@ encoders="aac,ac3,eac3,flac,pcm_s16le,pcm_s24le,mov_text,webvtt,ffv1,rawvideo,wr
 
 if [ "${SKIP_OPENH264:-0}" != 1 ]; then
   fetch openh264 "https://github.com/cisco/openh264/archive/refs/tags/v$OPENH264_VERSION.tar.gz" "$OPENH264_SHA256"
-  case "$uname_s" in Darwin) o_os=darwin; cxx=-lc++ ;; *) o_os=linux; cxx=-lstdc++ ;; esac
+  case "$uname_s" in Darwin) o_os=darwin; cxx=-lc++ ;; MINGW*|MSYS*) o_os=mingw_nt; cxx=-lstdc++ ;; *) o_os=linux; cxx=-lstdc++ ;; esac
   case "$uname_m" in arm64|aarch64) o_arch=arm64 ;; *) o_arch=$uname_m ;; esac
   (cd "$work/src/openh264" && make -j"$jobs" OS=$o_os ARCH=$o_arch PREFIX="$prefix" BUILDTYPE=Release install-static) > "$work/logs/openh264.log" 2>&1 || die "OpenH264 build failed: see $work/logs/openh264.log"
   # Its .pc file names the wrong C++ library on macOS. On Linux this changes nothing.
@@ -94,6 +110,7 @@ fi
 # Reads only the .pc files built above, so nothing on the machine can change the result.
 pkg_config=$here/pkg-config-shim.py
 ffmpeg_pc_libdir=$prefix/lib/pkgconfig
+ldflags="-L$prefix/lib"
 
 case "$uname_s" in
   Darwin)
@@ -119,6 +136,12 @@ case "$uname_s" in
       fi
     fi
     ;;
+  MINGW*|MSYS*)
+    # Threads asked for by name, so they don't rest on autodetection, which is off. They're Windows'
+    # own, with no licence of their own. -static takes libstdc++ (for OpenH264) and winpthread in too.
+    extra="$extra --enable-w32threads"
+    ldflags="$ldflags -static"
+    ;;
 esac
 
 fetch ffmpeg "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz" "$FFMPEG_SHA256"
@@ -128,7 +151,7 @@ fetch ffmpeg "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz" "$FFMPE
   cd "$work/src/ffmpeg"
   PKG_CONFIG_LIBDIR="$ffmpeg_pc_libdir" ./configure --prefix="$out" \
     --pkg-config="$pkg_config" --pkg-config-flags=--static \
-    --extra-cflags="-I$prefix/include" --extra-ldflags="-L$prefix/lib" \
+    --extra-cflags="-I$prefix/include" --extra-ldflags="$ldflags" \
     --disable-doc --disable-debug --disable-shared --enable-static --disable-autodetect \
     --disable-network --disable-ffplay --disable-indevs --disable-outdevs --disable-devices \
     --disable-encoders --enable-encoder="$encoders" $extra

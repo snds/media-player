@@ -51,6 +51,14 @@ pub(crate) struct TokenSet {
     pub profile_id: String,
     /// That profile's number in sync events.
     pub profile_sync_id: i64,
+    /// Whether this sign-in is a shared-computer one (WEB-105): `true` when its refresh cookie ends
+    /// when the browser closes, `false` when it lasts the refresh token's life. Present only when the
+    /// refresh token is in the `refresh_cookie`, and left out for a token in the body. It's fixed at
+    /// sign-in by `X-Token-Transport`, and every refresh reads it from the cookie itself, never from
+    /// the refresh request, so it says the same thing for the whole sign-in. A browser uses it to
+    /// leave out anything it would otherwise keep on disk, such as an offline cache.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shared_computer: Option<bool>,
 }
 
 impl From<IssuedTokens> for TokenSet {
@@ -65,6 +73,7 @@ impl From<IssuedTokens> for TokenSet {
             sync_device_id: t.sync_device_id,
             profile_id: t.profile_id,
             profile_sync_id: t.profile_sync_id,
+            shared_computer: None,
         }
     }
 }
@@ -81,6 +90,7 @@ impl TokenSet {
             return (set, Vec::new());
         };
         let token = set.refresh_token.take().unwrap_or_default();
+        set.shared_computer = Some(keep == Keep::UntilTheBrowserCloses);
         (set, refresh_cookie::set(&token, keep))
     }
 
@@ -177,8 +187,9 @@ pub(crate) struct RefreshRequest {
 /// device is signed out.
 ///
 /// A browser holding the `refresh_cookie` sends `X-Token-Transport` and no body. It gets a new
-/// cookie, kept the way the first one was, and no `refresh_token` in the answer. Without that
-/// header the cookie isn't read, and the body is needed.
+/// cookie, kept the way the first one was, and no `refresh_token` in the answer. The answer's
+/// `shared_computer` says which way that is, read from the cookie, whatever this request's header
+/// says. Without that header the cookie isn't read, and the body is needed.
 #[utoipa::path(
     post,
     path = "/api/v1/auth/refresh",

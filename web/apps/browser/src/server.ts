@@ -134,8 +134,12 @@ type SearchResults = components['schemas']['SearchResults'];
  * A library's films and shows, or with `parentId` a show's seasons or a season's episodes, page by page.
  * Open to every signed-in profile: the server leaves out what its libraries and rating ceiling don't
  * allow, and a library it can't reach is a 404 (SRV-291).
+ *
+ * `onPage` hears what has come so far after each page but the last, so a long library can be shown while
+ * the rest arrives. The route has no order but its own and no count, so a grid sorted by title needs
+ * every page; the server sorting and counting would let the app ask only for what's on screen.
  */
-export async function listItems(client: ApiClient, libraryId: string, parentId?: string): Promise<Item[]> {
+export async function listItems(client: ApiClient, libraryId: string, parentId?: string, onPage?: (soFar: Item[]) => void): Promise<Item[]> {
   const items: Item[] = [];
   let cursor: string | undefined;
   for (;;) {
@@ -145,6 +149,7 @@ export async function listItems(client: ApiClient, libraryId: string, parentId?:
     if (!data) return fail(response, error);
     items.push(...data.items);
     if (!data.next_cursor) return items;
+    onPage?.([...items]);
     cursor = data.next_cursor;
   }
 }

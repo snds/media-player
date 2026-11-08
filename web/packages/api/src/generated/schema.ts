@@ -187,8 +187,9 @@ export interface paths {
          *     device is signed out.
          *
          *     A browser holding the `refresh_cookie` sends `X-Token-Transport` and no body. It gets a new
-         *     cookie, kept the way the first one was, and no `refresh_token` in the answer. Without that
-         *     header the cookie isn't read, and the body is needed.
+         *     cookie, kept the way the first one was, and no `refresh_token` in the answer. The answer's
+         *     `shared_computer` says which way that is, read from the cookie, whatever this request's header
+         *     says. Without that header the cookie isn't read, and the body is needed.
          */
         post: operations["refresh_tokens"];
         delete?: never;
@@ -3015,6 +3016,15 @@ export interface components {
              *     browser's `refresh_cookie` holds it.
              */
             refresh_token?: string | null;
+            /**
+             * @description Whether this sign-in is a shared-computer one (WEB-105): `true` when its refresh cookie ends
+             *     when the browser closes, `false` when it lasts the refresh token's life. Present only when the
+             *     refresh token is in the `refresh_cookie`, and left out for a token in the body. It's fixed at
+             *     sign-in by `X-Token-Transport`, and every refresh reads it from the cookie itself, never from
+             *     the refresh request, so it says the same thing for the whole sign-in. A browser uses it to
+             *     leave out anything it would otherwise keep on disk, such as an offline cache.
+             */
+            shared_computer?: boolean | null;
             /**
              * Format: int64
              * @description The number this device writes sync events under.

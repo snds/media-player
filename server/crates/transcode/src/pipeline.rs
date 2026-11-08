@@ -428,10 +428,31 @@ impl Job {
             format!("init-{run}.mp4").into(),
         ]);
         a.push("-hls_segment_filename".into());
-        a.push(dir.join("seg%05d.m4s").into());
+        a.push(hls_path(&dir.join("seg%05d.m4s")));
         a.extend(["-hls_flags", "independent_segments+temp_file"].map(OsString::from));
-        a.push(dir.join(format!("run-{run}.m3u8")).into());
+        a.push(hls_path(&dir.join(format!("run-{run}.m3u8"))));
         a
+    }
+}
+
+/// A path as FFmpeg's HLS muxer needs it. The muxer puts the init segment beside the playlist by
+/// looking for the playlist's last `/`, and only `/`. So on Windows, a path written with `\` sent
+/// `init-r1.mp4` to the server's working folder instead, and the session waited for it until it
+/// timed out (found by the Windows CI job, SRV-285). Windows reads `/` as a separator too.
+fn hls_path(path: &Path) -> OsString {
+    if cfg!(windows) {
+        forward_slashes(&path.to_string_lossy()).into()
+    } else {
+        path.as_os_str().to_owned()
+    }
+}
+
+/// Every `\` turned into `/`, except in a `\\?\` path, which Windows reads literally.
+fn forward_slashes(path: &str) -> String {
+    if path.starts_with(r"\\?\") {
+        path.to_owned()
+    } else {
+        path.replace('\\', "/")
     }
 }
 
@@ -902,5 +923,17 @@ mod tests {
         assert_eq!(parse_claimed_peak(cll), Some(1200));
         assert_eq!(parse_claimed_peak(r#"{"frames":[{}]}"#), None);
         assert_eq!(parse_claimed_peak("not json"), None);
+    }
+
+    #[test]
+    fn hls_paths_use_forward_slashes_for_the_muxer() {
+        assert_eq!(
+            forward_slashes(r"C:\Users\runner\Temp\s1\run-r1.m3u8"),
+            "C:/Users/runner/Temp/s1/run-r1.m3u8"
+        );
+        assert_eq!(forward_slashes("/s/run-r1.m3u8"), "/s/run-r1.m3u8");
+        assert_eq!(forward_slashes(r"\\?\C:\s\x.m3u8"), r"\\?\C:\s\x.m3u8");
+        let out = hls_path(Path::new("/s/run-r1.m3u8"));
+        assert_eq!(out, OsString::from("/s/run-r1.m3u8"));
     }
 }

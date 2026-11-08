@@ -15,6 +15,7 @@ import {
   jumpLetters,
   languageName,
   letterOf,
+  loadingLine,
   railsOf,
   resultGroups,
   runtime,
@@ -38,6 +39,12 @@ describe('names and facts', () => {
     expect(cardLabel(item({ kind: 'episode', title: 'The Gate', season_number: 1, episode_number: 2, year: null }), 3, 4, '38 min left')).toBe(
       'The Gate, Season 1 Episode 2, 38 min left, 4 of 4',
     );
+  });
+
+  it('says "so far" while a long library is still arriving, and how many have come', () => {
+    expect(cardLabel(item(), 4, 200, undefined, true)).toBe('Clip film, film, 2001, 5 of 200 so far');
+    expect(loadingLine(1200)).toBe('Loading the library: 1,200 titles so far.');
+    expect(loadingLine(1)).toBe('Loading the library: 1 title so far.');
   });
 
   it('says the time left in words, and nothing when the length is unknown', () => {
@@ -135,6 +142,21 @@ describe('keyboard and TV remote', () => {
     expect(gridMove('End', 0, 7, 3)).toBe(6);
     expect(gridMove('Enter', 0, 7, 3)).toBeUndefined();
     expect(gridMove('ArrowRight', 0, 0, 3)).toBeUndefined();
+  });
+
+  it('moves a screenful with Page Up and Page Down in the same column, stopping at the first and last rows', () => {
+    // Four across, 30 cards (rows 0 to 7, the last holding 28 and 29), two rows to a screen.
+    expect(gridMove('PageDown', 1, 30, 4, 2)).toBe(9);
+    expect(gridMove('PageDown', 21, 30, 4, 2)).toBe(29);
+    // From column 2 near the end, the last row has no column 2: the row above it.
+    expect(gridMove('PageDown', 22, 30, 4, 2)).toBe(26);
+    expect(gridMove('PageDown', 29, 30, 4, 2)).toBe(29);
+    expect(gridMove('PageUp', 13, 30, 4, 2)).toBe(5);
+    expect(gridMove('PageUp', 6, 30, 4, 2)).toBe(2);
+    expect(gridMove('PageUp', 2, 30, 4, 2)).toBe(2);
+    // A list that doesn't know its screen leaves the keys to the browser.
+    expect(gridMove('PageDown', 1, 30, 4)).toBeUndefined();
+    expect(gridMove('PageUp', 13, 30, 4)).toBeUndefined();
   });
 });
 
