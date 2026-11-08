@@ -5,7 +5,7 @@ import { decodeEvent, KNOWN_VERSION, scanLine } from './live-events';
 const message = (type: string, data: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
   JSON.stringify({ type, version: 1, id: 'evt_1', occurred_at_ms: 1_800_000_000_000, data, ...extra });
 
-describe('decodeEvent: reads the seven event types', () => {
+describe('decodeEvent: reads the eight event types', () => {
   it('connection.ready', () => {
     expect(decodeEvent(message('connection.ready', { ready: { device_id: 'dev_1', heartbeat_secs: 30, idle_timeout_secs: 75 } }))).toEqual({
       type: 'connection.ready',
@@ -71,6 +71,17 @@ describe('decodeEvent: reads the seven event types', () => {
         { id: 'itm_3', kind: 'hologram', parentId: undefined, change: 'updated' },
       ],
     });
+  });
+
+  it('library.changed, with a change added later read as changed, and one without a library ignored', () => {
+    expect(decodeEvent(message('library.changed', { library: { library_id: 'lib_1', change: 'deleted' } }))).toEqual({
+      type: 'library.changed',
+      libraryId: 'lib_1',
+      change: 'deleted',
+    });
+    expect(decodeEvent(message('library.changed', { library: { library_id: 'lib_1', change: 'repainted' } }))).toMatchObject({ change: 'changed' });
+    expect(decodeEvent(message('library.changed', { library: { change: 'updated' } }))).toBeUndefined();
+    expect(decodeEvent(message('library.changed', {}))).toBeUndefined();
   });
 
   it('watch_state.changed', () => {

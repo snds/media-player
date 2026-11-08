@@ -78,11 +78,12 @@ describe('WEB-072: Add a library', () => {
     expect(screen.queryByRole('button', { name: 'Add a library' })).toBeNull();
   });
 
-  it('has labelled fields, says the path is typed, and lets the server detect the type unless one is picked', async () => {
+  it('has labelled fields, says the path can be typed or browsed to, and lets the server detect the type unless one is picked', async () => {
     setup();
     await signIn();
     await openForm();
-    expect(description(screen.getByLabelText('Folder on the server'))).toMatch(/can't browse the server's folders yet/);
+    expect(description(screen.getByLabelText('Folder on the server'))).toMatch(/Type it, or browse the server's folders\./);
+    expect(screen.getByRole('button', { name: "Browse the server's folders" }).getAttribute('aria-expanded')).toBe('false');
     const type = screen.getByLabelText('What it holds') as HTMLSelectElement;
     expect(type.value).toBe('');
     expect(within(type).getAllByRole('option').map((o) => o.textContent)).toEqual([

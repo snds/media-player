@@ -1,7 +1,8 @@
 // WEB-072: the rules of "Add a library", kept apart from the screen so they test without a DOM. An admin
 // names the library, types a folder's full path as the server sees it, and either picks what it holds or
-// lets the server work it out from the files (`POST /api/v1/libraries`). The server has no way to list its
-// folders yet, so the path is typed. Adding it starts its first scan (SRV-044), and Home fills in live.
+// lets the server work it out from the files (`POST /api/v1/libraries`). The folder is typed, or picked by
+// browsing the server's folders (`GET /api/v1/admin/folders`, in folder-browser.ts). Adding it starts its
+// first scan (SRV-044), and Home fills in live.
 import { ApiProblem, type ApiClient, type components, type Library } from '@web/api';
 import { fail } from './server';
 
@@ -54,7 +55,7 @@ export async function addLibrary(client: ApiClient, form: NewLibrary): Promise<L
 }
 
 /** What the server said about a folder, by its field code, in words that say what to do. */
-const FOLDER_CODES: Record<string, string> = {
+export const FOLDER_CODES: Record<string, string> = {
   'LIBRARY.FOLDER_UNREADABLE':
     "The server can't find that folder, or isn't allowed to read it. Check the path is typed exactly as the server sees it, and that the server's account may read the folder.",
   'LIBRARY.NOT_A_FOLDER': 'That path is a file, not a folder. Type the folder that holds the files.',
@@ -72,7 +73,8 @@ export function sayAddError(error: unknown): FormErrors {
   if (error.status === 403) return { form: "This account can't add libraries. Ask the person who runs this server." };
   const out: FormErrors = {};
   for (const field of problem?.errors ?? []) {
-    if (field.field.startsWith('folders')) {
+    // `folders[0]` when a library is made; `path` when a folder is added to one.
+    if (field.field.startsWith('folders') || field.field === 'path') {
       out.folder ??= FOLDER_CODES[field.code] ?? problem?.title ?? "The server didn't accept that folder.";
     } else if (field.field === 'name') {
       out.name ??= 'Give the library a shorter name.';

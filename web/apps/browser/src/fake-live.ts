@@ -80,6 +80,7 @@ export const itemsChanged = (libraryId: string, items: { id: string; kind?: stri
   wrap('library.items_changed', {
     items: { library_id: libraryId, items: items.map((i) => ({ kind: 'movie', parent_id: null, change: 'added', ...i })) },
   });
+export const libraryChanged = (libraryId: string, change: string) => wrap('library.changed', { library: { library_id: libraryId, change } });
 export const scanProgress = (libraryId: string, state: string, filesSeen: number, filesDone: number, filesExpected: number | null = null) =>
   wrap('library.scan_progressed', {
     scan: { library_id: libraryId, job_id: 'job_1', state, files_seen: filesSeen, files_done: filesDone, files_expected: filesExpected },

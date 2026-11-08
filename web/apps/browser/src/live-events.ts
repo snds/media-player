@@ -35,6 +35,7 @@ export type LiveEvent =
       filesExpected: number | undefined;
     }
   | { type: 'library.items_changed'; libraryId: string; items: ChangedItem[] }
+  | { type: 'library.changed'; libraryId: string; change: LibraryChange }
   | { type: 'watch_state.changed'; profileId: string; byDeviceId: string }
   | { type: 'pairing.queue_changed'; requestId: string; change: PairingChange }
   | {
@@ -50,6 +51,9 @@ export type SessionChange = components['schemas']['SessionChangeView'] | 'change
 /** What a player says it's doing. `not_reported` stands in for a state added later. */
 export type PlayState = components['schemas']['PlayStateView'];
 
+/** What happened to a library (SRV-040). `changed` for a change added later. */
+export type LibraryChange = components['schemas']['LibraryChangeView'] | 'changed';
+
 /** What happened to a request in the pairing queue (SRV-039). `changed` for a change added later. */
 export type PairingChange = components['schemas']['PairingChangeView'] | 'changed';
 
@@ -63,6 +67,7 @@ const CLOSE_REASONS: readonly string[] = ['signed_out', 'replaced', 'too_slow', 
 const SCAN_STATES: readonly string[] = ['running', 'finished', 'ended'];
 const PAIRING_CHANGES: readonly string[] = ['requested', 'approved', 'denied'];
 const SESSION_CHANGES: readonly string[] = ['started', 'state_changed', 'position', 'ended'];
+const LIBRARY_CHANGES: readonly string[] = ['created', 'updated', 'folders_changed', 'deleted'];
 const PLAY_STATES: readonly string[] = ['not_reported', 'playing', 'paused', 'buffering'];
 
 function changedItem(v: unknown): ChangedItem | undefined {
@@ -133,6 +138,18 @@ export function decodeEvent(raw: unknown): LiveEvent | undefined {
       // The server never sends one with none; one that says nothing usable is nothing to act on.
       if (items.length === 0) return undefined;
       return { type: 'library.items_changed', libraryId, items };
+    }
+    case 'library.changed': {
+      const library = data['library'];
+      if (!isObj(library)) return undefined;
+      const libraryId = str(library['library_id']);
+      if (!libraryId) return undefined;
+      const change = library['change'];
+      return {
+        type: 'library.changed',
+        libraryId,
+        change: typeof change === 'string' && LIBRARY_CHANGES.includes(change) ? (change as LibraryChange) : 'changed',
+      };
     }
     case 'watch_state.changed': {
       const ws = data['watch_state'];
