@@ -18,8 +18,10 @@
 //!
 //! A scan given [`ScanEvents`] tells the event bus how it's going (SRV-022, SRV-044): its counts every
 //! so often, and the items it added or changed since the last report, in one batch per library. So an
-//! app sees items appear while a first scan is still running. Who may see each item is the API's
-//! business, not the scanner's.
+//! app sees items appear while a first scan is still running. Its first items go out the moment
+//! they're stored, not at the next report. It also counts the files by name, ahead of the walk, so
+//! its reports can say about how many are coming. Who may see each item is the API's business, not
+//! the scanner's.
 //!
 //! A scan can also cover only some paths in a library ([`scan_paths`]): what the file watcher saw
 //! change (SRV-042, in [`watcher`]). It walks only those paths, and flags as missing only the files
@@ -144,6 +146,10 @@ pub struct ScanProgress {
     pub walked: AtomicU64,
     /// Files a worker finished with, whatever the result.
     pub finished: AtomicU64,
+    /// How many media files the scan covers in all, once a reporting scan has counted them by name.
+    /// The count runs ahead of the walk, which waits on the probes, so it's known long before
+    /// `walked` gets there.
+    pub expected: std::sync::OnceLock<u64>,
 }
 
 /// What a scan did. Stored as the job's result, so it holds only counts.
@@ -278,11 +284,18 @@ const ITEMS_PER_EVENT: usize = 200;
 
 /// Items matched since the last report, each once.
 #[derive(Default)]
-struct PendingItems(std::sync::Mutex<Vec<mp_events::ItemChange>>);
+struct PendingItems {
+    items: std::sync::Mutex<Vec<mp_events::ItemChange>>,
+    /// Wakes the reporter when items arrive, so the first of them needn't wait for a report.
+    arrived: tokio::sync::Notify,
+}
 
 impl PendingItems {
     fn add(&self, items: Vec<mp_db::MatchedItem>) {
-        let mut pending = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut pending = self.items.lock().unwrap_or_else(|e| e.into_inner());
+        if !items.is_empty() {
+            self.arrived.notify_one();
+        }
         for item in items {
             match pending.iter_mut().find(|p| p.item_id == item.id) {
                 Some(seen) => seen.added |= item.created,
@@ -297,7 +310,7 @@ impl PendingItems {
     }
 
     fn add_changed(&self, changes: Vec<mp_events::ItemChange>) {
-        let mut pending = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut pending = self.items.lock().unwrap_or_else(|e| e.into_inner());
         for change in changes {
             if !pending.iter().any(|p| p.item_id == change.item_id) {
                 pending.push(change);
@@ -306,7 +319,7 @@ impl PendingItems {
     }
 
     fn take(&self) -> Vec<mp_events::ItemChange> {
-        std::mem::take(&mut *self.0.lock().unwrap_or_else(|e| e.into_inner()))
+        std::mem::take(&mut *self.items.lock().unwrap_or_else(|e| e.into_inner()))
     }
 }
 
@@ -319,7 +332,15 @@ struct Reporter {
 }
 
 impl Reporter {
-    fn report(&self, state: mp_events::ScanState) {
+    /// Sends the items waiting and the counts. Returns whether there were items.
+    fn report(&self, state: mp_events::ScanState) -> bool {
+        let walked = self.progress.walked.load(Ordering::Relaxed);
+        // Never fewer than the walk found, if files came while it ran. A finished scan found them all.
+        let expected = match (self.progress.expected.get(), state) {
+            (Some(&counted), _) => Some(counted.max(walked)),
+            (None, mp_events::ScanState::Finished) => Some(walked),
+            (None, _) => None,
+        };
         // Items first, so the last count comes after the last of them.
         let items = self.pending.take();
         for batch in items.chunks(ITEMS_PER_EVENT) {
@@ -334,17 +355,28 @@ impl Reporter {
                 library_id: self.library_id.clone(),
                 job_id: self.events.job_id.clone(),
                 state,
-                files_seen: self.progress.walked.load(Ordering::Relaxed),
+                files_seen: walked,
                 files_done: self.progress.finished.load(Ordering::Relaxed),
+                files_expected: expected,
             }));
+        !items.is_empty()
     }
 
+    /// Reports every `every` until `done`. The scan's first items go out the moment they're stored,
+    /// not at the next report: on a first scan they're what the person is waiting for (SRV-044).
     async fn run_until(self, done: CancellationToken) -> Self {
+        let mut told_items = false;
+        let mut next = tokio::time::Instant::now() + self.events.every;
         loop {
             tokio::select! {
                 () = done.cancelled() => return self,
-                () = tokio::time::sleep(self.events.every) => {
-                    self.report(mp_events::ScanState::Running);
+                () = tokio::time::sleep_until(next) => {
+                    told_items |= self.report(mp_events::ScanState::Running);
+                    next = tokio::time::Instant::now() + self.events.every;
+                }
+                () = self.pending.arrived.notified(), if !told_items => {
+                    told_items |= self.report(mp_events::ScanState::Running);
+                    next = tokio::time::Instant::now() + self.events.every;
                 }
             }
         }
@@ -513,6 +545,8 @@ async fn scan_inner(
     // An inner token, so a worker hitting a fatal error can stop the others and the walk
     // without pretending the caller asked for it.
     let halt = stop.child_token();
+    let count_stop = halt.child_token();
+    let _count_ends = count_stop.clone().drop_guard();
 
     let (sender, receiver) = mpsc::channel::<Candidate>(settings.walk_queue_capacity.max(1));
     let walk = {
@@ -540,6 +574,16 @@ async fn scan_inner(
                 })
             })
             .collect();
+        // A reporting scan also counts the files by name, ahead of the walk, so an app can say how
+        // far it has to go (SRV-044). It stops when the scan does.
+        if pending.is_some() {
+            let (roots, progress, stop) = (roots.clone(), progress.clone(), count_stop.clone());
+            tokio::task::spawn_blocking(move || {
+                if let Some(total) = count_media_files(&roots, &stop) {
+                    let _ = progress.expected.set(total);
+                }
+            });
+        }
         let (progress, counters, halt) = (progress.clone(), counters.clone(), halt.clone());
         tokio::task::spawn_blocking(move || {
             walk_folders(roots, sender, &progress, &counters, &halt)
@@ -654,6 +698,7 @@ async fn scan_inner(
 }
 
 /// One library folder to walk, whole or in part.
+#[derive(Clone)]
 struct WalkRoot {
     folder_id: String,
     root: PathBuf,
@@ -722,6 +767,72 @@ fn walk_folders(
     results
 }
 
+/// How many media files a walk of `roots` would find, from their names alone: no file is opened
+/// or read. `None` if `stop` fired first.
+fn count_media_files(roots: &[WalkRoot], stop: &CancellationToken) -> Option<u64> {
+    let mut total = 0u64;
+    for WalkRoot { root, scopes, .. } in roots {
+        if !root.is_dir() {
+            continue;
+        }
+        let starts = match scopes {
+            None => vec![root.clone()],
+            Some(scopes) => scopes
+                .iter()
+                .filter_map(|under| match scope_start(root, under) {
+                    ScopeStart::Walk(start) => Some(start),
+                    ScopeStart::Gone | ScopeStart::Unknown => None,
+                })
+                .collect(),
+        };
+        for start in starts {
+            for entry in media_walk(&start, root).flatten() {
+                if stop.is_cancelled() {
+                    return None;
+                }
+                if is_media_entry(&entry, root) {
+                    total += 1;
+                }
+            }
+        }
+    }
+    Some(total)
+}
+
+type MediaWalk = walkdir::FilterEntry<walkdir::IntoIter, fn(&walkdir::DirEntry) -> bool>;
+
+/// Every entry under `start`, a path inside the library folder `root`, as a scan walks them: links
+/// not followed, ignored names skipped.
+fn media_walk(start: &Path, root: &Path) -> MediaWalk {
+    fn is_kept(e: &walkdir::DirEntry) -> bool {
+        e.depth() == 0
+            || !e
+                .file_name()
+                .to_str()
+                .is_some_and(mp_library::is_ignored_name)
+    }
+    // Symlinks aren't followed, so a link can't lead a scan outside the folder the admin chose
+    // (threat model section 8, path traversal). A path inside the folder is checked for links on
+    // the way by `scope_start`, and a link at the path itself isn't followed.
+    walkdir::WalkDir::new(start)
+        .follow_links(false)
+        .follow_root_links(start == root)
+        .into_iter()
+        .filter_entry(is_kept as fn(&walkdir::DirEntry) -> bool)
+}
+
+/// Whether the walk takes this entry as a media file with a name it can store.
+fn is_media_entry(entry: &walkdir::DirEntry, root: &Path) -> bool {
+    entry.file_type().is_file()
+        && mp_library::file_kind(entry.path()).is_some()
+        && entry
+            .path()
+            .strip_prefix(root)
+            .ok()
+            .and_then(stored_relative)
+            .is_some()
+}
+
 /// Where a walk of one path inside a library folder starts.
 enum ScopeStart {
     /// The path is there and plainly inside the folder.
@@ -778,21 +889,7 @@ impl FolderWalker<'_> {
     /// everything there.
     fn walk_from(&self, start: &Path) -> bool {
         let mut is_complete = true;
-        // Symlinks aren't followed, so a link can't lead a scan outside the folder the admin
-        // chose (threat model section 8, path traversal). A path inside the folder is checked
-        // for links on the way by `scope_start`, and a link at the path itself isn't followed.
-        let walker = walkdir::WalkDir::new(start)
-            .follow_links(false)
-            .follow_root_links(start == self.root)
-            .into_iter()
-            .filter_entry(|e| {
-                e.depth() == 0
-                    || !e
-                        .file_name()
-                        .to_str()
-                        .is_some_and(mp_library::is_ignored_name)
-            });
-        for entry in walker {
+        for entry in media_walk(start, self.root) {
             if self.halt.is_cancelled() {
                 is_complete = false;
                 break;

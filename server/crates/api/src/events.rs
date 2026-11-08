@@ -305,6 +305,7 @@ impl Viewer {
                             },
                             files_seen: progress.files_seen,
                             files_done: progress.files_done,
+                            files_expected: progress.files_expected,
                         }),
                         ..Default::default()
                     },

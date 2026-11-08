@@ -389,7 +389,10 @@ fn folder_problem(error: FolderError, index: usize) -> ApiError {
 
 /// Create a library.
 ///
-/// Reads a sample of each folder to detect its type. It doesn't start a scan.
+/// Reads a sample of each folder to detect its type, then queues the library's first scan, so its
+/// items start to appear at once. Follow the scan with `library.scan_progressed` and
+/// `library.items_changed` on the event channel, or with `POST /api/v1/libraries/{library_id}/scan`,
+/// which returns the scan already queued or running.
 #[utoipa::path(
     post,
     path = "/api/v1/libraries",
@@ -467,6 +470,10 @@ pub(crate) async fn create_library(
             ),
             other => other.into(),
         })?;
+    // The first scan starts now, not when someone remembers to ask (SRV-044, journey J1 step 4).
+    // Its items are stored and announced as it goes, so the first ones show within seconds.
+    let scan = mp_scanner::enqueue_scan(&state.queue, &row.id).await?;
+    tracing::info!(library_id = %row.id, job_id = %scan.id, "library created, first scan queued");
     let folders = state.db.library_folders(&row.id).await?;
     let location = format!("/api/v1/libraries/{}", row.id);
     let body = library_view(row, folders);

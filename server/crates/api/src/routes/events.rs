@@ -174,7 +174,7 @@ pub(crate) enum CloseReasonView {
 #[derive(Debug, Serialize, ToSchema)]
 #[schema(example = json!({
     "library_id": "lib_01J9", "job_id": "job_01J9", "state": "running",
-    "files_seen": 1200, "files_done": 300
+    "files_seen": 1200, "files_done": 300, "files_expected": 4000
 }))]
 pub(crate) struct LibraryScanProgress {
     /// The library.
@@ -187,6 +187,11 @@ pub(crate) struct LibraryScanProgress {
     pub files_seen: u64,
     /// Files finished with so far, whatever the result.
     pub files_done: u64,
+    /// About how many media files the scan covers in all. The server counts them by name alone, ahead
+    /// of the scan, which waits on reading each file, so an app can say "300 of about 4,000" early on.
+    /// Null until the count is done. Files added or removed while the scan runs can make it a little
+    /// off, so treat it as an estimate.
+    pub files_expected: Option<u64>,
 }
 
 /// Where a scan stands.

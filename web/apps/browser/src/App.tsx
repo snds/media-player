@@ -38,6 +38,10 @@ const MANAGE_PLAYBACK = 'manage_playback';
 const Pairing = lazy(() => import('./PairingScreen').then((m) => ({ default: m.PairingScreen })));
 /** The permission that opens the queue. Kept here as well as in pairing.ts for the same reason. */
 const MANAGE_DEVICES = 'manage_devices';
+// The page for a TV's short code (WEB-039, RFC 8628), at the address the TV shows. Fetched only when opened.
+const DeviceCode = lazy(() => import('./DeviceCodeScreen').then((m) => ({ default: m.DeviceCodeScreen })));
+/** The permission that lets a sign-in approve devices for its own profiles. Members have it too. */
+const APPROVE_DEVICES = 'approve_devices';
 
 /** What the app needs from the outside, so tests can stand in for the browser and the player. */
 export interface AppDeps {
@@ -73,6 +77,13 @@ export interface AppDeps {
    * it, a screen changes only when it is read again.
    */
   live?: LiveDeps | undefined;
+  /**
+   * Set when the app was opened at the address a TV shows (`/link`, WEB-039): after sign-in it goes to the
+   * pairing page instead of Home, with the code from `?code=` in the field. See device-code.ts `linkLanding`.
+   */
+  link?: { code: string | undefined } | undefined;
+  /** Called when the person leaves the pairing page they landed on, so a reload starts at Home. */
+  leftLink?: (() => void) | undefined;
 }
 
 /** What the live updates need from the browser (WEB-012). Web Locks and timers come from AppDeps. */
@@ -108,7 +119,8 @@ type Screen =
   | { name: 'item'; detail: ItemDetail; childItems: Item[]; back: Back }
   | { name: 'player'; detail: ItemDetail; childItems: Item[]; back: Back; file: MediaFile }
   | { name: 'overview' }
-  | { name: 'pairing' };
+  | { name: 'pairing' }
+  | { name: 'link'; code: string | undefined };
 
 /** Where a screen's Back button goes: the screen it was opened from, read again. */
 interface Back {
@@ -176,6 +188,9 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   const [permissions, setPermissions] = createSignal<readonly string[]>([]);
   const mayOverview = () => permissions().includes(MANAGE_PLAYBACK);
   const mayPairing = () => permissions().includes(MANAGE_DEVICES);
+  const mayApprove = () => permissions().includes(APPROVE_DEVICES);
+  // Opened at the address a TV shows: the pairing page comes first, once, after whatever sign-in it takes.
+  let landing = deps.link;
   // Home's rails for that profile (WEB-032). Cleared at the next sign-in or profile change (startReads).
   const [rails, setRails] = createSignal<HomeRails>();
   // A sign-in waiting for a profile to be picked. Holds the password; see Entry.
@@ -356,7 +371,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     entry = undefined;
     if (done.shared) memory.forget();
     else memory.remember({ username: done.username, userId: scope.userId, profileId: scope.profileId });
-    await showHome();
+    await showFirst();
   };
 
   const onSignIn = (event: SubmitEvent) => {
@@ -417,7 +432,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
         return;
       }
       await startReads();
-      await showHome();
+      await showFirst();
     });
 
   onMount(() => {
@@ -440,6 +455,26 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   };
 
   const backHome = () => void run('Loading…', showHome);
+
+  /** The first screen after a sign-in: the pairing page when the app was opened at a TV's address, else Home. */
+  const showFirst = async () => {
+    const link = landing;
+    landing = undefined;
+    if (link) openLink(link.code);
+    else await showHome();
+  };
+
+  /** The page for typing a TV's code (WEB-039). It reads nothing until a code is typed, or given in the address. */
+  const openLink = (code: string | undefined) => {
+    setError(undefined);
+    go({ name: 'link', code });
+  };
+
+  /** Leaves the pairing page for Home, and drops `/link` from the address. */
+  const leaveLink = () => {
+    deps.leftLink?.();
+    backHome();
+  };
 
   /**
    * A library's films and shows, through the items route that every profile may read (WEB-033). A long
@@ -726,6 +761,11 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
               Devices asking to join
             </button>
           </Show>
+          <Show when={mayApprove() && !['profiles', 'confirm', 'player', 'link'].includes(screen().name)}>
+            <button class="app__back" type="button" onClick={() => openLink(undefined)}>
+              Pair a device
+            </button>
+          </Show>
           <Show when={profile() && !['profiles', 'confirm', 'player'].includes(screen().name) && profile()}>
             {(current) => (
               <>
@@ -760,6 +800,9 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
             <h1 class="app__title" id="sign-in-heading">
               Sign in
             </h1>
+            <Show when={landing}>
+              <p class="app__body">Sign in to pair your TV or other device. You'll type its code next.</p>
+            </Show>
             <form class="app__form" onSubmit={onSignIn}>
               <label class="app__field">
                 <span>Username</span>
@@ -865,6 +908,15 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
               />
             </Suspense>
           </Show>
+        </Match>
+        <Match when={screen().name === 'link' && (screen() as Extract<Screen, { name: 'link' }>)}>
+          {(s) => (
+            <Show when={mayApprove()} fallback={<NotAllowed onBack={leaveLink} who="This account can't pair devices. Ask the person who runs this server to approve it for you." />}>
+              <Suspense fallback={<p class="app__status">Loading the page…</p>}>
+                <DeviceCode client={server.client} setTimer={timer} now={deps.now ?? Date.now} initialCode={s().code} onBack={leaveLink} />
+              </Suspense>
+            </Show>
+          )}
         </Match>
         <Match when={screen().name === 'player' && (screen() as Extract<Screen, { name: 'player' }>)}>
           {(s) => (

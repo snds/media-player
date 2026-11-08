@@ -2035,7 +2035,7 @@
           "libraries"
         ],
         "summary": "Create a library.",
-        "description": "Reads a sample of each folder to detect its type. It doesn't start a scan.",
+        "description": "Reads a sample of each folder to detect its type, then queues the library's first scan, so its\nitems start to appear at once. Follow the scan with `library.scan_progressed` and\n`library.items_changed` on the event channel, or with `POST /api/v1/libraries/{library_id}/scan`,\nwhich returns the scan already queued or running.",
         "operationId": "create_library",
         "requestBody": {
           "content": {
@@ -6498,6 +6498,15 @@
             "description": "Files finished with so far, whatever the result.",
             "minimum": 0
           },
+          "files_expected": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "About how many media files the scan covers in all. The server counts them by name alone, ahead\nof the scan, which waits on reading each file, so an app can say \"300 of about 4,000\" early on.\nNull until the count is done. Files added or removed while the scan runs can make it a little\noff, so treat it as an estimate.",
+            "minimum": 0
+          },
           "files_seen": {
             "type": "integer",
             "format": "int64",
@@ -6522,6 +6531,7 @@
         },
         "example": {
           "files_done": 300,
+          "files_expected": 4000,
           "files_seen": 1200,
           "job_id": "job_01J9",
           "library_id": "lib_01J9",

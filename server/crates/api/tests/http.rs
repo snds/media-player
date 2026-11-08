@@ -145,6 +145,24 @@ async fn creating_a_library_detects_its_type_and_returns_201_with_location() {
     let (status, _, read) = app.get(&format!("/api/v1/libraries/{id}")).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(read, body);
+
+    // SRV-044: its first scan is already queued, with nobody asking, so items start to appear at
+    // once. Asking again joins that scan rather than starting another.
+    let queued = app
+        .db
+        .claim_next_job()
+        .await
+        .unwrap()
+        .expect("a queued scan");
+    assert_eq!(queued.kind, "library.scan");
+    let payload: serde_json::Value = serde_json::from_str(&queued.payload_json).unwrap();
+    assert_eq!(payload["library_id"], id);
+    let (status, _, job) = app
+        .call("POST", &format!("/api/v1/libraries/{id}/scan"), None, true)
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    assert_eq!(job["id"], queued.id.as_str());
+    assert!(app.db.claim_next_job().await.unwrap().is_none());
 }
 
 #[tokio::test]
