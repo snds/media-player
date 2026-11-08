@@ -8,6 +8,10 @@ name = "Media server"
 # computer's own address.
 bind = "127.0.0.1:8096"
 data_dir = "server-data"
+# Reverse proxies whose X-Forwarded-For header is believed, as a comma-separated list of addresses or
+# ranges like "10.0.0.0/8, 192.0.2.7". Empty means none: the address a request is counted against is
+# always the socket's own. Only list proxies you run. Not changeable through the admin API.
+trusted_proxies = ""
 
 [database]
 # Empty means a SQLite file in data_dir. Postgres looks like postgres://user:pass@host/name.
@@ -29,6 +33,32 @@ ffprobe_path = ""
 probe_workers = 4
 walk_queue_capacity = 256
 probe_timeout_secs = 30
+
+[limits]
+# Request rate limits (SRV-026). Each is the most requests allowed in one window of window_secs, and a
+# request past one gets 429 with Retry-After. Reading media (playlists, segments, streams, files) is
+# never counted, so playback isn't slowed by these. Admins can change all but tracked_keys while the
+# server runs.
+window_secs = 60
+# Everything a signed-in device asks for, other than media.
+api_per_device = 600
+# Requests with no token, and requests with a token that doesn't work, from one address.
+anonymous_per_address = 120
+# Password sign-ins, counted on top of the lockout after repeated wrong passwords.
+sign_in_per_address = 30
+sign_in_per_account = 60
+# Starting and polling device codes (per address), and looking up, approving or denying them (per account).
+device_codes_per_address = 60
+device_codes_per_account = 30
+# Confirming or changing a password.
+password_per_address = 30
+password_per_account = 10
+# Event channel tickets.
+event_tickets_per_address = 120
+event_tickets_per_account = 60
+# The most callers remembered at once. When full, finished windows are forgotten first, then the
+# oldest. Read once at startup.
+tracked_keys = 10000
 
 [discovery]
 # Announce this server on the local network with mDNS, so apps find it without an address. It tells

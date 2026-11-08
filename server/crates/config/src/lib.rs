@@ -8,7 +8,7 @@
 //! give a plain-language error that names the setting.
 
 use std::collections::BTreeMap;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
@@ -29,6 +29,7 @@ enum Kind {
     LoopbackAddress,
     DatabaseUrl,
     LogLevel,
+    ProxyList,
     Flag,
 }
 
@@ -55,7 +56,10 @@ enum DefaultValue {
 /// Every setting the server knows. Not editable through the API, on purpose:
 /// `scan.ffprobe_path` (the server runs that file, so an API write would be code execution);
 /// `database.url` and `server.data_dir` (needed before the database opens);
-/// `server.bind`, `jobs.workers` and `playback.segment_cache_max_mb` (read once at startup).
+/// `server.bind`, `jobs.workers` and `playback.segment_cache_max_mb` (read once at startup);
+/// `server.trusted_proxies` (it decides whose address a request is counted against, so it comes
+/// only from the file or the environment, SRV-026); `limits.tracked_keys` (it sizes the rate
+/// limiter's memory once, at startup).
 pub const SETTINGS: &[Setting] = &[
     Setting {
         key: "server.name",
@@ -137,6 +141,130 @@ pub const SETTINGS: &[Setting] = &[
         is_editable: true,
         is_secret: false,
     },
+    Setting {
+        key: "server.trusted_proxies",
+        kind: Kind::ProxyList,
+        default: DefaultValue::Text(""),
+        is_editable: false,
+        is_secret: false,
+    },
+    Setting {
+        key: "limits.window_secs",
+        kind: Kind::Int { min: 1, max: 3600 },
+        default: DefaultValue::Int(60),
+        is_editable: true,
+        is_secret: false,
+    },
+    Setting {
+        key: "limits.api_per_device",
+        kind: Kind::Int {
+            min: 1,
+            max: 1_000_000,
+        },
+        default: DefaultValue::Int(600),
+        is_editable: true,
+        is_secret: false,
+    },
+    Setting {
+        key: "limits.anonymous_per_address",
+        kind: Kind::Int {
+            min: 1,
+            max: 1_000_000,
+        },
+        default: DefaultValue::Int(120),
+        is_editable: true,
+        is_secret: false,
+    },
+    Setting {
+        key: "limits.sign_in_per_address",
+        kind: Kind::Int {
+            min: 1,
+            max: 100_000,
+        },
+        default: DefaultValue::Int(30),
+        is_editable: true,
+        is_secret: false,
+    },
+    Setting {
+        key: "limits.sign_in_per_account",
+        kind: Kind::Int {
+            min: 1,
+            max: 100_000,
+        },
+        default: DefaultValue::Int(60),
+        is_editable: true,
+        is_secret: false,
+    },
+    Setting {
+        key: "limits.device_codes_per_address",
+        kind: Kind::Int {
+            min: 1,
+            max: 100_000,
+        },
+        default: DefaultValue::Int(60),
+        is_editable: true,
+        is_secret: false,
+    },
+    Setting {
+        key: "limits.device_codes_per_account",
+        kind: Kind::Int {
+            min: 1,
+            max: 100_000,
+        },
+        default: DefaultValue::Int(30),
+        is_editable: true,
+        is_secret: false,
+    },
+    Setting {
+        key: "limits.password_per_address",
+        kind: Kind::Int {
+            min: 1,
+            max: 100_000,
+        },
+        default: DefaultValue::Int(30),
+        is_editable: true,
+        is_secret: false,
+    },
+    Setting {
+        key: "limits.password_per_account",
+        kind: Kind::Int {
+            min: 1,
+            max: 100_000,
+        },
+        default: DefaultValue::Int(10),
+        is_editable: true,
+        is_secret: false,
+    },
+    Setting {
+        key: "limits.event_tickets_per_address",
+        kind: Kind::Int {
+            min: 1,
+            max: 100_000,
+        },
+        default: DefaultValue::Int(120),
+        is_editable: true,
+        is_secret: false,
+    },
+    Setting {
+        key: "limits.event_tickets_per_account",
+        kind: Kind::Int {
+            min: 1,
+            max: 100_000,
+        },
+        default: DefaultValue::Int(60),
+        is_editable: true,
+        is_secret: false,
+    },
+    Setting {
+        key: "limits.tracked_keys",
+        kind: Kind::Int {
+            min: 100,
+            max: 1_000_000,
+        },
+        default: DefaultValue::Int(10_000),
+        is_editable: false,
+        is_secret: false,
+    },
     // Off until an owner turns it on: no ticket says it starts on, and the name may be personal.
     // It also needs a non-loopback `server.bind`, which this version refuses (SRV-024).
     Setting {
@@ -213,9 +341,91 @@ pub struct Config {
     pub probe_workers: usize,
     pub walk_queue_capacity: usize,
     pub probe_timeout_secs: u64,
+    /// The reverse proxies whose `X-Forwarded-For` is believed. Empty means none (SRV-026).
+    pub trusted_proxies: Vec<ProxyRange>,
+    /// Request rate limits (SRV-026).
+    pub limits: Limits,
     /// Whether the server announces itself on the local network with mDNS (SRV-024).
     pub discovery_advertise: bool,
     pub segment_cache_max_mb: u64,
+}
+
+/// How many requests each kind of caller may make in one window (SRV-026). Each limit counts on its
+/// own, and a request over any limit it falls under is refused with `429` until its window ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(missing_docs)]
+pub struct Limits {
+    /// The length of every window, in seconds.
+    pub window_secs: u64,
+    /// Requests from one signed-in device, other than media reads, which are never counted.
+    pub api_per_device: u32,
+    /// Requests with no token from one address, other than media reads.
+    pub anonymous_per_address: u32,
+    pub sign_in_per_address: u32,
+    pub sign_in_per_account: u32,
+    pub device_codes_per_address: u32,
+    pub device_codes_per_account: u32,
+    pub password_per_address: u32,
+    pub password_per_account: u32,
+    pub event_tickets_per_address: u32,
+    pub event_tickets_per_account: u32,
+    /// The most callers the limiter remembers at once, which caps its memory.
+    pub tracked_keys: usize,
+}
+
+/// One trusted proxy address, or a range of them written as `address/prefix`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProxyRange {
+    network: IpAddr,
+    prefix: u8,
+}
+
+impl ProxyRange {
+    /// Reads `192.0.2.7`, `10.0.0.0/8`, `::1` or `fd00::/8`.
+    pub fn parse(text: &str) -> Option<Self> {
+        let (address, prefix) = match text.split_once('/') {
+            Some((address, prefix)) => (address, Some(prefix)),
+            None => (text, None),
+        };
+        let network: IpAddr = address.trim().parse().ok()?;
+        let most = if network.is_ipv4() { 32 } else { 128 };
+        let prefix = match prefix {
+            Some(p) => p.trim().parse::<u8>().ok().filter(|p| *p <= most)?,
+            None => most,
+        };
+        Some(Self { network, prefix })
+    }
+
+    /// Whether this address is in the range. An IPv4 address mapped into IPv6 counts as IPv4.
+    pub fn contains(&self, address: IpAddr) -> bool {
+        let address = match address {
+            IpAddr::V6(v6) => v6.to_ipv4_mapped().map_or(address, IpAddr::V4),
+            v4 => v4,
+        };
+        match (self.network, address) {
+            (IpAddr::V4(net), IpAddr::V4(ip)) => {
+                let mask = u32::MAX
+                    .checked_shl(32 - u32::from(self.prefix))
+                    .unwrap_or(0);
+                u32::from(net) & mask == u32::from(ip) & mask
+            }
+            (IpAddr::V6(net), IpAddr::V6(ip)) => {
+                let mask = u128::MAX
+                    .checked_shl(128 - u32::from(self.prefix))
+                    .unwrap_or(0);
+                u128::from(net) & mask == u128::from(ip) & mask
+            }
+            _ => false,
+        }
+    }
+}
+
+fn proxy_list(text: &str) -> Vec<ProxyRange> {
+    text.split(',')
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .filter_map(ProxyRange::parse)
+        .collect()
 }
 
 /// One row of the settings view for the admin API.
@@ -351,6 +561,21 @@ impl Layers {
             probe_workers: int("scan.probe_workers") as usize,
             walk_queue_capacity: int("scan.walk_queue_capacity") as usize,
             probe_timeout_secs: int("scan.probe_timeout_secs") as u64,
+            trusted_proxies: proxy_list(&text("server.trusted_proxies")),
+            limits: Limits {
+                window_secs: int("limits.window_secs") as u64,
+                api_per_device: int("limits.api_per_device") as u32,
+                anonymous_per_address: int("limits.anonymous_per_address") as u32,
+                sign_in_per_address: int("limits.sign_in_per_address") as u32,
+                sign_in_per_account: int("limits.sign_in_per_account") as u32,
+                device_codes_per_address: int("limits.device_codes_per_address") as u32,
+                device_codes_per_account: int("limits.device_codes_per_account") as u32,
+                password_per_address: int("limits.password_per_address") as u32,
+                password_per_account: int("limits.password_per_account") as u32,
+                event_tickets_per_address: int("limits.event_tickets_per_address") as u32,
+                event_tickets_per_account: int("limits.event_tickets_per_account") as u32,
+                tracked_keys: int("limits.tracked_keys") as usize,
+            },
             discovery_advertise: values["discovery.advertise"].0.as_bool() == Some(true),
             segment_cache_max_mb: int("playback.segment_cache_max_mb") as u64,
         };
@@ -695,6 +920,23 @@ fn check_value(setting: &Setting, raw: &Value) -> Result<Value, ConfigIssue> {
             }
             Ok(Value::from(text))
         }
+        Kind::ProxyList => {
+            let text = as_text()?;
+            let bad: Vec<&str> = text
+                .split(',')
+                .map(str::trim)
+                .filter(|t| !t.is_empty() && ProxyRange::parse(t).is_none())
+                .collect();
+            if let Some(first) = bad.first() {
+                return Err(issue(
+                    "CONFIG.INVALID_VALUE",
+                    format!(
+                        "Setting `{key}` must be a comma-separated list of addresses or ranges like 10.0.0.0/8, but `{first}` isn't one. Leave it empty if no reverse proxy is in front of the server."
+                    ),
+                ));
+            }
+            Ok(Value::from(text.trim()))
+        }
         Kind::LogLevel => {
             let text = as_text()?;
             if !["error", "warn", "info", "debug", "trace"].contains(&text.as_str()) {
@@ -965,6 +1207,66 @@ mod tests {
         let from_file = resolve(text, &[]).unwrap().config();
         let defaults = resolve("", &[]).unwrap().config();
         assert_eq!(from_file, defaults);
+    }
+
+    #[test]
+    fn trusted_proxies_read_addresses_and_ranges_and_refuse_anything_else() {
+        let config = resolve(
+            "[server]\ntrusted_proxies = \"10.0.0.0/8, 192.0.2.7 ,fd00::/8\"",
+            &[],
+        )
+        .unwrap()
+        .config();
+        let has = |ip: &str| {
+            let ip: IpAddr = ip.parse().unwrap();
+            config.trusted_proxies.iter().any(|r| r.contains(ip))
+        };
+        assert!(has("10.200.3.4"));
+        assert!(
+            has("::ffff:10.1.1.1"),
+            "a mapped IPv4 address counts as IPv4"
+        );
+        assert!(has("192.0.2.7"));
+        assert!(!has("192.0.2.8"));
+        assert!(has("fd12::1"));
+        assert!(!has("11.0.0.1"));
+        assert!(!has("fe80::1"));
+        assert!(
+            resolve("", &[])
+                .unwrap()
+                .config()
+                .trusted_proxies
+                .is_empty()
+        );
+        for bad in ["10.0.0.0/33", "proxy.example", "10.0.0.1/x", "::1/129"] {
+            let err = resolve(&format!("[server]\ntrusted_proxies = \"{bad}\""), &[]).unwrap_err();
+            let issue = only_issue(err);
+            assert_eq!(issue.setting, "server.trusted_proxies");
+            assert_eq!(issue.code, "CONFIG.INVALID_VALUE");
+            assert!(issue.message.contains(bad), "{}", issue.message);
+        }
+    }
+
+    #[test]
+    fn rate_limits_have_documented_defaults_and_admins_may_change_them() {
+        let limits = resolve("", &[]).unwrap().config().limits;
+        assert_eq!(limits.window_secs, 60);
+        assert_eq!(limits.api_per_device, 600);
+        assert_eq!(limits.anonymous_per_address, 120);
+        assert_eq!(limits.sign_in_per_address, 30);
+        assert_eq!(limits.password_per_account, 10);
+        assert_eq!(limits.tracked_keys, 10_000);
+        let handle = ConfigHandle::new(Layers::default()).unwrap();
+        let next = handle
+            .check_admin_changes(&[("limits.api_per_device".into(), Some(json!(50)))])
+            .unwrap();
+        assert_eq!(handle.apply(next).unwrap().limits.api_per_device, 50);
+        for fixed in ["limits.tracked_keys", "server.trusted_proxies"] {
+            let err = handle
+                .check_admin_changes(&[(fixed.into(), Some(json!("1")))])
+                .unwrap_err();
+            assert_eq!(only_issue(err).code, "CONFIG.NOT_EDITABLE", "{fixed}");
+        }
     }
 
     #[test]

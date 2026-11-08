@@ -13,6 +13,7 @@ use crate::AppState;
 use crate::authn::{ChangeOwnPassword, ClientAddress, Need, UseOwnSession};
 use crate::extract::ApiJson;
 use crate::problem::{ApiError, Problem};
+use crate::rate_limit::{Limit, enforce};
 use crate::refresh_cookie::{self, Keep};
 use crate::routes::users::{Profile, UserRole, profile_view};
 
@@ -157,6 +158,22 @@ pub(crate) async fn sign_in_with_password(
 ) -> Result<Response, ApiError> {
     // Checked before the password, so a refused request costs no hash and counts no failure.
     let cookie = refresh_cookie::requested(&headers)?;
+    // Tries, right or wrong, are limited too: each costs a slow hash, and each success makes a device
+    // (SRV-026). The name is cut to the longest a username can be, so a long one can't take memory.
+    let account: String = request
+        .username
+        .trim()
+        .to_lowercase()
+        .chars()
+        .take(64)
+        .collect();
+    enforce(
+        &state,
+        &[
+            (Limit::SignInPerAddress, &address),
+            (Limit::SignInPerAccount, &account),
+        ],
+    )?;
     let tokens = state
         .auth
         .sign_in_password(
@@ -431,11 +448,24 @@ pub(crate) async fn confirm_password(
     ClientAddress(address): ClientAddress,
     ApiJson(request): ApiJson<ConfirmPasswordRequest>,
 ) -> Result<StatusCode, ApiError> {
+    password_limits(&state, &principal, &address)?;
     state
         .auth
         .confirm_password(&principal, &request.password, &address)
         .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Confirming and changing a password share limits per address and per account, checked before the
+/// slow hash (SRV-026). The lockout after wrong passwords still applies on top.
+fn password_limits(state: &AppState, principal: &Principal, address: &str) -> Result<(), ApiError> {
+    enforce(
+        state,
+        &[
+            (Limit::PasswordPerAddress, address),
+            (Limit::PasswordPerAccount, &principal.user_id),
+        ],
+    )
 }
 
 /// A request to change a password.
@@ -472,6 +502,7 @@ pub(crate) async fn change_password(
     ClientAddress(address): ClientAddress,
     ApiJson(request): ApiJson<ChangePasswordRequest>,
 ) -> Result<StatusCode, ApiError> {
+    password_limits(&state, &principal, &address)?;
     state
         .auth
         .change_password(

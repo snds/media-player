@@ -38,7 +38,9 @@ pub use types::*;
 /// 2.1 added the event channel (CORE-022): `Action::ServerEvent`, `Action::EventChannel`,
 /// `EventChannelState`, `ScreenId::LiveEvents`, `ViewState::LiveEvents`, `ScanStateView`,
 /// `ScanProgressView` and `ChangedItemView`. Every new enum case is at the end of its enum.
-pub const CORE_ABI: &str = "2.1";
+///
+/// 2.2 added `ErrorCode::RequestRateLimited`, at the end (SRV-026).
+pub const CORE_ABI: &str = "2.2";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

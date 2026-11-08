@@ -11,6 +11,7 @@ use crate::AppState;
 use crate::authn::{ClientAddress, Signed};
 use crate::extract::ApiJson;
 use crate::problem::{ApiError, Problem};
+use crate::rate_limit::{Limit, enforce};
 use crate::routes::auth::TokenSet;
 use crate::routes::rfc3339;
 use mp_auth::DeviceInfo;
@@ -73,6 +74,7 @@ pub(crate) async fn start_device_code(
     headers: HeaderMap,
     ApiJson(request): ApiJson<StartDeviceCodeRequest>,
 ) -> Result<(StatusCode, Json<StartedDeviceCode>), ApiError> {
+    enforce(&state, &[(Limit::DeviceCodesPerAddress, &address)])?;
     let started = state
         .auth
         .start_device_code(
@@ -129,8 +131,11 @@ pub(crate) struct PollDeviceCodeRequest {
 )]
 pub(crate) async fn poll_device_code(
     State(state): State<AppState>,
+    ClientAddress(address): ClientAddress,
     ApiJson(request): ApiJson<PollDeviceCodeRequest>,
 ) -> Result<Json<TokenSet>, ApiError> {
+    // Starting and polling share one count per address, so guessing device codes is slow too (INV-1).
+    enforce(&state, &[(Limit::DeviceCodesPerAddress, &address)])?;
     Ok(Json(
         state
             .auth
@@ -195,6 +200,7 @@ pub(crate) async fn look_up_device_code(
     ClientAddress(address): ClientAddress,
     ApiJson(request): ApiJson<UserCodeRequest>,
 ) -> Result<Json<DeviceCodeDetails>, ApiError> {
+    pairing_limits(&state, &principal.user_id, &address)?;
     let found = state
         .auth
         .lookup_device_code(&principal, &request.user_code, &address)
@@ -248,6 +254,7 @@ pub(crate) async fn approve_device_code(
     ClientAddress(address): ClientAddress,
     ApiJson(request): ApiJson<ApproveDeviceCodeRequest>,
 ) -> Result<StatusCode, ApiError> {
+    pairing_limits(&state, &principal.user_id, &address)?;
     state
         .auth
         .approve_device_code(
@@ -285,9 +292,22 @@ pub(crate) async fn deny_device_code(
     ClientAddress(address): ClientAddress,
     ApiJson(request): ApiJson<UserCodeRequest>,
 ) -> Result<StatusCode, ApiError> {
+    pairing_limits(&state, &principal.user_id, &address)?;
     state
         .auth
         .deny_device_code(&principal, &request.user_code, &address)
         .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Looking up, approving and denying codes share limits per account and per address (SRV-026), on top
+/// of the lockout after wrong codes.
+fn pairing_limits(state: &AppState, account: &str, address: &str) -> Result<(), ApiError> {
+    enforce(
+        state,
+        &[
+            (Limit::DeviceCodesPerAddress, address),
+            (Limit::DeviceCodesPerAccount, account),
+        ],
+    )
 }

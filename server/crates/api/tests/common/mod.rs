@@ -10,7 +10,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode, header};
-use mp_api::{AppState, EventSettings, Events, Playback, SetupGate, router};
+use mp_api::{AppState, EventSettings, Events, Playback, RateLimiter, SetupGate, router};
 use mp_auth::Auth;
 use mp_config::{ConfigHandle, Layers};
 use mp_db::Db;
@@ -36,6 +36,8 @@ pub struct App {
     pub playback: Arc<Playback>,
     /// The same event channel the router uses.
     pub events: Arc<Events>,
+    /// The same rate limiter the router uses, sized by `limits.tracked_keys` as `mp-server` sizes it.
+    pub limiter: Arc<RateLimiter>,
     /// The owner's tokens, when the app was set up.
     pub owner: Option<Value>,
     /// The state the router was built from.
@@ -62,9 +64,11 @@ pub async fn unclaimed_full(layers: Layers, playback: Playback, settings: EventS
     let server_id = db.server_id().await.unwrap();
     let auth = Auth::new(db.clone());
     let playback = Arc::new(playback);
+    let config = ConfigHandle::new(layers).unwrap();
+    let limiter = Arc::new(RateLimiter::new(config.get().limits.tracked_keys));
     let state = AppState {
         db: db.clone(),
-        config: ConfigHandle::new(layers).unwrap(),
+        config,
         queue: Queue::new(db.clone()),
         server_id,
         auth: auth.clone(),
@@ -75,6 +79,7 @@ pub async fn unclaimed_full(layers: Layers, playback: Playback, settings: EventS
         openapi_json: Arc::new(mp_api::openapi_json()),
         playback: playback.clone(),
         events: events.clone(),
+        limiter: limiter.clone(),
     };
     let media = dir.path().join("media");
     std::fs::create_dir_all(&media).unwrap();
@@ -86,6 +91,7 @@ pub async fn unclaimed_full(layers: Layers, playback: Playback, settings: EventS
         auth,
         playback,
         events,
+        limiter,
         owner: None,
         state,
     }

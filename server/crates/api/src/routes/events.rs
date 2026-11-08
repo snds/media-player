@@ -12,8 +12,9 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use crate::AppState;
-use crate::authn::{EventCaller, Signed};
+use crate::authn::{ClientAddress, EventCaller, Signed};
 use crate::problem::{ApiError, Problem};
+use crate::rate_limit::{Limit, enforce};
 use crate::routes::items::ItemKindView;
 
 /// A one-time ticket that opens the event channel.
@@ -217,8 +218,17 @@ pub(crate) struct WatchStateChanged {
 pub(crate) async fn create_event_ticket(
     Signed(principal): Signed,
     State(state): State<AppState>,
+    ClientAddress(address): ClientAddress,
 ) -> Result<(StatusCode, Json<EventTicket>), ApiError> {
     principal.require(Permission::UseOwnSession)?;
+    // Each ticket is held in memory until it's used or runs out, so asking for them is limited (SRV-026).
+    enforce(
+        &state,
+        &[
+            (Limit::EventTicketsPerAddress, &address),
+            (Limit::EventTicketsPerAccount, &principal.user_id),
+        ],
+    )?;
     let (ticket, expires_at_ms) = state.events.tickets.issue(&principal.device_id)?;
     let url = format!("/api/v1/events?ticket={ticket}");
     Ok((

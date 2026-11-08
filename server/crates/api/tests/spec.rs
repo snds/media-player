@@ -520,3 +520,33 @@ fn the_log_filter_knows_every_media_route_and_no_other() {
         assert_eq!(mp_diagnostics::redact::scrub(path), path);
     }
 }
+
+/// SRV-026: every route but a media read can answer `429` for a rate limit, as a problem document with
+/// `Retry-After`. Media reads are never counted, so they don't list one for it.
+#[test]
+fn every_route_but_media_reads_lists_a_rate_limit_with_retry_after() {
+    for (path, method, op) in operations(&spec()) {
+        let media_read = path.starts_with("/media/") && (method == "get" || method == "head");
+        let limited = &op["responses"]["429"];
+        if media_read {
+            assert!(limited.is_null(), "{method} {path} is never rate limited");
+            continue;
+        }
+        assert_eq!(
+            limited["content"]["application/problem+json"]["schema"]["$ref"],
+            "#/components/schemas/Problem",
+            "{method} {path}"
+        );
+        assert!(
+            limited["description"]
+                .as_str()
+                .unwrap()
+                .contains("REQUEST.RATE_LIMITED"),
+            "{method} {path}"
+        );
+        assert_eq!(
+            limited["headers"]["Retry-After"]["schema"]["type"], "integer",
+            "{method} {path}"
+        );
+    }
+}
