@@ -254,6 +254,20 @@ describe('a 401 AUTH.TOKEN_EXPIRED', () => {
     expect(server.refreshes).toEqual(['mpr_1']);
   });
 
+  it('AUTH.TOKEN_INVALID for its own token (another tab swapped the shared cookie) swaps too, and sends again', async () => {
+    const server = cookieServer({
+      'POST /api/v1/events/tickets': (request) =>
+        request.headers.get('authorization') === 'Bearer tok-1' ? problem(401, 'AUTH.TOKEN_INVALID', 'Not signed in') : json(201, { ok: true }),
+    });
+    const { k, ended } = keeper(server, { setTimer: () => () => {} });
+    await k.signIn('owner', 'a passphrase');
+    const { response } = await k.client.POST('/api/v1/events/tickets');
+    expect(response.status).toBe(201);
+    expect(server.calls.filter((c) => c.path === '/api/v1/events/tickets').map((c) => c.authorization)).toEqual(['Bearer tok-1', 'Bearer tok-2']);
+    expect(server.refreshes).toEqual(['mpr_1']);
+    expect(ended).toEqual([]);
+  });
+
   it('many calls failing at once share one swap', async () => {
     const server = cookieServer({ 'GET /api/v1/libraries': expiredFor('tok-1', () => json(200, { items: [], next_cursor: null })) });
     const { k } = keeper(server, { setTimer: () => () => {} });
@@ -293,7 +307,7 @@ describe('a 401 AUTH.TOKEN_EXPIRED', () => {
   });
 
   it('other 401s are passed on as they are, with no swap', async () => {
-    const server = cookieServer({ 'GET /api/v1/libraries': () => problem(401, 'AUTH.TOKEN_INVALID', 'Unknown token') });
+    const server = cookieServer({ 'GET /api/v1/libraries': () => problem(401, 'AUTH.SOMETHING_ELSE', 'Some other refusal') });
     const { k, ended } = keeper(server, { setTimer: () => () => {} });
     await k.signIn('owner', 'a passphrase');
     expect((await k.client.GET('/api/v1/libraries')).response.status).toBe(401);

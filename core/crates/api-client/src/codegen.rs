@@ -27,6 +27,9 @@ pub const OPERATIONS: &[&str] = &[
     "list_library_files",
     "start_playback_session",
     "stop_playback_session",
+    "create_event_ticket",
+    "open_event_channel",
+    "pull_sync_events",
 ];
 
 const KEYWORDS: &[&str] = &[
@@ -135,7 +138,7 @@ pub struct Operation {
     pub query_params: &'static [&'static str],
     /// Whether the spec says it needs the access token.
     pub needs_token: bool,
-    /// The 2xx statuses the spec lists.
+    /// The 2xx statuses the spec lists, or `101` alone for a WebSocket upgrade.
     pub success: &'static [u16],
 }
 "#;
@@ -192,6 +195,11 @@ fn read_operation(id: &str, path: &str, method: &str, op: &Value) -> Result<Op, 
         .filter(|s| (200..300).contains(s))
         .collect();
     success.sort_unstable();
+    // A WebSocket route answers `101 Switching Protocols` and nothing in 2xx. That counts as
+    // its success, so the event channel (CORE-022) can be described like any other call.
+    if success.is_empty() && op["responses"].get("101").is_some() {
+        success.push(101);
+    }
     if success.is_empty() {
         return Err(format!("{id}: no success status"));
     }

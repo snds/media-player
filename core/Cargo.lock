@@ -426,9 +426,11 @@ dependencies = [
 name = "core-api"
 version = "0.0.1"
 dependencies = [
+ "core-api-client",
  "core-decision",
  "core-diagnostics",
  "core-errors",
+ "core-sim-server",
  "core-sync",
  "serde",
  "serde_json",
@@ -445,6 +447,7 @@ dependencies = [
  "core-errors",
  "core-mediainfo",
  "core-sim-server",
+ "core-websocket",
  "serde",
  "serde_json",
 ]
@@ -512,6 +515,7 @@ dependencies = [
 name = "core-sim-server"
 version = "0.0.1"
 dependencies = [
+ "core-websocket",
  "serde_json",
 ]
 
@@ -559,6 +563,10 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
 ]
+
+[[package]]
+name = "core-websocket"
+version = "0.0.1"
 
 [[package]]
 name = "cpufeatures"

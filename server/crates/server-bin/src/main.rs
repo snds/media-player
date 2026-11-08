@@ -23,7 +23,7 @@ use mp_db::Db;
 use mp_jobs::{Priority, Queue, Runner};
 use mp_scanner::{FfprobeProbe, PlaybackGate, Probe, SCAN_JOB_KIND, ScanJobHandler};
 use mp_sync::{COMPACT_JOB_KIND, CompactJobHandler, SyncLog};
-use mp_transcode::{FfmpegError, FfmpegTools, SessionConfig, SessionManager};
+use mp_transcode::{CacheLimits, FfmpegError, FfmpegTools, SessionConfig, SessionManager};
 use tokio_util::sync::CancellationToken;
 
 /// How long a session may sit with nobody asking for anything before it's stopped (working number). A
@@ -240,6 +240,8 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
     let _ = std::io::stdout().flush();
     tracing::info!(address = %address, "server started");
 
+    let lan_task = start_lan_advertising(&state, address, shutdown.clone());
+
     let stop = shutdown.clone();
     let stopping_sessions = playback.clone();
     let stopping_events = events.clone();
@@ -271,6 +273,10 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
     let _ = runner_task.await;
     let _ = maintenance_task.await;
     let _ = reaper_task.await;
+    if let Some(task) = lan_task {
+        // It sends its goodbye before it ends.
+        let _ = task.await;
+    }
     abilities_task.abort();
     playback.stop_all().await;
     db.close().await;
@@ -317,8 +323,53 @@ async fn playback_state(config: &mp_config::Config) -> Result<Playback, String> 
             "removed playback sessions left by the previous process"
         );
     }
-    let manager = SessionManager::new(tools, root, SessionConfig::default());
+    let limits = CacheLimits {
+        max_bytes: config.segment_cache_max_mb * 1024 * 1024,
+        ..CacheLimits::default()
+    };
+    tracing::info!(
+        max_bytes = limits.max_bytes,
+        "playback segments share one limit on disk"
+    );
+    let manager =
+        SessionManager::new(tools, root, SessionConfig::default()).with_cache_limits(limits);
     Ok(Playback::new(Arc::new(manager)))
+}
+
+/// Announces the server on the local network with mDNS (SRV-024) until `stop`, then says goodbye.
+///
+/// Only when it listens beyond this computer: an app on another device can't reach a loopback
+/// address, so the port 5353 socket isn't even opened. This version only allows loopback, so today
+/// this always logs and returns `None`. Past that, `discovery.advertise`, the name and this computer's
+/// address are read again every few seconds, so an admin change or a new address is announced, and
+/// turning it off sends a goodbye.
+fn start_lan_advertising(
+    state: &AppState,
+    address: std::net::SocketAddr,
+    stop: CancellationToken,
+) -> Option<tokio::task::JoinHandle<()>> {
+    if address.ip().is_loopback() {
+        tracing::info!(
+            "not advertising on the local network, because the server listens only on this computer"
+        );
+        return None;
+    }
+    let socket = match mp_net::multicast_socket() {
+        Ok(socket) => socket,
+        Err(error) => {
+            tracing::warn!(%error, "can't open the mDNS socket, so apps must be given the address");
+            return None;
+        }
+    };
+    let state = state.clone();
+    let wanted = move || mp_api::lan_advert(&state, address, mp_net::lan_ipv4());
+    Some(tokio::spawn(mp_net::advertise(
+        socket,
+        mp_net::MDNS_GROUP,
+        wanted,
+        mp_net::Timing::default(),
+        stop,
+    )))
 }
 
 /// Stops sessions nobody has asked anything of for a while.

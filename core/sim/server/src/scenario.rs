@@ -5,11 +5,13 @@
 //! sent, so a test sees what the client does with it, but it's written down in
 //! [`FakeApi::violations`], and the tests fail on any.
 
-use crate::http::{Reply, Seen};
+use crate::events::{Authed, EventHub};
+use crate::http::{Reply, Seen, Upgrade};
 use crate::spec::{Spec, SpecOp};
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
-use std::sync::Mutex;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// The operations the fake answers: the same ones `core-api-client` covers. A drift test in
 /// that crate fails if the two lists differ.
@@ -24,7 +26,13 @@ pub const COVERED: &[&str] = &[
     "list_library_files",
     "start_playback_session",
     "stop_playback_session",
+    "create_event_ticket",
+    "open_event_channel",
+    "pull_sync_events",
 ];
+
+/// How long a ticket from the fake works, like the server's.
+pub const TICKET_LIFE: Duration = Duration::from_secs(30);
 
 /// The password that the fake turns down. Any other signs in.
 pub const WRONG_PASSWORD: &str = "wrong password";
@@ -90,6 +98,8 @@ pub struct Answer {
     pub status: u16,
     pub headers: Vec<(&'static str, String)>,
     pub body: Option<Value>,
+    /// Sent instead of the above: a WebSocket upgrade, or a hang-up.
+    pub reply: Option<Box<Reply>>,
 }
 
 impl Answer {
@@ -98,6 +108,7 @@ impl Answer {
             status,
             headers: vec![],
             body: Some(body),
+            reply: None,
         }
     }
 
@@ -106,10 +117,23 @@ impl Answer {
             status,
             headers: vec![],
             body: None,
+            reply: None,
+        }
+    }
+
+    fn instead(status: u16, reply: Reply) -> Answer {
+        Answer {
+            status,
+            headers: vec![],
+            body: None,
+            reply: Some(Box::new(reply)),
         }
     }
 
     pub fn into_reply(self) -> Reply {
+        if let Some(reply) = self.reply {
+            return *reply;
+        }
         let body = self.body.map(|b| b.to_string()).unwrap_or_default();
         Reply::Answer(self.status, self.headers, body)
     }
@@ -131,6 +155,8 @@ struct State {
     busy_left: u32,
     sessions: BTreeSet<String>,
     answered: u32,
+    /// Event channel tickets not used yet, and when each runs out.
+    tickets: BTreeMap<String, Instant>,
 }
 
 /// The fake server's logic, apart from the network.
@@ -140,6 +166,7 @@ pub struct FakeApi {
     spec: &'static Spec,
     state: Mutex<State>,
     violations: Mutex<Vec<String>>,
+    events: Arc<EventHub>,
 }
 
 /// The tokens an app would have kept from an earlier sign-in: the spec's own example pair.
@@ -225,8 +252,10 @@ impl FakeApi {
                 busy_left,
                 sessions: BTreeSet::new(),
                 answered: 0,
+                tickets: BTreeMap::new(),
             }),
             violations: Mutex::new(Vec::new()),
+            events: Arc::new(EventHub::new(spec)),
         }
     }
 
@@ -234,12 +263,21 @@ impl FakeApi {
         self.scenario
     }
 
-    /// Every answer so far that the spec doesn't allow. Tests expect none.
+    /// The event channel's connections, for tests to drive.
+    pub fn events(&self) -> &Arc<EventHub> {
+        &self.events
+    }
+
+    /// Every answer so far that the spec doesn't allow, and every event channel fault. Tests
+    /// expect none.
     pub fn violations(&self) -> Vec<String> {
-        self.violations
+        let mut v = self
+            .violations
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .clone()
+            .clone();
+        v.extend(self.events.violations());
+        v
     }
 
     /// Answers one request, and checks the answer against the spec.
@@ -260,6 +298,10 @@ impl FakeApi {
         };
         let answer = self.answer_op(&mut state, n, &op, &params, seen);
         drop(state);
+        // An upgrade has no body to check; each event it sends is checked instead.
+        if answer.reply.is_some() {
+            return answer;
+        }
         if let Err(why) = self
             .spec
             .check_answer(&op, answer.status, answer.body.as_ref())
@@ -280,6 +322,10 @@ impl FakeApi {
         params: &[(String, String)],
         seen: &Seen,
     ) -> Answer {
+        // The channel takes a ticket instead of the token, so it checks for itself.
+        if op.id == "open_event_channel" {
+            return self.open_event_channel(state, n, seen);
+        }
         if op.needs_token
             && let Err(refused) = check_token(&state.tokens, n, seen)
         {
@@ -349,8 +395,24 @@ impl FakeApi {
                     state.tokens.access_ok.remove(token);
                     state.tokens.access_revoked.insert(token.to_owned());
                 }
+                // Like the server: signing out closes the device's event channel.
+                self.events.close(4001, "signed_out", Some("signed_out"));
                 Answer::empty(204)
             }
+            "create_event_ticket" => {
+                state.issued += 1;
+                let ticket = format!("mpe_sim{:040}", state.issued);
+                state
+                    .tickets
+                    .insert(ticket.clone(), Instant::now() + TICKET_LIFE);
+                let mut t = example("EventTicket");
+                let expires = t["expires_at_ms"].as_i64().unwrap_or_default();
+                t["expires_at_ms"] = json!(expires + i64::from(state.issued));
+                t["url"] = json!(format!("/api/v1/events?ticket={ticket}"));
+                t["ticket"] = json!(ticket);
+                Answer::ok(201, t)
+            }
+            "pull_sync_events" => Answer::ok(200, example("PullReply")),
             "list_libraries" => {
                 let items = if has_library {
                     vec![example("Library")]
@@ -413,6 +475,51 @@ impl FakeApi {
         }
     }
 
+    /// `GET /api/v1/events`: a ticket from the query wins over the bearer token, like the
+    /// server. A ticket works once and runs out after [`TICKET_LIFE`].
+    fn open_event_channel(&self, state: &mut State, n: u32, seen: &Seen) -> Answer {
+        let ticket = seen
+            .target
+            .split_once('?')
+            .and_then(|(_, q)| q.split('&').find_map(|p| p.strip_prefix("ticket=")))
+            .map(str::to_owned);
+        let how = match ticket {
+            Some(ticket) => match state.tickets.remove(&ticket) {
+                Some(until) if Instant::now() < until => Authed::Ticket,
+                _ => return Answer::ok(401, invalid(n)),
+            },
+            None => {
+                if let Err(refused) = check_token(&state.tokens, n, seen) {
+                    return refused;
+                }
+                Authed::Bearer
+            }
+        };
+        let key = seen.header("sec-websocket-key").unwrap_or_default();
+        let upgrade = seen
+            .header("upgrade")
+            .is_some_and(|v| v.eq_ignore_ascii_case("websocket"));
+        if !upgrade || key.is_empty() || seen.header("sec-websocket-version") != Some("13") {
+            let p = problem(
+                n,
+                400,
+                "REQUEST.INVALID",
+                "That isn't a WebSocket upgrade.",
+                false,
+                None,
+            );
+            return Answer::ok(400, p);
+        }
+        if self.events.take_hang_up() {
+            return Answer::instead(101, Reply::HangUp);
+        }
+        let accept = core_websocket::accept_key(key);
+        Answer::instead(
+            101,
+            Reply::Upgrade(Upgrade::new(accept, self.events.session(how))),
+        )
+    }
+
     fn start_playback(&self, state: &mut State, n: u32, seen: &Seen) -> Answer {
         let body: Value = serde_json::from_slice(&seen.body).unwrap_or(Value::Null);
         let (Some(file_id), true) = (body["file_id"].as_str(), body["capabilities"].is_object())
@@ -459,6 +566,7 @@ impl FakeApi {
                 status: 429,
                 headers: vec![("retry-after", retry_after_secs.to_string())],
                 body: Some(p),
+                reply: None,
             };
         }
         let mut answer = example("PlaybackAnswer");
@@ -486,6 +594,7 @@ impl FakeApi {
             status: 201,
             headers: vec![("location", stop)],
             body: Some(answer),
+            reply: None,
         }
     }
 }
@@ -768,6 +877,57 @@ mod tests {
         assert_eq!(a.status, 200);
         assert_eq!(a.body.as_ref().unwrap()["status"], "unplayable");
         assert!(a.body.as_ref().unwrap().get("session_id").is_none());
+    }
+
+    #[test]
+    fn the_event_routes_answer_within_the_spec() {
+        let api = FakeApi::new(Scenario::SignedIn);
+        let (access, _) = kept_tokens();
+        let t = Some(access.as_str());
+        let ticket = api.answer(&req("POST", "/api/v1/events/tickets", t, Value::Null));
+        assert_eq!(ticket.status, 201);
+        let body = ticket.body.unwrap();
+        let ticket = body["ticket"].as_str().unwrap().to_owned();
+        assert_eq!(body["url"], format!("/api/v1/events?ticket={ticket}"));
+        let pull = api.answer(&req("GET", "/api/v1/sync/events?limit=5", t, Value::Null));
+        assert_eq!(pull.status, 200);
+
+        let upgrade = |target: &str, token: Option<&str>, websocket: bool| {
+            let mut seen = req("GET", target, token, Value::Null);
+            if websocket {
+                seen.headers.extend([
+                    ("upgrade".to_owned(), "websocket".to_owned()),
+                    (
+                        "sec-websocket-key".to_owned(),
+                        "dGhlIHNhbXBsZSBub25jZQ==".to_owned(),
+                    ),
+                    ("sec-websocket-version".to_owned(), "13".to_owned()),
+                ]);
+            }
+            api.answer(&seen)
+        };
+        let by_ticket = format!("/api/v1/events?ticket={ticket}");
+        let ok = upgrade(&by_ticket, None, true);
+        assert_eq!(ok.status, 101);
+        match ok.reply.map(|r| *r) {
+            Some(Reply::Upgrade(u)) => assert_eq!(u.accept, "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="),
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(upgrade(&by_ticket, None, true).status, 401, "used once");
+        assert_eq!(
+            upgrade(&by_ticket, t, true).status,
+            401,
+            "a bad ticket wins over a token"
+        );
+        assert_eq!(upgrade("/api/v1/events", None, true).status, 401);
+        assert_eq!(upgrade("/api/v1/events", t, false).status, 400);
+        assert_eq!(upgrade("/api/v1/events", t, true).status, 101);
+        api.events().hang_up_next(1);
+        assert_eq!(
+            upgrade("/api/v1/events", t, true).reply,
+            Some(Box::new(Reply::HangUp))
+        );
+        assert_eq!(api.violations(), Vec::<String>::new());
     }
 
     #[test]

@@ -28,6 +28,7 @@ mp-dovi = { path = "crates/dovi" }
 mp-jobs = { path = "crates/jobs" }
 mp-library = { path = "crates/library" }
 mp-metadata = { path = "crates/metadata" }
+mp-net = { path = "crates/net" }
 mp-scanner = { path = "crates/scanner" }
 mp-sync = { path = "crates/sync" }
 mp-transcode = { path = "crates/transcode" }
@@ -59,6 +60,9 @@ regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
+# The mDNS socket (SRV-024). Sharing port 5353 with the computer's own responder needs SO_REUSEPORT,
+# which std can't set before binding. Already in the lock file through tokio.
+socket2 = { version = "0.6", features = ["all"] }
 sqlx = { version = "0.9", default-features = false, features = ["any", "macros", "migrate", "postgres", "runtime-tokio", "sqlite"] }
 tempfile = "3"
 thiserror = "2"

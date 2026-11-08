@@ -815,22 +815,16 @@ async fn a_deleted_segment_is_made_again_byte_for_byte() {
 #[cfg(unix)]
 #[tokio::test]
 async fn a_run_that_dies_partway_is_started_again_and_the_film_comes_out_whole() {
-    use std::os::unix::fs::PermissionsExt;
     let Some(tools) = tools() else { return };
     let dir = tempfile::tempdir().unwrap();
     let source = hevc_mkv(dir.path(), None);
     let mark = dir.path().join("died-once");
     let script = dir.path().join("ffmpeg");
-    std::fs::write(
-        &script,
-        format!(
+    mp_transcode::testing::write_executable(&script, &format!(
             "#!/bin/sh\nif [ ! -e '{mark}' ]; then touch '{mark}'; '{real}' \"$@\" | head -c 40000; exit 1; fi\nexec '{real}' \"$@\"\n",
             mark = mark.display(),
             real = tools.ffmpeg.display(),
-        ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        )).unwrap();
     let dying = FfmpegTools {
         ffmpeg: script,
         ffprobe: tools.ffprobe.clone(),
@@ -849,4 +843,140 @@ async fn a_run_that_dies_partway_is_started_again_and_the_film_comes_out_whole()
     assert_picture_untouched(&tools, &source, &init, &segments, scratch.path()).await;
     assert_eq!(session.differences(), 0);
     session.stop().await.unwrap();
+}
+
+/// Bytes in every session folder under `root`, files only, as the disk has them. The keyframe cache
+/// isn't a session's, and doesn't count.
+fn bytes_on_disk(root: &Path) -> u64 {
+    let Ok(sessions) = std::fs::read_dir(root) else {
+        return 0;
+    };
+    sessions
+        .filter_map(Result::ok)
+        .filter(|e| e.file_name() != "keyframes" && e.path().is_dir())
+        .filter_map(|e| std::fs::read_dir(e.path()).ok())
+        .flatten()
+        .filter_map(Result::ok)
+        .filter_map(|e| e.metadata().ok())
+        .filter(|m| m.is_file())
+        .map(|m| m.len())
+        .sum()
+}
+
+/// SRV-078: three sessions playing at once keep to one limit between them, measured on disk about every
+/// half millisecond by this test, not by the cache. What the cache deleted is made again when asked for,
+/// byte for byte, and every segment each player gets is the one a session alone made.
+#[tokio::test]
+async fn several_sessions_keep_to_one_limit_and_what_went_comes_back_the_same() {
+    use mp_transcode::cache::CacheLimits;
+    use mp_transcode::session::{SessionConfig, SessionManager};
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+    let Some(tools) = tools() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("long.mkv");
+    std::fs::write(
+        &source,
+        mp_dovi::synth::plain_hevc_clip_with_sound(None, false, 6, &[]).unwrap(),
+    )
+    .unwrap();
+    let plain = || job(&source, VideoCodec::Hevc, AudioStep::None);
+    let mut settings = config();
+    settings.ahead_segments = 2;
+    // One session alone, with no limit to speak of, says what every segment is.
+    let alone = SessionManager::new(
+        tools.clone(),
+        dir.path().join("alone"),
+        SessionConfig::default(),
+    )
+    .with_remux_config(settings);
+    let s = alone.start_plain(plain(), None, 0).await.unwrap();
+    let total = s.total_segments();
+    let mut expected = vec![];
+    for n in 0..total {
+        expected.push(std::fs::read(s.segment(n).await.unwrap()).unwrap());
+    }
+    alone.stop_all().await;
+    let biggest = expected.iter().map(Vec::len).max().unwrap() as u64;
+    let all: u64 = expected.iter().map(|e| e.len() as u64).sum();
+    // Three players each hold two segments ahead and one being written: nine of the biggest. A little
+    // over that leaves the rest to be deleted as they go.
+    let limit = biggest * 12;
+    assert!(
+        all * 3 > limit * 2,
+        "the clip is too short to need the limit"
+    );
+    let root = dir.path().join("shared");
+    let manager = Arc::new(
+        SessionManager::new(tools.clone(), root.clone(), SessionConfig::default())
+            .with_remux_config(settings)
+            .with_cache_limits(CacheLimits {
+                max_bytes: limit,
+                check_every: Duration::from_millis(20),
+                recently_served: Duration::ZERO,
+                ..CacheLimits::default()
+            }),
+    );
+    let done = Arc::new(AtomicBool::new(false));
+    let peak = Arc::new(AtomicU64::new(0));
+    let sampler = {
+        let (done, peak, root) = (done.clone(), peak.clone(), root.clone());
+        std::thread::spawn(move || {
+            while !done.load(Ordering::SeqCst) {
+                peak.fetch_max(bytes_on_disk(&root), Ordering::SeqCst);
+                std::thread::sleep(Duration::from_micros(500));
+            }
+        })
+    };
+    let mut sessions = vec![];
+    for _ in 0..3 {
+        sessions.push(manager.start_plain(plain(), None, 0).await.unwrap());
+    }
+    let play = |s: Arc<RemuxSession>| {
+        let expected = &expected;
+        async move {
+            for n in 0..total {
+                let got = std::fs::read(s.segment(n).await.unwrap()).unwrap();
+                assert_eq!(got, expected[n as usize], "segment {n}");
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        }
+    };
+    tokio::join!(
+        play(sessions[0].clone()),
+        play(sessions[1].clone()),
+        play(sessions[2].clone())
+    );
+    let usage = manager.cache().enforce();
+    assert!(usage.evicted_segments > 0, "{usage:?}");
+    // The first segment went long ago, and comes back the same, through the route a player uses.
+    let first = sessions[0].dir().join("seg00000.m4s");
+    assert!(!first.exists(), "segment 0 was never deleted");
+    let app = mp_transcode::http::router(manager.clone());
+    let request = axum::http::Request::builder()
+        .uri(format!("/{}/seg/00000.m4s", sessions[0].id()))
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let response = tower::ServiceExt::oneshot(app, request).await.unwrap();
+    assert_eq!(response.status(), 200);
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert_eq!(body.to_vec(), expected[0]);
+    done.store(true, Ordering::SeqCst);
+    sampler.join().unwrap();
+    let peak = peak.load(Ordering::SeqCst);
+    eprintln!(
+        "{total} segments a session, the biggest {biggest} bytes, the limit {limit}, the most on disk {peak}, {} deleted",
+        usage.evicted_segments
+    );
+    assert!(
+        peak <= limit,
+        "{peak} bytes on disk with a limit of {limit}"
+    );
+    for s in &sessions {
+        assert_eq!(s.differences(), 0);
+    }
+    manager.stop_all().await;
+    assert_eq!(bytes_on_disk(&root), 0);
 }

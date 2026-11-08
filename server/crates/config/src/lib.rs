@@ -30,6 +30,7 @@ enum Kind {
     DatabaseUrl,
     LogLevel,
     ProxyList,
+    Flag,
 }
 
 /// The description of one setting.
@@ -49,14 +50,16 @@ pub struct Setting {
 enum DefaultValue {
     Text(&'static str),
     Int(i64),
+    Flag(bool),
 }
 
 /// Every setting the server knows. Not editable through the API, on purpose:
 /// `scan.ffprobe_path` (the server runs that file, so an API write would be code execution);
 /// `database.url` and `server.data_dir` (needed before the database opens);
-/// `server.bind` and `jobs.workers` (read once at startup); `server.trusted_proxies` (it decides whose
-/// address a request is counted against, so it comes only from the file or the environment, SRV-026);
-/// `limits.tracked_keys` (it sizes the rate limiter's memory once, at startup).
+/// `server.bind`, `jobs.workers` and `playback.segment_cache_max_mb` (read once at startup);
+/// `server.trusted_proxies` (it decides whose address a request is counted against, so it comes
+/// only from the file or the environment, SRV-026); `limits.tracked_keys` (it sizes the rate
+/// limiter's memory once, at startup).
 pub const SETTINGS: &[Setting] = &[
     Setting {
         key: "server.name",
@@ -262,6 +265,27 @@ pub const SETTINGS: &[Setting] = &[
         is_editable: false,
         is_secret: false,
     },
+    // Off until an owner turns it on: no ticket says it starts on, and the name may be personal.
+    // It also needs a non-loopback `server.bind`, which this version refuses (SRV-024).
+    Setting {
+        key: "discovery.advertise",
+        kind: Kind::Flag,
+        default: DefaultValue::Flag(false),
+        is_editable: true,
+        is_secret: false,
+    },
+    // The most disk every playback session's segments may take together, in MiB (SRV-078). 16 GiB
+    // unless set. The least is 256 MiB, room for a few films' segments ahead of their players.
+    Setting {
+        key: "playback.segment_cache_max_mb",
+        kind: Kind::Int {
+            min: 256,
+            max: 16 * 1024 * 1024,
+        },
+        default: DefaultValue::Int(16 * 1024),
+        is_editable: false,
+        is_secret: false,
+    },
 ];
 
 /// Where a setting's value came from.
@@ -321,6 +345,9 @@ pub struct Config {
     pub trusted_proxies: Vec<ProxyRange>,
     /// Request rate limits (SRV-026).
     pub limits: Limits,
+    /// Whether the server announces itself on the local network with mDNS (SRV-024).
+    pub discovery_advertise: bool,
+    pub segment_cache_max_mb: u64,
 }
 
 /// How many requests each kind of caller may make in one window (SRV-026). Each limit counts on its
@@ -494,6 +521,7 @@ impl Layers {
                 let default = match setting.default {
                     DefaultValue::Text(t) => Value::from(t),
                     DefaultValue::Int(i) => Value::from(i),
+                    DefaultValue::Flag(b) => Value::from(b),
                 };
                 (default, Source::Default)
             };
@@ -548,6 +576,8 @@ impl Layers {
                 event_tickets_per_account: int("limits.event_tickets_per_account") as u32,
                 tracked_keys: int("limits.tracked_keys") as usize,
             },
+            discovery_advertise: values["discovery.advertise"].0.as_bool() == Some(true),
+            segment_cache_max_mb: int("playback.segment_cache_max_mb") as u64,
         };
         Ok(Resolved {
             config: Arc::new(config),
@@ -696,10 +726,13 @@ fn flatten(
         toml::Value::Integer(i) => {
             out.insert(prefix.to_string(), Value::from(*i));
         }
+        toml::Value::Boolean(b) => {
+            out.insert(prefix.to_string(), Value::from(*b));
+        }
         _ => issues.push(ConfigIssue {
             setting: prefix.to_string(),
             code: "CONFIG.WRONG_TYPE",
-            message: format!("Setting `{prefix}` must be text or a whole number."),
+            message: format!("Setting `{prefix}` must be text, a whole number, or true or false."),
         }),
     }
 }
@@ -917,6 +950,19 @@ fn check_value(setting: &Setting, raw: &Value) -> Result<Value, ConfigIssue> {
             }
             Ok(Value::from(text))
         }
+        Kind::Flag => match raw {
+            Value::Bool(b) => Ok(Value::from(*b)),
+            // Environment variables are always text.
+            Value::String(s) if s.trim() == "true" => Ok(Value::from(true)),
+            Value::String(s) if s.trim() == "false" => Ok(Value::from(false)),
+            _ => Err(issue(
+                "CONFIG.WRONG_TYPE",
+                format!(
+                    "Setting `{key}` must be true or false, but it is {}.",
+                    shown()
+                ),
+            )),
+        },
     }
 }
 
@@ -1221,6 +1267,25 @@ mod tests {
                 .unwrap_err();
             assert_eq!(only_issue(err).code, "CONFIG.NOT_EDITABLE", "{fixed}");
         }
+    }
+
+    #[test]
+    fn advertising_is_off_unless_turned_on_and_takes_only_true_or_false() {
+        assert!(!resolve("", &[]).unwrap().config().discovery_advertise);
+        let on = "[discovery]\nadvertise = true\n";
+        assert!(resolve(on, &[]).unwrap().config().discovery_advertise);
+        let env_off = [("MP_SERVER_DISCOVERY__ADVERTISE", "false")];
+        assert!(!resolve(on, &env_off).unwrap().config().discovery_advertise);
+        let issue = only_issue(resolve("[discovery]\nadvertise = \"yes\"\n", &[]).unwrap_err());
+        assert_eq!(issue.setting, "discovery.advertise");
+        assert!(issue.message.contains("true or false"), "{}", issue.message);
+
+        let handle = ConfigHandle::new(Layers::default()).unwrap();
+        let change = ("discovery.advertise".to_string(), Some(json!(true)));
+        handle
+            .apply(handle.check_admin_changes(&[change]).unwrap())
+            .unwrap();
+        assert!(handle.get().discovery_advertise, "an admin can turn it on");
     }
 
     #[test]

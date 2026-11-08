@@ -54,6 +54,11 @@ export function fakeLocks(): LocksLike & { held: Set<string> } {
           });
       };
       if (!held.has(name)) return grant();
+      // Like the real one: with `ifAvailable`, a held lock calls back at once with null instead of waiting.
+      if (options.ifAvailable) {
+        Promise.resolve(callback(null)).then(resolve, reject);
+        return;
+      }
       const queue = queues.get(name) ?? [];
       queues.set(name, queue);
       queue.push(grant);

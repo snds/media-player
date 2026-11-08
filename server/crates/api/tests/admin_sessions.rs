@@ -244,3 +244,40 @@ async fn the_list_pages_with_cursors() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_problem(&headers, &body, status, "REQUEST.INVALID");
 }
+
+/// SRV-078: every page says how full the disk space for segments is, when there's an FFmpeg to make
+/// them. With none, there's nothing to say, and it's left out.
+#[tokio::test]
+async fn the_list_says_how_full_the_segment_cache_is() {
+    let (app, _) = app().await;
+    let owner = app.owner.clone().unwrap();
+    let (status, _, body) = app.send("GET", LIST, None, Some(token(&owner))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.get("segment_cache").is_none(), "{body}");
+
+    let work = tempfile::tempdir().unwrap();
+    // Nothing runs this. Listing sessions never starts FFmpeg.
+    let tools = mp_transcode::FfmpegTools::beside(work.path().join("ffmpeg"));
+    let manager = mp_transcode::SessionManager::new(
+        tools,
+        work.path().join("sessions"),
+        mp_transcode::SessionConfig::default(),
+    )
+    .with_cache_limits(mp_transcode::CacheLimits {
+        max_bytes: 512 * 1024 * 1024,
+        ..mp_transcode::CacheLimits::default()
+    });
+    let app = common::claimed_with(
+        Layers::default(),
+        Playback::new(std::sync::Arc::new(manager)),
+    )
+    .await;
+    let owner = app.owner.clone().unwrap();
+    let (status, _, body) = app.send("GET", LIST, None, Some(token(&owner))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(
+        body["segment_cache"],
+        serde_json::json!({"used_bytes": 0, "max_bytes": 536870912, "evicted_segments": 0}),
+        "{body}"
+    );
+}

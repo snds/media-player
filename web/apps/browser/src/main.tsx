@@ -5,6 +5,8 @@ import { openCache } from '@web/data';
 import { chooseHlsMode, HlsAdapter } from '@web/player';
 import { applyMode, detectMode } from '@web/ui';
 import { App, type AppDeps } from './App';
+import type { SocketLike } from './live-channel';
+import { BROADCAST_NAME, type BroadcastLike } from './live-tabs';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('The page has no #root element.');
@@ -36,6 +38,22 @@ const deps: AppDeps = {
   // The last profile chosen here: IDs and the sign-in name, never a token or a password.
   memory: localStorageOrNothing(),
   locks: 'locks' in navigator ? navigator.locks : undefined,
+  // Live updates (WEB-012): one WebSocket per device, shared between this site's tabs.
+  live: {
+    openSocket: (url) => new WebSocket(url) as unknown as SocketLike,
+    broadcast: () => ('BroadcastChannel' in window ? (new BroadcastChannel(BROADCAST_NAME) as unknown as BroadcastLike) : undefined),
+    onWake: (fn) => {
+      const onVisible = () => {
+        if (document.visibilityState === 'visible') fn();
+      };
+      window.addEventListener('online', fn);
+      document.addEventListener('visibilitychange', onVisible);
+      return () => {
+        window.removeEventListener('online', fn);
+        document.removeEventListener('visibilitychange', onVisible);
+      };
+    },
+  },
   // Loaded on the first Play, not in the first download (WEB-007). HlsAdapter loads it the same way.
   probe: async () => {
     const { browserEnv, probeBrowser } = await import('@web/capabilities');

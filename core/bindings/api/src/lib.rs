@@ -16,6 +16,7 @@ uniffi::setup_scaffolding!("core_api");
 #[macro_use]
 mod macros;
 pub mod facade;
+mod live;
 pub mod meta;
 pub mod router;
 pub mod types;
@@ -34,8 +35,12 @@ pub use types::*;
 /// numbers of existing `ErrorCode` cases by adding codes in the middle. This was done
 /// before any app shipped, so no installed app reads the old numbers.
 ///
-/// 2.1 added `ErrorCode::RequestRateLimited`, at the end (SRV-026).
-pub const CORE_ABI: &str = "2.1";
+/// 2.1 added the event channel (CORE-022): `Action::ServerEvent`, `Action::EventChannel`,
+/// `EventChannelState`, `ScreenId::LiveEvents`, `ViewState::LiveEvents`, `ScanStateView`,
+/// `ScanProgressView` and `ChangedItemView`. Every new enum case is at the end of its enum.
+///
+/// 2.2 added `ErrorCode::RequestRateLimited`, at the end (SRV-026).
+pub const CORE_ABI: &str = "2.2";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

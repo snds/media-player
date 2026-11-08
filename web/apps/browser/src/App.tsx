@@ -1,4 +1,4 @@
-import { createSignal, Match, onCleanup, onMount, Show, Switch, untrack, type JSX } from 'solid-js';
+import { createSignal, For, Match, onCleanup, onMount, Show, Switch, untrack, type JSX } from 'solid-js';
 import { ApiProblem, type Library, type MediaFile, type StartPlaybackResult } from '@web/api';
 import type { DeviceCaps } from '@web/capabilities';
 import { CachedReads, memoryCache, noCache, type CacheStore, type From } from '@web/data';
@@ -7,9 +7,13 @@ import { StreamDetails, type DSMode } from '@web/ui';
 import type { CacheScope } from '@web/data';
 import { DetailsScreen, HomeScreen, LibraryScreen } from './ItemScreens';
 import { itemName, type HomeRails, type Item, type ItemDetail } from './items';
+import { EventChannel, type SocketLike } from './live-channel';
+import { scanLine, type LiveEvent } from './live-events';
+import { LiveTabs, type BroadcastLike, type LiveMessage } from './live-tabs';
 import { ProfilePicker } from './ProfilePicker';
 import { focusFirst, ProfileMemory, shouldAsk } from './profiles';
 import {
+  eventTicketUrl,
   getHome,
   getItem,
   listItems,
@@ -54,7 +58,28 @@ export interface AppDeps {
   locks?: LocksLike | undefined;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => () => void;
+  /**
+   * The server's event channel (WEB-012), so screens update by themselves when something changes. Without
+   * it, a screen changes only when it is read again.
+   */
+  live?: LiveDeps | undefined;
 }
+
+/** What the live updates need from the browser (WEB-012). Web Locks and timers come from AppDeps. */
+export interface LiveDeps {
+  /** Opens a WebSocket. */
+  openSocket(url: string): SocketLike;
+  /** A BroadcastChannel to this site's other tabs, or undefined where there is none. */
+  broadcast?: (() => BroadcastLike | undefined) | undefined;
+  random?: (() => number) | undefined;
+  /** Calls `fn` when the network comes back or the page comes into view, so a waiting connection tries now. Returns a cancel. */
+  onWake?: ((fn: () => void) => () => void) | undefined;
+}
+
+/** How long the app gathers live events before fetching again, so a burst from a scan costs one fetch. */
+export const LIVE_REFRESH_DELAY_MS = 250;
+/** How long a finished scan's line stays. */
+export const SCAN_DONE_SHOW_MS = 5_000;
 
 /** What the sign-in form says when a sign-in ended by itself. */
 export function endedMessage(reason: EndReason): string {
@@ -139,6 +164,11 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   const [rails, setRails] = createSignal<HomeRails>();
   // A sign-in waiting for a profile to be picked. Holds the password; see Entry.
   let entry: Entry | undefined;
+  // Live updates (WEB-012): this tab's place in the device's one event connection, and the scans it hears of.
+  let live: LiveTabs | undefined;
+  const [scans, setScans] = createSignal<ReadonlyMap<string, string>>(new Map());
+  // Library names seen on Home, for the scan lines.
+  const libraryNames = new Map<string, string>();
   // Counts moves between screens, so a late answer for a screen already left doesn't pull the user back.
   let moves = 0;
   const go = (next: Screen) => {
@@ -222,6 +252,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
 
   /** The device was revoked, or its refresh token stopped working: back to the form, cache deleted. */
   const ended = (reason: EndReason, scope: CacheScope | undefined) => {
+    stopLive();
     const leaving = reads;
     reads = undefined;
     entry = undefined;
@@ -380,10 +411,14 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
    * land here: its reads were forgotten when it was left, and forgotten reads show nothing.
    */
   const showHome = async () => {
+    startLive();
     const railsRead = reads ? reads.read('home', () => getHome(server.client), (value) => setRails(value)) : Promise.resolve(undefined);
     // Handled by Promise.all below; this stops it counting as unhandled while the libraries load.
     railsRead.catch(() => {});
-    await Promise.all([cacheFirst('libraries', () => listLibraries(server.client), (libraries): Screen => ({ name: 'home', libraries })), railsRead]);
+    await Promise.all([cacheFirst('libraries', () => listLibraries(server.client), (libraries): Screen => {
+        for (const l of libraries) libraryNames.set(l.id, l.name);
+        return { name: 'home', libraries };
+      }), railsRead]);
   };
 
   const backHome = () => void run('Loading…', showHome);
@@ -401,16 +436,19 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
       ),
     );
 
+  /** An item and a show's seasons or a season's episodes, as its page shows them. */
+  const fetchItemPage = async (id: string): Promise<ItemPage> => {
+    const detail = await getItem(server.client, id);
+    const childItems = detail.kind === 'show' || detail.kind === 'season' ? await listItems(server.client, detail.library_id, detail.id) : [];
+    return { detail, childItems };
+  };
+
   /** An item's page, with a show's seasons or a season's episodes (WEB-034). */
   const openItem = (item: Pick<Item, 'id'>, back: Back) =>
     void run('Loading…', () =>
       cacheFirst(
         `item:${item.id}`,
-        async (): Promise<ItemPage> => {
-          const detail = await getItem(server.client, item.id);
-          const childItems = detail.kind === 'show' || detail.kind === 'season' ? await listItems(server.client, detail.library_id, detail.id) : [];
-          return { detail, childItems };
-        },
+        () => fetchItemPage(item.id),
         (page): Screen => ({ name: 'item', ...page, back }),
       ),
     );
@@ -426,6 +464,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
 
   const onSignOut = () =>
     void run('Signing out…', async () => {
+      stopLive();
       const leaving = reads;
       reads = undefined;
       entry = undefined;
@@ -439,6 +478,186 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
       await leaving?.forget();
     });
 
+  // ---- Live updates (WEB-012) ----
+  //
+  // Events are hints: each one only says what to fetch again. Reads go through `reads` like any other, so
+  // they're saved where every read is saved, which on a shared computer is this tab's memory only, never
+  // IndexedDB (WEB-105). Fetches started by events are gathered for a moment, so a burst of events costs
+  // one fetch of each thing on screen.
+  const timer =
+    deps.setTimer ??
+    ((fn: () => void, ms: number) => {
+      const id = setTimeout(fn, ms);
+      return () => clearTimeout(id);
+    });
+  const pending = { rails: false, screen: false };
+  let cancelRefresh: (() => void) | undefined;
+  let refreshing = false;
+  const scanTimers = new Map<string, () => void>();
+
+  /** Starts this tab's part in the event connection for the device signed in now, once per device. */
+  function startLive() {
+    const liveDeps = deps.live;
+    const deviceId = server.deviceId;
+    if (!liveDeps || !deviceId || live?.deviceId === deviceId) return;
+    stopLive();
+    const tabs: LiveTabs = new LiveTabs({
+      deviceId,
+      locks: deps.locks,
+      broadcast: liveDeps.broadcast?.(),
+      lead: (say, takingOver) => {
+        const channel = new EventChannel({
+          ticketUrl: () => eventTicketUrl(server.client, server.origin),
+          open: (url) => liveDeps.openSocket(url),
+          onEvent: (event) => say({ kind: 'event', event }),
+          onSignedOut: () => say({ kind: 'signed-out' }),
+          onResync: () => say({ kind: 'resync' }),
+          resyncFirst: takingOver,
+          setTimer: timer,
+          ...(liveDeps.random ? { random: liveDeps.random } : {}),
+          ...(deps.now ? { now: deps.now } : {}),
+        });
+        channel.start();
+        const cancelWake = liveDeps.onWake?.(() => channel.wake());
+        return {
+          stop: () => {
+            cancelWake?.();
+            channel.stop();
+          },
+        };
+      },
+      // Only for the sign-in it was started for: a profile switch makes a new device, and the old one's
+      // goodbye must not end the new sign-in.
+      onMessage: (message) => {
+        if (live === tabs && server.deviceId === tabs.deviceId) heard(message);
+      },
+    });
+    live = tabs;
+    tabs.start();
+  }
+
+  /** Leaves the event connection (handing it to another tab, if one is open) and forgets what it said. */
+  function stopLive() {
+    live?.stop();
+    live = undefined;
+    cancelRefresh?.();
+    cancelRefresh = undefined;
+    pending.rails = pending.screen = false;
+    for (const cancel of scanTimers.values()) cancel();
+    scanTimers.clear();
+    setScans(new Map());
+  }
+
+  const heard = (message: LiveMessage) => {
+    if (message.kind === 'signed-out') {
+      // Back to the form with "signed out, perhaps from another device", as a refused call does.
+      server.endedByServer();
+      return;
+    }
+    if (message.kind === 'resync') {
+      refreshSoon(true, true);
+      return;
+    }
+    onEvent(message.event);
+  };
+
+  const onEvent = (event: LiveEvent) => {
+    const now = screen();
+    switch (event.type) {
+      case 'watch_state.changed':
+        // The server sends only this profile's; anything else is ignored all the same.
+        if (event.profileId !== server.scope?.profileId) return;
+        refreshSoon(true, now.name === 'item');
+        return;
+      case 'library.items_changed': {
+        const touched = new Set(event.items.flatMap((i) => (i.parentId ? [i.id, i.parentId] : [i.id])));
+        const onScreen = (now.name === 'library' && now.library.id === event.libraryId) || (now.name === 'item' && touched.has(now.detail.id));
+        refreshSoon(true, onScreen);
+        return;
+      }
+      case 'library.scan_progressed': {
+        const line = scanLine(libraryNames.get(event.libraryId), event);
+        setScans((all) => new Map(all).set(event.libraryId, line));
+        scanTimers.get(event.libraryId)?.();
+        scanTimers.delete(event.libraryId);
+        if (event.state !== 'running') {
+          scanTimers.set(
+            event.libraryId,
+            timer(() => {
+              scanTimers.delete(event.libraryId);
+              setScans((all) => {
+                const left = new Map(all);
+                left.delete(event.libraryId);
+                return left;
+              });
+            }, SCAN_DONE_SHOW_MS),
+          );
+        }
+        return;
+      }
+      default:
+        return;
+    }
+  };
+
+  /** Fetches Home's rails and/or the screen on show again, shortly, once for however many events ask. */
+  const refreshSoon = (rails: boolean, onScreen: boolean) => {
+    pending.rails ||= rails;
+    pending.screen ||= onScreen;
+    if (cancelRefresh || refreshing || !(pending.rails || pending.screen)) return;
+    cancelRefresh = timer(() => {
+      cancelRefresh = undefined;
+      void refreshNow();
+    }, LIVE_REFRESH_DELAY_MS);
+  };
+
+  const refreshNow = async () => {
+    const { rails: doRails, screen: doScreen } = pending;
+    pending.rails = pending.screen = false;
+    refreshing = true;
+    try {
+      await Promise.all([doRails ? refreshRails() : undefined, doScreen ? refreshScreen() : undefined]);
+    } catch {
+      // A hint that couldn't be acted on: the screen keeps what it has, and the next read catches up.
+    } finally {
+      refreshing = false;
+      if (live) refreshSoon(false, false);
+    }
+  };
+
+  /** Home's rails again, for whoever is signed in now. Saved like any read; shown only if still theirs. */
+  const refreshRails = async () => {
+    const r = reads;
+    if (!r) return;
+    await r.read('home', () => getHome(server.client), (value, from) => {
+      if (from === 'network' && reads === r) setRails(value);
+    });
+  };
+
+  /** The library or item on screen again, without leaving it or moving focus. Dropped if the user moved on. */
+  const refreshScreen = async () => {
+    const r = reads;
+    const shown = screen();
+    const move = moves;
+    if (!r) return;
+    const still = () => reads === r && moves === move;
+    if (shown.name === 'library') {
+      const id = shown.library.id;
+      await r.read(`items:${id}`, () => listItems(server.client, id), (items, from) => {
+        const now = untrack(screen);
+        if (from === 'network' && still() && now.name === 'library' && now.library.id === id) setScreen({ ...now, items, loading: false });
+      });
+    } else if (shown.name === 'item') {
+      const id = shown.detail.id;
+      await r.read(`item:${id}`, () => fetchItemPage(id), (page, from) => {
+        const now = untrack(screen);
+        if (from === 'network' && still() && now.name === 'item' && now.detail.id === id) setScreen({ ...now, ...page });
+      });
+    }
+  };
+
+  onCleanup(stopLive);
+
   return (
     <main class="app" data-mode-form={props.mode.form}>
       <Show when={busy()}>
@@ -451,6 +670,10 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
           {error()}
         </p>
       </Show>
+      {/* Scan progress, for admins: the server sends it only to accounts that may see background work. */}
+      <div class="app__scans" aria-live="polite" aria-label="Library scans">
+        <For each={[...scans().values()]}>{(line) => <p class="app__body">{line}</p>}</For>
+      </div>
       <Show when={screen().name !== 'sign-in' && screen().name !== 'restoring'}>
         <nav class="app__bar" aria-label="Account">
           <Show when={profile() && !['profiles', 'confirm', 'player'].includes(screen().name) && profile()}>
