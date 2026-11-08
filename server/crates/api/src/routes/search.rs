@@ -96,7 +96,7 @@ pub(crate) struct SearchResults {
         (status = 200, description = "Results, grouped by kind", body = SearchResults),
         (status = 400, description = "No search, or a bad `limit`, `kind` or `cursor`", body = Problem, content_type = "application/problem+json"),
         (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "This account can't do that", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "This account can't do that, or the profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn search_items(

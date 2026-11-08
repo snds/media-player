@@ -41,6 +41,7 @@ utoipa.workspace = true
 utoipa-axum.workspace = true
 
 [dev-dependencies]
+jiff.workspace = true
 mp-dovi.workspace = true
 sqlx.workspace = true
 tempfile.workspace = true

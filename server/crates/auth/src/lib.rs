@@ -5,15 +5,18 @@
 //! - [`policy`]: the one place that says who may do what.
 //! - [`secret`]: password hashes, opaque tokens and pairing codes.
 //! - [`media_links`]: signed media links for players that can't send a header (SRV-223).
+//! - [`time_windows`]: when a profile may be used, in the server's time zone (SRV-037).
 //! - [`Auth`]: the operations, which the HTTP API calls and which check the policy themselves.
 
 mod address;
 mod cleanup;
 mod device_flow;
 pub mod media_links;
+mod pins;
 pub mod policy;
 pub mod secret;
 mod service;
+pub mod time_windows;
 mod users;
 
 pub use address::address_group;
@@ -25,11 +28,13 @@ pub use device_flow::{
 pub use media_links::{
     MEDIA_LINK_LIFE_MS, MEDIA_LINK_PARAMETER, MEDIA_LINK_PREFIX, MediaLinkKeys, MediaTarget,
 };
+pub use pins::{MAX_PIN_DIGITS, MIN_PIN_DIGITS};
 pub use policy::{DeviceScope, LibraryScope, Limits, Permission, Principal, ProfileScope, Role};
 pub use service::{
     ACCESS_TOKEN_LIFE_SECS, Auth, DeviceInfo, FRESH_CHECK_LIFE_MS, IssuedTokens,
     REFRESH_TOKEN_LIFE_SECS, SetupRequest,
 };
+pub use time_windows::{ServerZone, TimeWindow};
 pub use users::{NewUserRequest, UserChange};
 
 use mp_db::DbError;
@@ -61,6 +66,12 @@ pub enum AuthError {
     /// Signed in, and allowed to know this exists, but not allowed to do it.
     #[error("not allowed")]
     Forbidden,
+    /// A profile PIN was wrong or missing (SRV-037).
+    #[error("wrong PIN")]
+    WrongPin,
+    /// The profile has time windows, and none of them holds now (SRV-037).
+    #[error("outside the profile's time windows")]
+    OutsideTimeWindow,
     /// This action needs a recent password check (threat model T-2).
     #[error("recent password check needed")]
     FreshCheckRequired,

@@ -442,6 +442,119 @@ async fn lowering_a_ceiling_ends_what_a_running_session_can_fetch() {
     app.playback.stop_all().await;
 }
 
+/// Every window of the week, all day: a child may watch at any time.
+fn always() -> Value {
+    serde_json::json!([{
+        "days": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
+        "from": "00:00",
+        "until": "24:00",
+    }])
+}
+
+/// SRV-037: a child's time window closing ends what its running sessions can fetch, on their next request,
+/// just as a lowered ceiling does, with a token or a link. Starting, listing and searching say why.
+#[tokio::test]
+async fn closing_a_time_window_ends_what_a_running_session_can_fetch() {
+    let fx = fixture(None).await;
+    let app = &fx.app;
+    let first = child_tv(&fx).await;
+    let profile_id = first["profile_id"].as_str().unwrap().to_owned();
+    app.set_max_streams(&profile_id, 5).await;
+    let owner = token(app.owner.as_ref().unwrap()).to_owned();
+    let second = app.pair(&owner, &profile_id, false).await;
+    let third = app.pair(&owner, &profile_id, false).await;
+    app.set_time_windows(&profile_id, always()).await;
+
+    let (status, _, direct) = app
+        .start_session(token(&first), start_body(&fx.files["at"], &hdr10_tv()))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{direct}");
+    let (status, _, stream) = app
+        .start_session(
+            token(&second),
+            start_body(&fx.files["stream"], &fixtures::passthrough_receiver()),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{stream}");
+    let (status, _, hls) = app
+        .start_session(token(&third), start_body(&fx.files["hls"], &sdr_browser()))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{hls}");
+    let stream_id = stream["session_id"].as_str().unwrap();
+    let hls_id = hls["session_id"].as_str().unwrap();
+    let routes: Vec<(String, &Value)> = vec![
+        (direct["urls"]["play"].as_str().unwrap().to_owned(), &first),
+        (format!("/media/sessions/{stream_id}/stream.mkv"), &second),
+        (
+            format!("/media/sessions/{stream_id}/stream/status"),
+            &second,
+        ),
+        (format!("/media/sessions/{hls_id}/media.m3u8"), &third),
+    ];
+    let links = app.auth.media_links();
+    let now = mp_db::now_ms();
+    let link_for = |uri: &str, tokens: &Value| {
+        let session = uri.split('/').nth(3).unwrap();
+        let device = tokens["device_id"].as_str().unwrap();
+        let link = links
+            .sign(MediaTarget::Session, session, device, now + 60_000, now)
+            .unwrap();
+        format!("{uri}?sig={link}")
+    };
+    let all_answer = |expected: StatusCode| {
+        let routes = &routes;
+        let link_for = &link_for;
+        async move {
+            for (uri, tokens) in routes {
+                let (status, _, body) = app.send("HEAD", uri, None, Some(token(tokens))).await;
+                assert_eq!(status, expected, "HEAD {uri}: {body}");
+                let (status, _, body) = app.send("HEAD", &link_for(uri, tokens), None, None).await;
+                assert_eq!(status, expected, "HEAD {uri} with its link: {body}");
+            }
+        }
+    };
+    all_answer(StatusCode::OK).await;
+
+    // The window closes: an empty list means never. Every request of every session is refused at
+    // once, as for a session that doesn't exist.
+    app.set_time_windows(&profile_id, serde_json::json!([]))
+        .await;
+    all_answer(StatusCode::NOT_FOUND).await;
+    for (uri, tokens) in &routes {
+        plain_404(app, uri, token(tokens), "outside its time window").await;
+    }
+    // Starting, listing and searching answer with the code that says why.
+    let (status, headers, body) = app
+        .start_session(token(&first), start_body(&fx.files["below"], &hdr10_tv()))
+        .await;
+    assert_problem(&headers, &body, status, "POLICY.OUTSIDE_TIME_WINDOW");
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    for uri in [
+        "/api/v1/libraries".to_owned(),
+        format!("/api/v1/libraries/{}/items", fx.library_id()),
+        "/api/v1/search?q=at".to_owned(),
+        "/api/v1/home".to_owned(),
+    ] {
+        let (status, headers, body) = app.send("GET", &uri, None, Some(token(&first))).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{uri}: {body}");
+        assert_problem(&headers, &body, status, "POLICY.OUTSIDE_TIME_WINDOW");
+    }
+    let (status, _, session) = app
+        .send("GET", "/api/v1/auth/session", None, Some(token(&first)))
+        .await;
+    assert_eq!(status, StatusCode::OK, "its own session still answers");
+    assert_eq!(session["outside_time_window"], true, "{session}");
+    assert_eq!(session["profile"]["time_windows"], serde_json::json!([]));
+
+    // Opened again, the same sessions answer: nothing was stopped, only held back.
+    app.set_time_windows(&profile_id, always()).await;
+    all_answer(StatusCode::OK).await;
+    // And with no limit at all.
+    app.set_time_windows(&profile_id, Value::Null).await;
+    all_answer(StatusCode::OK).await;
+    app.playback.stop_all().await;
+}
+
 /// A session registered by hand names no file, so a profile with a ceiling can't reach it, and one
 /// without can.
 #[tokio::test]
@@ -581,6 +694,43 @@ async fn a_read_already_running_is_cut_when_the_ceiling_drops() {
     assert_eq!(status, 200);
     let (read, _) = read_paced(socket, short_bytes.len() as f64 / 1.0).await;
     assert_eq!(read, short_bytes.len(), "a film that still fits isn't cut");
+    app.playback.stop_all().await;
+}
+
+/// SRV-037: a child's direct read already running is cut by the same watch once its time window closes.
+#[tokio::test]
+async fn a_read_already_running_is_cut_when_the_time_window_closes() {
+    let recheck = Duration::from_millis(250);
+    let fx = fixture(Some(recheck)).await;
+    let app = &fx.app;
+    let addr = serve(&fx).await;
+    let length = 32 * 1024 * 1024;
+    let bytes: Vec<u8> = (0..length).map(|n| (n % 251) as u8).collect();
+    let long = add_file(app, &fx.library, "long/at.mkv", &bytes).await;
+    rate(app, fx.library_id(), &long, Rated::Age(CEILING)).await;
+    let kid = child_tv(&fx).await;
+    let profile_id = kid["profile_id"].as_str().unwrap().to_owned();
+    app.set_time_windows(&profile_id, always()).await;
+
+    let (status, _, answer) = app
+        .start_session(token(&kid), start_body(&long, &hdr10_tv()))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{answer}");
+    let uri = answer["urls"]["play"].as_str().unwrap().to_owned();
+    let (status, socket) = open(addr, &uri, token(&kid)).await;
+    assert_eq!(status, 200);
+    let reading = tokio::spawn(read_paced(socket, length as f64 / 8.0));
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let closed_at = Instant::now();
+    app.set_time_windows(&profile_id, serde_json::json!([]))
+        .await;
+    let (read, ended) = tokio::time::timeout(Duration::from_secs(20), reading)
+        .await
+        .expect("it was never cut")
+        .unwrap();
+    assert!(read < length, "it ended whole, {read} bytes");
+    let took = ended.duration_since(closed_at);
+    assert!(took < Duration::from_secs(3), "{took:?}");
     app.playback.stop_all().await;
 }
 

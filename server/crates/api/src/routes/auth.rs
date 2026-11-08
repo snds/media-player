@@ -285,13 +285,15 @@ impl From<mp_auth::DeviceScope> for DeviceAccess {
         "all_libraries": true,
         "can_download": true,
         "is_remote_allowed": true,
+        "has_pin": false,
         "max_streams": 2,
         "created_at": "2026-11-04T12:00:00Z"
     },
     "device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
     "device_access": "full",
     "sync_device_ids": [3],
-    "permissions": ["browse_libraries", "sync_own_profile", "use_own_session"]
+    "permissions": ["browse_libraries", "sync_own_profile", "use_own_session"],
+    "outside_time_window": false
 }))]
 pub(crate) struct Session {
     /// The account.
@@ -311,6 +313,9 @@ pub(crate) struct Session {
     /// What the caller may do here. Clients may hide what isn't listed, and the server refuses it
     /// anyway.
     pub permissions: Vec<String>,
+    /// Whether the profile is outside its time windows now (SRV-037), so its content routes answer
+    /// `POLICY.OUTSIDE_TIME_WINDOW`. The windows are in `profile.time_windows`.
+    pub outside_time_window: bool,
 }
 
 /// Read this session.
@@ -359,7 +364,77 @@ fn session_view(p: &Principal, profile: Profile, sync_device_ids: Vec<i64>) -> S
             .filter(|perm| p.allows(*perm))
             .map(|perm| perm.as_str().to_string())
             .collect(),
+        outside_time_window: p.outside_time_window,
     }
+}
+
+/// Which profile to move this device to.
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(example = json!({"profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ", "pin": "4071"}))]
+pub(crate) struct SwitchProfileRequest {
+    /// A profile of this device's account.
+    pub profile_id: String,
+    /// Needed to leave a child's profile (that profile's PIN), or to enter a profile with a PIN.
+    pub pin: Option<String>,
+}
+
+/// Move this device to another profile of its account.
+///
+/// Leaving a child's profile needs that profile's PIN, and a child's profile with no PIN can't be left
+/// this way: sign in again instead. Entering a profile with a PIN needs that PIN; entering a child's
+/// profile needs none. Leaving a child's profile for one with its own PIN takes the child's PIN. This
+/// works outside the profile's time windows, so a grown-up can always take the device back. Wrong PINs
+/// count like wrong passwords: 5 per profile and address, or 10 per profile from anywhere, within 15
+/// minutes lock that profile's PIN for 15 minutes, even the right one, and the first lock is written to
+/// the audit log. The device keeps its tokens, which name the new profile from the next request, and its
+/// last password check is forgotten.
+#[utoipa::path(
+    put,
+    path = "/api/v1/auth/session/profile",
+    operation_id = "switch_profile",
+    tag = "auth",
+    security(("access_token" = [])),
+    request_body = SwitchProfileRequest,
+    responses(
+        (status = 200, description = "This session, on the new profile", body = Session),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "A wrong or missing PIN (`AUTH.BAD_CREDENTIALS`), or a child's profile with no PIN (`AUTH.FORBIDDEN`)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such profile on this account", body = Problem, content_type = "application/problem+json"),
+        (status = 429, description = "Too many wrong PINs (`AUTH.LOCKED`)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn switch_profile(
+    Need(principal, _): Need<UseOwnSession>,
+    State(state): State<AppState>,
+    ClientAddress(address): ClientAddress,
+    ApiJson(request): ApiJson<SwitchProfileRequest>,
+) -> Result<Json<Session>, ApiError> {
+    // A PIN is a secret, so trying one counts under the same limits as a password (SRV-026).
+    password_limits(&state, &principal, &address)?;
+    state
+        .auth
+        .switch_profile(
+            &principal,
+            &request.profile_id,
+            request.pin.as_deref(),
+            &address,
+        )
+        .await?;
+    let now = state
+        .auth
+        .principal_for_device(&principal.device_id)
+        .await?;
+    let db = state.auth.db();
+    let profile = db
+        .profile(&now.profile_id)
+        .await?
+        .ok_or_else(ApiError::internal)?;
+    let sync_device_ids = db.device_sync_ids(&now.device_id).await?;
+    Ok(Json(session_view(
+        &now,
+        profile_view(&profile, now.account_role),
+        sync_device_ids,
+    )))
 }
 
 /// Sign this device out.

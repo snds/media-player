@@ -980,6 +980,8 @@ pub struct Profile {
     pub can_download: bool,
     /// When it was made.
     pub created_at: String,
+    /// Whether it has a PIN (SRV-037). On a child's profile it's the PIN to leave it, and on anyone else's the PIN to switch into it. The PIN itself never comes back.
+    pub has_pin: bool,
     /// The profile's ID.
     pub id: String,
     /// Whether it's a child's.
@@ -1001,6 +1003,9 @@ pub struct Profile {
     pub rating_ceiling_age: Option<i64>,
     /// Its number in sync events.
     pub sync_id: i64,
+    /// When it may be used, in the server's time zone (`server.time_zone`). Left out when there's no limit. An empty list means never. Only a child's profile has these.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time_windows: Option<Vec<TimeWindowView>>,
     /// The account it sits under.
     pub user_id: String,
 }
@@ -1128,6 +1133,8 @@ pub struct Session {
     pub device_id: String,
     /// The role that counts on this device. A child profile or an unattended device has less.
     pub effective_role: UserRole,
+    /// Whether the profile is outside its time windows now (SRV-037), so its content routes answer `POLICY.OUTSIDE_TIME_WINDOW`. The windows are in `profile.time_windows`.
+    pub outside_time_window: bool,
     /// What the caller may do here. Clients may hide what isn't listed, and the server refuses it anyway.
     pub permissions: Vec<String>,
     /// The profile this device is bound to.
@@ -1259,6 +1266,17 @@ pub struct SyncTime {
     pub wall_ms: u64,
 }
 
+/// When a profile may be used: on these days, from `from` up to `until`, on the server's clock in its time zone. A window can't cross midnight, so one from 7 pm to 1 am is two windows.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TimeWindowView {
+    /// The days it holds on. At least one.
+    pub days: Vec<Weekday>,
+    /// When it starts, as `HH:MM`, from `00:00`.
+    pub from: String,
+    /// When it ends, as `HH:MM`, after `from`, up to `24:00` for the day's end. This minute is outside.
+    pub until: String,
+}
+
 /// A new pair of tokens. These are the only copies: the server stores just their hashes.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TokenSet {
@@ -1317,4 +1335,26 @@ pub struct WatchStateChanged {
     pub by_device_id: String,
     /// The profile, which is this connection's.
     pub profile_id: String,
+}
+
+/// A day of the week.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Weekday {
+    #[serde(rename = "monday")]
+    Monday,
+    #[serde(rename = "tuesday")]
+    Tuesday,
+    #[serde(rename = "wednesday")]
+    Wednesday,
+    #[serde(rename = "thursday")]
+    Thursday,
+    #[serde(rename = "friday")]
+    Friday,
+    #[serde(rename = "saturday")]
+    Saturday,
+    #[serde(rename = "sunday")]
+    Sunday,
+    /// A value this client doesn't know yet. The server may add values.
+    #[serde(other)]
+    Other,
 }

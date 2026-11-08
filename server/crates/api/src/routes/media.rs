@@ -36,7 +36,9 @@
 //! **A stream can't outlive its sign-out.** `stream.mkv` is one request that can run for hours, so a
 //! check at its start isn't enough. While it runs, [`watch_stream`] asks every 30 seconds whether the
 //! device is still signed in, the account still enabled, and the file still in the profile's reach, and
-//! cuts the stream as an incomplete response if not. The access token running out doesn't cut it, because a running request has no way
+//! cuts the stream as an incomplete response if not. A profile outside its time windows reaches no file
+//! (SRV-037), so a window that ends, or is changed, cuts it the same way, and every other route of the
+//! session answers 404 from the next request. The access token running out doesn't cut it, because a running request has no way
 //! to refresh. A cut also closes the connection (SRV-287, [`crate::connection`]), so a client that has
 //! stopped reading loses its reader and its socket at once, and finds only what the socket already held
 //! when it reads again. A stream that was sent whole leaves its connection open.

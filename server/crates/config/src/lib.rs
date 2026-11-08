@@ -41,6 +41,8 @@ enum Kind {
     /// on Windows. May be empty.
     FolderList,
     Flag,
+    /// An IANA time zone name such as `Europe/London`, or empty for the computer's own zone.
+    TimeZone,
 }
 
 /// The description of one setting.
@@ -76,6 +78,15 @@ pub const SETTINGS: &[Setting] = &[
         key: "server.name",
         kind: Kind::Text { max_len: 100 },
         default: DefaultValue::Text("Media server"),
+        is_editable: true,
+        is_secret: false,
+    },
+    // The time zone profile time windows are read in (SRV-037). Empty means the computer's own. The
+    // server is in the home, so its zone is the household's; a device's own zone is never asked.
+    Setting {
+        key: "server.time_zone",
+        kind: Kind::TimeZone,
+        default: DefaultValue::Text(""),
         is_editable: true,
         is_secret: false,
     },
@@ -416,6 +427,8 @@ pub struct Config {
     /// `library.browse_roots`: the folders the admin folder browser may show. Empty means the
     /// system's usual places for media, worked out where it's used.
     pub browse_roots: Vec<PathBuf>,
+    /// `server.time_zone`: an IANA name, already checked, or empty for the computer's own zone.
+    pub time_zone: String,
 }
 
 /// How many requests each kind of caller may make in one window (SRV-026). Each limit counts on its
@@ -665,6 +678,7 @@ impl Layers {
                 .filter(|root| !root.is_empty())
                 .map(PathBuf::from),
             browse_roots: folder_list(&text("library.browse_roots")),
+            time_zone: text("server.time_zone"),
         };
         Ok(Resolved {
             config: Arc::new(config),
@@ -986,6 +1000,21 @@ fn check_value(setting: &Setting, raw: &Value) -> Result<Value, ConfigIssue> {
             }
             Ok(Value::from(text))
         }
+        Kind::TimeZone => {
+            let text = as_text()?;
+            let name = text.trim();
+            if !name.is_empty() && jiff::tz::TimeZone::get(name).is_err() {
+                return Err(issue(
+                    "CONFIG.INVALID_VALUE",
+                    format!(
+                        "Setting `{key}` must be a time zone name such as Europe/London or America/New_York, \
+                         or empty for this computer's own zone, but {} isn't one this computer knows.",
+                        shown()
+                    ),
+                ));
+            }
+            Ok(Value::from(name))
+        }
         Kind::LoopbackAddress => {
             let text = as_text()?;
             let addr: SocketAddr = text.parse().map_err(|_| {
@@ -1143,6 +1172,19 @@ mod tests {
         assert_eq!(sources["scan.probe_workers"], Source::Admin);
         assert_eq!(sources["scan.walk_queue_capacity"], Source::File);
         assert_eq!(sources["jobs.workers"], Source::Default);
+    }
+
+    #[test]
+    fn a_time_zone_is_a_known_name_or_empty() {
+        assert_eq!(resolve("", &[]).unwrap().config().time_zone, "");
+        let config = resolve("[server]\ntime_zone = \" Europe/London \"\n", &[])
+            .unwrap()
+            .config();
+        assert_eq!(config.time_zone, "Europe/London");
+        let wrong = resolve("[server]\ntime_zone = \"Mars/Olympus\"\n", &[]).unwrap_err();
+        let issue = only_issue(wrong);
+        assert_eq!(issue.setting, "server.time_zone");
+        assert_eq!(issue.code, "CONFIG.INVALID_VALUE");
     }
 
     #[test]

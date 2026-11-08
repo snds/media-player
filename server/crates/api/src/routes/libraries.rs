@@ -365,7 +365,7 @@ fn not_found() -> ApiError {
         (status = 200, description = "One page of libraries", body = LibraryList),
         (status = 400, description = "Bad `limit` or `cursor`", body = Problem, content_type = "application/problem+json"),
         (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "This account can't do that", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "This account can't do that, or the profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn list_libraries(
@@ -546,7 +546,7 @@ pub(crate) async fn create_library(
     responses(
         (status = 200, description = "The library", body = Library),
         (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "This account can't do that", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "This account can't do that, or the profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such library", body = Problem, content_type = "application/problem+json"),
     )
 )]

@@ -64,7 +64,10 @@ pub use types::*;
 /// 2.7 added `Action::SignOut` and `Action::ForgetServer`, and `ErrorCode::UnsentChanges`, each at
 /// the end: a sign-out that sends what's unsent first, tells the server, and forgets the server
 /// and everything the core kept for it (CORE-169).
-pub const CORE_ABI: &str = "2.7";
+///
+/// 2.8 added `ErrorCode::PolicyOutsideTimeWindow`, at the end: a child's profile outside its time
+/// windows (SRV-037).
+pub const CORE_ABI: &str = "2.8";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

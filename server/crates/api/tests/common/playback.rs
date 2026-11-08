@@ -551,6 +551,20 @@ impl App {
         assert_eq!(status, axum::http::StatusCode::OK, "{body}");
     }
 
+    /// Sets a child's profile's time windows as the owner (SRV-037). `null` is no limit, `[]` never.
+    pub async fn set_time_windows(&self, profile_id: &str, windows: Value) -> Value {
+        let (status, _, body) = self
+            .call(
+                "PUT",
+                &format!("/api/v1/profiles/{profile_id}/time-windows"),
+                Some(json!({"time_windows": windows})),
+                true,
+            )
+            .await;
+        assert_eq!(status, axum::http::StatusCode::OK, "{body}");
+        body
+    }
+
     /// Sets a profile's stream limit.
     pub async fn set_max_streams(&self, profile_id: &str, max: i64) {
         sqlx::query("UPDATE profiles SET max_streams = $1 WHERE id = $2")

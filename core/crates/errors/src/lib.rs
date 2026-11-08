@@ -306,6 +306,10 @@ macro_rules! error_catalogue {
             // reached the server, and the last try to send them failed. The app offers trying
             // again, or signing out anyway, which loses them (`SignOut { forget_unsent: true }`).
             UnsentChanges = 93, "CORE.UNSENT_CHANGES", Core, Blocking, true, Retry, Everyone;
+
+            // Policy (SRV-037). A child's profile is outside the time windows a grown-up set for it,
+            // so its libraries, search, home and playback answer 403 with this. Sent from a `403`.
+            PolicyOutsideTimeWindow = 94, "POLICY.OUTSIDE_TIME_WINDOW", ServerProblem, Blocking, false, AskAdmin, Everyone;
         }
     };
 }

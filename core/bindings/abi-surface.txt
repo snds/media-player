@@ -1,4 +1,4 @@
-core-abi 2.7
+core-abi 2.8
 == core_api.swift
 import Foundation
 #if canImport(core_apiFFI)
@@ -1447,6 +1447,7 @@ public enum ErrorCode: UInt16, Equatable, Hashable {
     case deviceLanPairingUnavailable = 91
     case storeReset = 92
     case unsentChanges = 93
+    case policyOutsideTimeWindow = 94
 }
 #if compiler(>=6)
 extension ErrorCode: Sendable {}
@@ -1552,6 +1553,7 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
         case 91: return .deviceLanPairingUnavailable
         case 92: return .storeReset
         case 93: return .unsentChanges
+        case 94: return .policyOutsideTimeWindow
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -1743,6 +1745,8 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
             writeInt(&buf, Int32(92))
         case .unsentChanges:
             writeInt(&buf, Int32(93))
+        case .policyOutsideTimeWindow:
+            writeInt(&buf, Int32(94))
         }
     }
 }

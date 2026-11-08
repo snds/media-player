@@ -102,6 +102,8 @@ fn decision(operation: &str) -> Option<Decision> {
         | "approve_pairing_request"
         | "deny_pairing_request"
         | "set_profile_library_access"
+        | "set_profile_pin"
+        | "set_profile_time_windows"
         | "list_users"
         | "create_user"
         | "get_user"
@@ -114,7 +116,8 @@ fn decision(operation: &str) -> Option<Decision> {
         | "sign_out"
         | "create_event_ticket"
         | "create_sync_device_id"
-        | "push_sync_events" => Account,
+        | "push_sync_events"
+        | "switch_profile" => Account,
         "get_server_discovery"
         | "get_openapi_document"
         | "get_setup_status"
@@ -236,6 +239,8 @@ struct Show<'a> {
     title: &'a str,
     age: Option<i64>,
     season_title: &'a str,
+    /// The season's own rating, if it has one.
+    season_age: Option<i64>,
 }
 
 /// Matches a file to episodes of a show: the first, and any others the file also holds. Returns the
@@ -248,7 +253,7 @@ async fn episodes(
     held: &[(i64, &str, Option<i64>)],
 ) -> String {
     let (number, title, age) = held[0];
-    let mut season = facts("s1", show.season_title, None);
+    let mut season = facts("s1", show.season_title, show.season_age);
     season.season_number = Some(1);
     app.db
         .apply_file_match(&FileMatch {
@@ -332,6 +337,7 @@ async fn world() -> World {
         title: "Puffin Bay",
         age: Some(7),
         season_title: "Season 1",
+        season_age: None,
     };
     for (n, title) in [
         (1, "Puffin Bay E1"),
@@ -376,6 +382,7 @@ async fn world() -> World {
         title: "Xylarch Night Show",
         age: Some(16),
         season_title: "Xylarch Night Season",
+        season_age: None,
     };
     let night_e1 = file(&app, &family, "night/e1.mkv", false).await;
     episodes(
@@ -400,6 +407,7 @@ async fn world() -> World {
         title: "Xylarch Unrated Show",
         age: None,
         season_title: "Xylarch Unrated Season",
+        season_age: None,
     };
     let unknown_e1 = file(&app, &family, "unknown/e1.mkv", false).await;
     episodes(
@@ -408,6 +416,23 @@ async fn world() -> World {
         &unknown_e1,
         &unknown,
         &[(1, "Xylarch Unrated Mild", Some(0))],
+    )
+    .await;
+    // A show above the ceiling whose season has its own rating, for everyone, as does its episode. The
+    // season's rating mustn't stand in for the show's.
+    let bright = Show {
+        title: "Xylarch Bright Show",
+        age: Some(16),
+        season_title: "Xylarch Bright Season",
+        season_age: Some(0),
+    };
+    let bright_e1 = file(&app, &family, "bright/e1.mkv", false).await;
+    episodes(
+        &app,
+        &family,
+        &bright_e1,
+        &bright,
+        &[(1, "Xylarch Bright Mild", Some(0))],
     )
     .await;
     // A library the child wasn't granted.
@@ -421,7 +446,7 @@ async fn world() -> World {
         .unwrap();
     assert_eq!(
         hidden_items.len(),
-        13,
+        16,
         "the hidden films, shows, seasons and episodes"
     );
     let hidden_files = vec![
@@ -433,6 +458,7 @@ async fn world() -> World {
         night_e1,
         night_e2,
         unknown_e1,
+        bright_e1,
         elsewhere,
     ];
 
@@ -566,6 +592,9 @@ fn sample_body(operation: &str, file_id: &str) -> Option<Value> {
         "update_user" => json!({"is_disabled": true}),
         "create_user_profile" => json!({"name": "x"}),
         "set_profile_library_access" => json!({"all_libraries": true, "library_ids": []}),
+        "set_profile_pin" => json!({"pin": "1234"}),
+        "set_profile_time_windows" => json!({"time_windows": null}),
+        "switch_profile" => json!({"profile_id": "prf_x", "pin": "1234"}),
         "look_up_device_code" | "deny_device_code" => json!({"user_code": "BCDF-GHJK"}),
         "approve_device_code" => json!({"user_code": "BCDF-GHJK", "profile_id": "prf_x"}),
         "approve_pairing_request" => json!({"profile_id": "prf_x"}),
@@ -933,6 +962,169 @@ async fn a_child_reaches_nothing_above_its_ceiling_through_any_route() {
     assert_eq!(status, StatusCode::NO_CONTENT, "{answer}");
 }
 
+/// SRV-037: outside its time windows, the same child reaches no content at all, through any route, not
+/// even what its ceiling allows. The same walk: every operation in the API document, every thing in play.
+/// Each content route an app calls answers `403` with `POLICY.OUTSIDE_TIME_WINDOW`, the same whatever it
+/// names; a media route, which players read, answers a plain `404`; stopping or reporting on a session
+/// is let through, and finds none of the child's. Its own sync log, sign-in and account still answer.
+#[tokio::test]
+async fn outside_its_time_window_a_child_reaches_no_content_through_any_route() {
+    let w = world().await;
+    let app = &w.app;
+    let kid = token(&w.kid).to_owned();
+    let kid_profile = w.kid["profile_id"].as_str().unwrap();
+    let marks = w.marks();
+    // Inside an all-week window first, the child plays as before.
+    let every_day = json!([{
+        "days": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
+        "from": "00:00",
+        "until": "24:00",
+    }]);
+    app.set_time_windows(kid_profile, every_day).await;
+    let (status, _, body) = app
+        .start_session(&kid, start_body(&w.sunny_file, &hdr10_tv()))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let own_play = body["urls"]["play"].as_str().unwrap().to_owned();
+    let own_session = body["session_id"].as_str().unwrap().to_owned();
+    let (status, _, _) = app.send("HEAD", &own_play, None, Some(&kid)).await;
+    assert_eq!(status, StatusCode::OK);
+
+    // An empty list: never.
+    app.set_time_windows(kid_profile, json!([])).await;
+    let (status, _, _) = app.send("HEAD", &own_play, None, Some(&kid)).await;
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "its own running session stops answering"
+    );
+
+    let spec: Value = serde_json::from_str(&mp_api::openapi_json()).unwrap();
+    let mut failures: Vec<String> = Vec::new();
+    let mut blocked = BTreeSet::new();
+    let mut requests = 0;
+    for (path, item) in spec["paths"].as_object().unwrap() {
+        for (method, op) in item.as_object().unwrap() {
+            let Some(operation) = op.get("operationId").and_then(Value::as_str) else {
+                continue;
+            };
+            let decision = decision(operation)
+                .unwrap_or_else(|| panic!("{operation} has no policy decision in `decision`"));
+            if matches!(decision, Decision::Channel) || operation == "sign_out" {
+                continue;
+            }
+            let mut walk = requests_for(&w, operation, path, method);
+            // The child's own session and the film it may watch are named too.
+            if operation == "start_playback_session" {
+                walk.push(Request {
+                    method: "POST".into(),
+                    uri: path.clone(),
+                    body: sample_body(operation, &w.sunny_file),
+                });
+            }
+            if path.contains("{item_id}") {
+                walk.push(Request {
+                    method: method.to_uppercase(),
+                    uri: path.replace("{item_id}", &w.sunny),
+                    body: None,
+                });
+            }
+            if path.starts_with("/media/sessions/{session_id}") && method == "get" {
+                walk.push(Request {
+                    method: "GET".into(),
+                    uri: path
+                        .replace("{session_id}", &own_session)
+                        .replace("{file}", "00000.m4s"),
+                    body: None,
+                });
+            }
+            for request in walk {
+                requests += 1;
+                let asked = format!("{} {}", request.method, request.uri);
+                let (status, _, answer) = call(
+                    app,
+                    &request.method,
+                    &request.uri,
+                    request.body.as_ref(),
+                    Some(&kid),
+                )
+                .await;
+                // As in the walk above, its own sync log gives back the IDs it pushed, and no title.
+                let allowed: Vec<String> = marks
+                    .iter()
+                    .filter(|m| decision != Decision::OwnHistory || !w.pushed.contains(m))
+                    .cloned()
+                    .collect();
+                let leaked = shown(&allowed, &asked, &answer);
+                if !leaked.is_empty() || answer.contains("Sunny Meadow") {
+                    failures.push(format!(
+                        "{operation}: {asked} shows content: {status} {answer}"
+                    ));
+                }
+                let content = matches!(decision, Decision::ContentById | Decision::ContentList);
+                let lets_through = matches!(
+                    operation,
+                    "stop_playback_session" | "report_playback_progress"
+                );
+                if !content || lets_through {
+                    if content && status.is_success() {
+                        failures.push(format!("{operation}: {asked}: {status} {answer}"));
+                    }
+                    continue;
+                }
+                if request.uri.starts_with("/media/") {
+                    if status != StatusCode::NOT_FOUND {
+                        failures.push(format!(
+                            "{operation}: a plain 404 for a player: {asked}: {status} {answer}"
+                        ));
+                    }
+                    continue;
+                }
+                let code = serde_json::from_str::<Value>(&answer)
+                    .ok()
+                    .and_then(|v| v["code"].as_str().map(str::to_owned));
+                if status != StatusCode::FORBIDDEN
+                    || code.as_deref() != Some("POLICY.OUTSIDE_TIME_WINDOW")
+                {
+                    failures.push(format!(
+                        "{operation}: must say it's outside the time window: {asked}: {status} {answer}"
+                    ));
+                }
+                blocked.insert(operation.to_owned());
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} wrong answers:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+    for operation in [
+        "get_item",
+        "get_library",
+        "list_libraries",
+        "list_library_items",
+        "search_items",
+        "get_home",
+        "start_playback_session",
+    ] {
+        assert!(blocked.contains(operation), "{operation}: {blocked:?}");
+    }
+    assert!(requests > 150, "{requests} requests");
+
+    // Its own sync log, account and sign-in still answer.
+    for uri in ["/api/v1/sync/events", "/api/v1/auth/session"] {
+        let (status, _, body) = app.send("GET", uri, None, Some(&kid)).await;
+        assert_eq!(status, StatusCode::OK, "{uri}: {body}");
+    }
+    // And the window opening again gives everything back, its session included.
+    app.set_time_windows(kid_profile, Value::Null).await;
+    let (status, _, _) = app.send("HEAD", &own_play, None, Some(&kid)).await;
+    assert_eq!(status, StatusCode::OK);
+    app.playback.stop_all().await;
+}
+
 /// The next text message on the channel, skipping pings.
 async fn next_text<S>(ws: &mut S) -> String
 where
@@ -1064,7 +1256,7 @@ async fn an_admin_with_a_ceiling_sees_counts_and_sessions_only_within_it() {
     assert_eq!(seen["Family"], 2);
     assert_eq!(seen["Grown-ups"], 1, "an admin reaches every library");
     let all = counts(w.owner.clone()).await;
-    assert_eq!(all["Family"], 6, "three films and three shows");
+    assert_eq!(all["Family"], 7, "three films and four shows");
     assert_eq!(all["Grown-ups"], 1);
     let (_, _, one) = app
         .send(

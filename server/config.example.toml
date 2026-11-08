@@ -12,6 +12,9 @@ data_dir = "server-data"
 # ranges like "10.0.0.0/8, 192.0.2.7". Empty means none: the address a request is counted against is
 # always the socket's own. Only list proxies you run. Not changeable through the admin API.
 trusted_proxies = ""
+# The time zone a child profile's time windows are read in, as a name like "Europe/London". Empty
+# means this computer's own zone. The server is in the home, so its zone is the household's.
+time_zone = ""
 
 [database]
 # Empty means a SQLite file in data_dir. Postgres looks like postgres://user:pass@host/name.
