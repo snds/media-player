@@ -45,7 +45,8 @@ export function connect(origin: string, fetchFn?: typeof globalThis.fetch): Conn
   return { origin, client, token: () => token, setToken: (t) => (token = t) };
 }
 
-function fail(response: Response, error: unknown): never {
+/** Throws the server's problem as an ApiProblem, so callers can branch on its status and code. */
+export function fail(response: Response, error: unknown): never {
   const problem = error && typeof error === 'object' && 'title' in error ? (error as ApiProblem['problem']) : undefined;
   throw new ApiProblem(response.status, problem);
 }
@@ -78,13 +79,20 @@ export async function readScope(client: ApiClient): Promise<CacheScope> {
   return (await whoAmI(client)).scope;
 }
 
-/** Who this sign-in is: its cache scope (see readScope), and the profile the device is bound to. */
-export async function whoAmI(client: ApiClient): Promise<{ scope: CacheScope; profile: Profile }> {
+/**
+ * Who this sign-in is: its cache scope (see readScope), the profile the device is bound to, and what the
+ * server says it may do here. Screens hide what isn't listed; the server refuses it anyway.
+ */
+export async function whoAmI(client: ApiClient): Promise<{ scope: CacheScope; profile: Profile; permissions: string[] }> {
   const [discovery, session] = await Promise.all([client.GET('/.well-known/server'), client.GET('/api/v1/auth/session')]);
   if (!discovery.data) return fail(discovery.response, discovery.error);
   if (!session.data) return fail(session.response, session.error);
   const profile = session.data.profile;
-  return { scope: { serverId: discovery.data.server_id, userId: session.data.user_id, profileId: profile.id }, profile };
+  return {
+    scope: { serverId: discovery.data.server_id, userId: session.data.user_id, profileId: profile.id },
+    profile,
+    permissions: session.data.permissions,
+  };
 }
 
 /**

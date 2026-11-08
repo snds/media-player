@@ -1,4 +1,4 @@
-import { createSignal, For, Match, onCleanup, onMount, Show, Switch, untrack, type JSX } from 'solid-js';
+import { createSignal, For, lazy, Match, onCleanup, onMount, Show, Suspense, Switch, untrack, type JSX } from 'solid-js';
 import { ApiProblem, type Library, type MediaFile, type StartPlaybackResult } from '@web/api';
 import type { DeviceCaps } from '@web/capabilities';
 import { CachedReads, memoryCache, noCache, type CacheStore, type From } from '@web/data';
@@ -10,6 +10,7 @@ import { itemName, type HomeRails, type Item, type ItemDetail } from './items';
 import { EventChannel, type SocketLike } from './live-channel';
 import { scanLine, type LiveEvent } from './live-events';
 import { LiveTabs, type BroadcastLike, type LiveMessage } from './live-tabs';
+import { NotAllowed } from './NotAllowed';
 import { ProfilePicker } from './ProfilePicker';
 import { focusFirst, ProfileMemory, shouldAsk } from './profiles';
 import {
@@ -28,6 +29,11 @@ import {
   type Profile,
 } from './server';
 import { SessionKeeper, type EndReason, type LocksLike, type StorageLike } from './session';
+
+// The admin overview (WEB-076) is fetched only when an admin opens it, so nobody else downloads it.
+const Overview = lazy(() => import('./OverviewScreen').then((m) => ({ default: m.OverviewScreen })));
+/** The permission that opens the overview. Kept here as well as in admin.ts so this file doesn't pull that module into the first download. */
+const MANAGE_PLAYBACK = 'manage_playback';
 
 /** What the app needs from the outside, so tests can stand in for the browser and the player. */
 export interface AppDeps {
@@ -96,7 +102,8 @@ type Screen =
   | { name: 'home'; libraries: Library[] }
   | { name: 'library'; library: Library; items: Item[]; loading: boolean }
   | { name: 'item'; detail: ItemDetail; childItems: Item[]; back: Back }
-  | { name: 'player'; detail: ItemDetail; childItems: Item[]; back: Back; file: MediaFile };
+  | { name: 'player'; detail: ItemDetail; childItems: Item[]; back: Back; file: MediaFile }
+  | { name: 'overview' };
 
 /** Where a screen's Back button goes: the screen it was opened from, read again. */
 interface Back {
@@ -160,6 +167,9 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   const memory = new ProfileMemory(deps.memory);
   // The profile this device is bound to, for "Watching as" and the switch form.
   const [profile, setProfile] = createSignal<Profile>();
+  // What the server says this sign-in may do here, read with the profile. Only hides what it would refuse.
+  const [permissions, setPermissions] = createSignal<readonly string[]>([]);
+  const mayOverview = () => permissions().includes(MANAGE_PLAYBACK);
   // Home's rails for that profile (WEB-032). Cleared at the next sign-in or profile change (startReads).
   const [rails, setRails] = createSignal<HomeRails>();
   // A sign-in waiting for a profile to be picked. Holds the password; see Entry.
@@ -257,6 +267,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     reads = undefined;
     entry = undefined;
     setProfile(undefined);
+    setPermissions([]);
     go({ name: 'sign-in' });
     endedNow = true;
     setError(endedMessage(reason));
@@ -278,6 +289,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     reads = next;
     readsOnDisk = onDisk;
     setProfile(who.profile);
+    setPermissions(who.permissions);
     // A new profile, or the first sign-in since one ended: no rails of anyone else's stay on screen.
     if (!leaving || leaving.scope !== next.scope) setRails(undefined);
     if (leaving && leaving.scope !== next.scope) await leaving.forget();
@@ -462,6 +474,12 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
 
   const onItem = (item: Item) => openItem(item, backFrom(screen()));
 
+  /** The admin overview (WEB-076). It reads its own data, every 2 seconds, while it's open. */
+  const openOverview = () => {
+    setError(undefined);
+    go({ name: 'overview' });
+  };
+
   const onSignOut = () =>
     void run('Signing out…', async () => {
       stopLive();
@@ -469,6 +487,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
       reads = undefined;
       entry = undefined;
       setProfile(undefined);
+      setPermissions([]);
       // Nobody is remembered after signing out: the next sign-in asks who's watching.
       memory.forget();
       go({ name: 'sign-in' });
@@ -494,6 +513,8 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   let cancelRefresh: (() => void) | undefined;
   let refreshing = false;
   const scanTimers = new Map<string, () => void>();
+  // Counts reconnections of the event channel, so the overview reads its list at once after a gap.
+  const [resyncs, setResyncs] = createSignal(0);
 
   /** Starts this tab's part in the event connection for the device signed in now, once per device. */
   function startLive() {
@@ -555,6 +576,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
       return;
     }
     if (message.kind === 'resync') {
+      setResyncs((n) => n + 1);
       refreshSoon(true, true);
       return;
     }
@@ -676,6 +698,11 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
       </div>
       <Show when={screen().name !== 'sign-in' && screen().name !== 'restoring'}>
         <nav class="app__bar" aria-label="Account">
+          <Show when={mayOverview() && !['profiles', 'confirm', 'player', 'overview'].includes(screen().name)}>
+            <button class="app__back" type="button" onClick={openOverview}>
+              Server overview
+            </button>
+          </Show>
           <Show when={profile() && !['profiles', 'confirm', 'player'].includes(screen().name) && profile()}>
             {(current) => (
               <>
@@ -794,6 +821,13 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
               onPlay={(file) => go({ name: 'player', detail: s().detail, childItems: s().childItems, back: s().back, file })}
             />
           )}
+        </Match>
+        <Match when={screen().name === 'overview'}>
+          <Show when={mayOverview()} fallback={<NotAllowed onBack={backHome} />}>
+            <Suspense fallback={<p class="app__status">Loading the overview…</p>}>
+              <Overview client={server.client} setTimer={timer} now={deps.now ?? Date.now} resync={resyncs} onBack={backHome} />
+            </Suspense>
+          </Show>
         </Match>
         <Match when={screen().name === 'player' && (screen() as Extract<Screen, { name: 'player' }>)}>
           {(s) => (
