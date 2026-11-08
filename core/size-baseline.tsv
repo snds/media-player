@@ -1,0 +1,3 @@
+# CORE-014: core binary size per target/arch/file, in bytes, from CI's package jobs.
+# CI fails when a file grows more than 6,000,000 bytes over its row here.
+# Change rows only on purpose: scripts/size-check.py update, then commit with the reason.
