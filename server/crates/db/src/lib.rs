@@ -21,6 +21,7 @@ mod identity;
 mod items;
 mod jobs;
 mod libraries;
+mod passkeys;
 mod search;
 mod sync_log;
 mod throttle;
@@ -39,6 +40,7 @@ pub use items::{
 };
 pub use jobs::{JobRow, NewJob};
 pub use libraries::{ContentFilter, FolderRow, LibraryFilter, LibraryRow, NewFolder, NewLibrary};
+pub use passkeys::{NewPasskey, PasskeyRemoval, PasskeyRow};
 pub use search::{SearchKind, SearchQuery, score_item};
 pub use sync_log::{SyncHead, SyncLogRow, SyncWrite};
 pub use throttle::ThrottleOutcome;

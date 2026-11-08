@@ -153,6 +153,137 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/passkey/begin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start signing in with a passkey.
+         * @description Anyone may call it. The options suit both a button and the browser's passkey autofill
+         *     (`mediation: "conditional"`). Passkey sign-in stays open while a password lockout is on.
+         */
+        post: operations["begin_passkey_sign_in"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkey/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish signing in with a passkey.
+         * @description Gives the same tokens as a password sign-in, and takes `X-Token-Transport` the same way: `cookie`
+         *     puts the refresh token in the `refresh_cookie`, and `session-cookie` on a shared computer makes
+         *     that cookie end when the browser closes. The ceremony must be finished from the address group that
+         *     began it, and is used up whatever the outcome. A refused passkey answers `400` with
+         *     `AUTH.PASSKEY_REJECTED`; a passkey whose signature counter went backwards is refused, as it may
+         *     have been copied, and the audit log records it.
+         */
+        post: operations["finish_passkey_sign_in"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's passkeys.
+         * @description Oldest first, with when each last signed in. `is_available` says whether passkeys can be added
+         *     and used on this server now, so a settings screen can hide the button when they can't.
+         */
+        get: operations["list_passkeys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkeys/begin-registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start adding a passkey to the caller's account.
+         * @description Needs a password or passkey check on this device in the last 10 minutes, as changing the password
+         *     does: otherwise `403` with `AUTH.FRESH_CHECK_REQUIRED`. The options leave out the account's other
+         *     passkeys, so a browser doesn't make a second one on the same device.
+         */
+        post: operations["begin_passkey_registration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkeys/finish-registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish adding a passkey.
+         * @description The ceremony is used up whatever the outcome. A refused passkey answers `400` with
+         *     `AUTH.PASSKEY_REJECTED`, and `detail` names the check that failed, such as `origin_mismatch`.
+         */
+        post: operations["finish_passkey_registration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkeys/{passkey_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove one of the caller's passkeys.
+         * @description Needs a fresh check, as adding one does. Refused with `409` and `AUTH.LAST_SIGN_IN_METHOD` when the
+         *     account has no password and this is its last passkey.
+         */
+        delete: operations["remove_passkey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/password": {
         parameters: {
             query?: never;
@@ -1264,6 +1395,18 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
+         * @description A request to start signing in with a passkey.
+         * @example {}
+         */
+        BeginPasskeySignIn: {
+            /**
+             * @description Leave out to let any of this server's passkeys answer: the browser lists them, and the one
+             *     chosen names its account. With a username, only that account's passkeys are offered. The
+             *     answer looks the same whether or not the account exists.
+             */
+            username?: string | null;
+        };
+        /**
          * @description A request to change a password.
          * @example {
          *       "current_password": "the old passphrase",
@@ -1640,6 +1783,69 @@ export interface components {
             code: string;
             /** @description The field or setting at fault. */
             field: string;
+        };
+        /**
+         * @description A new passkey, as the browser made it.
+         * @example {
+         *       "ceremony_id": "mpk_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG",
+         *       "credential": {
+         *         "authenticatorAttachment": "platform",
+         *         "clientExtensionResults": {},
+         *         "id": "wRtFA2yEcZJfx9JlhL4aqw",
+         *         "rawId": "wRtFA2yEcZJfx9JlhL4aqw",
+         *         "response": {
+         *           "attestationObject": "o2NmbXRkbm9uZQ",
+         *           "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIn0",
+         *           "transports": [
+         *             "internal",
+         *             "hybrid"
+         *           ]
+         *         },
+         *         "type": "public-key"
+         *       },
+         *       "name": "Sam's iPhone"
+         *     }
+         */
+        FinishPasskeyRegistration: {
+            /** @description From the begin. */
+            ceremony_id: string;
+            /** @description The `PublicKeyCredential` from `navigator.credentials.create()`, as its `toJSON()` gives it. */
+            credential: Record<string, unknown>;
+            /** @description A name for it, such as the device it's on, of 1 to 100 characters. */
+            name: string;
+        };
+        /**
+         * @description A passkey's answer, to sign in.
+         * @example {
+         *       "ceremony_id": "mpk_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG",
+         *       "credential": {
+         *         "authenticatorAttachment": "platform",
+         *         "clientExtensionResults": {},
+         *         "id": "ubDFW_WToGHvtngE86jEsw",
+         *         "rawId": "ubDFW_WToGHvtngE86jEsw",
+         *         "response": {
+         *           "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MdAAAAAQ",
+         *           "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0In0",
+         *           "signature": "q1HdE2KejWwgMXITCI2rBzAt7XW0e9dcE",
+         *           "userHandle": "3q2-7wABAgMEBQYHCAkKCw"
+         *         },
+         *         "type": "public-key"
+         *       },
+         *       "device_name": "Sam's laptop",
+         *       "platform": "web"
+         *     }
+         */
+        FinishPasskeySignIn: {
+            /** @description From the begin. */
+            ceremony_id: string;
+            /** @description The `PublicKeyCredential` from `navigator.credentials.get()`, as its `toJSON()` gives it. */
+            credential: Record<string, unknown>;
+            /** @description A name for this device. */
+            device_name: string;
+            /** @description What kind of device it is. */
+            platform: string;
+            /** @description Which of the account's profiles to bind. Defaults to its main profile. */
+            profile_id?: string | null;
         };
         /**
          * @description One graphics device.
@@ -2394,6 +2600,75 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
+         * @description One of the caller's passkeys.
+         * @example {
+         *       "created_at": "2026-11-04T12:00:00Z",
+         *       "id": "pky_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "is_synced": true,
+         *       "last_used_at": "2026-11-08T09:30:00Z",
+         *       "name": "Sam's iPhone"
+         *     }
+         */
+        Passkey: {
+            /** @description When it was added. */
+            created_at: string;
+            /** @description The passkey's ID on this server. */
+            id: string;
+            /** @description Whether the authenticator says it's backed up, so it syncs to its owner's other devices. */
+            is_synced: boolean;
+            /** @description When it last signed in. Left out if it never has. */
+            last_used_at?: string | null;
+            /** @description The name its owner gave it. */
+            name: string;
+        };
+        /**
+         * @description A begun passkey ceremony.
+         * @example {
+         *       "ceremony_id": "mpk_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG",
+         *       "expires_in_secs": 120,
+         *       "public_key": {
+         *         "allowCredentials": [],
+         *         "challenge": "9wjN2TPUrFKNcygaG8uw7w",
+         *         "extensions": {},
+         *         "hints": [],
+         *         "rpId": "media.example.com",
+         *         "timeout": 120000,
+         *         "userVerification": "required"
+         *       }
+         *     }
+         */
+        PasskeyCeremony: {
+            /** @description Send this back with the finish. It works once. */
+            ceremony_id: string;
+            /**
+             * Format: int64
+             * @description Seconds until the ceremony runs out.
+             */
+            expires_in_secs: number;
+            /**
+             * @description The `publicKey` options in the WebAuthn JSON form. Pass them to
+             *     `PublicKeyCredential.parseCreationOptionsFromJSON()` when adding a passkey, or
+             *     `parseRequestOptionsFromJSON()` when signing in.
+             */
+            public_key: Record<string, unknown>;
+        };
+        /**
+         * @description The caller's passkeys.
+         * @example {
+         *       "is_available": true,
+         *       "items": []
+         *     }
+         */
+        PasskeyList: {
+            /**
+             * @description Whether passkeys can be added and used on this server now. False when `server.public_url`
+             *     isn't HTTPS on a name, or `http://localhost`.
+             */
+            is_available: boolean;
+            /** @description Oldest first. There are at most 20. */
+            items: components["schemas"]["Passkey"][];
+        };
+        /**
          * @description A request to sign in with a password.
          * @example {
          *       "device_name": "Sam's phone",
@@ -3097,7 +3372,8 @@ export interface components {
             /** @description API major versions this server supports. */
             api_versions: string[];
             /**
-             * @description Sign-in methods on offer. Empty until the server has an owner. Clients must ignore unknown
+             * @description Sign-in methods on offer: `password`, `device_code`, and `passkey` when `server.public_url`
+             *     lets a browser use one. Empty until the server has an owner. Clients must ignore unknown
              *     values.
              */
             auth_methods: string[];
@@ -4207,6 +4483,394 @@ export interface operations {
                 };
             };
             /** @description Too many attempts. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    begin_passkey_sign_in: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BeginPasskeySignIn"];
+            };
+        };
+        responses: {
+            /** @description Options for `navigator.credentials.get()` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyCeremony"];
+                };
+            };
+            /** @description A field is invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This server has no owner yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Passkeys aren't available on this server: `AUTH.PASSKEYS_UNAVAILABLE`, and `detail` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many attempts. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    finish_passkey_sign_in: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishPasskeySignIn"];
+            };
+        };
+        responses: {
+            /** @description Signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenSet"];
+                };
+            };
+            /** @description The passkey was refused, the ceremony is unknown or used, or a field is invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This server has no owner yet, or a cookie was asked for from another site */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such profile on that account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Passkeys aren't available on this server */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many attempts. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_passkeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's passkeys */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyList"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This device can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    begin_passkey_registration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Options for `navigator.credentials.create()` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyCeremony"];
+                };
+            };
+            /** @description The account has 20 passkeys already */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This device can't do that, or it needs a fresh password or passkey check */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Passkeys aren't available on this server: `AUTH.PASSKEYS_UNAVAILABLE`, and `detail` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many attempts. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    finish_passkey_registration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishPasskeyRegistration"];
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Passkey"];
+                };
+            };
+            /** @description The passkey was refused, the ceremony is unknown or used, or a field is invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This device can't do that, or it needs a fresh password or passkey check */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Passkeys aren't available on this server */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many attempts. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_passkey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The passkey's ID */
+                passkey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This device can't do that, or it needs a fresh password or passkey check */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller has no such passkey */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description It's the account's last way to sign in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
             429: {
                 headers: {
                     /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */

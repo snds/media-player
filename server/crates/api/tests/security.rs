@@ -847,6 +847,10 @@ async fn each_role_reaches_only_what_the_matrix_allows() {
         "revoke_device",
         "confirm_password",
         "change_password",
+        "list_passkeys",
+        "begin_passkey_registration",
+        "finish_passkey_registration",
+        "remove_passkey",
         "create_event_ticket",
         "open_event_channel",
     ];

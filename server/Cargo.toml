@@ -85,6 +85,13 @@ ulid = "3"
 utoipa = "6"
 utoipa-axum = "0.3"
 walkdir = "2"
+# Passkeys (SRV-031): the server's half of WebAuthn. Pure Rust (RustCrypto underneath), MIT OR
+# Apache-2.0, so no OpenSSL to build on every platform. `serde_relaxed` reads what browsers send even
+# when a field is missing or extra.
+webauthn_rp = { version = "0.3", default-features = false, features = ["bin", "serde", "serde_relaxed"] }
+# Tests only: the software authenticator in crates/api/tests/passkeys.rs signs with P-256, the same
+# crate webauthn_rp verifies with.
+p256 = { version = "0.13", default-features = false, features = ["ecdsa"] }
 
 # Password hashing is deliberately slow. Unoptimised, it makes every sign-in test take seconds.
 [profile.dev.package.argon2]

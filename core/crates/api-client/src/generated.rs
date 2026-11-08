@@ -992,7 +992,7 @@ pub struct SeenMark {
 pub struct ServerDiscovery {
     /// API major versions this server supports.
     pub api_versions: Vec<String>,
-    /// Sign-in methods on offer. Empty until the server has an owner. Clients must ignore unknown values.
+    /// Sign-in methods on offer: `password`, `device_code`, and `passkey` when `server.public_url` lets a browser use one. Empty until the server has an owner. Clients must ignore unknown values.
     pub auth_methods: Vec<String>,
     /// The name the owner gave it. Treat as untrusted text.
     pub name: String,

@@ -34,6 +34,7 @@ enum Kind {
     OptionalFolder,
     OptionalExecutable,
     LoopbackAddress,
+    PublicUrl,
     DatabaseUrl,
     LogLevel,
     ProxyList,
@@ -67,7 +68,8 @@ enum DefaultValue {
 /// `scan.reconcile_interval_mins` and `web.root` (read once at startup);
 /// `server.trusted_proxies` (it decides whose address a request is counted against, so it comes
 /// only from the file or the environment, SRV-026); `limits.tracked_keys` (it sizes the rate
-/// limiter's memory once, at startup).
+/// limiter's memory once, at startup); `server.public_url` (passkeys are tied to it, so changing it
+/// strands every passkey, SRV-031).
 pub const SETTINGS: &[Setting] = &[
     Setting {
         key: "server.name",
@@ -152,6 +154,16 @@ pub const SETTINGS: &[Setting] = &[
     Setting {
         key: "server.trusted_proxies",
         kind: Kind::ProxyList,
+        default: DefaultValue::Text(""),
+        is_editable: false,
+        is_secret: false,
+    },
+    // The address people open the server at, such as `https://media.example.com` (SRV-031). Passkeys
+    // are tied to its host name, so they work only when it's HTTPS on a name, or `http://localhost`.
+    // Empty means unknown, and then passkeys are off.
+    Setting {
+        key: "server.public_url",
+        kind: Kind::PublicUrl,
         default: DefaultValue::Text(""),
         is_editable: false,
         is_secret: false,
@@ -273,6 +285,27 @@ pub const SETTINGS: &[Setting] = &[
         is_editable: true,
         is_secret: false,
     },
+    // Passkey sign-ins and registrations (SRV-031): each attempt is two requests, begin and finish.
+    Setting {
+        key: "limits.passkeys_per_address",
+        kind: Kind::Int {
+            min: 1,
+            max: 100_000,
+        },
+        default: DefaultValue::Int(60),
+        is_editable: true,
+        is_secret: false,
+    },
+    Setting {
+        key: "limits.passkeys_per_account",
+        kind: Kind::Int {
+            min: 1,
+            max: 100_000,
+        },
+        default: DefaultValue::Int(30),
+        is_editable: true,
+        is_secret: false,
+    },
     Setting {
         key: "limits.tracked_keys",
         kind: Kind::Int {
@@ -389,6 +422,9 @@ pub struct Config {
     pub probe_timeout_secs: u64,
     /// The reverse proxies whose `X-Forwarded-For` is believed. Empty means none (SRV-026).
     pub trusted_proxies: Vec<ProxyRange>,
+    /// The address people open the server at, as `scheme://host[:port]` in lower case, with no
+    /// default port and no slash at the end. `None` when it isn't set (SRV-031).
+    pub public_url: Option<String>,
     /// Request rate limits (SRV-026).
     pub limits: Limits,
     /// Whether the server announces itself on the local network with mDNS (SRV-024).
@@ -424,6 +460,10 @@ pub struct Limits {
     pub event_tickets_per_account: u32,
     /// Requests to pair from the local network (SRV-039), on top of `device_codes_per_address`.
     pub pairing_requests_per_address: u32,
+    /// Passkey sign-in and registration requests, begin and finish alike (SRV-031).
+    pub passkeys_per_address: u32,
+    /// Passkey registrations per account, and passkey sign-ins that name a username (SRV-031).
+    pub passkeys_per_account: u32,
     /// The most callers the limiter remembers at once, which caps its memory.
     pub tracked_keys: usize,
 }
@@ -473,6 +513,56 @@ impl ProxyRange {
             _ => false,
         }
     }
+}
+
+/// Reads `scheme://host[:port]` with an optional `/` at the end, and writes it back in lower case,
+/// leaving out the scheme's default port and the slash. `None` for anything else: another scheme, a
+/// path, a query, a user name, or a host or port that can't be read.
+fn public_url(text: &str) -> Option<String> {
+    let lower = text.to_ascii_lowercase();
+    let (scheme, rest) = lower.split_once("://")?;
+    let default_port = match scheme {
+        "https" => 443,
+        "http" => 80,
+        _ => return None,
+    };
+    let authority = rest.strip_suffix('/').unwrap_or(rest);
+    if authority.is_empty() || authority.contains(['/', '?', '#', '@', '\\']) {
+        return None;
+    }
+    // A bracketed IPv6 address, or a name or IPv4 address, then an optional port.
+    let (host, port) = if let Some(inner) = authority.strip_prefix('[') {
+        let (address, after) = inner.split_once(']')?;
+        address.parse::<std::net::Ipv6Addr>().ok()?;
+        let port = match after {
+            "" => None,
+            other => Some(other.strip_prefix(':')?),
+        };
+        (format!("[{address}]"), port)
+    } else {
+        match authority.split_once(':') {
+            Some((host, port)) => (host.to_string(), Some(port)),
+            None => (authority.to_string(), None),
+        }
+    };
+    let host_ok = host.starts_with('[')
+        || (!host.is_empty()
+            && host.split('.').all(|label| {
+                !label.is_empty()
+                    && label.len() <= 63
+                    && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            }));
+    if !host_ok {
+        return None;
+    }
+    let port = match port {
+        Some(p) => Some(p.parse::<u16>().ok().filter(|p| *p != 0)?),
+        None => None,
+    };
+    Some(match port {
+        Some(p) if p != default_port => format!("{scheme}://{host}:{p}"),
+        _ => format!("{scheme}://{host}"),
+    })
 }
 
 fn proxy_list(text: &str) -> Vec<ProxyRange> {
@@ -617,6 +707,7 @@ impl Layers {
             walk_queue_capacity: int("scan.walk_queue_capacity") as usize,
             probe_timeout_secs: int("scan.probe_timeout_secs") as u64,
             trusted_proxies: proxy_list(&text("server.trusted_proxies")),
+            public_url: Some(text("server.public_url")).filter(|url| !url.is_empty()),
             limits: Limits {
                 window_secs: int("limits.window_secs") as u64,
                 api_per_device: int("limits.api_per_device") as u32,
@@ -630,6 +721,8 @@ impl Layers {
                 event_tickets_per_address: int("limits.event_tickets_per_address") as u32,
                 event_tickets_per_account: int("limits.event_tickets_per_account") as u32,
                 pairing_requests_per_address: int("limits.pairing_requests_per_address") as u32,
+                passkeys_per_address: int("limits.passkeys_per_address") as u32,
+                passkeys_per_account: int("limits.passkeys_per_account") as u32,
                 tracked_keys: int("limits.tracked_keys") as usize,
             },
             discovery_advertise: values["discovery.advertise"].0.as_bool() == Some(true),
@@ -978,6 +1071,22 @@ fn check_value(setting: &Setting, raw: &Value) -> Result<Value, ConfigIssue> {
                 ));
             }
             Ok(Value::from(text))
+        }
+        Kind::PublicUrl => {
+            let text = as_text()?;
+            let text = text.trim();
+            if text.is_empty() {
+                return Ok(Value::from(""));
+            }
+            public_url(text).map(Value::from).ok_or_else(|| {
+                issue(
+                    "CONFIG.INVALID_VALUE",
+                    format!(
+                        "Setting `{key}` must be the address people open the server at, such as https://media.example.com or http://localhost:8096, with no path after it, but it is {}.",
+                        shown()
+                    ),
+                )
+            })
         }
         Kind::DatabaseUrl => {
             let text = as_text()?;
@@ -1342,6 +1451,54 @@ mod tests {
     }
 
     #[test]
+    fn the_public_url_is_one_origin_written_one_way_and_fixed_at_startup() {
+        assert_eq!(resolve("", &[]).unwrap().config().public_url, None);
+        for (given, kept) in [
+            ("https://Media.Example.com", "https://media.example.com"),
+            ("https://media.example.com/", "https://media.example.com"),
+            ("https://media.example.com:443", "https://media.example.com"),
+            (
+                "https://media.example.com:8443",
+                "https://media.example.com:8443",
+            ),
+            ("http://localhost:8096", "http://localhost:8096"),
+            ("http://localhost:80/", "http://localhost"),
+            ("http://192.168.1.20:8096", "http://192.168.1.20:8096"),
+            ("https://[::1]:8443", "https://[::1]:8443"),
+        ] {
+            let config = resolve(&format!("[server]\npublic_url = \"{given}\""), &[])
+                .unwrap()
+                .config();
+            assert_eq!(config.public_url.as_deref(), Some(kept), "{given}");
+        }
+        for bad in [
+            "media.example.com",
+            "ftp://media.example.com",
+            "https://media.example.com/app",
+            "https://media.example.com?x=1",
+            "https://sam@media.example.com",
+            "https://media.example.com:0",
+            "https://media.example.com:99999",
+            "https://media..example.com",
+            "https://[not-v6]",
+            "https://",
+        ] {
+            let err = resolve(&format!("[server]\npublic_url = \"{bad}\""), &[]).unwrap_err();
+            let issue = only_issue(err);
+            assert_eq!(issue.setting, "server.public_url", "{bad}");
+            assert_eq!(issue.code, "CONFIG.INVALID_VALUE", "{bad}");
+        }
+        let handle = ConfigHandle::new(Layers::default()).unwrap();
+        let err = handle
+            .check_admin_changes(&[(
+                "server.public_url".into(),
+                Some(json!("https://media.example.com")),
+            )])
+            .unwrap_err();
+        assert_eq!(only_issue(err).code, "CONFIG.NOT_EDITABLE");
+    }
+
+    #[test]
     fn rate_limits_have_documented_defaults_and_admins_may_change_them() {
         let limits = resolve("", &[]).unwrap().config().limits;
         assert_eq!(limits.window_secs, 60);
@@ -1349,6 +1506,8 @@ mod tests {
         assert_eq!(limits.anonymous_per_address, 120);
         assert_eq!(limits.sign_in_per_address, 30);
         assert_eq!(limits.password_per_account, 10);
+        assert_eq!(limits.passkeys_per_address, 60);
+        assert_eq!(limits.passkeys_per_account, 30);
         assert_eq!(limits.tracked_keys, 10_000);
         let handle = ConfigHandle::new(Layers::default()).unwrap();
         let next = handle

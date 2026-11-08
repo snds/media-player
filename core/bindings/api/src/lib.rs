@@ -58,7 +58,10 @@ pub use types::*;
 ///
 /// 2.6 added `Action::ServerSession`, at the end: the core tells the server where the player is
 /// in that playback session, for the admin view (SRV-292).
-pub const CORE_ABI: &str = "2.6";
+///
+/// 2.7 added `ErrorCode::AuthPasskeysUnavailable`, `AuthPasskeyCeremonyUnknown`,
+/// `AuthPasskeyRejected` and `AuthLastSignInMethod`, at the end (SRV-031).
+pub const CORE_ABI: &str = "2.7";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

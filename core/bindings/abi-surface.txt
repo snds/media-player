@@ -1,4 +1,4 @@
-core-abi 2.6
+core-abi 2.7
 == core_api.swift
 import Foundation
 #if canImport(core_apiFFI)
@@ -1435,6 +1435,10 @@ public enum ErrorCode: UInt16, Equatable, Hashable {
     case requestRateLimited = 90
     case deviceLanPairingUnavailable = 91
     case storeReset = 92
+    case authPasskeysUnavailable = 93
+    case authPasskeyCeremonyUnknown = 94
+    case authPasskeyRejected = 95
+    case authLastSignInMethod = 96
 }
 #if compiler(>=6)
 extension ErrorCode: Sendable {}
@@ -1539,6 +1543,10 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
         case 90: return .requestRateLimited
         case 91: return .deviceLanPairingUnavailable
         case 92: return .storeReset
+        case 93: return .authPasskeysUnavailable
+        case 94: return .authPasskeyCeremonyUnknown
+        case 95: return .authPasskeyRejected
+        case 96: return .authLastSignInMethod
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -1728,6 +1736,14 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
             writeInt(&buf, Int32(91))
         case .storeReset:
             writeInt(&buf, Int32(92))
+        case .authPasskeysUnavailable:
+            writeInt(&buf, Int32(93))
+        case .authPasskeyCeremonyUnknown:
+            writeInt(&buf, Int32(94))
+        case .authPasskeyRejected:
+            writeInt(&buf, Int32(95))
+        case .authLastSignInMethod:
+            writeInt(&buf, Int32(96))
         }
     }
 }

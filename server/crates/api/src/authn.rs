@@ -97,6 +97,29 @@ impl From<AuthError> for ApiError {
                 code,
                 message,
             } => ApiError::invalid_field(field, code, message),
+            AuthError::PasskeysUnavailable(why) => ApiError::new(
+                StatusCode::CONFLICT,
+                "AUTH.PASSKEYS_UNAVAILABLE",
+                "Passkeys aren't available on this server.",
+            )
+            .with_detail(why.explain()),
+            AuthError::PasskeyCeremonyUnknown => ApiError::new(
+                StatusCode::BAD_REQUEST,
+                "AUTH.PASSKEY_CEREMONY_UNKNOWN",
+                "That passkey request has run out or was used already. Start again.",
+            )
+            .retryable(),
+            AuthError::PasskeyRejected { reason } => ApiError::new(
+                StatusCode::BAD_REQUEST,
+                "AUTH.PASSKEY_REJECTED",
+                "That passkey didn't work here.",
+            )
+            .with_detail(format!("Refused: {reason}.")),
+            AuthError::LastSignInMethod => ApiError::new(
+                StatusCode::CONFLICT,
+                "AUTH.LAST_SIGN_IN_METHOD",
+                "This is the account's only way to sign in. Add a password or another passkey first.",
+            ),
             AuthError::DeviceCode(problem) => device_code_error(problem),
             AuthError::Db(error) => error.into(),
             AuthError::Internal(message) => {
@@ -307,6 +330,7 @@ needs!(
     ViewJobs,
     ViewAudit,
     ChangeOwnPassword,
+    ManageOwnPasskeys,
     UseOwnSession,
 );
 
