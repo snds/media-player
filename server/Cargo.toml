@@ -52,6 +52,9 @@ getrandom = "0.4"
 hex = "0.4"
 # Signed media links (SRV-223). The same RustCrypto family as sha2, already in the lock file.
 hmac = "0.13"
+# File watching (SRV-042). CC0-1.0, a public-domain dedication, allowed in deny.toml for this.
+# The default backend on each system: inotify on Linux, FSEvents on macOS, ReadDirectoryChangesW on Windows.
+notify = "8"
 # NFO files (SRV-050). It reads events only: it never loads a DTD, expands no entity beyond XML's
 # own five, and has no network code. At least 0.41, which fixes RUSTSEC-2026-0194 (a quadratic
 # duplicate-attribute check this crate's `try_get_attribute` reaches) and RUSTSEC-2026-0195.

@@ -5,7 +5,7 @@ import { decodeEvent, KNOWN_VERSION, scanLine } from './live-events';
 const message = (type: string, data: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
   JSON.stringify({ type, version: 1, id: 'evt_1', occurred_at_ms: 1_800_000_000_000, data, ...extra });
 
-describe('decodeEvent: reads the five event types', () => {
+describe('decodeEvent: reads the six event types', () => {
   it('connection.ready', () => {
     expect(decodeEvent(message('connection.ready', { ready: { device_id: 'dev_1', heartbeat_secs: 30, idle_timeout_secs: 75 } }))).toEqual({
       type: 'connection.ready',
@@ -56,6 +56,17 @@ describe('decodeEvent: reads the five event types', () => {
       profileId: 'prf_1',
       byDeviceId: 'dev_2',
     });
+  });
+
+  it('pairing.queue_changed, with a change added later read as changed, and nothing without a request', () => {
+    expect(decodeEvent(message('pairing.queue_changed', { pairing: { request_id: 'pair_1', change: 'requested' } }))).toEqual({
+      type: 'pairing.queue_changed',
+      requestId: 'pair_1',
+      change: 'requested',
+    });
+    expect(decodeEvent(message('pairing.queue_changed', { pairing: { request_id: 'pair_1', change: 'teleported' } }))).toMatchObject({ change: 'changed' });
+    expect(decodeEvent(message('pairing.queue_changed', { pairing: { change: 'denied' } }))).toBeUndefined();
+    expect(decodeEvent(message('pairing.queue_changed', { other: {} }))).toBeUndefined();
   });
 
   it('ignores fields it does not know, at every level', () => {

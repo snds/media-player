@@ -423,6 +423,60 @@ impl Db {
         .rows_affected())
     }
 
+    /// Flags the files a scan of part of a folder didn't see: the file at `under`, or any file
+    /// below it when it's a folder. `under` is a stored relative path, joined with `/`. Files
+    /// elsewhere in the folder are left alone, so watching one changed path can't flag the rest
+    /// (SRV-042). Returns how many files were newly flagged, and their items, each once, so the
+    /// scan can say they changed. Rows stay, and so does each item and its watch history.
+    pub async fn mark_files_missing_under(
+        &self,
+        folder_id: &str,
+        under: &str,
+        scan_id: &str,
+        now_ms: i64,
+    ) -> Result<(u64, Vec<String>), DbError> {
+        // Compared as text, not with LIKE, so a `%` or `_` in a name is only itself. The casts tell
+        // Postgres the parameter's type where only a function sees it.
+        let item_ids: Vec<Option<String>> = sqlx::query_scalar(
+            "UPDATE media_files SET missing_since_ms = $1
+             WHERE folder_id = $2 AND last_seen_scan <> $3 AND missing_since_ms IS NULL
+               AND (relative_path = CAST($4 AS TEXT)
+                    OR substr(relative_path, 1, length(CAST($4 AS TEXT)) + 1)
+                       = CAST($4 AS TEXT) || '/')
+             RETURNING item_id",
+        )
+        .bind(now_ms)
+        .bind(folder_id)
+        .bind(scan_id)
+        .bind(under)
+        .fetch_all(&self.pool)
+        .await?;
+        let flagged = item_ids.len() as u64;
+        let mut items: Vec<String> = item_ids.into_iter().flatten().collect();
+        items.sort();
+        items.dedup();
+        Ok((flagged, items))
+    }
+
+    /// The items of files in a folder that a scan didn't see and that are flagged as missing since
+    /// `since_ms`, each once. A full scan uses it after [`Db::mark_files_missing`], to say which
+    /// items lost a file.
+    pub async fn items_missing_since(
+        &self,
+        folder_id: &str,
+        since_ms: i64,
+    ) -> Result<Vec<String>, DbError> {
+        let item_ids: Vec<Option<String>> = sqlx::query_scalar(
+            "SELECT DISTINCT item_id FROM media_files
+             WHERE folder_id = $1 AND missing_since_ms = $2 AND item_id IS NOT NULL",
+        )
+        .bind(folder_id)
+        .bind(since_ms)
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(item_ids.into_iter().flatten().collect())
+    }
+
     /// One page of a library's files in ID order, starting after `after`.
     pub async fn files_page(
         &self,

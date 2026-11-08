@@ -21,7 +21,10 @@
 //! app sees items appear while a first scan is still running. Who may see each item is the API's
 //! business, not the scanner's.
 //!
-//! File watching comes with SRV-042.
+//! A scan can also cover only some paths in a library ([`scan_paths`]): what the file watcher saw
+//! change (SRV-042, in [`watcher`]). It walks only those paths, and flags as missing only the files
+//! under them that it didn't find. One library is scanned by one scan at a time, whatever started it,
+//! so a watcher's scan can't see a full scan's files as missing, or the other way round.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -39,6 +42,8 @@ use tokio_util::sync::CancellationToken;
 
 mod ffprobe;
 pub mod fingerprint;
+mod netfs;
+pub mod watcher;
 pub use ffprobe::FfprobeProbe;
 
 /// The job kind for a library scan.
@@ -171,6 +176,42 @@ pub struct ScanSummary {
     /// Video files that couldn't be placed, such as an episode with no number in its name.
     #[serde(default)]
     pub unmatched: u64,
+    /// Files left for later because they changed moments ago, so they may still be being written.
+    /// A stored one keeps its old facts and isn't flagged as missing.
+    #[serde(default)]
+    pub busy: u64,
+}
+
+/// A path to scan inside one library folder: a file, or a folder and everything below it.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ScopePath {
+    /// The library folder.
+    pub folder_id: String,
+    /// The path inside it as stored, joined with `/`. Empty for the whole folder.
+    pub relative: String,
+}
+
+/// What one scan covers, and how it treats files that are still changing.
+#[derive(Debug, Clone, Default)]
+struct ScanPlan {
+    /// `None` for every folder of the library.
+    scope: Option<Vec<ScopePath>>,
+    /// A file changed less than this long ago is left for later. Zero leaves none.
+    busy_within: Duration,
+}
+
+type LockMap = std::collections::HashMap<String, Arc<Mutex<()>>>;
+
+/// One scan per library at a time, across job scans and the watcher.
+fn library_lock(library_id: &str) -> Arc<Mutex<()>> {
+    static LOCKS: std::sync::OnceLock<std::sync::Mutex<LockMap>> = std::sync::OnceLock::new();
+    let mut locks = LOCKS
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    // Drops locks nobody holds or waits on, so the map stays as small as the libraries in use.
+    locks.retain(|_, lock| Arc::strong_count(lock) > 1);
+    locks.entry(library_id.to_string()).or_default().clone()
 }
 
 /// How a scan ended, other than finishing.
@@ -202,6 +243,8 @@ struct Candidate {
 
 struct FolderWalk {
     folder_id: String,
+    /// The path inside the folder this walk covered, or `None` for all of it.
+    under: Option<String>,
     is_complete: bool,
 }
 
@@ -216,6 +259,7 @@ struct Counters {
     folders_unreachable: AtomicU64,
     matched: AtomicU64,
     unmatched: AtomicU64,
+    busy: AtomicU64,
 }
 
 /// Where a scan reports how it's going, and how often.
@@ -248,6 +292,15 @@ impl PendingItems {
                     parent_id: item.parent_id,
                     added: item.created,
                 }),
+            }
+        }
+    }
+
+    fn add_changed(&self, changes: Vec<mp_events::ItemChange>) {
+        let mut pending = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        for change in changes {
+            if !pending.iter().any(|p| p.item_id == change.item_id) {
+                pending.push(change);
             }
         }
     }
@@ -324,8 +377,88 @@ pub async fn scan_library_reporting(
     progress: Arc<ScanProgress>,
     events: Option<ScanEvents>,
 ) -> Result<ScanSummary, ScanError> {
+    let plan = ScanPlan::default();
+    scan_planned(
+        db, probe, gate, settings, library_id, &plan, stop, progress, events,
+    )
+    .await
+}
+
+/// Scans only `paths` in a library: each a file, or a folder and all below it. A path that's gone
+/// flags the files stored at or below it as missing; files elsewhere are left alone. A file changed
+/// less than `busy_within` ago is left for later, as it may still be being written. Reports like
+/// [`scan_library_reporting`] when `events` is given.
+#[allow(clippy::too_many_arguments)]
+pub async fn scan_paths(
+    db: &Db,
+    probe: Arc<dyn Probe>,
+    gate: PlaybackGate,
+    settings: &ScanSettings,
+    library_id: &str,
+    paths: Vec<ScopePath>,
+    busy_within: Duration,
+    stop: &CancellationToken,
+    events: Option<ScanEvents>,
+) -> Result<ScanSummary, ScanError> {
+    let plan = ScanPlan {
+        scope: Some(paths),
+        busy_within,
+    };
+    let progress = Arc::new(ScanProgress::default());
+    scan_planned(
+        db, probe, gate, settings, library_id, &plan, stop, progress, events,
+    )
+    .await
+}
+
+/// A full scan of a library that leaves files changed less than `busy_within` ago for later. The
+/// periodic reconcile uses it: on a network share, where no event says a copy is still going, it
+/// mustn't probe a half-written file.
+#[allow(clippy::too_many_arguments)]
+pub async fn scan_library_settled(
+    db: &Db,
+    probe: Arc<dyn Probe>,
+    gate: PlaybackGate,
+    settings: &ScanSettings,
+    library_id: &str,
+    busy_within: Duration,
+    stop: &CancellationToken,
+    events: Option<ScanEvents>,
+) -> Result<ScanSummary, ScanError> {
+    let plan = ScanPlan {
+        scope: None,
+        busy_within,
+    };
+    let progress = Arc::new(ScanProgress::default());
+    scan_planned(
+        db, probe, gate, settings, library_id, &plan, stop, progress, events,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn scan_planned(
+    db: &Db,
+    probe: Arc<dyn Probe>,
+    gate: PlaybackGate,
+    settings: &ScanSettings,
+    library_id: &str,
+    plan: &ScanPlan,
+    stop: &CancellationToken,
+    progress: Arc<ScanProgress>,
+    events: Option<ScanEvents>,
+) -> Result<ScanSummary, ScanError> {
+    // Waits for any other scan of this library to end first.
+    let lock = library_lock(library_id);
+    let _held = tokio::select! {
+        held = lock.lock() => held,
+        () = stop.cancelled() => return Err(ScanError::Stopped),
+    };
     let Some(events) = events else {
-        return scan_inner(db, probe, gate, settings, library_id, stop, progress, None).await;
+        return scan_inner(
+            db, probe, gate, settings, library_id, plan, stop, progress, None,
+        )
+        .await;
     };
     let pending = Arc::new(PendingItems::default());
     let reporter = Reporter {
@@ -342,6 +475,7 @@ pub async fn scan_library_reporting(
         gate,
         settings,
         library_id,
+        plan,
         stop,
         progress,
         Some(pending),
@@ -364,6 +498,7 @@ async fn scan_inner(
     gate: PlaybackGate,
     settings: &ScanSettings,
     library_id: &str,
+    plan: &ScanPlan,
     stop: &CancellationToken,
     progress: Arc<ScanProgress>,
     pending: Option<Arc<PendingItems>>,
@@ -381,9 +516,29 @@ async fn scan_inner(
 
     let (sender, receiver) = mpsc::channel::<Candidate>(settings.walk_queue_capacity.max(1));
     let walk = {
-        let roots: Vec<(String, PathBuf)> = folders
+        let roots: Vec<WalkRoot> = folders
             .iter()
-            .map(|f| (f.id.clone(), PathBuf::from(&f.path)))
+            .filter_map(|f| {
+                let scopes = match &plan.scope {
+                    None => None,
+                    Some(paths) => {
+                        let mine: Vec<String> = paths
+                            .iter()
+                            .filter(|p| p.folder_id == f.id)
+                            .map(|p| p.relative.clone())
+                            .collect();
+                        if mine.is_empty() {
+                            return None;
+                        }
+                        Some(mine)
+                    }
+                };
+                Some(WalkRoot {
+                    folder_id: f.id.clone(),
+                    root: PathBuf::from(&f.path),
+                    scopes,
+                })
+            })
             .collect();
         let (progress, counters, halt) = (progress.clone(), counters.clone(), halt.clone());
         tokio::task::spawn_blocking(move || {
@@ -410,6 +565,7 @@ async fn scan_inner(
             pending: pending.clone(),
             probe_timeout: settings.probe_timeout,
             cooldown: settings.playback_cooldown,
+            busy_within: plan.busy_within,
         };
         workers.spawn(context.run());
     }
@@ -439,10 +595,47 @@ async fn scan_inner(
     // Only a walk that saw everything can say a file has gone. An unplugged disk or a folder
     // without permission must not flag a whole library as missing.
     let mut newly_missing = 0;
+    let mut lost_items = Vec::new();
     for folder in walks.iter().filter(|w| w.is_complete) {
-        newly_missing += db
-            .mark_files_missing(&folder.folder_id, &scan_id, now_ms())
-            .await?;
+        let now = now_ms();
+        match folder.under.as_deref() {
+            None | Some("") => {
+                let flagged = db
+                    .mark_files_missing(&folder.folder_id, &scan_id, now)
+                    .await?;
+                newly_missing += flagged;
+                if flagged > 0 {
+                    lost_items.extend(db.items_missing_since(&folder.folder_id, now).await?);
+                }
+            }
+            Some(under) => {
+                let (flagged, items) = db
+                    .mark_files_missing_under(&folder.folder_id, under, &scan_id, now)
+                    .await?;
+                newly_missing += flagged;
+                lost_items.extend(items);
+            }
+        }
+    }
+    // An item that lost a file is changed, not gone: it keeps its other files, its metadata and
+    // its watch history. Apps hear of it so they can show it again.
+    if let Some(pending) = &pending
+        && !lost_items.is_empty()
+    {
+        lost_items.sort();
+        lost_items.dedup();
+        let mut changes = Vec::new();
+        for item_id in lost_items {
+            if let Some(item) = db.item(&item_id).await? {
+                changes.push(mp_events::ItemChange {
+                    item_id: item.id,
+                    kind: item.kind,
+                    parent_id: item.parent_id,
+                    added: false,
+                });
+            }
+        }
+        pending.add_changed(changes);
     }
     Ok(ScanSummary {
         files_seen: progress.walked.load(Ordering::Relaxed),
@@ -456,32 +649,141 @@ async fn scan_inner(
         folders_unreachable: counters.folders_unreachable.load(Ordering::Relaxed),
         matched: counters.matched.load(Ordering::Relaxed),
         unmatched: counters.unmatched.load(Ordering::Relaxed),
+        busy: counters.busy.load(Ordering::Relaxed),
     })
 }
 
+/// One library folder to walk, whole or in part.
+struct WalkRoot {
+    folder_id: String,
+    root: PathBuf,
+    /// `None` for the whole folder; otherwise the paths inside it, as stored.
+    scopes: Option<Vec<String>>,
+}
+
 fn walk_folders(
-    roots: Vec<(String, PathBuf)>,
+    roots: Vec<WalkRoot>,
     sender: mpsc::Sender<Candidate>,
     progress: &ScanProgress,
     counters: &Counters,
     halt: &CancellationToken,
 ) -> Vec<FolderWalk> {
     let mut results = Vec::new();
-    for (folder_id, root) in roots {
+    for WalkRoot {
+        folder_id,
+        root,
+        scopes,
+    } in roots
+    {
         let shared_root = Arc::new(root.clone());
         if !root.is_dir() {
             counters.folders_unreachable.fetch_add(1, Ordering::Relaxed);
             results.push(FolderWalk {
                 folder_id,
+                under: None,
                 is_complete: false,
             });
             continue;
         }
+        let walk = FolderWalker {
+            folder_id: &folder_id,
+            root: &root,
+            shared_root: &shared_root,
+            sender: &sender,
+            progress,
+            counters,
+            halt,
+        };
+        match scopes {
+            None => {
+                let is_complete = walk.walk_from(&root);
+                results.push(FolderWalk {
+                    folder_id: folder_id.clone(),
+                    under: None,
+                    is_complete,
+                });
+            }
+            Some(scopes) => {
+                for under in scopes {
+                    let is_complete = match scope_start(&root, &under) {
+                        ScopeStart::Walk(start) => walk.walk_from(&start),
+                        ScopeStart::Gone => true,
+                        ScopeStart::Unknown => false,
+                    };
+                    results.push(FolderWalk {
+                        folder_id: folder_id.clone(),
+                        under: Some(under),
+                        is_complete,
+                    });
+                }
+            }
+        }
+    }
+    results
+}
+
+/// Where a walk of one path inside a library folder starts.
+enum ScopeStart {
+    /// The path is there and plainly inside the folder.
+    Walk(PathBuf),
+    /// Nothing is at the path that a full walk would find: it's gone, or a symlink or a file is
+    /// where a folder was. Files stored under it are missing.
+    Gone,
+    /// It can't be read, or isn't a path a scan may visit. Nothing is concluded.
+    Unknown,
+}
+
+/// Checks a stored relative path before a walk of it: each part a plain name that isn't ignored,
+/// and each folder on the way a real folder, not a symlink, just as a full walk would go.
+fn scope_start(root: &Path, under: &str) -> ScopeStart {
+    if under.is_empty() {
+        return ScopeStart::Walk(root.to_path_buf());
+    }
+    let parts: Vec<&str> = under.split('/').collect();
+    if parts
+        .iter()
+        .any(|p| p.is_empty() || *p == "." || *p == ".." || mp_library::is_ignored_name(p))
+    {
+        return ScopeStart::Unknown;
+    }
+    let mut path = root.to_path_buf();
+    for (index, part) in parts.iter().enumerate() {
+        path.push(part);
+        let is_last = index + 1 == parts.len();
+        match std::fs::symlink_metadata(&path) {
+            Ok(meta) if meta.file_type().is_symlink() => return ScopeStart::Gone,
+            Ok(meta) if !is_last && !meta.is_dir() => return ScopeStart::Gone,
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return ScopeStart::Gone;
+            }
+            Err(_) => return ScopeStart::Unknown,
+        }
+    }
+    ScopeStart::Walk(path)
+}
+
+struct FolderWalker<'a> {
+    folder_id: &'a str,
+    root: &'a Path,
+    shared_root: &'a Arc<PathBuf>,
+    sender: &'a mpsc::Sender<Candidate>,
+    progress: &'a ScanProgress,
+    counters: &'a Counters,
+    halt: &'a CancellationToken,
+}
+
+impl FolderWalker<'_> {
+    /// Walks `start`, the folder itself or a path inside it. Returns whether the walk saw
+    /// everything there.
+    fn walk_from(&self, start: &Path) -> bool {
         let mut is_complete = true;
         // Symlinks aren't followed, so a link can't lead a scan outside the folder the admin
-        // chose (threat model section 8, path traversal).
-        let walker = walkdir::WalkDir::new(&root)
+        // chose (threat model section 8, path traversal). A path inside the folder is checked
+        // for links on the way by `scope_start`, and a link at the path itself isn't followed.
+        let walker = walkdir::WalkDir::new(start)
             .follow_links(false)
+            .follow_root_links(start == self.root)
             .into_iter()
             .filter_entry(|e| {
                 e.depth() == 0
@@ -491,14 +793,14 @@ fn walk_folders(
                         .is_some_and(mp_library::is_ignored_name)
             });
         for entry in walker {
-            if halt.is_cancelled() {
+            if self.halt.is_cancelled() {
                 is_complete = false;
                 break;
             }
             let entry = match entry {
                 Ok(entry) => entry,
                 Err(_) => {
-                    counters.walk_errors.fetch_add(1, Ordering::Relaxed);
+                    self.counters.walk_errors.fetch_add(1, Ordering::Relaxed);
                     is_complete = false;
                     continue;
                 }
@@ -508,21 +810,23 @@ fn walk_folders(
             }
             let Some(relative) = entry
                 .path()
-                .strip_prefix(&root)
+                .strip_prefix(self.root)
                 .ok()
                 .and_then(stored_relative)
             else {
-                counters.unsupported_names.fetch_add(1, Ordering::Relaxed);
+                self.counters
+                    .unsupported_names
+                    .fetch_add(1, Ordering::Relaxed);
                 continue;
             };
             let Ok(metadata) = entry.metadata() else {
-                counters.walk_errors.fetch_add(1, Ordering::Relaxed);
+                self.counters.walk_errors.fetch_add(1, Ordering::Relaxed);
                 is_complete = false;
                 continue;
             };
             let candidate = Candidate {
-                folder_id: folder_id.clone(),
-                root: shared_root.clone(),
+                folder_id: self.folder_id.to_string(),
+                root: self.shared_root.clone(),
                 absolute: entry.path().to_path_buf(),
                 relative,
                 size_bytes: i64::try_from(metadata.len()).unwrap_or(i64::MAX),
@@ -532,19 +836,15 @@ fn walk_folders(
                     .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                     .map_or(0, |d| d.as_millis() as i64),
             };
-            progress.walked.fetch_add(1, Ordering::Relaxed);
+            self.progress.walked.fetch_add(1, Ordering::Relaxed);
             // This is the back-pressure: the walk waits here while the queue is full.
-            if sender.blocking_send(candidate).is_err() {
+            if self.sender.blocking_send(candidate).is_err() {
                 is_complete = false;
                 break;
             }
         }
-        results.push(FolderWalk {
-            folder_id,
-            is_complete,
-        });
+        is_complete
     }
-    results
 }
 
 struct WorkerContext {
@@ -563,6 +863,8 @@ struct WorkerContext {
     pending: Option<Arc<PendingItems>>,
     probe_timeout: Duration,
     cooldown: Duration,
+    /// See [`ScanPlan::busy_within`].
+    busy_within: Duration,
 }
 
 impl WorkerContext {
@@ -601,11 +903,29 @@ impl WorkerContext {
         }
     }
 
+    /// Whether the file changed so recently that it may still be being written. A time in the
+    /// future, from a clock that's off on a network share, doesn't count, or the file would wait
+    /// until that clock caught up.
+    fn is_busy(&self, candidate: &Candidate) -> bool {
+        let age_ms = now_ms() - candidate.modified_at_ms;
+        !self.busy_within.is_zero()
+            && (0..i64::try_from(self.busy_within.as_millis()).unwrap_or(i64::MAX))
+                .contains(&age_ms)
+    }
+
     async fn handle(&self, candidate: Candidate) -> Result<(), ScanError> {
         let mut known = self
             .db
             .file_state(&candidate.folder_id, &candidate.relative)
             .await?;
+        if self.is_busy(&candidate) {
+            // Left for later, as it is. A stored file is still there, so it isn't flagged.
+            if let Some(known) = &known {
+                self.db.mark_file_seen(&known.id, &self.scan_id).await?;
+            }
+            self.counters.busy.fetch_add(1, Ordering::Relaxed);
+            return Ok(());
+        }
         let mut fingerprint = None;
         let mut moved = false;
         if known.is_none() {
@@ -912,6 +1232,16 @@ impl ScanJobHandler {
         self.events = Some(bus);
         self
     }
+
+    /// A scan's tunables from the server's settings. The watcher's scans use the same ones.
+    pub fn settings_from(config: &mp_config::Config) -> ScanSettings {
+        ScanSettings {
+            probe_workers: config.probe_workers,
+            walk_queue_capacity: config.walk_queue_capacity,
+            probe_timeout: Duration::from_secs(config.probe_timeout_secs),
+            playback_cooldown: Duration::from_millis(250),
+        }
+    }
 }
 
 #[async_trait::async_trait]
@@ -922,13 +1252,7 @@ impl JobHandler for ScanJobHandler {
         let Some(probe) = self.probe.clone() else {
             return Err(JobError::Permanent("SCAN.PROBE_NOT_CONFIGURED".into()));
         };
-        let config = self.config.get();
-        let settings = ScanSettings {
-            probe_workers: config.probe_workers,
-            walk_queue_capacity: config.walk_queue_capacity,
-            probe_timeout: Duration::from_secs(config.probe_timeout_secs),
-            playback_cooldown: Duration::from_millis(250),
-        };
+        let settings = Self::settings_from(&self.config.get());
         let events = self.events.clone().map(|bus| ScanEvents {
             bus,
             job_id: Some(job.id.clone()),

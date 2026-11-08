@@ -26,7 +26,11 @@ export type LiveEvent =
   | { type: 'connection.closing'; reason: CloseReason }
   | { type: 'library.scan_progressed'; libraryId: string; jobId: string | undefined; state: ScanState; filesSeen: number; filesDone: number }
   | { type: 'library.items_changed'; libraryId: string; items: ChangedItem[] }
-  | { type: 'watch_state.changed'; profileId: string; byDeviceId: string };
+  | { type: 'watch_state.changed'; profileId: string; byDeviceId: string }
+  | { type: 'pairing.queue_changed'; requestId: string; change: PairingChange };
+
+/** What happened to a request in the pairing queue (SRV-039). `changed` for a change added later. */
+export type PairingChange = components['schemas']['PairingChangeView'] | 'changed';
 
 type Obj = Record<string, unknown>;
 
@@ -36,6 +40,7 @@ const count = (v: unknown): number | undefined => (typeof v === 'number' && Numb
 
 const CLOSE_REASONS: readonly string[] = ['signed_out', 'replaced', 'too_slow', 'idle', 'server_stopping'];
 const SCAN_STATES: readonly string[] = ['running', 'finished', 'ended'];
+const PAIRING_CHANGES: readonly string[] = ['requested', 'approved', 'denied'];
 
 function changedItem(v: unknown): ChangedItem | undefined {
   if (!isObj(v)) return undefined;
@@ -105,6 +110,18 @@ export function decodeEvent(raw: unknown): LiveEvent | undefined {
       const byDeviceId = str(ws['by_device_id']);
       if (!profileId || !byDeviceId) return undefined;
       return { type: 'watch_state.changed', profileId, byDeviceId };
+    }
+    case 'pairing.queue_changed': {
+      const pairing = data['pairing'];
+      if (!isObj(pairing)) return undefined;
+      const requestId = str(pairing['request_id']);
+      if (!requestId) return undefined;
+      const change = pairing['change'];
+      return {
+        type: 'pairing.queue_changed',
+        requestId,
+        change: typeof change === 'string' && PAIRING_CHANGES.includes(change) ? (change as PairingChange) : 'changed',
+      };
     }
     default:
       return undefined;

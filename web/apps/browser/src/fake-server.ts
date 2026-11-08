@@ -220,6 +220,26 @@ export function fakeFetch(routes: Record<string, Handler>) {
   return { fetch: fetchFn as typeof globalThis.fetch, calls };
 }
 
+/**
+ * A device waiting in the pairing queue (WEB-039, SRV-039): an Apple TV that asked at 11:58 and runs out at
+ * 12:08 on 8 November 2026, with no other device of its name, unless told otherwise.
+ */
+export function pairingRequest(over: Partial<components['schemas']['PairingRequest']> = {}): components['schemas']['PairingRequest'] {
+  return {
+    id: 'pair_1',
+    device_name: 'Living Room TV',
+    platform: 'tvos',
+    model: 'Apple TV 4K',
+    address: '192.168.1.40',
+    user_code: 'BCDF-GHJK',
+    requested_at: '2026-11-08T11:58:00Z',
+    expires_at: '2026-11-08T12:08:00Z',
+    same_name_count: 0,
+    advice_code: 'DEVICE.ONLY_APPROVE_WHAT_YOU_CAN_SEE',
+    ...over,
+  };
+}
+
 /** A playback session as the admin list shows it (WEB-076): direct play of the clip on another device, unless told otherwise. */
 export function sessionSummary(over: Partial<components['schemas']['PlaybackSessionSummary']> = {}): components['schemas']['PlaybackSessionSummary'] {
   return {

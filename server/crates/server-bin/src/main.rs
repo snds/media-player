@@ -21,6 +21,7 @@ use mp_auth::{Auth, CLEANUP_JOB_KIND, CleanupJobHandler};
 use mp_config::{ConfigHandle, ENV_CONFIG_FILE, Layers};
 use mp_db::Db;
 use mp_jobs::{Priority, Queue, Runner};
+use mp_scanner::watcher::{LibraryWatcher, WatchSettings};
 use mp_scanner::{FfprobeProbe, PlaybackGate, Probe, SCAN_JOB_KIND, ScanJobHandler};
 use mp_sync::{COMPACT_JOB_KIND, CompactJobHandler, SyncLog};
 use mp_transcode::{CacheLimits, FfmpegError, FfmpegTools, SessionConfig, SessionManager};
@@ -169,12 +170,36 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
     }
     // The event channel (SRV-022). Scans report to its bus.
     let events = Arc::new(Events::new(EventSettings::default()));
-    // Scans give way while playback starts and runs (SRV-041): the same gate goes to both.
-    let scan_gate = PlaybackGate::default();
-    let scan_handler =
-        ScanJobHandler::new(db.clone(), config_handle.clone(), probe, scan_gate.clone())
-            .with_events(events.bus.clone());
+    // Scans and the watcher give way while playback starts and runs (SRV-041): one gate for all.
+    let gate = PlaybackGate::default();
+    let scan_handler = ScanJobHandler::new(
+        db.clone(),
+        config_handle.clone(),
+        probe.clone(),
+        gate.clone(),
+    )
+    .with_events(events.bus.clone());
     let shutdown = CancellationToken::new();
+    // Watches local library folders and walks every library now and then (SRV-042). It needs the
+    // probe, like a scan job.
+    let watcher_task = probe.map(|probe| {
+        let watcher = LibraryWatcher::new(
+            db.clone(),
+            probe,
+            gate.clone(),
+            WatchSettings {
+                watch: config.watch_folders,
+                reconcile_every: Duration::from_secs(config.reconcile_interval_mins * 60),
+                ..WatchSettings::default()
+            },
+            Arc::new({
+                let config = config_handle.clone();
+                move || ScanJobHandler::settings_from(&config.get())
+            }),
+        )
+        .with_events(events.bus.clone());
+        tokio::spawn(watcher.run(shutdown.clone()))
+    });
     let auth = Auth::new(db.clone());
     let sync = SyncLog::new(db.clone());
     let runner = Runner::new(queue.clone(), config.job_workers)
@@ -191,7 +216,7 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
 
     let maintenance_task = tokio::spawn(run_maintenance(queue.clone(), shutdown.clone()));
 
-    let playback = Arc::new(playback_state(&config).await?.with_scan_gate(scan_gate));
+    let playback = Arc::new(playback_state(&config).await?.with_scan_gate(gate.clone()));
     let reaper_task = tokio::spawn(run_session_reaper(playback.clone(), shutdown.clone()));
     // It takes many seconds, so it doesn't hold up starting. Until it's done, a new session is told to try
     // again in a moment.
@@ -271,6 +296,9 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
     shutdown.cancel();
     let _ = runner_task.await;
     let _ = maintenance_task.await;
+    if let Some(task) = watcher_task {
+        let _ = task.await;
+    }
     let _ = reaper_task.await;
     if let Some(task) = lan_task {
         // It sends its goodbye before it ends.

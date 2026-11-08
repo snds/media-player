@@ -411,3 +411,84 @@ body {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Devices asking to join (WEB-039): one card per request, its code large enough to compare with the TV's. */
+.app__requests {
+  display: grid;
+  gap: var(--size-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app__request {
+  display: grid;
+  gap: var(--size-space-sm);
+  padding: var(--size-space-md);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--size-radius-md);
+}
+
+/* A device can call itself anything, however long: it wraps rather than pushing the card wider. */
+.app__request-name {
+  overflow-wrap: anywhere;
+}
+
+.app__code {
+  font: var(--type-headline);
+  letter-spacing: var(--type-headline-letter-spacing);
+}
+
+.app__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--size-space-xs) var(--size-space-md);
+  margin: 0;
+}
+
+.app__facts dt {
+  color: var(--color-text-secondary);
+}
+
+.app__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.app__warning {
+  margin: 0;
+  padding: var(--size-space-sm) var(--size-space-md);
+  border-inline-start: var(--focus-ring-width) solid var(--color-accent);
+  border-radius: var(--size-radius-sm);
+  background: var(--color-surface-overlay);
+}
+
+.app__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-space-sm);
+}
+
+/* The approve and turn-away dialogs: the browser's own modal, on the raised surface over a scrim. */
+.app__dialog {
+  box-sizing: border-box;
+  inline-size: min(100% - 2 * var(--size-space-md), 32rem);
+  padding: var(--size-space-lg);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--size-radius-lg);
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+}
+
+.app__dialog::backdrop {
+  background: var(--color-scrim);
+}
+
+.app__dialog > * + * {
+  margin-block-start: var(--size-space-md);
+}
+
+.app__heading:focus-visible,
+.app__title:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+}
