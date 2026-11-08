@@ -11,7 +11,7 @@ packages/data/          The cache-first data layer on IndexedDB (WEB-011).
 packages/player/        The PlayerAdapter interface and events (WEB-013), and the HLS adapter (WEB-051).
 packages/ui/            Hello component, the stream details panel (WEB-056) and mode helpers.
 tooling/                Lint rule and the tests that guard the workspace, download budgets included.
-e2e/                    Browse to play against the real server binary, in headless Chromium.
+e2e/                    Browse to play against the real server binary, and the 10,000-title scroll test, in headless Chromium.
 ```
 
 ## Commands
@@ -29,7 +29,8 @@ Run these from this folder. `pnpm install` also installs `../tokens`.
 | `pnpm --filter @web/api run generate` | Rewrites the API client types after the server's `openapi.json` changes |
 | `pnpm --filter @web/player run test:browser` | Runs the HLS adapter's contract in headless Chromium, on a checked-in synthetic clip. Uses the same Chromium |
 | `pnpm --filter @web/capabilities run test:browser` | Runs the probe in headless Chromium. Install it first with `pnpm --filter @web/capabilities exec playwright-core install chromium-headless-shell` |
-| `pnpm --filter @web/e2e run test:e2e` | Starts the server binary on a temporary folder with a synthetic library, then signs in, browses and plays in the app in headless Chromium. Needs `cargo build -p mp-server` and `scripts/build-ffmpeg-lgpl.sh` in `../server` first, or `MP_SERVER_BIN` and `MP_TEST_FFMPEG`. `E2E_CHROMIUM` names a Chromium already on the computer |
+| `pnpm --filter @web/e2e run test:e2e` | Starts the server binary on a temporary folder with a synthetic library, then signs in, browses and plays in the app in headless Chromium. Needs `cargo build -p mp-server` and `scripts/build-ffmpeg-lgpl.sh` in `../server` first, or `MP_SERVER_BIN` and `MP_TEST_FFMPEG`. `E2E_CHROMIUM` names a Chromium already on the computer. It also runs the scroll test below |
+| `pnpm --filter @web/e2e run test:scroll` | Only the library scroll test (WEB-033): the app against a stand-in API with 10,000 synthetic titles, scrolled end to end in headless Chromium, with the frame times printed. Needs no server binary or FFmpeg |
 
 ## Rules
 

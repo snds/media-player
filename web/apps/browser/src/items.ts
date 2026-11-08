@@ -34,14 +34,21 @@ const KIND_WORD: Record<Item['kind'], string> = { movie: 'film', show: 'show', s
 
 /**
  * What a screen reader says for one card, as GP-4 asks: title, what it is, the year, and its place in
- * the row ("The Quiet Hill, film, 1998, 1 of 12"). An episode says "Season 1 Episode 2".
+ * the row ("The Quiet Hill, film, 1998, 1 of 12"). An episode says "Season 1 Episode 2". While a long
+ * library is still arriving page by page, the total isn't known yet: "1 of 200 so far".
  */
-export function cardLabel(item: Item, index: number, total: number, extra?: string): string {
+export function cardLabel(item: Item, index: number, total: number, extra?: string, soFar = false): string {
   const spoken =
     item.kind === 'episode'
       ? [item.title, [item.season_number != null ? `Season ${item.season_number}` : '', item.episode_number != null ? `Episode ${item.episode_number}` : ''].filter(Boolean).join(' ')]
       : [itemName(item), KIND_WORD[item.kind]];
-  return [...spoken, item.year != null ? String(item.year) : '', extra ?? '', `${index + 1} of ${total}`].filter(Boolean).join(', ');
+  const place = `${index + 1} of ${total}${soFar ? ' so far' : ''}`;
+  return [...spoken, item.year != null ? String(item.year) : '', extra ?? '', place].filter(Boolean).join(', ');
+}
+
+/** The line under a library's tools while its pages arrive (GP-4: "1,240 items so far"). */
+export function loadingLine(count: number): string {
+  return `Loading the library: ${count.toLocaleString('en')} ${count === 1 ? 'title' : 'titles'} so far.`;
 }
 
 /** "38 min left" for a part-watched item (GP-4), or nothing when its length isn't known. */
@@ -197,12 +204,25 @@ export function columnsOf(tops: readonly number[]): number {
  * remote's D-pad. Left and Right move along a row and stop at its ends; Up and Down move a row, and stop
  * at the top and bottom rather than wrapping, as on TV. Home and End go to the first and last card. Any
  * other key: undefined, so the browser keeps it. A one-row rail is a grid with `count` columns.
+ *
+ * With `pageRows` (how many rows fit on screen), Page Up and Page Down move that many rows in the same
+ * column, stopping at the first and last rows; a long library grid is too tall to walk a row at a time.
  */
-export function gridMove(key: string, index: number, count: number, columns: number): number | undefined {
+export function gridMove(key: string, index: number, count: number, columns: number, pageRows?: number): number | undefined {
   if (count === 0) return undefined;
   const cols = Math.max(1, columns);
   const col = index % cols;
+  const page = pageRows !== undefined ? Math.max(1, pageRows) * cols : undefined;
   switch (key) {
+    case 'PageDown': {
+      if (page === undefined) return undefined;
+      let to = index + page;
+      while (to >= count) to -= cols;
+      return Math.max(index, to);
+    }
+    case 'PageUp':
+      if (page === undefined) return undefined;
+      return index - page >= 0 ? index - page : col;
     case 'ArrowLeft':
       return col === 0 ? index : index - 1;
     case 'ArrowRight':

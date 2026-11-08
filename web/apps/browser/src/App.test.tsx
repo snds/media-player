@@ -574,6 +574,60 @@ describe('home, library and details on the items route (WEB-032, WEB-033, WEB-03
     expect(titles()).toEqual(['Zebra Days', 'Middle', 'An Apple']);
   });
 
+  it('shows a long library from its first page, says how many have come, and grows as the rest arrives', async () => {
+    const a = item({ id: 'itm_a', title: 'Apple', sort_title: 'apple' });
+    const m = item({ id: 'itm_m', title: 'Middle', sort_title: 'middle' });
+    const z = item({ id: 'itm_z', title: 'Zebra', sort_title: 'zebra' });
+    const last = held(() => json(200, { items: [m], next_cursor: null }));
+    const { calls } = setup({
+      'GET /api/v1/libraries/lib_1/items': () =>
+        calls.at(-1)!.path.includes('cursor=p2') ? last.route() : json(200, { items: [z, a], next_cursor: 'p2' }),
+    });
+    await signIn();
+    fireEvent.click(await screen.findByRole('button', { name: 'Films' }));
+    const grid = await screen.findByRole('list', { name: 'Films' });
+    const labels = () => within(screen.getByRole('list', { name: 'Films' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    // The first page, sorted, while the second is held back; the total isn't known yet.
+    expect(screen.getByText('Loading the library: 2 titles so far.')).toBeTruthy();
+    expect(grid.getAttribute('aria-busy')).toBe('true');
+    expect(labels()).toEqual(['Apple, film, 2001, 1 of 2 so far', 'Zebra, film, 2001, 2 of 2 so far']);
+    // Focus on Zebra stays on Zebra when Middle arrives and sorts in above it.
+    within(grid).getAllByRole('button')[1]!.focus();
+    last.release();
+    await waitFor(() => expect(screen.queryByText(/Loading the library/)).toBeNull());
+    expect(labels()).toEqual(['Apple, film, 2001, 1 of 3', 'Middle, film, 2001, 2 of 3', 'Zebra, film, 2001, 3 of 3']);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Zebra, film, 2001, 3 of 3');
+    expect(screen.getByRole('list', { name: 'Films' }).getAttribute('aria-busy')).toBeNull();
+    expect(calls.filter((c) => c.path.startsWith('/api/v1/libraries/lib_1/items')).map((c) => c.path)).toEqual([
+      '/api/v1/libraries/lib_1/items?limit=200',
+      '/api/v1/libraries/lib_1/items?limit=200&cursor=p2',
+    ]);
+  });
+
+  it("keeps a library's saved list on screen while a fresh one arrives page by page, then shows it whole", async () => {
+    const { store } = await primed();
+    const z = item({ id: 'itm_z', title: 'Zebra', sort_title: 'zebra' });
+    const first = held(() => json(200, { items: [z], next_cursor: 'p2' }));
+    const last = held(() => json(200, { items: [item({ id: 'itm_m', title: 'Middle', sort_title: 'middle' })], next_cursor: null }));
+    const { calls } = setup(
+      { 'GET /api/v1/libraries/lib_1/items': () => (calls.at(-1)!.path.includes('cursor=p2') ? last.route() : first.route()) },
+      'mse',
+      Promise.resolve(store),
+    );
+    await signIn();
+    fireEvent.click(await screen.findByRole('button', { name: 'Films' }));
+    await within(await screen.findByRole('list', { name: 'Films' })).findByRole('button', { name: CLIP });
+    first.release();
+    await waitFor(() => expect(calls.some((c) => c.path.includes('cursor=p2'))).toBe(true));
+    // The first fresh page doesn't replace the saved list: only the whole answer does.
+    expect(screen.queryByRole('button', { name: /^Zebra/ })).toBeNull();
+    expect(screen.queryByText(/Loading the library/)).toBeNull();
+    last.release();
+    await screen.findByRole('button', { name: 'Middle, film, 2001, 1 of 2' });
+    expect(screen.getByRole('button', { name: 'Zebra, film, 2001, 2 of 2' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: CLIP })).toBeNull();
+  });
+
   it('a list of cards is one tab stop, and arrows, Home and End move along it', async () => {
     const items = ['A', 'B', 'C'].map((t) => item({ id: `itm_${t}`, title: t, sort_title: t.toLowerCase() }));
     setup({ 'GET /api/v1/home': () => json(200, rails({ recently_added: items })) });
