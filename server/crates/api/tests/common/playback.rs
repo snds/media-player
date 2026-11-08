@@ -376,6 +376,7 @@ pub fn report(encoders: &[(&str, bool)]) -> SelfTest {
         plain_remux: Ok(()),
         dv_rewrite: Ok(()),
         matroska_stream: Ok(()),
+        plain_matroska: Ok(()),
     }
 }
 

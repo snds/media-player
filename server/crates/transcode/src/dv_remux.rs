@@ -206,32 +206,7 @@ impl DvJob {
                 "a rewrite of a file that isn't profile 7",
             ));
         }
-        let audio = match plan.audio {
-            AudioAction::None => AudioStep::None,
-            AudioAction::Copy { track }
-            | AudioAction::Passthrough { track, .. }
-            | AudioAction::ClientDecodeToPcm { track, .. } => {
-                let codec = media
-                    .audio
-                    .iter()
-                    .find(|a| a.index == track)
-                    .map(|a| a.codec)
-                    .ok_or(PlanError::BadMedia(
-                        "the plan's sound track isn't in the file",
-                    ))?;
-                if !holds_audio(Container::Matroska, codec) {
-                    return Err(PlanError::NotBuilt(
-                        "copying anything but TrueHD into streamed Matroska",
-                    ));
-                }
-                AudioStep::Copy { stream: track }
-            }
-            AudioAction::Transcode { .. } => {
-                return Err(PlanError::NotBuilt(
-                    "converting sound on the streamed Matroska route",
-                ));
-            }
-        };
+        let audio = matroska_audio_step(plan, media)?;
         Ok(DvJob {
             source: source.to_owned(),
             video_stream: track.index,
@@ -243,13 +218,7 @@ impl DvJob {
     /// As [`DvJob::reader_args`], for a run that has to enter the film at an exact point. `at_ms` is an
     /// actual show time: `-seek_timestamp`, or FFmpeg adds the file's start time to it.
     pub fn reader_args_at(&self, at_ms: Option<u64>) -> Vec<OsString> {
-        let mut args = self.reader_args(at_ms.unwrap_or(0));
-        if at_ms.is_some_and(|ms| ms > 0)
-            && let Some(ss) = args.iter().position(|a| a == "-ss")
-        {
-            args.splice(ss..ss, ["-seek_timestamp", "1"].map(OsString::from));
-        }
-        args
+        matroska_reader_args_at(&self.source, self.video_stream, self.audio, at_ms)
     }
 
     /// The first FFmpeg: the source's packets, as they are, as Matroska on stdout. `-copyts` keeps
@@ -257,43 +226,108 @@ impl DvJob {
     /// slide every time along to make room for the decode times of the first B-frames. CRC-32s go,
     /// because the rewriter changes what they cover.
     pub fn reader_args(&self, start_ms: u64) -> Vec<OsString> {
-        let mut a: Vec<OsString> = ["-hide_banner", "-nostdin", "-v", "error"]
-            .map(OsString::from)
-            .into();
-        a.extend(["-protocol_whitelist", "file,pipe", "-copyts"].map(OsString::from));
-        if start_ms > 0 {
-            a.push("-ss".into());
-            a.push(format!("{}.{:03}", start_ms / 1000, start_ms % 1000).into());
-        }
-        a.push("-i".into());
-        a.push(self.source.clone().into());
-        a.extend(["-map".into(), format!("0:{}", self.video_stream).into()]);
-        if let AudioStep::Copy { stream } | AudioStep::Encode { stream, .. } = self.audio {
-            a.extend(["-map".into(), format!("0:{stream}").into()]);
-        }
-        a.extend(
-            [
-                "-c",
-                "copy",
-                "-map_metadata",
-                "-1",
-                "-map_chapters",
-                "-1",
-                "-avoid_negative_ts",
-                "disabled",
-                "-write_crc32",
-                "0",
-                "-strict",
-                "unofficial",
-                "-f",
-                "matroska",
-                "pipe:1",
-            ]
-            .map(OsString::from),
-        );
-        a
+        matroska_reader_args(&self.source, self.video_stream, self.audio, start_ms)
     }
+}
 
+/// The sound for the streamed Matroska route, either way it goes: copied, and only what the route is
+/// for, which is TrueHD. Anything else is a plan this route can't run without losing the sound.
+pub(crate) fn matroska_audio_step(
+    plan: &PlaybackPlan,
+    media: &MediaInfo,
+) -> Result<AudioStep, PlanError> {
+    Ok(match plan.audio {
+        AudioAction::None => AudioStep::None,
+        AudioAction::Copy { track }
+        | AudioAction::Passthrough { track, .. }
+        | AudioAction::ClientDecodeToPcm { track, .. } => {
+            let codec = media
+                .audio
+                .iter()
+                .find(|a| a.index == track)
+                .map(|a| a.codec)
+                .ok_or(PlanError::BadMedia(
+                    "the plan's sound track isn't in the file",
+                ))?;
+            if !holds_audio(Container::Matroska, codec) {
+                return Err(PlanError::NotBuilt(
+                    "copying anything but TrueHD into streamed Matroska",
+                ));
+            }
+            AudioStep::Copy { stream: track }
+        }
+        AudioAction::Transcode { .. } => {
+            return Err(PlanError::NotBuilt(
+                "converting sound on the streamed Matroska route",
+            ));
+        }
+    })
+}
+
+/// As [`matroska_reader_args`], for a run that has to enter the film at an exact point. `at_ms` is an
+/// actual show time: `-seek_timestamp`, or FFmpeg adds the file's start time to it.
+pub(crate) fn matroska_reader_args_at(
+    source: &Path,
+    video_stream: u32,
+    audio: AudioStep,
+    at_ms: Option<u64>,
+) -> Vec<OsString> {
+    let mut args = matroska_reader_args(source, video_stream, audio, at_ms.unwrap_or(0));
+    if at_ms.is_some_and(|ms| ms > 0)
+        && let Some(ss) = args.iter().position(|a| a == "-ss")
+    {
+        args.splice(ss..ss, ["-seek_timestamp", "1"].map(OsString::from));
+    }
+    args
+}
+
+/// The FFmpeg that reads a source for the Matroska routes and the rewrite: see [`DvJob::reader_args`].
+/// Titles, tags and chapters stay behind (`-map_metadata -1`, `-map_chapters -1`), so a stream holds
+/// nothing of the film's but its picture and sound.
+pub(crate) fn matroska_reader_args(
+    source: &Path,
+    video_stream: u32,
+    audio: AudioStep,
+    start_ms: u64,
+) -> Vec<OsString> {
+    let mut a: Vec<OsString> = ["-hide_banner", "-nostdin", "-v", "error"]
+        .map(OsString::from)
+        .into();
+    a.extend(["-protocol_whitelist", "file,pipe", "-copyts"].map(OsString::from));
+    if start_ms > 0 {
+        a.push("-ss".into());
+        a.push(format!("{}.{:03}", start_ms / 1000, start_ms % 1000).into());
+    }
+    a.push("-i".into());
+    a.push(source.to_owned().into());
+    a.extend(["-map".into(), format!("0:{video_stream}").into()]);
+    if let AudioStep::Copy { stream } | AudioStep::Encode { stream, .. } = audio {
+        a.extend(["-map".into(), format!("0:{stream}").into()]);
+    }
+    a.extend(
+        [
+            "-c",
+            "copy",
+            "-map_metadata",
+            "-1",
+            "-map_chapters",
+            "-1",
+            "-avoid_negative_ts",
+            "disabled",
+            "-write_crc32",
+            "0",
+            "-strict",
+            "unofficial",
+            "-f",
+            "matroska",
+            "pipe:1",
+        ]
+        .map(OsString::from),
+    );
+    a
+}
+
+impl DvJob {
     /// The second FFmpeg: the converted Matroska stream on stdin, and one long fragmented MP4 on
     /// stdout, with a fragment starting at each keyframe. `-tag:v hvc1` and `-strict unofficial` are
     /// what make the MP4 writer put a `dvvC` box in the init segment.
@@ -1147,6 +1181,7 @@ mod tests {
             plain_remux: Ok(()),
             dv_rewrite,
             matroska_stream: Ok(()),
+            plain_matroska: Ok(()),
         }
     }
 
@@ -1276,13 +1311,19 @@ mod tests {
         let mut no_packaging = report(Ok(()));
         no_packaging.can_package = false;
         assert!(!no_packaging.abilities().dv_rewrite);
-        // The Matroska stream has its own self-test, and only that decides.
+        // The Matroska streams have their own self-tests, and only those decide. Either one passing is
+        // enough to claim the route, because each refuses a plan its own test didn't pass.
         assert!(report(Ok(())).abilities().matroska_stream);
         let mut no_stream = report(Ok(()));
         no_stream.matroska_stream = Err("no".into());
+        assert!(no_stream.abilities().matroska_stream);
+        no_stream.plain_matroska = Err("no".into());
         let abilities = no_stream.abilities();
         assert!(!abilities.matroska_stream);
         assert!(abilities.dv_rewrite);
+        let mut plain_only = report(Ok(()));
+        plain_only.plain_matroska = Err("no".into());
+        assert!(plain_only.abilities().matroska_stream);
     }
 
     fn line(args: Vec<OsString>) -> String {

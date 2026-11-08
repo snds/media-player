@@ -268,6 +268,10 @@ pub struct SelfTest {
     /// A synthetic Dolby Vision profile 7 clip with TrueHD really came out as a Matroska stream, and read
     /// back right. `Err` says what went wrong.
     pub matroska_stream: Result<(), String>,
+    /// A synthetic HDR10 clip with a profile 8 record and TrueHD really came out as a Matroska stream with
+    /// nothing changed: every frame and sound packet, the colour tags, the static metadata and the record.
+    /// `Err` says what went wrong.
+    pub plain_matroska: Result<(), String>,
 }
 
 impl SelfTest {
@@ -337,6 +341,10 @@ impl SelfTest {
         if let Err(reason) = &matroska_stream {
             tracing::warn!(%reason, "the Matroska stream failed its self-test");
         }
+        let plain_matroska = crate::plain_matroska::self_test(tools, &build, work_dir).await;
+        if let Err(reason) = &plain_matroska {
+            tracing::warn!(%reason, "the plain Matroska stream failed its self-test");
+        }
         Ok(SelfTest {
             build,
             encoders,
@@ -346,6 +354,7 @@ impl SelfTest {
             plain_remux,
             dv_rewrite,
             matroska_stream,
+            plain_matroska,
         })
     }
 
@@ -375,7 +384,9 @@ impl SelfTest {
             // A remux of any kind, Dolby Vision's included, only after a plain one really worked.
             remux: self.can_package && self.plain_remux.is_ok(),
             dv_rewrite: self.can_package && self.dv_rewrite.is_ok(),
-            matroska_stream: self.matroska_stream.is_ok(),
+            // One claim for both Matroska routes: see `crate::plain_matroska` for why that's safe. Each
+            // route refuses a plan, with its route, if its own self-test didn't pass.
+            matroska_stream: self.matroska_stream.is_ok() || self.plain_matroska.is_ok(),
             video_encoders,
             audio_encoders: self.audio.clone(),
             p5_reshape: false,
@@ -793,6 +804,7 @@ mod fallback {
             plain_remux: Ok(()),
             dv_rewrite: Ok(()),
             matroska_stream: Ok(()),
+            plain_matroska: Ok(()),
         }
     }
 

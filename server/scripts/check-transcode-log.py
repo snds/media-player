@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """Reads the log of `cargo test -p mp-transcode -- --nocapture`, with `cargo test -p mp-api --test media
 --test media_logs --test playback_ffmpeg -- --nocapture` added to it, and fails the CI job if it proves
-less than it should (SRV-276, SRV-273, SRV-060, SRV-074): check-transcode-log.py <log>
+less than it should (SRV-276, SRV-273, SRV-060, SRV-074, SRV-283): check-transcode-log.py <log>
 
 A test that can't run prints a line with SKIPPED: and passes. Each skip allowed on Linux CI is listed
 here by its exact words, with the reason. Any other skip fails the job. So does a test binary that
@@ -20,8 +20,8 @@ ALLOWED_SKIPS = {
 # tests/media.rs, tests/media_logs.rs and tests/playback_ffmpeg.rs are mp-api's: the same sessions through
 # sign-in, and started through its own route.
 BINARIES = ["src/lib.rs", "tests/dv_matroska.rs", "tests/dv_rewrite.rs", "tests/dv_session.rs",
-            "tests/hdr_to_sdr.rs", "tests/plain_remux.rs", "tests/zlib_tracks.rs", "tests/media.rs",
-            "tests/media_logs.rs", "tests/playback_ffmpeg.rs"]
+            "tests/hdr_to_sdr.rs", "tests/plain_matroska.rs", "tests/plain_remux.rs",
+            "tests/zlib_tracks.rs", "tests/media.rs", "tests/media_logs.rs", "tests/playback_ffmpeg.rs"]
 RESULT = re.compile(r"test result: (\w+)\. (\d+) passed; (\d+) failed; (\d+) ignored")
 RAN = re.compile(r"RAN hdr10_becomes_correct_sdr on: \[(.*)\]")
 COLOUR = re.compile(r"\x1b\[[0-9;]*m")

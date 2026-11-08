@@ -32,6 +32,9 @@ pub enum ConvertError {
     /// Dolby Vision here means HEVC.
     #[error("the video track is {0}, and only HEVC can be converted")]
     NotHevc(String),
+    /// A copy only takes H.264 and HEVC, because only for those does it know where a keyframe is.
+    #[error("the video track is {0}, and only H.264 and HEVC can be copied")]
+    NotCopied(String),
     /// The HEVC configuration record can't be read.
     #[error("the track's HEVC configuration can't be read: {0}")]
     BadHevcConfig(&'static str),
