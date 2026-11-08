@@ -306,6 +306,7 @@ async fn exercise(db: &Db) {
     dated_episodes_and_shared_files(db).await;
     library_management(db).await;
     names_alone_dont_join_films_named_apart(db).await;
+    ids_part_films_of_one_title(db).await;
     pairing_queue(db).await;
     one_ceiling_rule(db).await;
 
@@ -1714,6 +1715,73 @@ async fn names_alone_dont_join_films_named_apart(db: &Db) {
     )
     .await;
     assert_ne!(other, kept);
+}
+
+/// "Harbor Light" (2001) from an NFO file, with these IDs, read from a name of the same title.
+fn harbor(ids: &[(&str, &str)]) -> MatchTarget {
+    let mut keys: Vec<String> = ids.iter().map(|(p, v)| format!("id:{p}:{v}")).collect();
+    keys.push("t:harbor light:2001".into());
+    let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+    let mut f = facts("Harbor Light", FieldSource::Nfo, &keys);
+    f.year = Some(Sourced::new(2001, FieldSource::Nfo));
+    f.external_ids = ids
+        .iter()
+        .map(|(p, v)| (p.to_string(), v.to_string()))
+        .collect();
+    MatchTarget::Movie(f)
+}
+
+/// Two films can share a title and a year. A file whose ID differs from an item's, in the same
+/// catalogue, never joins it; the same ID, or no ID on either side, still does (SRV-050).
+async fn ids_part_films_of_one_title(db: &Db) {
+    let lib = db
+        .create_library(NewLibrary {
+            name: "Remakes".into(),
+            content_type: "movies".into(),
+            folders: vec![new_folder("/remakes")],
+        })
+        .await
+        .unwrap();
+    let l = lib.id.as_str();
+    let f = db.library_folders(l).await.unwrap().remove(0).id;
+    let path = |n: &str| format!("Harbor Light (2001) {n}.mkv");
+
+    let (_, one) = add_printed(db, l, &f, &path("1"), "fp:h1", harbor(&[("tmdb", "1")])).await;
+    let (_, two) = add_printed(db, l, &f, &path("2"), "fp:h2", harbor(&[("tmdb", "2")])).await;
+    assert_ne!(one, two, "two TMDB IDs, two films");
+    let (_, imdb) = add_printed(
+        db,
+        l,
+        &f,
+        &path("3"),
+        "fp:h3",
+        harbor(&[("tmdb", "1"), ("imdb", "tt3")]),
+    )
+    .await;
+    assert_eq!(imdb, one, "the same TMDB ID joins, and adds its IMDb ID");
+    let (_, other_imdb) =
+        add_printed(db, l, &f, &path("4"), "fp:h4", harbor(&[("imdb", "tt4")])).await;
+    assert!(
+        ![one.as_str(), two.as_str()].contains(&other_imdb.as_str()),
+        "an IMDb ID that differs from the first film's parts it, and the title finds no other"
+    );
+    let (_, bare) = add_printed(db, l, &f, &path("5"), "fp:h5", harbor(&[])).await;
+    assert_eq!(
+        bare, one,
+        "a file with no ID joins whichever film the title finds"
+    );
+    let ids = db.item_external_ids(&one).await.unwrap();
+    let ids: Vec<_> = ids
+        .iter()
+        .map(|i| (i.provider.as_str(), i.value.as_str()))
+        .collect();
+    assert_eq!(ids, [("imdb", "tt3"), ("tmdb", "1")]);
+    let ids = db.item_external_ids(&two).await.unwrap();
+    assert_eq!(ids.len(), 1);
+    assert_eq!(
+        (ids[0].provider.as_str(), ids[0].value.as_str()),
+        ("tmdb", "2")
+    );
 }
 
 /// The admin queue of devices asking to pair from the local network (SRV-039).
