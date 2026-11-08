@@ -7,13 +7,10 @@ use crate::facade::Core;
 use crate::types::*;
 
 fn bad_request(detail: &str) -> CoreError {
-    CoreError::Failed {
-        code: ErrorCode::BadRequest,
-        severity: Severity::Blocking,
-        retryable: false,
-        user_text: format!("The app and its core do not match. ({detail})"),
-        fix: Some(FixAction::Restart),
-    }
+    CoreError::from_catalogue(
+        core_errors::ErrorCode::BadRequest,
+        format!("The app and its core do not match. ({detail})"),
+    )
 }
 
 fn reply_json<T: serde::Serialize>(result: Result<T, CoreError>) -> String {

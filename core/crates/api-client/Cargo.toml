@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 core-capabilities.workspace = true
 core-decision.workspace = true
+core-errors.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

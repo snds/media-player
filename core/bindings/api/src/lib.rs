@@ -25,7 +25,7 @@ pub use types::*;
 
 /// `core-abi` from core/01 section 8.2. MAJOR for a removal or rename, MINOR for an
 /// addition. A JavaScript host refuses to start if this differs from what it expects.
-pub const CORE_ABI: &str = "1.3";
+pub const CORE_ABI: &str = "1.4";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

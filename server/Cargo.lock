@@ -1140,12 +1140,15 @@ name = "mp-scanner"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "hex",
  "mp-config",
  "mp-db",
  "mp-jobs",
  "mp-library",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
+ "sqlx",
  "tempfile",
  "thiserror",
  "tokio",
