@@ -25,6 +25,12 @@ const LAZY_ONLY = [
   { name: '@web/capabilities', test: /[\\/]packages[\\/]capabilities[\\/]src[\\/]/ },
   // Search (WEB-035) is fetched after sign-in, so the sign-in page doesn't carry it.
   { name: 'search', test: /[\\/]apps[\\/]browser[\\/]src[\\/](SearchBox\.tsx|search\.ts)$/ },
+  // WEB-018: the component library is used only by screens fetched when opened (pairing, the code page,
+  // the admin screens), so Ark UI, its Zag.js machines and our components on them stay out of sign-in.
+  { name: 'Ark UI', test: /[\\/]@ark-ui[\\/]solid[\\/]/ },
+  { name: 'Zag.js', test: /[\\/]@zag-js[\\/]/ },
+  { name: 'the Dialog component', test: /[\\/]packages[\\/]ui[\\/]src[\\/]Dialog\.tsx$/ },
+  { name: 'the form field components', test: /[\\/]packages[\\/]ui[\\/]src[\\/]Field\.tsx$/ },
 ];
 
 type Chunk = Rollup.OutputChunk;

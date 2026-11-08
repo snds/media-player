@@ -459,23 +459,9 @@ body {
   font-weight: inherit;
 }
 
-.app__meter {
-  inline-size: 100%;
-  block-size: var(--size-space-md);
-  accent-color: var(--color-accent);
-}
-
-/* How far into the film each session is (WEB-076): the time in words, then a bar under it. */
+/* How far into the film each session is (WEB-076): the time in words, then the bar (ProgressBar) under it. */
 .app__progress-text {
   display: block;
-}
-
-.app__progress {
-  display: block;
-  inline-size: 100%;
-  min-inline-size: calc(var(--size-space-md) * 6);
-  block-size: var(--size-space-sm);
-  accent-color: var(--color-accent);
 }
 
 /* Read by screen readers, not drawn. */
@@ -511,7 +497,7 @@ body {
 }
 
 /* The code typed from a TV (WEB-039) is shown in capitals, whatever case was typed. */
-.app__field .app__code-input {
+input.app__code-input {
   font: var(--type-headline);
   letter-spacing: var(--type-headline-letter-spacing);
   text-transform: uppercase;
@@ -550,25 +536,6 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: var(--size-space-sm);
-}
-
-/* The approve and turn-away dialogs: the browser's own modal, on the raised surface over a scrim. */
-.app__dialog {
-  box-sizing: border-box;
-  inline-size: min(100% - 2 * var(--size-space-md), 32rem);
-  padding: var(--size-space-lg);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--size-radius-lg);
-  background: var(--color-surface-raised);
-  color: var(--color-text-primary);
-}
-
-.app__dialog::backdrop {
-  background: var(--color-scrim);
-}
-
-.app__dialog > * + * {
-  margin-block-start: var(--size-space-md);
 }
 
 .app__heading:focus-visible,

@@ -5,6 +5,10 @@
 // wrong code spends one of their tries before the lockout, and a crafted link must not spend them. Only the
 // Approve button approves. Loaded only when opened.
 import type { ApiClient } from '@web/api';
+import { Button } from '@web/ui/button';
+import { Dialog } from '@web/ui/dialog';
+import { Status } from '@web/ui/feedback';
+import { Checkbox, Select, TextField } from '@web/ui/field';
 import { createSignal, For, onCleanup, onMount, Show, untrack, type JSX } from 'solid-js';
 import {
   approveCode,
@@ -19,7 +23,6 @@ import {
   type CodeTrouble,
   type DeviceCodeDetails,
 } from './device-code';
-import { Dialog } from './Dialog';
 import { adviceLine, ago, bindableProfiles, expiresIn, PAIRING_TICK_MS, platformName, type ProfileGroup } from './pairing';
 
 export interface DeviceCodeProps {
@@ -230,15 +233,11 @@ export function DeviceCodeScreen(props: DeviceCodeProps): JSX.Element {
 
   return (
     <section class="app__card" aria-labelledby="link-heading">
-      <button class="app__back" type="button" onClick={() => props.onBack()}>
-        Back to Home
-      </button>
+      <Button onClick={() => props.onBack()}>Back to Home</Button>
       <h1 class="app__title" id="link-heading">
         Pair a device
       </h1>
-      <p class="app__status" role="status">
-        {working() ?? ''}
-      </p>
+      <Status>{working() ?? ''}</Status>
 
       <Show when={step().name === 'enter'}>
         <p class="app__body">
@@ -247,37 +246,28 @@ export function DeviceCodeScreen(props: DeviceCodeProps): JSX.Element {
             : 'Type the code your TV or other device shows. It has 8 letters, like BCDF-GHJK.'}
         </p>
         <form class="app__form" onSubmit={onLook} novalidate>
-          <label class="app__field">
-            <span>Code on the device</span>
-            <input
-              class="app__code-input"
-              id="link-code"
-              name="code"
-              value={typed()}
-              onInput={(e) => setTyped(e.currentTarget.value)}
-              autocomplete="off"
-              autocapitalize="characters"
-              autocorrect="off"
-              spellcheck={false}
-              inputmode="text"
-              enterkeyhint="go"
-              maxlength={24}
-              aria-invalid={fieldError() ? 'true' : undefined}
-              aria-describedby={fieldError() ? 'link-code-hint link-code-error' : 'link-code-hint'}
-              ref={(el) => (field = el)}
-            />
-          </label>
-          <p class="app__card-note" id="link-code-hint">
-            Capitals, spaces and dashes don't matter.
-          </p>
-          <Show when={fieldError()}>
-            <p class="app__error" id="link-code-error" role="alert">
-              {fieldError()}
-            </p>
-          </Show>
-          <button class="app__button" type="submit" disabled={!!working()}>
+          <TextField
+            label="Code on the device"
+            hint="Capitals, spaces and dashes don't matter."
+            error={fieldError()}
+            errorRole="alert"
+            class="app__code-input"
+            id="link-code"
+            name="code"
+            value={typed()}
+            onInput={(e) => setTyped(e.currentTarget.value)}
+            autocomplete="off"
+            autocapitalize="characters"
+            autocorrect="off"
+            spellcheck={false}
+            inputmode="text"
+            enterkeyhint="go"
+            maxlength={24}
+            ref={(el) => (field = el)}
+          />
+          <Button variant="primary" type="submit" loading={!!working()}>
             Find device
-          </button>
+          </Button>
         </form>
       </Show>
 
@@ -306,16 +296,18 @@ export function DeviceCodeScreen(props: DeviceCodeProps): JSX.Element {
             <Show when={groupsError()}>
               <div class="app__error" role="alert">
                 <p class="app__body">{groupsError()}</p>
-                <button class="app__back" type="button" onClick={() => void readProfiles()}>
-                  Read them again
-                </button>
+                <Button onClick={() => void readProfiles()}>Read them again</Button>
               </div>
             </Show>
             <form class="app__form" onSubmit={onApprove}>
               <Show when={groups()}>
-                <label class="app__field">
-                  <span>Profile it will use</span>
-                  <select name="profile" required aria-describedby="link-profile-note">
+                <Select
+                  label="Profile it will use"
+                  hint="The device can reach only that profile, and none of your account's rights."
+                  id="link-profile"
+                  name="profile"
+                  required
+                >
                     <Show when={!choices().only}>
                       <option value="">Choose a profile</option>
                     </Show>
@@ -332,15 +324,8 @@ export function DeviceCodeScreen(props: DeviceCodeProps): JSX.Element {
                         </optgroup>
                       )}
                     </For>
-                  </select>
-                </label>
-                <p class="app__card-note" id="link-profile-note">
-                  The device can reach only that profile, and none of your account's rights.
-                </p>
-                <label class="app__check">
-                  <input name="unattended" type="checkbox" />
-                  <span>It plays with nobody signed in, like a kiosk or a TV in a kids' room</span>
-                </label>
+                </Select>
+                <Checkbox name="unattended" label="It plays with nobody signed in, like a kiosk or a TV in a kids' room" />
               </Show>
               <Show when={actionError()}>
                 <p class="app__error" role="alert">
@@ -348,12 +333,10 @@ export function DeviceCodeScreen(props: DeviceCodeProps): JSX.Element {
                 </p>
               </Show>
               <div class="app__actions">
-                <button class="app__button" type="submit" disabled={!!working() || !groups()}>
+                <Button variant="primary" type="submit" loading={!!working()} disabled={!groups()}>
                   Approve
-                </button>
-                <button
-                  class="app__back"
-                  type="button"
+                </Button>
+                <Button
                   disabled={!!working()}
                   ref={(el) => (denyButton = el)}
                   onClick={() => {
@@ -362,29 +345,26 @@ export function DeviceCodeScreen(props: DeviceCodeProps): JSX.Element {
                   }}
                 >
                   Turn away…
-                </button>
-                <button class="app__back" type="button" disabled={!!working()} onClick={another}>
+                </Button>
+                <Button disabled={!!working()} onClick={another}>
                   Use a different code
-                </button>
+                </Button>
               </div>
             </form>
             <Show when={confirmDeny()}>
-              <Dialog onClose={closeDeny} labelledBy="link-deny-heading">
-                <h2 class="app__heading" id="link-deny-heading">
-                  Turn away “{s().details.device_name}”?
-                </h2>
+              <Dialog onClose={closeDeny} titleId="link-deny-heading" title={`Turn away “${s().details.device_name}”?`}>
                 <p class="app__body">
                   It won't get in with the code <strong class="app__code">{showCode(s().code)}</strong>. This can't be undone: to join, it will
                   need a new code.
                 </p>
                 {/* A failure closes this and is said beside the device, with the other problems. */}
                 <div class="app__actions">
-                  <button class="app__button" type="button" disabled={!!working()} onClick={onDeny}>
+                  <Button variant="primary" loading={!!working()} onClick={onDeny}>
                     Turn away
-                  </button>
-                  <button class="app__back" type="button" data-autofocus onClick={closeDeny}>
+                  </Button>
+                  <Button data-autofocus onClick={closeDeny}>
                     Cancel
-                  </button>
+                  </Button>
                 </div>
               </Dialog>
             </Show>
@@ -404,12 +384,10 @@ export function DeviceCodeScreen(props: DeviceCodeProps): JSX.Element {
                 : "It won't get in with that code. It can ask again with a new one."}
             </p>
             <div class="app__actions">
-              <button class="app__button" type="button" onClick={another}>
+              <Button variant="primary" onClick={another}>
                 Pair another device
-              </button>
-              <button class="app__back" type="button" onClick={() => props.onBack()}>
-                Back to Home
-              </button>
+              </Button>
+              <Button onClick={() => props.onBack()}>Back to Home</Button>
             </div>
           </div>
         )}

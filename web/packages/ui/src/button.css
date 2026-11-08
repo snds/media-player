@@ -1,0 +1,31 @@
+/* WEB-018: Button. The same look the browser app's buttons had, now in one place. */
+.ui-button {
+  justify-self: start;
+  min-block-size: var(--size-hit-min);
+  padding-inline: var(--size-space-md);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--size-radius-md);
+  background: var(--color-surface-overlay);
+  color: var(--color-text-primary);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-letter-spacing);
+  text-align: start;
+  cursor: pointer;
+}
+
+.ui-button[data-variant='primary'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+}
+
+/* danger: no error colour exists in the tokens yet (DS-005), so it keeps the secondary look. */
+
+.ui-button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+}
+
+.ui-button:disabled {
+  cursor: default;
+  color: var(--color-text-secondary);
+}

@@ -8,6 +8,8 @@
 // itself. Only while the channel is closed is the list read again every 2 seconds. Loaded only when an
 // admin opens it.
 import { ApiProblem, type ApiClient } from '@web/api';
+import { Button } from '@web/ui/button';
+import { Meter, ProgressBar, Status } from '@web/ui/feedback';
 import { createEffect, createSignal, For, on, onCleanup, onMount, Show, untrack, type JSX } from 'solid-js';
 import {
   cacheUse,
@@ -191,16 +193,12 @@ export function OverviewScreen(props: OverviewProps): JSX.Element {
   return (
     <Show when={!denied()} fallback={<NotAllowed onBack={props.onBack} />}>
       <section class="app__card" aria-labelledby="overview-heading">
-        <button class="app__back" type="button" onClick={() => props.onBack()}>
-          Back to Home
-        </button>
+        <Button onClick={() => props.onBack()}>Back to Home</Button>
         <h1 class="app__title" id="overview-heading">
           Server overview
         </h1>
         {/* Announced only when it changes, which is when someone starts or stops, not at every read. */}
-        <p class="app__body" role="status">
-          {entries() ? summaryLine(sessions()) : 'Reading the sessions…'}
-        </p>
+        <Status>{entries() ? summaryLine(sessions()) : 'Reading the sessions…'}</Status>
         <Show when={trouble()}>
           <p class="app__error" role="alert">
             {trouble()}
@@ -234,7 +232,7 @@ export function OverviewScreen(props: OverviewProps): JSX.Element {
                         <td>
                           <span class="app__progress-text">{row.progress.text}</span>
                           <Show when={row.progress.max !== undefined}>
-                            <progress class="app__progress" max={row.progress.max} value={row.progress.value} aria-label={`How far into ${row.what}`} />
+                            <ProgressBar max={row.progress.max} value={row.progress.value} label={`How far into ${row.what}`} />
                           </Show>
                         </td>
                         <td>{row.how}</td>
@@ -275,7 +273,7 @@ export function OverviewScreen(props: OverviewProps): JSX.Element {
             {(lines) => (
               <>
                 <Show when={lines().cpuPercent !== undefined}>
-                  <meter class="app__meter" min={0} max={100} value={lines().cpuPercent} aria-label="Processor use" />
+                  <Meter value={lines().cpuPercent!} label="Processor use" />
                 </Show>
                 <p class="app__body">{lines().cpu}</p>
                 <p class="app__body">{lines().programs}</p>
@@ -294,7 +292,7 @@ export function OverviewScreen(props: OverviewProps): JSX.Element {
           <Show when={cache()} fallback={<p class="app__body">{entries() ? "This server can't convert video, so it keeps no segments." : ''}</p>}>
             {(c) => (
               <>
-                <meter class="app__meter" min={0} max={100} value={cacheUse(c()).percent} aria-labelledby="overview-segments" />
+                <Meter value={cacheUse(c()).percent} labelledBy="overview-segments" />
                 <p class="app__body">{cacheUse(c()).line}</p>
               </>
             )}
