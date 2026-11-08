@@ -215,7 +215,9 @@ impl App {
         };
         let mut request = request.body(body).unwrap();
         if let Some(address) = address {
-            let peer: SocketAddr = format!("{address}:50000").parse().unwrap();
+            // A bare IP, IPv4 or IPv6, from port 50000.
+            let ip: std::net::IpAddr = address.parse().unwrap();
+            let peer = SocketAddr::new(ip, 50000);
             request.extensions_mut().insert(ConnectInfo(peer));
         }
         request

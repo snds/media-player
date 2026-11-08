@@ -352,6 +352,7 @@ pub struct Config {
 
 /// How many requests each kind of caller may make in one window (SRV-026). Each limit counts on its
 /// own, and a request over any limit it falls under is refused with `429` until its window ends.
+/// "Per address" means one IPv4 address, or one IPv6 /64 (SRV-262).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(missing_docs)]
 pub struct Limits {

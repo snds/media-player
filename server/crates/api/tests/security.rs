@@ -1681,6 +1681,23 @@ async fn a_lockout_from_one_address_does_not_lock_the_real_person_out() {
 }
 
 #[tokio::test]
+async fn a_lockout_covers_the_whole_ipv6_slash_64_and_no_more() {
+    let app = app().await;
+    app.create_user("m", "member").await;
+    // Ten wrong passwords, each from a different address in one /64 (SRV-262).
+    for i in 1..=10 {
+        let (status, _, _) =
+            sign_in_from(&app, "m", "wrong password", &format!("2001:db8:1:2::{i:x}")).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "attempt {i}");
+    }
+    let (status, _, body) = sign_in_from(&app, "m", PASSWORD, "2001:db8:1:2::ffff").await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{body}");
+    assert_eq!(body["code"], "AUTH.LOCKED");
+    let (status, _, body) = sign_in_from(&app, "m", PASSWORD, "2001:db8:1:3::1").await;
+    assert_eq!(status, StatusCode::OK, "another /64 still gets in: {body}");
+}
+
+#[tokio::test]
 async fn a_forged_forwarded_header_does_not_dodge_the_limit() {
     let app = app().await;
     app.create_user("m", "member").await;

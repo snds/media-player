@@ -13,7 +13,7 @@ use crate::policy::{DeviceScope, Permission, Principal, Role};
 use crate::secret::{
     ACCESS_PREFIX, REFRESH_PREFIX, hash_password, hash_token, new_token, verify_password,
 };
-use crate::{AuthError, device_flow};
+use crate::{AuthError, address_group, device_flow};
 
 /// Access tokens last 15 minutes (working number). Revocation doesn't wait for this: each request
 /// looks the token up (threat model T-6).
@@ -171,11 +171,11 @@ fn acct_key(username: &str) -> String {
 }
 
 fn pair_key(username: &str, address: &str) -> String {
-    format!("pw:pair:{username}|{address}")
+    format!("pw:pair:{username}|{}", address_group(address))
 }
 
 fn addr_key(address: &str) -> String {
-    format!("pw:addr:{address}")
+    format!("pw:addr:{}", address_group(address))
 }
 
 fn retry_after(until_ms: i64, now: i64) -> u64 {
@@ -340,13 +340,13 @@ impl Auth {
 
     /// Whether a setup attempt from this address may go ahead. Call before checking the code.
     pub async fn check_setup_throttle(&self, address: &str) -> Result<(), AuthError> {
-        let key = format!("setup:{address}");
+        let key = format!("setup:{}", address_group(address));
         self.check_locks(&[&key], now_ms()).await
     }
 
     /// Counts a wrong setup code from this address.
     pub async fn record_setup_failure(&self, address: &str) -> Result<(), AuthError> {
-        let key = format!("setup:{address}");
+        let key = format!("setup:{}", address_group(address));
         self.count_failure(&key, FAILURES_FOR_SETUP_CODE, now_ms())
             .await?;
         Ok(())
@@ -356,8 +356,9 @@ impl Auth {
     ///
     /// Failures count per account and address together, so someone elsewhere guessing badly can't
     /// lock the real owner out from their own address (threat model TOK-10). A locked pair stays
-    /// locked even for the right password. `address` is the socket's peer address, never a
-    /// forwarded header (threat model RA-7).
+    /// locked even for the right password. `address` is the socket's peer, or the client a trusted
+    /// proxy names, never a header anyone else sent (threat model RA-7). An IPv6 address counts as
+    /// its /64 ([`address_group`], SRV-262).
     pub async fn sign_in_password(
         &self,
         username: &str,

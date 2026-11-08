@@ -14,7 +14,7 @@ use crate::secret::{
     normalize_user_code,
 };
 use crate::service::{Auth, DeviceInfo, IssuedTokens, clean_name, new_pair};
-use crate::{AuthError, DeviceCodeProblem};
+use crate::{AuthError, DeviceCodeProblem, address_group};
 
 /// Codes last 10 minutes (RFC 8628's example figure, and the threat model's "minutes-long life").
 pub const CODE_LIFE_SECS: i64 = 10 * 60;
@@ -65,7 +65,7 @@ impl Auth {
         let name = clean_name("device_name", &device.name)?;
         let platform = clean_name("platform", &device.platform)?;
         let now = now_ms();
-        let key = format!("devstart:{address}");
+        let key = format!("devstart:{}", address_group(address));
         self.check_locks(&[&key], now).await?;
         self.count_failure(&key, STARTS_PER_ADDRESS, now).await?;
         remove_expired(&self.db, now).await?;
@@ -195,7 +195,7 @@ impl Auth {
         principal.require(Permission::ApproveDevices)?;
         let now = now_ms();
         let by_user = format!("devcode:user:{}", principal.user_id);
-        let by_address = format!("devcode:addr:{address}");
+        let by_address = format!("devcode:addr:{}", address_group(address));
         self.check_locks(&[&by_user, &by_address], now).await?;
         let code = normalize_user_code(typed_code);
         match self.db.pending_device_code(&code, now).await? {
