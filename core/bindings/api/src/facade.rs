@@ -39,13 +39,15 @@ use crate::local::{self, Binding, LocalStore, OpenProblem, Opened};
 use crate::remote::{self, ServerLink};
 use crate::report::{Clock, PlayState, Report, Reporter};
 use crate::types::*;
-use core_api_client::events::{ChannelState, DecodeError, EventSink, ReceivedEvent, decode_event};
-use core_api_client::{ApiClient, PlainHttp};
+use core_api_client::events::{
+    ChannelState, ChannelStop, DecodeError, EventSink, ReceivedEvent, decode_event,
+};
+use core_api_client::{ApiClient, PlainHttp, wipe_secret};
 use core_diagnostics::session::{PlanNote, SessionEvent};
 use core_diagnostics::{Level, LogEntry, LogLimits, LogRing};
 use core_sync::{
     Cursor, DeviceId, ItemId, Payload, PlaybackSession, PlayerReport, ProfileId, StoreError,
-    SyncEngine, UserAction,
+    SyncEngine, SyncStore, UserAction,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
@@ -90,6 +92,9 @@ struct Inner {
     next_server_session: Option<(String, String)>,
     /// Live progress reports made by this call, for [`Reporter`] once the lock is let go.
     reports: Vec<Report>,
+    /// The profile and device numbers this install writes under before any server gives it
+    /// its own. A sign-out goes back to them (CORE-169).
+    own: (ProfileId, DeviceId),
 }
 
 struct ActiveSession {
@@ -114,8 +119,11 @@ pub struct Core {
     /// across the network.
     sync_round: Mutex<()>,
     /// Every access token the host has given, newest last. Blanked from every log line and
-    /// problem text the core makes, whatever its form.
+    /// problem text the core makes, whatever its form. Wiped at sign-out.
     secrets: Mutex<Vec<String>>,
+    /// A way to stop each event channel opened on this core, for sign-out (CORE-169). Only
+    /// the stop handles: the host holds the channels, and each channel holds the core.
+    channels: Mutex<Vec<ChannelStop>>,
 }
 
 /// How many past tokens stay blanked. A refresh every few minutes for a long session still
@@ -183,6 +191,25 @@ fn open_problem(problem: &OpenProblem) -> CoreError {
     }
 }
 
+/// Why a sign-out was refused (CORE-169): `count` changes are still on this device only.
+fn unsent_changes(count: usize, why: Option<&CoreError>) -> CoreError {
+    let what = if count == 1 {
+        "1 change hasn't".to_owned()
+    } else {
+        format!("{count} changes haven't")
+    };
+    let why = why.map_or(String::new(), |CoreError::Failed { user_text, .. }| {
+        format!(" ({user_text})")
+    });
+    CoreError::from_catalogue(
+        core_errors::ErrorCode::UnsentChanges,
+        format!(
+            "{what} reached the server yet. Try again when it can be reached, or sign out \
+             anyway and lose them.{why}"
+        ),
+    )
+}
+
 fn screen_key(screen: &ScreenId) -> String {
     match screen {
         ScreenId::SyncStatus => "syncStatus".to_owned(),
@@ -241,7 +268,9 @@ fn user_action(action: Action) -> Option<(String, UserAction)> {
         | Action::EventChannel { .. }
         | Action::UseServer { .. }
         | Action::SyncNow
-        | Action::ServerSession { .. } => return None,
+        | Action::ServerSession { .. }
+        | Action::SignOut { .. }
+        | Action::ForgetServer => return None,
     })
 }
 
@@ -496,6 +525,47 @@ impl Inner {
         }
     }
 
+    /// Forgets the server, the account's numbers and every event this device kept, in the
+    /// store too, and goes back to this install's own numbers, as on a first start
+    /// (CORE-169). Returns the items whose screens change, and whether the store was erased.
+    /// If it couldn't be, the engine runs on an empty store in memory instead, so nothing of
+    /// the old account is used again while the app runs.
+    fn forget_everything(&mut self) -> (BTreeSet<String>, Result<(), StoreError>) {
+        let (profile, device) = self.own;
+        let fresh = |store: LocalStore| {
+            SyncEngine::open(store, core_sync::EngineConfig::new(profile), || device)
+        };
+        let placeholder = fresh(LocalStore::memory()).expect("an empty memory store opens");
+        let mut store = std::mem::replace(&mut self.engine, placeholder).into_store();
+        let items = store
+            .all_events()
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|e| match e.payload {
+                Payload::Item { item, .. } => Some(item.0),
+                Payload::Playlist { .. } => None,
+            })
+            .collect();
+        let erased = store.erase().and_then(|()| fresh(store));
+        let erased = match erased {
+            Ok(engine) => {
+                self.engine = engine;
+                Ok(())
+            }
+            // `self.engine` is already the empty memory one.
+            Err(e) => Err(e),
+        };
+        self.link = None;
+        self.bound_to = None;
+        self.profile = profile;
+        self.live = LiveState::default();
+        self.session = None;
+        self.next_server_session = None;
+        self.next_plan = None;
+        self.reports.clear();
+        (items, erased)
+    }
+
     /// A plan was made. While a session runs it is a switch; otherwise the next session's.
     fn plan_made(&mut self, plan: PlanNote, now: u64, log: &mut Vec<LogEntry>) {
         match &mut self.session {
@@ -514,7 +584,7 @@ impl Core {
     pub fn start(config: CoreConfig, time: Box<dyn TimeSource>) -> Result<Core, CoreError> {
         let (profile, device) = Self::own_numbers(&config);
         let opened = local::in_memory(profile, device).map_err(|e| store_problem(&e))?;
-        Ok(Self::with(opened, profile, time))
+        Ok(Self::with(opened, (profile, device), time))
     }
 
     /// Starts with the sync state in `data_dir`, a folder the app keeps for the core
@@ -531,7 +601,7 @@ impl Core {
         let (profile, device) = Self::own_numbers(&config);
         let opened = local::on_disk(data_dir, profile, device, time.now_ms())
             .map_err(|e| store_problem(&e))?;
-        Ok(Self::with(opened, profile, time))
+        Ok(Self::with(opened, (profile, device), time))
     }
 
     /// The numbers this device writes under before any server gives it its own.
@@ -542,7 +612,7 @@ impl Core {
         )
     }
 
-    fn with(opened: Opened, own_profile: ProfileId, time: Box<dyn TimeSource>) -> Core {
+    fn with(opened: Opened, own: (ProfileId, DeviceId), time: Box<dyn TimeSource>) -> Core {
         let Opened {
             engine,
             binding,
@@ -558,7 +628,7 @@ impl Core {
                 server_url,
                 profile,
             }) => (profile, Some(server_url)),
-            None => (own_profile, None),
+            None => (own.0, None),
         };
         Core {
             inner: Mutex::new(Inner {
@@ -575,13 +645,26 @@ impl Core {
                 bound_to,
                 next_server_session: None,
                 reports: Vec::new(),
+                own,
             }),
             log: Mutex::new(log),
             time: Arc::from(time),
             reporter: Reporter::new(),
             sync_round: Mutex::new(()),
             secrets: Mutex::new(Vec::new()),
+            channels: Mutex::new(Vec::new()),
         }
+    }
+
+    /// Remembers how to stop an event channel opened on this core, for sign-out. Handles of
+    /// channels that have already stopped are dropped here.
+    pub(crate) fn keep_channel_stop(&self, stop: ChannelStop) {
+        let mut channels = self
+            .channels
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        channels.retain(|c| !c.is_stopped());
+        channels.push(stop);
     }
 
     fn secrets(&self) -> std::sync::MutexGuard<'_, Vec<String>> {
@@ -741,6 +824,138 @@ impl Core {
         Ok(())
     }
 
+    /// How many changes haven't reached the server. A store that can't say counts as none:
+    /// it couldn't send them either.
+    fn unsent(&self) -> usize {
+        self.lock().engine.queue_status().map_or(0, |s| s.len)
+    }
+
+    /// `SignOut` and `ForgetServer` (CORE-169). The steps and why are in the type's docs and
+    /// `core/docs/sync-rules.md` section 14. `network` is false for `ForgetServer`: no last
+    /// sync and no sign-out call.
+    fn sign_out(&self, forget_unsent: bool, network: bool) {
+        // 1. The event channels first, so none starts a round while this one waits for it.
+        let stops = std::mem::take(
+            &mut *self
+                .channels
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()),
+        );
+        for stop in &stops {
+            stop.stop();
+        }
+        let _one_round = self
+            .sync_round
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let now = self.time.now_ms();
+        let mut lines = Vec::new();
+        // 2. Playback ends, saving where it got to, so the last sync below can send it. Live
+        // progress stops, including anything waiting to be retried.
+        {
+            let mut inner = self.lock();
+            inner.end_session(now, &mut lines);
+            inner.next_server_session = None;
+            inner.next_plan = None;
+            inner.reports.clear();
+        }
+        self.reporter.forget();
+
+        // 3. One last round for what hasn't reached the server. If some still hasn't, refuse,
+        // and forget nothing.
+        if network && !forget_unsent && self.unsent() > 0 {
+            let mut report = RoundReport::default();
+            let why = self.sync_round(&mut report).err();
+            let left = self.unsent();
+            if left > 0 {
+                let problem = self.scrubbed(unsent_changes(left, why.as_ref()));
+                lines.push(problem_entry(&problem, now));
+                let mut inner = self.lock();
+                inner.problem = Some(problem);
+                for item in std::mem::take(&mut report.items) {
+                    inner.touch(ScreenId::PlayState { item });
+                }
+                inner.touch(ScreenId::SyncStatus);
+                drop(inner);
+                self.write_log(lines);
+                return;
+            }
+        }
+
+        // 4. Ask the server to sign this device out. Best effort: a failure is only logged.
+        let link = self.lock().link.take();
+        if let Some(link) = &link {
+            if network && let Err(e) = remote::revoke(link) {
+                lines.push(LogEntry::new(
+                    now,
+                    Level::Warn,
+                    "sync",
+                    &format!(
+                        "The server couldn't be told about the sign-out, so its sign-in for this \
+                         device may still work until it ends. ({e})"
+                    ),
+                ));
+            }
+            link.forget_token();
+        }
+        drop(link);
+
+        // 5. Forget everything this device kept for that server and account.
+        let mut inner = self.lock();
+        let (items, erased) = inner.forget_everything();
+        inner.problem = erased.err().map(|e| {
+            CoreError::from_catalogue(
+                core_errors::ErrorCode::StoreFailed,
+                format!(
+                    "Signed out, but the watch history saved on this device couldn't be \
+                     cleared, so it may come back when the app restarts. ({})",
+                    e.detail
+                ),
+            )
+        });
+        if let Some(problem) = &inner.problem {
+            lines.push(problem_entry(problem, now));
+        }
+        for item in items {
+            inner.touch(ScreenId::PlayState { item });
+        }
+        inner.touch(ScreenId::SyncStatus);
+        inner.touch(ScreenId::LiveEvents);
+        drop(inner);
+        lines.push(LogEntry::new(
+            now,
+            Level::Info,
+            "sync",
+            if network {
+                "Signed out. This device's sync state was cleared."
+            } else {
+                "The server was forgotten. This device's sync state was cleared."
+            },
+        ));
+        self.write_log(lines);
+        self.forget_secrets();
+    }
+
+    /// Blanks every token from the log once more, then wipes them from memory: after a
+    /// sign-out the core holds no copy (CORE-169).
+    fn forget_secrets(&self) {
+        let secrets = std::mem::take(&mut *self.secrets());
+        {
+            let mut log = self.log();
+            let mut ring = LogRing::new(log.limits());
+            for entry in log.entries() {
+                let mut entry = entry.clone();
+                entry.message = blank(&entry.message, &secrets);
+                entry.target = blank(&entry.target, &secrets);
+                ring.push(entry);
+            }
+            *log = ring;
+        }
+        for secret in secrets {
+            wipe_secret(secret);
+        }
+    }
+
     fn log(&self) -> std::sync::MutexGuard<'_, LogRing> {
         self.log
             .lock()
@@ -804,6 +1019,8 @@ impl Core {
                 access_token,
             } => return self.use_server(server_url, access_token),
             Action::SyncNow => return self.sync_now(),
+            Action::SignOut { forget_unsent } => return self.sign_out(forget_unsent, true),
+            Action::ForgetServer => return self.sign_out(true, false),
             other => other,
         };
         let now = self.time.now_ms();
@@ -1885,5 +2102,90 @@ mod tests {
             r#"{"ok":null}"#
         );
         assert_eq!(restarted.logs_json_lines(), kept);
+    }
+}
+
+#[cfg(test)]
+mod sign_out_tests {
+    use super::*;
+
+    struct FixedTime;
+
+    impl TimeSource for FixedTime {
+        fn now_ms(&self) -> u64 {
+            1_800_000_000_000
+        }
+    }
+
+    const TOKEN: &str = "a-token-only-this-test-holds";
+
+    fn linked() -> Core {
+        let config = CoreConfig {
+            install_id: "install".to_owned(),
+            profile_id: "profile".to_owned(),
+            app_version: "0.0.1".to_owned(),
+            surface: "test".to_owned(),
+        };
+        let core = Core::start(config, Box::new(FixedTime)).unwrap();
+        core.dispatch(Action::UseServer {
+            server_url: core_sim_server::closed_address(),
+            access_token: TOKEN.to_owned(),
+        });
+        core
+    }
+
+    #[test]
+    fn after_forgetting_the_server_the_core_holds_no_token() {
+        let core = linked();
+        assert!(core.secrets().iter().any(|s| s == TOKEN));
+        assert!(core.server_client().is_some());
+        core.dispatch(Action::ForgetServer);
+        assert!(core.secrets().is_empty(), "the blanking list is wiped");
+        assert!(
+            core.server_client().is_none(),
+            "the link and its clients are gone"
+        );
+        assert!(core.lock().bound_to.is_none());
+    }
+
+    #[test]
+    fn a_refused_sign_out_keeps_the_token_and_the_server() {
+        let core = linked();
+        core.dispatch(Action::ReportProgress {
+            item: "film".to_owned(),
+            position_secs: 30,
+        });
+        core.dispatch(Action::SignOut {
+            forget_unsent: false,
+        });
+        let problem = core.lock().problem.clone();
+        let Some(CoreError::Failed { code, .. }) = problem else {
+            panic!("refused");
+        };
+        assert_eq!(code, ErrorCode::UnsentChanges);
+        assert!(core.server_client().is_some(), "still signed in");
+        assert!(core.secrets().iter().any(|s| s == TOKEN));
+    }
+
+    #[test]
+    fn sign_out_drops_a_live_progress_report_waiting_to_be_retried() {
+        let core = linked();
+        core.dispatch(Action::ServerSession {
+            item: "film".to_owned(),
+            session_id: "a-session".to_owned(),
+        });
+        core.dispatch(Action::Player {
+            item: "film".to_owned(),
+            position_secs: 0,
+            event: PlayerEvent::Started,
+        });
+        // The server can't be reached, so the report fails and waits 5 s to be tried again.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !core.reporter.has_pending() {
+            assert!(std::time::Instant::now() < deadline, "the report failed");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        core.dispatch(Action::ForgetServer);
+        assert!(!core.reporter.has_pending(), "nothing left to send");
     }
 }

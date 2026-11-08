@@ -246,6 +246,30 @@ impl StopSignal {
     }
 }
 
+/// Stops one event channel without holding it (see [`EventChannel::stopper`]).
+#[derive(Clone)]
+pub struct ChannelStop(Arc<StopSignal>);
+
+impl std::fmt::Debug for ChannelStop {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ChannelStop")
+            .field("stopped", &self.0.is_set())
+            .finish()
+    }
+}
+
+impl ChannelStop {
+    /// Tells the channel to close. Returns at once; its thread ends soon after.
+    pub fn stop(&self) {
+        self.0.set();
+    }
+
+    /// Whether the channel was told to close, by this handle or by its holder.
+    pub fn is_stopped(&self) -> bool {
+        self.0.is_set()
+    }
+}
+
 /// A running event channel. Dropping it closes it.
 pub struct EventChannel {
     stop: Arc<StopSignal>,
@@ -290,6 +314,13 @@ impl EventChannel {
             .spawn(move || worker.run())
             .ok();
         EventChannel { stop, thread }
+    }
+
+    /// A handle that stops this channel from anywhere, without waiting for its thread. The
+    /// channel closes as [`EventChannel::close`] does; whoever holds the channel still joins
+    /// the thread when it closes or drops it.
+    pub fn stopper(&self) -> ChannelStop {
+        ChannelStop(Arc::clone(&self.stop))
     }
 
     /// Whether the thread is still going: connected, connecting or waiting.

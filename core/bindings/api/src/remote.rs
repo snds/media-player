@@ -16,9 +16,11 @@
 //!   are renamed to the new number and profile, in order, with their times. A reset's marks for
 //!   the old number move with them. Renaming and recording the server is one atomic step.
 //! - **A core that has synced with one server won't switch to another.** Its events now carry
-//!   that server's numbers. With a data folder that holds across restarts too.
+//!   that server's numbers. With a data folder that holds across restarts too, until
+//!   `Action::SignOut` or `Action::ForgetServer` forgets it (CORE-169).
 //! - **The access token is a secret.** It is kept in memory only, never saved, and blanked
-//!   from every log line, problem text and `Debug` output the core makes.
+//!   from every log line, problem text and `Debug` output the core makes. Sign-out overwrites
+//!   the core's copies with zeros.
 
 use crate::local::{Binding, LocalStore};
 use crate::types::*;
@@ -61,6 +63,20 @@ impl ServerLink {
         self.client.set_access_token(Some(access_token.clone()));
         self.report.set_access_token(Some(access_token));
     }
+
+    /// Drops the token from both clients, overwriting it first (CORE-169). A thread still
+    /// holding a client, such as an event channel on its way out, then has no token to send.
+    pub fn forget_token(&self) {
+        self.client.set_access_token(None);
+        self.report.set_access_token(None);
+    }
+}
+
+/// Asks the server to sign this device out, so its access and refresh tokens stop working
+/// (`POST /api/v1/auth/sign-out`). Tried once, for at most 5 s, with the report client; a
+/// failure is only logged, because sign-out never waits on the network.
+pub(crate) fn revoke(link: &ServerLink) -> Result<(), ApiError> {
+    link.report.sign_out()
 }
 
 /// The problem a failed call shows on `SyncStatus`, with the catalogue code of what went wrong.
@@ -188,6 +204,7 @@ pub fn open_event_channel(
     after: Arc<dyn Fn() + Send + Sync>,
 ) -> Result<EventChannel, CoreError> {
     let client = core.server_client().ok_or_else(not_linked)?;
+    let sink_core = Arc::clone(&core);
     let sink = Arc::new(Notifying {
         core: Arc::clone(&core),
         after: Arc::clone(&after),
@@ -197,7 +214,10 @@ pub fn open_event_channel(
         after();
     };
     let sink = core_api_client::events::PullOnWatchState::new(sink, pull);
-    Ok(EventChannel::open(client, settings, Arc::new(sink)))
+    let channel = EventChannel::open(client, settings, Arc::new(sink));
+    // Only the stop handle, never the channel: the core must not keep its own channel alive.
+    sink_core.keep_channel_stop(channel.stopper());
+    Ok(channel)
 }
 
 /// Hands each delivery to the core, then tells the host.

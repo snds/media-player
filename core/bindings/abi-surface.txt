@@ -1,4 +1,4 @@
-core-abi 2.6
+core-abi 2.7
 == core_api.swift
 import Foundation
 #if canImport(core_apiFFI)
@@ -1056,6 +1056,9 @@ public enum Action: Equatable, Hashable {
     case syncNow
     case serverSession(item: String, sessionId: String
     )
+    case signOut(forgetUnsent: Bool
+    )
+    case forgetServer
 }
 #if compiler(>=6)
 extension Action: Sendable {}
@@ -1095,6 +1098,9 @@ public struct FfiConverterTypeAction: FfiConverterRustBuffer {
         case 13: return .syncNow
         case 14: return .serverSession(item: try FfiConverterString.read(from: &buf), sessionId: try FfiConverterString.read(from: &buf)
         )
+        case 15: return .signOut(forgetUnsent: try FfiConverterBool.read(from: &buf)
+        )
+        case 16: return .forgetServer
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -1149,6 +1155,11 @@ public struct FfiConverterTypeAction: FfiConverterRustBuffer {
             writeInt(&buf, Int32(14))
             FfiConverterString.write(item, into: &buf)
             FfiConverterString.write(sessionId, into: &buf)
+        case let .signOut(forgetUnsent):
+            writeInt(&buf, Int32(15))
+            FfiConverterBool.write(forgetUnsent, into: &buf)
+        case .forgetServer:
+            writeInt(&buf, Int32(16))
         }
     }
 }
@@ -1435,6 +1446,7 @@ public enum ErrorCode: UInt16, Equatable, Hashable {
     case requestRateLimited = 90
     case deviceLanPairingUnavailable = 91
     case storeReset = 92
+    case unsentChanges = 93
 }
 #if compiler(>=6)
 extension ErrorCode: Sendable {}
@@ -1539,6 +1551,7 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
         case 90: return .requestRateLimited
         case 91: return .deviceLanPairingUnavailable
         case 92: return .storeReset
+        case 93: return .unsentChanges
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -1728,6 +1741,8 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
             writeInt(&buf, Int32(91))
         case .storeReset:
             writeInt(&buf, Int32(92))
+        case .unsentChanges:
+            writeInt(&buf, Int32(93))
         }
     }
 }

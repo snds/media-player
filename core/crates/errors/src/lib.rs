@@ -301,6 +301,11 @@ macro_rules! error_catalogue {
             // so the core set it aside and started fresh. Unsent changes may be gone; the rest
             // comes back from the server on the next sync. Nothing for the person to do.
             StoreReset = 92, "CORE.STORE_RESET", Core, Warn, false, None, Everyone;
+
+            // Made by the core (CORE-169). Sign-out was refused: changes on this device haven't
+            // reached the server, and the last try to send them failed. The app offers trying
+            // again, or signing out anyway, which loses them (`SignOut { forget_unsent: true }`).
+            UnsentChanges = 93, "CORE.UNSENT_CHANGES", Core, Blocking, true, Retry, Everyone;
         }
     };
 }

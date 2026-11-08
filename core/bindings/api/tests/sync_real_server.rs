@@ -139,6 +139,93 @@ fn sign_in(server: &RealServer, name: &str) -> String {
         .access_token
 }
 
+/// The same, keeping the refresh token as an app does.
+fn sign_in_keeping_refresh(server: &RealServer, name: &str) -> (String, String) {
+    let tokens = ApiClient::new(&server.url, PlainHttp::default())
+        .sign_in_with_password(&PasswordSignIn {
+            username: OWNER.0.to_owned(),
+            password: OWNER.1.to_owned(),
+            device_name: name.to_owned(),
+            platform: "test".to_owned(),
+            profile_id: None,
+        })
+        .unwrap();
+    (
+        tokens.access_token,
+        tokens.refresh_token.expect("a device gets a refresh token"),
+    )
+}
+
+/// Sign-out against the real server (CORE-169): unsent changes go first, the server signs the
+/// device out so its refresh token stops working, nothing of it stays in the store's files, and
+/// another server is accepted afterwards. `sign_out.rs` runs the rest against the fake.
+#[test]
+fn sign_out_revokes_the_refresh_token_and_frees_the_core_for_another_server() {
+    let Some(server) = start() else {
+        return;
+    };
+    let dir = TempDir::new("real-sign-out");
+    let phone = device_in("phone", &dir.0);
+    claim(&server);
+    let (access, refresh) = sign_in_keeping_refresh(&server, "phone");
+    use_server(&phone, &server.url, &access);
+    progress(&phone, "film", 300);
+    phone.dispatch(Action::SyncNow);
+    progress(&phone, "film", 450);
+    assert_eq!(status(&phone).0, 1, "one change not sent yet");
+
+    phone.dispatch(Action::SignOut {
+        forget_unsent: false,
+    });
+    assert_eq!(status(&phone), (0, None), "signed out");
+    assert_eq!(play(&phone, "film").position_secs, 0, "nothing kept here");
+
+    // The change went first: another device of the same person sees it.
+    let tv = device("tv");
+    use_server(&tv, &server.url, &sign_in(&server, "tv"));
+    tv.dispatch(Action::SyncNow);
+    assert_eq!(play(&tv, "film").position_secs, 450);
+
+    // The phone's tokens no longer work.
+    let client = ApiClient::new(&server.url, PlainHttp::default());
+    let refused = client.refresh(&refresh);
+    assert!(
+        matches!(
+            refused,
+            Err(core_api_client::ApiError::Problem { status: 401, .. })
+        ),
+        "the old refresh token is refused: {refused:?}"
+    );
+    client.set_access_token(Some(access.clone()));
+    assert!(client.session().is_err(), "and so is the access token");
+
+    // No token bytes in any file the core keeps.
+    for entry in std::fs::read_dir(&dir.0).unwrap() {
+        let bytes = std::fs::read(entry.unwrap().path()).unwrap_or_default();
+        for secret in [&access, &refresh] {
+            assert!(
+                !bytes.windows(secret.len()).any(|w| w == secret.as_bytes()),
+                "a token is in the files"
+            );
+        }
+    }
+
+    // Another server is accepted.
+    let Some(other) = start() else {
+        return;
+    };
+    let other_token = claim(&other);
+    use_server(&phone, &other.url, &other_token);
+    progress(&phone, "show", 60);
+    phone.dispatch(Action::SyncNow);
+    assert_eq!(status(&phone), (0, None), "not refused as another server");
+    assert_eq!(
+        numbers(&other, &other_token).len(),
+        2,
+        "a fresh number there"
+    );
+}
+
 /// The sync device numbers the server has given this sign-in, its own first.
 fn numbers(server: &RealServer, token: &str) -> Vec<i64> {
     let client = ApiClient::new(&server.url, PlainHttp::default());

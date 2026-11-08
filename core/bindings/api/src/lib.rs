@@ -58,7 +58,11 @@ pub use types::*;
 ///
 /// 2.6 added `Action::ServerSession`, at the end: the core tells the server where the player is
 /// in that playback session, for the admin view (SRV-292).
-pub const CORE_ABI: &str = "2.6";
+///
+/// 2.7 added `Action::SignOut` and `Action::ForgetServer`, and `ErrorCode::UnsentChanges`, each at
+/// the end: a sign-out that sends what's unsent first, tells the server, and forgets the server
+/// and everything the core kept for it (CORE-169).
+pub const CORE_ABI: &str = "2.7";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.
