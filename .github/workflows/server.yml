@@ -1,25 +1,57 @@
 # Server CI (SRV-011): build, test, lint, licence scan, SBOM and API spec checks, and the transcode
 # tests with a real LGPL FFmpeg on Linux (SRV-276), macOS and Windows (SRV-285).
 # Actions are pinned to commit hashes; the comment beside each gives its version.
+#
+# Which jobs run when. Mac minutes cost 10 times Linux minutes on this private repo, and Windows
+# minutes 2 times, so the Mac and Windows jobs run only where they earn it. "Full" means: a push to
+# main, the weekly run, a run by hand, a pull request labelled `full-ci`, or a pull request that
+# touches a platform-sensitive path (the list is in the `gate` job).
+#
+#   job                                            | pull request | full
+#   -----------------------------------------------|--------------|------------------------
+#   gate (decides the rest)                        | Linux        | Linux
+#   Build and test                                 | Linux        | Linux, macOS, Windows
+#   Postgres, format and clippy, licences, SBOM,   | Linux        | Linux
+#     OpenAPI document                             |              |
+#   LGPL FFmpeg build + transcode tests (Linux)    | Linux        | Linux
+#   LGPL FFmpeg build + transcode tests (macOS)    | -            | macOS
+#   LGPL FFmpeg build + transcode tests (Windows)  | -            | Windows
+#
+# A pull request starts this workflow only when it touches the server or the core crates the server
+# builds in (the `paths` list). Draft pull requests run nothing until they're marked ready. The
+# `full-ci` label adds the Mac and Windows jobs to this workflow; it doesn't start it on a pull
+# request that doesn't touch those paths. Nothing here is a required check (the plan has no branch
+# protection), so a skipped job never leaves a pull request waiting.
 name: server
 
 on:
   pull_request:
-    paths:
+    # labeled: adding `full-ci` starts a full run. ready_for_review: a draft that becomes ready.
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    paths: &server-paths
       - "server/**"
+      # The server builds core-sync, core-capabilities, core-decision and core-mediainfo from here
+      # (server/Cargo.toml), and those take their version and edition from core/Cargo.toml.
+      - "core/crates/**"
+      - "core/Cargo.toml"
       - ".github/workflows/server.yml"
   push:
     branches: [main]
-    paths:
-      - "server/**"
-      - ".github/workflows/server.yml"
+    paths: *server-paths
+  # The weekly full run catches what the path rules can't see, such as a dependency bump that breaks
+  # Windows only, and keeps main's caches from expiring. Mondays, 04:17 UTC.
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to a pull request cancels the run it replaces. Runs on main finish, so their caches get
+# saved. A label other than `full-ci` gets a group of its own, so it can't cancel a real run.
 concurrency:
-  group: server-${{ github.ref }}
-  cancel-in-progress: true
+  group: server-${{ github.ref }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'full-ci') && github.run_id || 'run' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
@@ -28,21 +60,75 @@ defaults:
 env:
   CARGO_TERM_COLOR: always
 
+# The Rust caches (Swatinem/rust-cache) are saved only from main: pull requests read main's copy and
+# don't fill the repo's 10 GB with copies of their own. It was full on 2026-11-08, and GitHub had
+# thrown out the macOS and Windows FFmpeg builds to make room, so those were built cold every time.
 jobs:
+  # Decides whether the Mac and Windows jobs run. Every other job needs it, so a draft or a label
+  # other than `full-ci` skips the whole run here, in a few seconds on Linux.
+  gate:
+    name: Which jobs run
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft &&
+       (github.event.action != 'labeled' || github.event.label.name == 'full-ci'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.decide.outputs.full }}
+    steps:
+      # Depth 2: a pull request's checkout is a merge commit, and its first parent is the base
+      # branch, so the two commits give the files the pull request changes.
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - id: decide
+        working-directory: .
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+          # Platform-sensitive: a change here can break macOS or Windows while Linux passes.
+          # - this workflow, and the toolchain pin every platform builds with
+          # - the FFmpeg build and its checks, which build differently on each platform
+          # - the transcode crate (hardware encoders per platform, FFmpeg processes) and the
+          #   scanner (file paths and file-system events, which differ by platform)
+          PLATFORM_PATHS: >-
+            ^(\.github/workflows/server\.yml|server/rust-toolchain\.toml|server/scripts/(build-ffmpeg-lgpl\.sh|pkg-config-shim\.py|check-ffmpeg-lgpl\.sh|check-transcode-log\.py)|server/crates/(transcode|scanner)/)
+        run: |
+          full=false
+          if [[ $EVENT != pull_request ]]; then
+            full=true; why="a $EVENT run"
+          elif [[ $LABELLED == true ]]; then
+            full=true; why="the pull request has the full-ci label"
+          else
+            hits=$(git diff --name-only HEAD^1 HEAD | grep -E "$PLATFORM_PATHS" || true)
+            if [[ -n $hits ]]; then
+              full=true; why="platform-sensitive paths changed:"$'\n'"$hits"
+            else
+              why="no platform-sensitive path changed and no full-ci label"
+            fi
+          fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "Mac and Windows jobs: $full ($why)" | tee -a "$GITHUB_STEP_SUMMARY"
+
   build-test:
     name: Build and test (${{ matrix.os }})
+    needs: gate
     runs-on: ${{ matrix.os }}
     # The ticket's limit for PR checks is 15 minutes.
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(needs.gate.outputs.full == 'true' && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: server
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo build --workspace --all-targets --locked
       # --no-fail-fast: one failing test file must not hide the failures in the rest.
       - run: cargo test --workspace --locked --no-fail-fast
@@ -51,6 +137,7 @@ jobs:
   # public schema, so it refuses a database whose name doesn't contain "test".
   postgres:
     name: Migrations and queries on Postgres
+    needs: gate
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -72,10 +159,12 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: server
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo test -p mp-db --locked --test both_databases -- --nocapture
 
   lint:
     name: Format and clippy
+    needs: gate
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -83,6 +172,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: server
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       # SRV-218: clients report what they can do, and the server keeps no device profiles.
@@ -90,6 +180,7 @@ jobs:
 
   licences:
     name: Licences, sources and advisories
+    needs: gate
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -101,6 +192,7 @@ jobs:
 
   sbom:
     name: Software bill of materials
+    needs: gate
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -126,8 +218,12 @@ jobs:
   # restore-keys on purpose, so a changed script can never get an older build back.
   #
   # The build goes to a private Actions cache and nowhere else. Don't upload it as an artifact.
+  #
+  # Unlike the Rust caches, the FFmpeg build is saved from pull requests too. The test job in the same
+  # run must find it, and it can't come any other way. That only happens when the script changes.
   ffmpeg-linux:
     name: Build the LGPL FFmpeg (Linux)
+    needs: gate
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -184,6 +280,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: server
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.FFMPEG_LGPL_OUT }}
@@ -218,8 +315,13 @@ jobs:
   # macOS: GitHub's Apple-silicon machine. The script turns on VideoToolbox there, and this virtual
   # machine encodes with it, 10-bit HEVC included, so HDR kept and the VideoToolbox encoders are tested
   # here and nowhere else in CI.
+  #
+  # The macOS and Windows pairs run only in the full set (see the table at the top). Their test jobs
+  # need the build jobs, so they're skipped with them.
   ffmpeg-macos:
     name: Build the LGPL FFmpeg (macOS)
+    needs: gate
+    if: needs.gate.outputs.full == 'true'
     runs-on: macos-15
     timeout-minutes: 45
     env:
@@ -274,6 +376,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: server
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.FFMPEG_LGPL_OUT }}
@@ -299,6 +402,8 @@ jobs:
   # encoder is on the server's list yet, so OpenH264 is the only H.264 encoder here.
   ffmpeg-windows:
     name: Build the LGPL FFmpeg (Windows)
+    needs: gate
+    if: needs.gate.outputs.full == 'true'
     runs-on: windows-2025
     # FFmpeg's configure is slow under MSYS2, so a cold build takes longer than on the others.
     timeout-minutes: 90
@@ -375,6 +480,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: server
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ github.workspace }}/.ffmpeg-lgpl
@@ -396,6 +502,7 @@ jobs:
   # This job adds a validator from outside the project.
   api-spec:
     name: Validate the OpenAPI document
+    needs: gate
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

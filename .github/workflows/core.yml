@@ -1,15 +1,63 @@
-# The shared core. Runs on every pull request, whatever files it touches (CORE-001).
-# core-release.yml calls this whole workflow for a release, smoke apps included (CORE-092).
+# The shared core. core-release.yml calls this whole workflow for a release, and a release always
+# runs every job below, smoke apps included (CORE-092).
+#
+# Which jobs run when. Mac minutes cost 10 times Linux minutes on this private repo, and Windows
+# minutes 2 times, so the Mac and Windows jobs run only where they earn it. "Full" means: a push to
+# main, the weekly run, a run by hand, a release, a pull request labelled `full-ci`, or a pull
+# request that touches a platform-sensitive path (the list is in the `gate` job).
+#
+#   job                                         | pull request          | full
+#   --------------------------------------------|-----------------------|------------------------
+#   gate (decides the rest)                     | Linux                 | Linux
+#   test and clippy                             | Linux                 | Linux, macOS, Windows
+#   bindings (Kotlin, TypeScript, WebAssembly)  | Linux                 | Linux
+#   bindings (Swift, Tauri)                     | -                     | macOS
+#   Android package, Kotlin smoke app           | Linux                 | Linux
+#   Apple package, Swift smoke app              | -                     | macOS
+#   format and licences                         | Linux                 | Linux
+#
+# A pull request starts this workflow only when it touches the core or something the core's tests
+# read (the `paths` list). Draft pull requests run nothing until they're marked ready. The `full-ci`
+# label adds the Mac and Windows jobs to this workflow; it doesn't start it on a PR that doesn't
+# touch those paths. Nothing here is a required check (the plan has no branch protection), so a
+# skipped job never leaves a pull request waiting.
+#
+# Until CORE-001's change, this ran on every pull request whatever it touched.
 name: core
 
 on:
   pull_request:
+    # labeled: adding `full-ci` starts a full run. ready_for_review: a draft that becomes ready.
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    paths: &core-paths
+      - "core/**"
+      # core/sim/server builds the server's OpenAPI document in, and core/crates/api-client checks it.
+      - "server/openapi/**"
+      # core/crates/errors/tests/server_drift.rs reads the server's source for its error codes.
+      - "server/crates/**"
+      # Read by core/crates/decision/tests/golden.rs and core/crates/mediainfo/tests/reference_library.rs.
+      - "research/reference-media/manifest.csv"
+      - "engineering/core/02-playback-core.md"
+      - ".github/workflows/core.yml"
+      - ".github/workflows/core-release.yml"
   push:
     branches: [main]
+    paths: *core-paths
+  # The weekly full run catches what the path rules can't see, such as a dependency bump that breaks
+  # Windows only. Mondays, 04:17 UTC.
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
   workflow_call:
 
 permissions:
   contents: read
+
+# A new push to a pull request cancels the run it replaces. Runs on main finish, so their caches get
+# saved. A label other than `full-ci` gets a group of its own, so it can't cancel a real run.
+concurrency:
+  group: core-${{ github.ref }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'full-ci') && github.run_id || 'run' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
@@ -20,25 +68,82 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Decides whether the Mac and Windows jobs run. Every other job needs it, so a draft or a label
+  # other than `full-ci` skips the whole run here, in a few seconds on Linux.
+  gate:
+    name: Which jobs run
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft &&
+       (github.event.action != 'labeled' || github.event.label.name == 'full-ci'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.decide.outputs.full }}
+    steps:
+      # Depth 2: a pull request's checkout is a merge commit, and its first parent is the base
+      # branch, so the two commits give the files the pull request changes.
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - id: decide
+        working-directory: .
+        env:
+          EVENT: ${{ github.event_name }}
+          LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+          # Platform-sensitive: a change here can break macOS or Windows while Linux passes.
+          # - this workflow and the release workflow that calls it
+          # - the toolchain pin, which every platform builds with
+          # - the Swift side: UniFFI's FFI layer, Tauri (built on macOS only), the binding
+          #   generator, the shared smoke scenario and the Swift smoke app
+          # - the Apple package script and the size baseline it's checked against
+          PLATFORM_PATHS: >-
+            ^(\.github/workflows/(core|core-release)\.yml|core/rust-toolchain\.toml|core/bindings/(uniffi|tauri)/|core/scripts/(generate-bindings|package-apple)\.sh|core/scripts/smoke/|core/smoke-apps/apple/|core/size-baseline\.tsv)
+        run: |
+          full=false
+          if [[ $EVENT != pull_request ]]; then
+            full=true; why="a $EVENT run"
+          elif [[ $LABELLED == true ]]; then
+            full=true; why="the pull request has the full-ci label"
+          else
+            hits=$(git diff --name-only HEAD^1 HEAD | grep -E "$PLATFORM_PATHS" || true)
+            if [[ -n $hits ]]; then
+              full=true; why="platform-sensitive paths changed:"$'\n'"$hits"
+            else
+              why="no platform-sensitive path changed and no full-ci label"
+            fi
+          fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "Mac and Windows jobs: $full ($why)" | tee -a "$GITHUB_STEP_SUMMARY"
+
   test:
     name: test and clippy (${{ matrix.os }})
+    needs: gate
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(needs.gate.outputs.full == 'true' && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest"]') }}
+    env:
+      # Line numbers in backtraces, without full debug info. On Windows the full debug info made
+      # linking the test programs most of a 6-minute build, and it made the cache bigger.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_PROFILE_TEST_DEBUG: line-tables-only
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Reads core/rust-toolchain.toml, so the pin lives in one place.
       - name: Install the pinned toolchain
         run: rustup toolchain install
-      - uses: actions/cache@v4
+      # Caches the dependencies, not the core's own crates, which change every time and were rebuilt
+      # anyway. Saved only from main: pull requests read main's copy, and don't fill the 10 GB the
+      # repo has with copies of their own (it was full on 2026-11-08, and the oldest were thrown out).
+      # The old key had no fallback, so one Cargo.lock change meant a cold build on Windows.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            core/target
-          key: ${{ runner.os }}-core-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          workspaces: core
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       # --no-fail-fast: one failing test file must not hide the failures in the rest.
@@ -46,31 +151,33 @@ jobs:
         run: cargo test --workspace --locked --no-fail-fast
 
   bindings:
-    # CORE-096: every language generates and compiles on every change, because a clash
-    # can break one language only (CORE-002 spike finding 3).
-    name: bindings (Swift, Kotlin, TypeScript, WebAssembly, Tauri)
-    runs-on: macos-latest
+    # CORE-096: every language generates and compiles on every change, because a clash can break
+    # one language only (CORE-002 spike finding 3). Kotlin, TypeScript and WebAssembly need no Mac,
+    # so they run here on Linux for every core pull request. Swift and Tauri are in bindings-swift.
+    name: bindings (Kotlin, TypeScript, WebAssembly)
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned toolchain
         run: rustup toolchain install
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
           distribution: temurin
           java-version: "21"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
-      - uses: actions/cache@v4
+      # build-tools holds wasm-bindgen, the Kotlin compiler and TypeScript.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            core/target
-            core/build-tools
-          key: ${{ runner.os }}-core-bindings-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          workspaces: core
+          cache-directories: core/build-tools
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Clippy for the WebAssembly build
         run: cargo clippy -p core-wasm --target wasm32-unknown-unknown --locked -- -D warnings
+      # Swift is generated here too: the ABI-diff gate reads it, and Swift text is the same on Linux.
       - name: Generate every binding
         run: ./scripts/generate-bindings.sh
       - name: Test the ABI-diff gate and the size check
@@ -88,30 +195,62 @@ jobs:
         run: |
           rm -f target/abi-base.txt
           if [[ $EVENT == pull_request ]]; then base=$BASE_REF; else base=$BEFORE; fi
-          # A release run (core-release.yml) has no base to compare with: the gate then passes.
+          # A release, weekly or by-hand run has no base to compare with: the gate then passes.
           if [[ -n $base && $base != 0000000000000000000000000000000000000000 ]] && git fetch -q --depth=1 origin "$base" 2>/dev/null; then
             git show FETCH_HEAD:core/bindings/abi-surface.txt > target/abi-base.txt 2>/dev/null || rm -f target/abi-base.txt
           fi
           python3 scripts/abi-check.py check generated/swift target/abi-base.txt
-      - name: Compile and run the generated Swift
-        run: ./scripts/smoke/smoke-swift.sh | tee target/smoke-swift.txt
       - name: Fetch Kotlin tools
         run: ./scripts/fetch-kotlin-tools.sh
       - name: Compile and run the generated Kotlin
         run: ./scripts/smoke/smoke-kotlin.sh | grep -v JAVA_TOOL | tee target/smoke-kotlin.txt
       - name: Type-check the generated TypeScript and run it on WebAssembly
         run: ./scripts/smoke/smoke-ts.sh | tee target/smoke-ts.txt
-      - name: All three must print the same
-        run: diff target/smoke-swift.txt target/smoke-kotlin.txt && diff target/smoke-swift.txt target/smoke-ts.txt
-      # The agreed lines. The smoke apps must print exactly these (CORE-092).
+      - name: Both must print the same
+        run: diff target/smoke-kotlin.txt target/smoke-ts.txt
+      # The agreed lines. Swift (bindings-swift) and both smoke apps must print exactly these
+      # (CORE-092). Taken from Kotlin now that Swift runs only in the full set; all three were
+      # already required to match.
       - name: Keep the agreed smoke lines
-        run: cp target/smoke-swift.txt target/smoke-reference.txt
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        run: cp target/smoke-kotlin.txt target/smoke-reference.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: smoke-reference
           path: core/target/smoke-reference.txt
           if-no-files-found: error
           retention-days: 14
+
+  bindings-swift:
+    # The Swift half of CORE-096, and the Tauri commands (built on macOS only: on Linux, Tauri needs
+    # WebKitGTK). Needs a Mac, so it runs only in the full set.
+    name: bindings (Swift, Tauri)
+    needs: [gate, bindings]
+    if: needs.gate.outputs.full == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: core
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # Only Swift, the way generate-bindings.sh makes it: the other languages ran on Linux, and
+      # skipping the WebAssembly build and wasm-bindgen saves Mac minutes.
+      - name: Generate the Swift binding
+        run: |
+          rm -rf generated/swift
+          cargo build -q -p core-uniffi --locked
+          cargo run -q -p core-uniffi --locked --bin uniffi-bindgen -- generate --library target/debug/libcore_uniffi.dylib --language swift --out-dir generated/swift >/dev/null
+      - name: Compile and run the generated Swift
+        run: ./scripts/smoke/smoke-swift.sh | tee target/smoke-swift.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: smoke-reference
+          path: core/target/reference
+      - name: Swift must print the agreed lines
+        run: diff target/reference/smoke-reference.txt target/smoke-swift.txt
       - name: Tauri commands through Tauri's own test IPC
         run: cargo test -p core-tauri --features host --locked
 
@@ -119,28 +258,29 @@ jobs:
     # CORE-010: the XCFramework (iOS, tvOS, each with simulator, and macOS) in a Swift
     # package. Unsigned. Every slice links the smoke scenario; the Swift smoke app runs it
     # (apple-smoke-app). CORE-014: each slice's size against core/size-baseline.tsv.
+    # Mac only, so full set only.
     name: Apple package (XCFramework, Swift package)
+    needs: gate
+    if: needs.gate.outputs.full == 'true'
     runs-on: macos-latest
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned toolchain and the Apple targets
         run: |
           rustup toolchain install
           rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-tvos aarch64-apple-tvos-sim
-      - uses: actions/cache@v4
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            core/target
-          key: ${{ runner.os }}-core-apple-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          workspaces: core
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Build the XCFramework and Swift package, and link every slice
         run: ./scripts/package-apple.sh
       - name: Size per slice must not grow more than 6 MB
         run: |
           cat target/apple/sizes.tsv
           python3 scripts/size-check.py check size-baseline.tsv target/apple/sizes.tsv
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: core-apple
           path: core/target/apple/AppCore.zip
@@ -152,16 +292,18 @@ jobs:
     # ABI present, every .so 16 KB aligned). The Kotlin smoke app runs the AAR's classes on a
     # JVM (android-smoke-app). CORE-014: each ABI's size against core/size-baseline.tsv.
     name: Android package (AAR, 16 KB check)
+    needs: gate
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       NDK_VERSION: 30.0.16248370 # the CORE-002 spike's NDK
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned toolchain and the Android targets
         run: |
           rustup toolchain install
           rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
           distribution: temurin
           java-version: "21"
@@ -170,14 +312,11 @@ jobs:
           ndk=$ANDROID_HOME/ndk/$NDK_VERSION
           [[ -d $ndk ]] || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
           echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
-      - uses: actions/cache@v4
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            core/target
-            core/build-tools
-          key: ${{ runner.os }}-core-android-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          workspaces: core
+          cache-directories: core/build-tools
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Fetch Kotlin tools
         run: ./scripts/fetch-kotlin-tools.sh
       - name: Build the AAR and check every native library
@@ -186,7 +325,7 @@ jobs:
         run: |
           cat target/android/sizes.tsv
           python3 scripts/size-check.py check size-baseline.tsv target/android/sizes.tsv
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: core-android
           path: |
@@ -200,16 +339,19 @@ jobs:
     # CORE-092: the Swift smoke app (core/smoke-apps/apple) takes the `core-apple` artifact as
     # it is, runs the scenario on macOS, runs its tests, and builds them for the iOS and tvOS
     # simulators (build only: no simulator is booted). It must print the agreed lines.
+    # Mac only, so full set only (apple-package, which it needs, runs only then).
     name: Swift smoke app (macOS run, iOS and tvOS simulator builds)
-    needs: [apple-package, bindings]
+    needs: [gate, apple-package, bindings]
+    if: needs.gate.outputs.full == 'true'
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: core-apple
           path: core/target/apple
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: smoke-reference
           path: core/target/reference
@@ -225,25 +367,33 @@ jobs:
     # artifact as it is: the AAR's classes, the POM's dependency versions and the host build
     # of the core. It must print the agreed lines.
     name: Kotlin smoke app (AAR on a JVM)
-    needs: [android-package, bindings]
+    needs: [gate, android-package, bindings]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
           distribution: temurin
           java-version: "21"
-      - uses: actions/cache@v4
+      # Saved only from main, like the Rust caches.
+      - id: kotlin-tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: core/build-tools
           key: ${{ runner.os }}-core-kotlin-tools-${{ hashFiles('core/scripts/fetch-kotlin-tools.sh') }}
       - name: Fetch Kotlin tools
         run: ./scripts/fetch-kotlin-tools.sh
-      - uses: actions/download-artifact@v4
+      - if: github.ref == 'refs/heads/main' && steps.kotlin-tools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: core/build-tools
+          key: ${{ runner.os }}-core-kotlin-tools-${{ hashFiles('core/scripts/fetch-kotlin-tools.sh') }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: core-android
           path: core/target/android
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: smoke-reference
           path: core/target/reference
@@ -254,14 +404,16 @@ jobs:
 
   quality:
     name: format and licences
+    needs: gate
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned toolchain
         run: rustup toolchain install
       - name: Format
         run: cargo fmt --all --check
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      - uses: EmbarkStudios/cargo-deny-action@3c6349835b2b7b196a839186cb8b78e02f7b5f25 # v2.1.1
         with:
           manifest-path: core/Cargo.toml
           arguments: --all-features
