@@ -24,17 +24,20 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::Json;
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use core_capabilities::{CAPS_SCHEMA_VERSION, DeviceCaps};
 use core_decision::{
-    Alternative, AlternativeKind, Delivery, ExpectedOutput, Network, Picture, PlanStatus,
-    PlaybackPlan, Policy, Reason, ReasonCode, Request, Route, Severity, UserChoice, Version,
+    Alternative, AlternativeKind, AudioAction, Delivery, ExpectedOutput, Network, Picture,
+    PlanStatus, PlaybackPlan, Policy, Reason, ReasonCode, Request, Route, Severity, UserChoice,
+    Version, VideoAction,
 };
+use core_mediainfo::MediaInfo;
 use mp_auth::policy::{Limits, Principal};
 use mp_auth::{MEDIA_LINK_LIFE_MS, MEDIA_LINK_PARAMETER, MediaTarget};
 use mp_db::PlayableFile;
+use mp_events::PlayState;
 use mp_transcode::{ActiveSession, SessionError};
 use serde::{Deserialize, Serialize};
 use tracing::Instrument;
@@ -45,7 +48,10 @@ use crate::authn::Signed;
 use crate::extract::ApiJson;
 use crate::media_files::{DiskProblem, OnDisk, on_disk, reachable_file};
 use crate::plan_search::{PlanSearch, ServerNote, Step, runnable_alternatives};
-use crate::playback::{KnownAbilities, LimitHit, MediaFacts, Playback, ProbeFailure, Slot};
+use crate::playback::{
+    AudioConversion, AudioWork, Conversion, KnownAbilities, LimitHit, MediaFacts, Playback,
+    ProbeFailure, Slot, StartFacts, VideoConversion, VideoWork,
+};
 use crate::problem::{ApiError, Problem};
 
 /// How long to tell a client to wait while the self-test runs.
@@ -348,6 +354,98 @@ pub(crate) struct PlaybackAnswer {
     pub decision_rules_version: u32,
 }
 
+/// What a player says it's doing (SRV-292).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum PlayStateView {
+    /// Its player hasn't said yet.
+    NotReported,
+    /// Playing.
+    Playing,
+    /// Paused.
+    Paused,
+    /// Waiting for data.
+    Buffering,
+}
+
+pub(crate) fn play_state_view(state: PlayState) -> PlayStateView {
+    match state {
+        PlayState::NotReported => PlayStateView::NotReported,
+        PlayState::Playing => PlayStateView::Playing,
+        PlayState::Paused => PlayStateView::Paused,
+        PlayState::Buffering => PlayStateView::Buffering,
+    }
+}
+
+/// What a player can say it's doing. It can't say it hasn't said.
+#[derive(Clone, Copy, Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ReportedPlayState {
+    /// Playing.
+    Playing,
+    /// Paused.
+    Paused,
+    /// Waiting for data.
+    Buffering,
+}
+
+/// Where a session's player is and what it's doing.
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(example = json!({"position_ms": 754000, "state": "playing"}))]
+pub(crate) struct PlaybackProgress {
+    /// Where it is, on the film's own clock, in milliseconds. Past the film's end counts as the end.
+    pub position_ms: u64,
+    /// What it's doing.
+    pub state: ReportedPlayState,
+}
+
+/// Say where a session's player is.
+///
+/// A player sends this every few seconds while it plays, and at once when it pauses, resumes or
+/// starts waiting for data. Only the session's own account and profile may, from any of its devices.
+/// To anyone else the session answers just as one that doesn't exist. Admins see the latest in
+/// `GET /api/v1/admin/playback-sessions`, and a change of state reaches their event channel at once,
+/// a position on its own at most every 5 seconds (`playback.session_changed`). It doesn't keep a
+/// session from going idle: only fetching its media does.
+#[utoipa::path(
+    put,
+    path = "/api/v1/playback/sessions/{session_id}/progress",
+    operation_id = "report_playback_progress",
+    tag = "playback",
+    security(("access_token" = [])),
+    params(("session_id" = String, Path, description = "The session")),
+    request_body = PlaybackProgress,
+    responses(
+        (status = 204, description = "Taken"),
+        (status = 400, description = "The body is wrong", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "This caller has no such session", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn report_playback_progress(
+    Signed(caller): Signed,
+    State(state): State<AppState>,
+    Path(session_id): Path<String>,
+    ApiJson(body): ApiJson<PlaybackProgress>,
+) -> Result<StatusCode, ApiError> {
+    let reported = match body.state {
+        ReportedPlayState::Playing => PlayState::Playing,
+        ReportedPlayState::Paused => PlayState::Paused,
+        ReportedPlayState::Buffering => PlayState::Buffering,
+    };
+    state
+        .playback
+        .report_progress(&session_id, &caller, body.position_ms, reported)
+        .map(|()| StatusCode::NO_CONTENT)
+        .ok_or_else(|| {
+            ApiError::new(
+                StatusCode::NOT_FOUND,
+                "PLAYBACK.SESSION_NOT_FOUND",
+                "That playback session doesn't exist.",
+            )
+        })
+}
+
 fn file_not_found() -> ApiError {
     ApiError::new(
         StatusCode::NOT_FOUND,
@@ -532,6 +630,9 @@ async fn start(
     caller: Principal,
     body: StartPlaybackRequest,
 ) -> Result<Started, ApiError> {
+    // Library scans give way from here to the end of the start (SRV-041). A session that starts holds
+    // the gate on its own after that.
+    let _scans_wait = state.playback.scan_hold();
     let file = reachable_file(&state.db, &caller, &body.file_id)
         .await?
         .ok_or_else(file_not_found)?;
@@ -698,7 +799,8 @@ impl Run<'_> {
                 let Some(held) = slot.take() else {
                     return Err(ApiError::internal());
                 };
-                let (id, to_stop) = held.commit_direct(&self.file.id, self.caller);
+                let (id, to_stop) =
+                    held.commit_direct(&self.file.id, self.caller, self.start_facts(None));
                 self.playback.stop_all_of(to_stop).await;
                 let running = Running {
                     id,
@@ -711,7 +813,9 @@ impl Run<'_> {
                     let Some(held) = slot.take() else {
                         return Err(ApiError::internal());
                     };
-                    let running = self.own_or_stop(held, &session).await?;
+                    let conversion = conversion_of(&plan, &self.facts.media, &session);
+                    let facts = self.start_facts(conversion);
+                    let running = self.own_or_stop(held, &session, facts).await?;
                     return Ok((StatusCode::CREATED, Some(running), plan, search));
                 }
                 Err(error) => {
@@ -753,10 +857,25 @@ impl Run<'_> {
             .await
     }
 
+    /// What an admin's list shows of this start (SRV-292).
+    fn start_facts(&self, conversion: Option<Conversion>) -> StartFacts {
+        StartFacts {
+            item_id: self.file.item_id.clone(),
+            duration_ms: self.facts.media.duration_ms,
+            start_ms: self.start_ms,
+            conversion,
+        }
+    }
+
     /// Gives a session its owner, or stops it, so nothing runs that nobody can reach.
-    async fn own_or_stop(&self, slot: Slot, session: &ActiveSession) -> Result<Running, ApiError> {
+    async fn own_or_stop(
+        &self,
+        slot: Slot,
+        session: &ActiveSession,
+        facts: StartFacts,
+    ) -> Result<Running, ApiError> {
         let id = session.id().to_owned();
-        match slot.commit_ffmpeg(&id, self.caller, &self.file.id) {
+        match slot.commit_ffmpeg(&id, self.caller, &self.file.id, facts) {
             Ok(to_stop) => {
                 self.playback.stop_all_of(to_stop).await;
                 let kind = match session {
@@ -776,6 +895,82 @@ impl Run<'_> {
             }
         }
     }
+}
+
+/// How the server converts a session it started, from its plan, the file's facts and the session itself
+/// (SRV-292). The plan says what happens to each track, the file what each track was, and the session
+/// which encoder it really chose. Nothing here is guessed: a track the probe didn't describe has no
+/// codec.
+fn conversion_of(
+    plan: &PlaybackPlan,
+    media: &MediaInfo,
+    session: &ActiveSession,
+) -> Option<Conversion> {
+    let container = match plan.delivery {
+        Delivery::DirectStream { container } | Delivery::Transcode { container } => container,
+        Delivery::DirectPlay | Delivery::None => return None,
+    };
+    let source_video = media.main_video().map(|v| v.codec);
+    let encoded = |work, encode: core_decision::Encode| VideoConversion {
+        work,
+        from: source_video,
+        to: Some(encode.codec),
+        size: Some((encode.width & !1, encode.height & !1)),
+    };
+    let copied = |work| VideoConversion {
+        work,
+        from: source_video,
+        to: source_video,
+        size: None,
+    };
+    let video = match plan.video {
+        VideoAction::None => None,
+        // The player maps the picture itself, so the server only copies it.
+        VideoAction::Copy
+        | VideoAction::ClientToneMap { .. }
+        | VideoAction::ClientConvertPrimaries => Some(copied(VideoWork::Copy)),
+        VideoAction::DvRewrite { .. } => Some(copied(VideoWork::DolbyVisionRewrite)),
+        VideoAction::ToneMap { encode, .. } => Some(encoded(VideoWork::ToneMap, encode)),
+        VideoAction::Transcode { encode } => Some(encoded(VideoWork::Encode, encode)),
+    };
+    let source_audio = |track: u32| {
+        media
+            .audio
+            .iter()
+            .find(|a| a.index == track)
+            .map(|a| a.codec)
+    };
+    let audio = match plan.audio {
+        AudioAction::None => None,
+        AudioAction::Copy { track }
+        | AudioAction::Passthrough { track, .. }
+        | AudioAction::ClientDecodeToPcm { track, .. } => Some(AudioConversion {
+            work: AudioWork::Copy,
+            from: source_audio(track),
+            to: source_audio(track),
+            channels: None,
+        }),
+        AudioAction::Transcode {
+            track,
+            codec,
+            channels,
+        } => Some(AudioConversion {
+            work: AudioWork::Encode,
+            from: source_audio(track),
+            to: Some(codec),
+            channels: Some(channels),
+        }),
+    };
+    let encoder = match session {
+        ActiveSession::Transcode(encoding) => Some(encoding.encoder()),
+        _ => None,
+    };
+    Some(Conversion {
+        container,
+        video,
+        audio,
+        encoder,
+    })
 }
 
 /// Which failure this was, for the log. Not the error's own text, which can hold FFmpeg's words, and so a
@@ -1100,6 +1295,7 @@ mod tests {
             probe_status: "ok".into(),
             container: None,
             missing_since_ms: None,
+            item_id: None,
         };
         let found = OnDisk {
             path: source,
@@ -1118,7 +1314,7 @@ mod tests {
             max_streams: None,
         };
         let refused = run
-            .own_or_stop(slot, &manager.get(&id).unwrap())
+            .own_or_stop(slot, &manager.get(&id).unwrap(), StartFacts::default())
             .await
             .err()
             .unwrap();

@@ -98,10 +98,56 @@ pub struct Feed {
 /// Starts a feed for one attempt of the program.
 pub type FeedStarter = Box<dyn FnMut(u32, ChildStdin, ChildStdout) -> Feed + Send>;
 
+/// How fast FFmpeg is working, from the latest block of `-progress` lines it wrote (SRV-292).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct EncodeProgress {
+    /// How many seconds of film it makes in a second. Above 1 keeps ahead of a player.
+    pub speed: Option<f64>,
+    /// Frames it makes in a second.
+    pub frames_per_second: Option<f64>,
+}
+
+/// Reads FFmpeg's `-progress` output, one `key=value` line at a time. A block ends with a
+/// `progress=` line, and only then is what it said kept, so a half-read block is never seen.
+#[derive(Default)]
+struct ProgressLines {
+    speed: Option<f64>,
+    frames_per_second: Option<f64>,
+}
+
+impl ProgressLines {
+    /// Takes one line, and gives back a whole block when this line ends one.
+    fn take(&mut self, line: &str) -> Option<EncodeProgress> {
+        let (key, value) = line.trim().split_once('=')?;
+        let value = value.trim();
+        match key.trim() {
+            // `N/A` before the first frame, and `1.23x` after.
+            "speed" => self.speed = number(value.trim_end_matches('x')),
+            "fps" => self.frames_per_second = number(value),
+            "progress" => {
+                return Some(EncodeProgress {
+                    speed: self.speed.take(),
+                    frames_per_second: self.frames_per_second.take(),
+                });
+            }
+            _ => {}
+        }
+        None
+    }
+}
+
+/// A finite number that isn't below zero, or nothing.
+fn number(text: &str) -> Option<f64> {
+    text.parse::<f64>()
+        .ok()
+        .filter(|n| n.is_finite() && *n >= 0.0)
+}
+
 /// A handle on one supervised program. Dropping it stops the program.
 pub struct Supervised {
     state: watch::Receiver<ProcessState>,
     stop: CancellationToken,
+    progress: watch::Receiver<Option<EncodeProgress>>,
 }
 
 impl Drop for Supervised {
@@ -142,9 +188,32 @@ impl Supervised {
         F: FnMut(u32) -> Vec<OsString> + Send + 'static,
     {
         let (tx, state) = watch::channel(ProcessState::Starting);
+        let (progress_tx, progress) = watch::channel(None);
         let stop = CancellationToken::new();
-        tokio::spawn(run(program, config, args, feed, tx, stop.clone()));
-        Supervised { state, stop }
+        tokio::spawn(run(
+            program,
+            config,
+            args,
+            feed,
+            tx,
+            progress_tx,
+            stop.clone(),
+        ));
+        Supervised {
+            state,
+            stop,
+            progress,
+        }
+    }
+
+    /// How fast it's working, from the last whole block of progress lines it wrote. `None` before
+    /// the first block, once it has ended, and always for a fed program, whose stdout isn't
+    /// progress lines.
+    pub fn progress(&self) -> Option<EncodeProgress> {
+        if self.state().is_over() {
+            return None;
+        }
+        *self.progress.borrow()
     }
 
     /// Where it's up to now.
@@ -181,6 +250,7 @@ async fn run<F>(
     mut args: F,
     mut feed_starter: Option<FeedStarter>,
     tx: watch::Sender<ProcessState>,
+    progress_out: watch::Sender<Option<EncodeProgress>>,
     stop: CancellationToken,
 ) where
     F: FnMut(u32) -> Vec<OsString> + Send + 'static,
@@ -234,12 +304,19 @@ async fn run<F>(
             _ => (None, None),
         };
 
-        // Progress lines reset the stall clock. Errors are kept for the failure message.
+        // Progress lines reset the stall clock, and say how fast it's going. Errors are kept for
+        // the failure message. A restart starts with nothing known.
+        let _ = progress_out.send(None);
         let (progress_tx, mut progress_rx) = watch::channel(());
         if let Some(out) = child.stdout.take() {
+            let progress_out = progress_out.clone();
             tokio::spawn(async move {
                 let mut lines = BufReader::new(out).lines();
-                while let Ok(Some(_)) = lines.next_line().await {
+                let mut block = ProgressLines::default();
+                while let Ok(Some(line)) = lines.next_line().await {
+                    if let Some(read) = block.take(&line) {
+                        let _ = progress_out.send(Some(read));
+                    }
                     let _ = progress_tx.send(());
                 }
             });
@@ -429,6 +506,67 @@ mod tests {
             window: Duration::from_secs(60),
             stall_timeout: stall,
         }
+    }
+
+    #[test]
+    fn progress_is_read_a_whole_block_at_a_time() {
+        let mut block = ProgressLines::default();
+        assert_eq!(block.take("frame=10"), None);
+        assert_eq!(block.take("fps=0.00"), None);
+        assert_eq!(block.take("speed=N/A"), None);
+        assert_eq!(
+            block.take("progress=continue"),
+            Some(EncodeProgress {
+                speed: None,
+                frames_per_second: Some(0.0),
+            })
+        );
+        for line in ["fps=47.9", "out_time_us=2000000", "speed= 1.99x", "garbage"] {
+            assert_eq!(block.take(line), None, "{line}");
+        }
+        assert_eq!(
+            block.take("progress=end"),
+            Some(EncodeProgress {
+                speed: Some(1.99),
+                frames_per_second: Some(47.9),
+            })
+        );
+        // Nothing carries over into the next block.
+        assert_eq!(
+            block.take("progress=continue"),
+            Some(EncodeProgress {
+                speed: None,
+                frames_per_second: None,
+            })
+        );
+        assert_eq!(number("-1"), None);
+        assert_eq!(number("inf"), None);
+    }
+
+    /// The speed comes from what the program wrote, while it runs, and goes when it ends.
+    #[tokio::test]
+    async fn a_running_programs_speed_is_what_it_last_wrote() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = script(
+            dir.path(),
+            "echo fps=24\necho speed=1.5x\necho progress=continue\necho speed=3x\nexec sleep 30",
+        );
+        let s = Supervised::start(p, fast(None), |_| vec![]);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while s.progress().is_none() {
+            assert!(Instant::now() < deadline, "no progress was read");
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        // The `speed=3x` line has no `progress=` after it, so it isn't counted yet.
+        assert_eq!(
+            s.progress(),
+            Some(EncodeProgress {
+                speed: Some(1.5),
+                frames_per_second: Some(24.0),
+            })
+        );
+        s.stop().await;
+        assert_eq!(s.progress(), None);
     }
 
     #[tokio::test]

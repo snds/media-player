@@ -19,6 +19,9 @@
 //! - Watch state: only the connection's own profile, and not the device that made the change.
 //! - The pairing queue (SRV-039): only accounts with [`Permission::ManageDevices`], the same ones that
 //!   may read it.
+//! - Playback sessions (SRV-292): only accounts with [`Permission::ManagePlayback`], and of those
+//!   only for sessions the admin list shows them: their own profile's, and those of accounts they
+//!   may stop. Each account's role is looked up once per check of the device.
 //!
 //! Every [`EventSettings::recheck_every`] the device is looked up again. A device signed out, or an
 //! account disabled, closes the connection, and a changed ceiling or library grant applies from then.
@@ -39,8 +42,11 @@ use std::time::{Duration, Instant};
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::http::StatusCode;
 use axum::response::Response;
+use mp_auth::policy::Role;
 use mp_auth::{AuthError, Permission, Principal};
-use mp_events::{Bus, CloseReason, Event, Listener, Next, PairingChange, ScanState, Subscription};
+use mp_events::{
+    Bus, CloseReason, Event, Listener, Next, PairingChange, ScanState, SessionChange, Subscription,
+};
 use sha2::{Digest, Sha256};
 
 use crate::AppState;
@@ -48,9 +54,10 @@ use crate::problem::ApiError;
 use crate::routes::events::{
     ChangedItem, CloseReasonView, ConnectionClosing, ConnectionReady, EventData, ItemChangeView,
     LibraryItemsChanged, LibraryScanProgress, PairingChangeView, PairingQueueChanged,
-    ScanStateView, ServerEvent, WatchStateChanged,
+    PlaybackSessionChanged, ScanStateView, ServerEvent, SessionChangeView, WatchStateChanged,
 };
 use crate::routes::items::kind_view;
+use crate::routes::playback::play_state_view;
 
 /// The largest message a client may send. It has nothing to say but pongs and close.
 const MAX_CLIENT_MESSAGE: usize = 4 * 1024;
@@ -237,6 +244,8 @@ struct Viewer {
     principal: Principal,
     /// Libraries this caller may see scans of, as found since the last check.
     scan_libraries: HashMap<String, bool>,
+    /// Roles of accounts whose sessions this caller heard of, as found since the last check.
+    session_roles: HashMap<String, Option<Role>>,
     failed_checks: u32,
 }
 
@@ -259,6 +268,7 @@ impl Viewer {
             Ok(now) => {
                 self.principal = now;
                 self.scan_libraries.clear();
+                self.session_roles.clear();
                 self.failed_checks = 0;
                 Checked::Fine
             }
@@ -295,6 +305,7 @@ impl Viewer {
                             },
                             files_seen: progress.files_seen,
                             files_done: progress.files_done,
+                            files_expected: progress.files_expected,
                         }),
                         ..Default::default()
                     },
@@ -377,7 +388,62 @@ impl Viewer {
                     )
                 })
             }
+            Event::PlaybackSessionChanged(changed) => {
+                if !self
+                    .may_see_session_of(&changed.user_id, &changed.profile_id)
+                    .await
+                {
+                    return None;
+                }
+                Some(message(
+                    "playback.session_changed",
+                    EventData {
+                        playback_session: Some(PlaybackSessionChanged {
+                            session_id: changed.session_id.clone(),
+                            user_id: changed.user_id.clone(),
+                            profile_id: changed.profile_id.clone(),
+                            device_id: changed.device_id.clone(),
+                            change: match changed.change {
+                                SessionChange::Started => SessionChangeView::Started,
+                                SessionChange::StateChanged => SessionChangeView::StateChanged,
+                                SessionChange::Position => SessionChangeView::Position,
+                                SessionChange::Ended => SessionChangeView::Ended,
+                            },
+                            play_state: play_state_view(changed.play_state),
+                            position_ms: changed.position_ms,
+                        }),
+                        ..Default::default()
+                    },
+                ))
+            }
         }
+    }
+
+    /// Whether this caller may see a session of this account and profile: the same rule as the
+    /// admin list. An account that's gone, has a role this server doesn't know, or can't be looked
+    /// up now is a no.
+    async fn may_see_session_of(&mut self, user_id: &str, profile_id: &str) -> bool {
+        if !self.principal.allows(Permission::ManagePlayback) {
+            return false;
+        }
+        if user_id == self.principal.user_id && profile_id == self.principal.profile_id {
+            return true;
+        }
+        let role = match self.session_roles.get(user_id) {
+            Some(role) => *role,
+            None => match self.state.db.user(user_id).await {
+                Ok(found) => {
+                    let role = found.and_then(|user| Role::parse(&user.role));
+                    self.session_roles.insert(user_id.to_string(), role);
+                    role
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "couldn't check a session's account for an event");
+                    return false;
+                }
+            },
+        };
+        role.is_some_and(|role| self.principal.may_stop_playback_of(user_id, role))
     }
 
     async fn may_see_scans_of(&mut self, library_id: &str) -> bool {
@@ -498,6 +564,7 @@ async fn run(mut socket: WebSocket, state: AppState, principal: Principal) {
         state,
         principal,
         scan_libraries: HashMap::new(),
+        session_roles: HashMap::new(),
         failed_checks: 0,
     };
     let mut heartbeat = tokio::time::interval(settings.heartbeat);

@@ -51,6 +51,54 @@ pub enum Event {
         /// What happened to it.
         change: PairingChange,
     },
+    /// A playback session started, its player said it changed state or where it is, or it ended
+    /// (SRV-292). Only accounts that may see that session in the admin list get it.
+    PlaybackSessionChanged(SessionChanged),
+}
+
+/// What happened to a playback session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionChanged {
+    /// The session.
+    pub session_id: String,
+    /// The account it belongs to.
+    pub user_id: String,
+    /// The profile it plays for.
+    pub profile_id: String,
+    /// The device that started it.
+    pub device_id: String,
+    /// What happened.
+    pub change: SessionChange,
+    /// What its player last said it's doing.
+    pub play_state: PlayState,
+    /// Where it is in the film, in milliseconds: the player's last word, or where it started.
+    pub position_ms: u64,
+}
+
+/// What happened to a playback session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionChange {
+    /// It started.
+    Started,
+    /// Its player said it's now playing, paused or buffering.
+    StateChanged,
+    /// Its player said where it is, with no change of state. Sent at most every few seconds.
+    Position,
+    /// It ended: stopped, replaced by a new start on its device, idle too long, or the server stopping.
+    Ended,
+}
+
+/// What a player says it's doing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlayState {
+    /// Its player hasn't said yet.
+    NotReported,
+    /// Playing.
+    Playing,
+    /// Paused.
+    Paused,
+    /// Waiting for data.
+    Buffering,
 }
 
 /// What happened to a request in the pairing queue.
@@ -77,6 +125,10 @@ pub struct ScanProgress {
     pub files_seen: u64,
     /// Files finished with so far, whatever the result.
     pub files_done: u64,
+    /// About how many media files the scan covers in all, once it has counted them (SRV-044). The
+    /// count runs ahead of the scan, which waits on its probes, so an app can say "120 of about 4,000"
+    /// early on. `None` until the count is done.
+    pub files_expected: Option<u64>,
 }
 
 /// Where a scan stands.
@@ -360,6 +412,7 @@ mod tests {
             state: ScanState::Running,
             files_seen: n,
             files_done: n,
+            files_expected: None,
         })
     }
 

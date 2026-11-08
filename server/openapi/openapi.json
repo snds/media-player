@@ -302,7 +302,7 @@
           "admin"
         ],
         "summary": "List the playback sessions running now.",
-        "description": "Needs the right to manage playback (SRV-286). It lists the caller's own sessions and those it may\nstop: everyone's for the owner, and for an admin their own account's and those of accounts below\nadmin. Sessions live in memory, so a restart empties this list. Every page also says how full the\ndisk space for segments is (SRV-078).",
+        "description": "Needs the right to manage playback (SRV-286). It lists the caller's own sessions and those it may\nstop: everyone's for the owner, and for an admin their own account's and those of accounts below\nadmin. Sessions live in memory, so a restart empties this list. Every page also says how full the\ndisk space for segments is (SRV-078), and how busy the server's processors and graphics are\n(SRV-293).\n\nEach session says what it plays, for whom and on what, where its player last said it was, and how\nthe server converts it (SRV-292). The event channel's `playback.session_changed` says when to read\nthis again: a start, a change of state and an end come at once, and a position at most every 5 s.",
         "operationId": "list_playback_sessions",
         "parameters": [
           {
@@ -2035,7 +2035,7 @@
           "libraries"
         ],
         "summary": "Create a library.",
-        "description": "Reads a sample of each folder to detect its type. It doesn't start a scan.",
+        "description": "Reads a sample of each folder to detect its type, then queues the library's first scan, so its\nitems start to appear at once. Follow the scan with `library.scan_progressed` and\n`library.items_changed` on the event channel, or with `POST /api/v1/libraries/{library_id}/scan`,\nwhich returns the scan already queued or running.",
         "operationId": "create_library",
         "requestBody": {
           "content": {
@@ -3031,6 +3031,95 @@
           },
           "404": {
             "description": "This caller has no such session, or no say over it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/playback/sessions/{session_id}/progress": {
+      "put": {
+        "tags": [
+          "playback"
+        ],
+        "summary": "Say where a session's player is.",
+        "description": "A player sends this every few seconds while it plays, and at once when it pauses, resumes or\nstarts waiting for data. Only the session's own account and profile may, from any of its devices.\nTo anyone else the session answers just as one that doesn't exist. Admins see the latest in\n`GET /api/v1/admin/playback-sessions`, and a change of state reaches their event channel at once,\na position on its own at most every 5 seconds (`playback.session_changed`). It doesn't keep a\nsession from going idle: only fetching its media does.",
+        "operationId": "report_playback_progress",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "The session",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaybackProgress"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Taken"
+          },
+          "400": {
+            "description": "The body is wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This caller has no such session",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4863,6 +4952,56 @@
           "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
         }
       },
+      "AudioConversionView": {
+        "type": "object",
+        "description": "The sound's part of a conversion, named as for the picture.",
+        "required": [
+          "work"
+        ],
+        "properties": {
+          "channels": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The channels it's encoded to, when it's encoded.",
+            "minimum": 0
+          },
+          "source_codec": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the file holds."
+          },
+          "target_codec": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the player gets."
+          },
+          "work": {
+            "$ref": "#/components/schemas/AudioWorkView",
+            "description": "What happens to it."
+          }
+        },
+        "example": {
+          "channels": 2,
+          "source_codec": "ac3",
+          "target_codec": "aac",
+          "work": "encode"
+        }
+      },
+      "AudioWorkView": {
+        "type": "string",
+        "description": "What happens to the sound.",
+        "enum": [
+          "copy",
+          "encode"
+        ]
+      },
       "AuditEvent": {
         "type": "object",
         "description": "One recorded action.",
@@ -5431,6 +5570,47 @@
           "next_cursor": "ZGV2aWNlc3xkZXZfMDFK"
         }
       },
+      "EncoderBackend": {
+        "type": "string",
+        "description": "Who does the encoding.",
+        "enum": [
+          "video_toolbox",
+          "vaapi",
+          "quick_sync",
+          "nvenc",
+          "amf",
+          "rkmpp",
+          "software"
+        ]
+      },
+      "EncoderView": {
+        "type": "object",
+        "description": "The encoder a session's picture goes through.",
+        "required": [
+          "name",
+          "hardware",
+          "backend"
+        ],
+        "properties": {
+          "backend": {
+            "$ref": "#/components/schemas/EncoderBackend",
+            "description": "Whose hardware, or `software`."
+          },
+          "hardware": {
+            "type": "boolean",
+            "description": "Graphics hardware does the work, not the processor."
+          },
+          "name": {
+            "type": "string",
+            "description": "FFmpeg's name for it, such as `h264_videotoolbox` or `libopenh264`."
+          }
+        },
+        "example": {
+          "backend": "software",
+          "hardware": false,
+          "name": "libopenh264"
+        }
+      },
       "EventData": {
         "type": "object",
         "description": "What an event is about. Exactly one member is set.",
@@ -5462,6 +5642,17 @@
               {
                 "$ref": "#/components/schemas/PairingQueueChanged",
                 "description": "For `pairing.queue_changed`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "playback_session": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlaybackSessionChanged",
+                "description": "For `playback.session_changed`."
               },
               {
                 "type": "null"
@@ -5580,6 +5771,39 @@
         "example": {
           "code": "REQUEST.OUT_OF_RANGE",
           "field": "limit"
+        }
+      },
+      "GpuUse": {
+        "type": "object",
+        "description": "One graphics device.",
+        "properties": {
+          "busy_percent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "How busy it is, 0 to 100. Left out when this platform can't say, never guessed."
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its model, when the platform names it."
+          },
+          "vendor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who made it, when known: `Intel`, `AMD`, `NVIDIA`, `Apple`, or as the platform names it."
+          }
+        },
+        "example": {
+          "busy_percent": 12.0,
+          "model": "Apple M2",
+          "vendor": "Apple"
         }
       },
       "Home": {
@@ -6274,6 +6498,15 @@
             "description": "Files finished with so far, whatever the result.",
             "minimum": 0
           },
+          "files_expected": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "About how many media files the scan covers in all. The server counts them by name alone, ahead\nof the scan, which waits on reading each file, so an app can say \"300 of about 4,000\" early on.\nNull until the count is done. Files added or removed while the scan runs can make it a little\noff, so treat it as an estimate.",
+            "minimum": 0
+          },
           "files_seen": {
             "type": "integer",
             "format": "int64",
@@ -6298,6 +6531,7 @@
         },
         "example": {
           "files_done": 300,
+          "files_expected": 4000,
           "files_seen": 1200,
           "job_id": "job_01J9",
           "library_id": "lib_01J9",
@@ -6718,6 +6952,14 @@
           "sync_device_id": 9
         }
       },
+      "OutputContainer": {
+        "type": "string",
+        "description": "What the player gets from a session the server converts.",
+        "enum": [
+          "hls",
+          "matroska"
+        ]
+      },
       "PairingChangeView": {
         "type": "string",
         "description": "What happened to a request in the pairing queue.",
@@ -6888,6 +7130,16 @@
           "platform": "ios",
           "username": "sam"
         }
+      },
+      "PlayStateView": {
+        "type": "string",
+        "description": "What a player says it's doing (SRV-292).",
+        "enum": [
+          "not_reported",
+          "playing",
+          "paused",
+          "buffering"
+        ]
       },
       "PlaybackAlternative": {
         "type": "object",
@@ -7171,6 +7423,30 @@
           "video": "Copy"
         }
       },
+      "PlaybackProgress": {
+        "type": "object",
+        "description": "Where a session's player is and what it's doing.",
+        "required": [
+          "position_ms",
+          "state"
+        ],
+        "properties": {
+          "position_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Where it is, on the film's own clock, in milliseconds. Past the film's end counts as the end.",
+            "minimum": 0
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReportedPlayState",
+            "description": "What it's doing."
+          }
+        },
+        "example": {
+          "position_ms": 754000,
+          "state": "playing"
+        }
+      },
       "PlaybackReason": {
         "type": "object",
         "description": "One thing the decision did or the server had to do.",
@@ -7211,6 +7487,60 @@
           "severity": "diagnostic"
         }
       },
+      "PlaybackSessionChanged": {
+        "type": "object",
+        "description": "A playback session started, its player said it changed state or where it is, or it ended\n(SRV-292). Only accounts that may see that session in `GET /api/v1/admin/playback-sessions` get\nit: the owner every session, an admin their own account's and those of accounts below admin. A\nstart, a change of state and an end come at once. A position on its own comes at most every 5\nseconds for each session, so between events a screen counts on from `position_ms` while\n`play_state` is `playing`. Fetch the list for the rest, such as names and how it converts.",
+        "required": [
+          "session_id",
+          "user_id",
+          "profile_id",
+          "device_id",
+          "change",
+          "play_state",
+          "position_ms"
+        ],
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/SessionChangeView",
+            "description": "What happened."
+          },
+          "device_id": {
+            "type": "string",
+            "description": "The device that started it."
+          },
+          "play_state": {
+            "$ref": "#/components/schemas/PlayStateView",
+            "description": "What its player last said it's doing."
+          },
+          "position_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Where it is in the film, in milliseconds: the player's last word, or where it started.",
+            "minimum": 0
+          },
+          "profile_id": {
+            "type": "string",
+            "description": "The profile it plays for."
+          },
+          "session_id": {
+            "type": "string",
+            "description": "The session."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The account it belongs to."
+          }
+        },
+        "example": {
+          "change": "state_changed",
+          "device_id": "dev_01J9",
+          "play_state": "paused",
+          "position_ms": 754000,
+          "profile_id": "prf_01J9",
+          "session_id": "01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "user_id": "usr_01J9"
+        }
+      },
       "PlaybackSessionList": {
         "type": "object",
         "description": "One page of playback sessions.",
@@ -7231,6 +7561,17 @@
               "null"
             ],
             "description": "Pass this as `cursor` for the next page. Left out on the last page."
+          },
+          "resources": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ServerResources",
+                "description": "What the server's computer is doing, on every page (SRV-293). Left out if it couldn't be read."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "segment_cache": {
             "oneOf": [
@@ -7258,12 +7599,48 @@
           "profile_id",
           "device_id",
           "started_at",
-          "runs_ffmpeg"
+          "runs_ffmpeg",
+          "position_ms",
+          "play_state"
         ],
         "properties": {
+          "conversion": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SessionConversion",
+                "description": "How the server converts it. Left out for direct play, where the player reads the original file."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "device_id": {
             "type": "string",
             "description": "The device that started it."
+          },
+          "device_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The device's name, as it was paired. Left out if the device has gone."
+          },
+          "device_platform": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The device's platform, as it said when it was paired, such as `web`, `ios` or `android_tv`."
+          },
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The film's length in milliseconds, as the server's probe found it. Left out when unknown.",
+            "minimum": 0
           },
           "file_id": {
             "type": [
@@ -7276,9 +7653,47 @@
             "type": "string",
             "description": "The session. Stop it with `DELETE /api/v1/playback/sessions/{session_id}`."
           },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The item that file belongs to, when it was matched to one by the time the session started."
+          },
+          "item_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The item's title as stored now. An episode's own title, not its show's."
+          },
+          "play_state": {
+            "$ref": "#/components/schemas/PlayStateView",
+            "description": "What the player last said it was doing."
+          },
+          "position_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Where it is in the film, in milliseconds: where the player last said it was\n(`PUT /api/v1/playback/sessions/{session_id}/progress`), or where it started if it hasn't said.\nA screen counts on from here while `play_state` is `playing`.",
+            "minimum": 0
+          },
+          "position_reported_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When the player last said where it was. Left out if it never has."
+          },
           "profile_id": {
             "type": "string",
             "description": "The profile it plays for."
+          },
+          "profile_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The profile's name. Left out if the profile has gone."
           },
           "runs_ffmpeg": {
             "type": "boolean",
@@ -7294,11 +7709,43 @@
           }
         },
         "example": {
+          "conversion": {
+            "audio": {
+              "channels": 2,
+              "source_codec": "truehd",
+              "target_codec": "aac",
+              "work": "encode"
+            },
+            "container": "hls",
+            "encoder": {
+              "backend": "video_toolbox",
+              "hardware": true,
+              "name": "h264_videotoolbox"
+            },
+            "frames_per_second": 76.8,
+            "speed": 3.2,
+            "video": {
+              "height": 1080,
+              "source_codec": "hevc",
+              "target_codec": "h264",
+              "width": 1920,
+              "work": "encode"
+            }
+          },
           "device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "device_name": "Living room TV",
+          "device_platform": "android_tv",
+          "duration_ms": 7200000,
           "file_id": "fil_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
           "id": "01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "item_id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "item_title": "The Film",
+          "play_state": "playing",
+          "position_ms": 754000,
+          "position_reported_at": "2026-11-07T20:12:34Z",
           "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
-          "runs_ffmpeg": false,
+          "profile_name": "Sam",
+          "runs_ffmpeg": true,
           "started_at": "2026-11-07T20:00:00Z",
           "user_id": "usr_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
         }
@@ -7706,6 +8153,15 @@
           "refresh_token": "mpr_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG"
         }
       },
+      "ReportedPlayState": {
+        "type": "string",
+        "description": "What a player can say it's doing. It can't say it hasn't said.",
+        "enum": [
+          "playing",
+          "paused",
+          "buffering"
+        ]
+      },
       "ScanStateView": {
         "type": "string",
         "description": "Where a scan stands.",
@@ -7919,7 +8375,7 @@
           },
           "type": {
             "type": "string",
-            "description": "What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,\n`library.items_changed`, `watch_state.changed` or `pairing.queue_changed`. Each fills one\nmember of `data`."
+            "description": "What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,\n`library.items_changed`, `watch_state.changed`, `pairing.queue_changed` or\n`playback.session_changed`. Each fills one member of `data`."
           },
           "version": {
             "type": "integer",
@@ -7946,6 +8402,78 @@
           "occurred_at_ms": 1800000000000,
           "type": "library.items_changed",
           "version": 1
+        }
+      },
+      "ServerResources": {
+        "type": "object",
+        "description": "What the server's computer is doing (SRV-293), read at most once a second.",
+        "required": [
+          "cpu_cores",
+          "ffmpeg_processes",
+          "gpus",
+          "read_at"
+        ],
+        "properties": {
+          "cpu_cores": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Logical processors.",
+            "minimum": 0
+          },
+          "ffmpeg_cpu_percent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Every program the server started, which is FFmpeg and ffprobe, together, as a share of the\nwhole machine."
+          },
+          "ffmpeg_processes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many of those programs are running.",
+            "minimum": 0
+          },
+          "gpus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GpuUse"
+            },
+            "description": "Graphics devices the server found. Each has `busy_percent` only where the platform gives it:\nmacOS and Windows always, Linux only for AMD cards. Intel graphics on\nLinux (an N100's) and NVIDIA on Linux are listed without it, and other systems list none."
+          },
+          "machine_cpu_percent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "The whole machine's processor use, 0 to 100. Left out when it couldn't be read."
+          },
+          "read_at": {
+            "type": "string",
+            "description": "When this was read."
+          },
+          "server_cpu_percent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "This server's own processor use, as a share of the whole machine, 0 to 100."
+          }
+        },
+        "example": {
+          "cpu_cores": 4,
+          "ffmpeg_cpu_percent": 48.0,
+          "ffmpeg_processes": 2,
+          "gpus": [
+            {
+              "vendor": "Intel"
+            }
+          ],
+          "machine_cpu_percent": 61.5,
+          "read_at": "2026-11-07T20:12:35Z",
+          "server_cpu_percent": 2.1
         }
       },
       "Session": {
@@ -8029,6 +8557,91 @@
             3
           ],
           "user_id": "usr_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+        }
+      },
+      "SessionChangeView": {
+        "type": "string",
+        "description": "What happened to a playback session.",
+        "enum": [
+          "started",
+          "state_changed",
+          "position",
+          "ended"
+        ]
+      },
+      "SessionConversion": {
+        "type": "object",
+        "description": "How the server converts a session (SRV-292), as planned at its start, with how fast it's going now.",
+        "required": [
+          "container"
+        ],
+        "properties": {
+          "audio": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AudioConversionView",
+                "description": "What happens to the sound. Left out when the output has none."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "container": {
+            "$ref": "#/components/schemas/OutputContainer",
+            "description": "What the player gets."
+          },
+          "encoder": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EncoderView",
+                "description": "The encoder, when the picture is encoded."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "frames_per_second": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Frames FFmpeg makes in a second, from the same report."
+          },
+          "speed": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "How many seconds of film FFmpeg makes in a second, from its latest progress report. Under 1\ncan't keep up with a player. Only an encode reports it, and only while FFmpeg is running: it\nrests once it's far enough ahead of the player, and then this is left out."
+          },
+          "video": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VideoConversionView",
+                "description": "What happens to the picture. Left out when the output has none."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "example": {
+          "audio": {
+            "source_codec": "truehd",
+            "target_codec": "truehd",
+            "work": "copy"
+          },
+          "container": "matroska",
+          "video": {
+            "source_codec": "hevc",
+            "target_codec": "hevc",
+            "work": "copy"
+          }
         }
       },
       "SettingItem": {
@@ -8717,6 +9330,68 @@
           "child",
           "device",
           "automation"
+        ]
+      },
+      "VideoConversionView": {
+        "type": "object",
+        "description": "The picture's part of a conversion. Codecs are named as ffprobe names them, such as `h264` or\n`hevc`, and left out when the probe didn't say.",
+        "required": [
+          "work"
+        ],
+        "properties": {
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The height it's encoded at, when it's encoded.",
+            "minimum": 0
+          },
+          "source_codec": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the file holds."
+          },
+          "target_codec": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the player gets."
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The width it's encoded at, when it's encoded.",
+            "minimum": 0
+          },
+          "work": {
+            "$ref": "#/components/schemas/VideoWorkView",
+            "description": "What happens to it."
+          }
+        },
+        "example": {
+          "height": 1080,
+          "source_codec": "hevc",
+          "target_codec": "h264",
+          "width": 1920,
+          "work": "tone_map"
+        }
+      },
+      "VideoWorkView": {
+        "type": "string",
+        "description": "What happens to the picture.",
+        "enum": [
+          "copy",
+          "encode",
+          "tone_map",
+          "dolby_vision_rewrite"
         ]
       },
       "WatchStateChanged": {

@@ -355,6 +355,142 @@ async fn an_encoded_session_goes_from_post_to_real_bytes_and_stops() {
     assert_eq!(served.app.playback.session_count(), 0);
 }
 
+/// SRV-292: how a session converts, as the owner's admin list shows it.
+async fn conversion_seen(served: &Served, id: &str) -> (Value, Value) {
+    let owner = served.app.owner.clone().unwrap();
+    let (status, _, body) = served
+        .app
+        .send(
+            "GET",
+            "/api/v1/admin/playback-sessions",
+            None,
+            Some(token(&owner)),
+        )
+        .await;
+    assert_eq!(status, axum::http::StatusCode::OK, "{body}");
+    let session = body["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["id"] == id)
+        .cloned()
+        .unwrap_or_else(|| panic!("{id} isn't listed: {body}"));
+    (session["conversion"].clone(), body["resources"].clone())
+}
+
+/// Two minutes of 720p H.264 and AAC, long enough to keep FFmpeg busy while it reports how fast it goes.
+async fn long_h264_film(tools: &FfmpegTools, out: &Path) {
+    let encoder = real_report(tools)
+        .await
+        .choose(VideoCodec::H264, 8)
+        .expect("every supported build has an H.264 encoder")
+        .info;
+    let run = mp_transcode::ffmpeg::capture_for(
+        &tools.ffmpeg,
+        [
+            "-hide_banner",
+            "-v",
+            "error",
+            "-y",
+            "-filter_complex",
+            "testsrc2=s=1280x720:r=24:d=120,format=yuv420p[v];sine=frequency=440:duration=120[a]",
+            "-map",
+            "[v]",
+            "-map",
+            "[a]",
+            "-c:v",
+            encoder.name,
+            "-b:v",
+            "2M",
+            "-g",
+            "48",
+            "-c:a",
+            "aac",
+            out.to_str().unwrap(),
+        ],
+        Duration::from_secs(300),
+    )
+    .await
+    .unwrap();
+    assert!(run.success, "{}", run.stderr);
+}
+
+/// SRV-292 and SRV-293 with real FFmpeg: an admin sees that the picture is encoded, from what to what,
+/// by which encoder and whether that's hardware, that the sound is copied, and how fast FFmpeg goes
+/// while it runs. The machine's figures count FFmpeg while it does.
+#[tokio::test]
+async fn an_admin_sees_how_an_encoded_session_converts_and_how_fast() {
+    let Some(tools) = tools() else { return };
+    let served = serve(&tools).await;
+    let (viewer, _) = served.app.user("viewer", "member").await;
+    let bearer = token(&viewer);
+    let path = folder_of(&served.library).join("film.mkv");
+    long_h264_film(&tools, &path).await;
+    let file = store_row(&served.app, &served.library, "film.mkv", "matroska,webm").await;
+    // The device could play the picture as it is, so the person asks for it converted.
+    let mut body = start_body(&file, &hls_h264_device());
+    let choice = core_decision::UserChoice {
+        convert_video: true,
+        ..Default::default()
+    };
+    body["choice"] = serde_json::to_value(choice).unwrap();
+    let (status, answer) = start(&served, bearer, &body).await;
+    assert_eq!(status, 201, "{answer}");
+    assert_eq!(answer["mode"], "transcode", "{answer}");
+    let id = answer["session_id"].as_str().unwrap();
+    let base = format!("/media/sessions/{id}");
+    let (status, _) = fetch(served.addr, &format!("{base}/master.m3u8"), bearer).await;
+    assert_eq!(status, 200);
+
+    let chosen = real_report(&tools)
+        .await
+        .choose(VideoCodec::H264, 8)
+        .unwrap()
+        .info;
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let (conversion, resources) = loop {
+        let (conversion, resources) = conversion_seen(&served, id).await;
+        if conversion.get("speed").is_some() {
+            break (conversion, resources);
+        }
+        assert!(
+            Instant::now() < deadline,
+            "no speed while FFmpeg ran: {conversion}"
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
+    eprintln!("  an encode as an admin sees it: {conversion}");
+    eprintln!("  the machine meanwhile: {resources}");
+    assert_eq!(conversion["container"], "hls");
+    assert_eq!(conversion["video"]["work"], "encode");
+    assert_eq!(conversion["video"]["source_codec"], "h264");
+    assert_eq!(conversion["video"]["target_codec"], "h264");
+    assert!(
+        conversion["video"]["width"].as_u64().unwrap() > 0,
+        "{conversion}"
+    );
+    assert!(
+        conversion["video"]["height"].as_u64().unwrap() > 0,
+        "{conversion}"
+    );
+    assert_eq!(conversion["audio"]["work"], "copy");
+    assert_eq!(conversion["audio"]["source_codec"], "aac");
+    assert_eq!(conversion["audio"]["target_codec"], "aac");
+    assert_eq!(conversion["encoder"]["name"], chosen.name);
+    assert_eq!(
+        conversion["encoder"]["hardware"],
+        chosen.backend != mp_transcode::Backend::Software
+    );
+    let speed = conversion["speed"].as_f64().unwrap();
+    assert!(speed > 0.0 && speed < 10_000.0, "{conversion}");
+    assert!(conversion["frames_per_second"].as_f64().unwrap() >= 0.0);
+    assert!(
+        resources["ffmpeg_processes"].as_u64().unwrap() >= 1,
+        "{resources}"
+    );
+    served.app.playback.stop_all().await;
+}
+
 /// Where a URI in a playlist leads, from the playlist's own path: the same folder, and its own query.
 fn resolve(playlist: &str, uri: &str) -> String {
     let path = playlist.split('?').next().unwrap();
@@ -585,6 +721,16 @@ async fn a_film_that_only_needs_a_remux_is_remuxed_and_its_picture_untouched() {
         served.manager.get(id),
         Some(mp_transcode::ActiveSession::Remux(_))
     ));
+    // SRV-292: the picture and sound are copied, and nothing is encoded, so there's no encoder or speed.
+    let (conversion, _) = conversion_seen(&served, id).await;
+    assert_eq!(conversion["container"], "hls", "{conversion}");
+    assert_eq!(conversion["video"]["work"], "copy", "{conversion}");
+    assert_eq!(conversion["video"]["source_codec"], "h264", "{conversion}");
+    assert_eq!(conversion["video"]["target_codec"], "h264", "{conversion}");
+    assert_eq!(conversion["audio"]["work"], "copy", "{conversion}");
+    for absent in ["encoder", "speed", "frames_per_second"] {
+        assert!(conversion.get(absent).is_none(), "{absent}: {conversion}");
+    }
     let scratch = tempfile::tempdir().unwrap();
     let whole = scratch.path().join("played.mp4");
     let (master, _) = fetch_all_of(&served, &answer, bearer, &whole).await;
@@ -639,6 +785,15 @@ async fn sound_only_is_converted_and_the_picture_untouched() {
         !codes.contains(&"ROUTE.CONVERTED_INSTEAD".to_owned()),
         "{codes:?}"
     );
+    // SRV-292: an admin sees the picture copied and the sound encoded from AC-3 to stereo AAC.
+    let (conversion, _) = conversion_seen(&served, answer["session_id"].as_str().unwrap()).await;
+    assert_eq!(conversion["video"]["work"], "copy", "{conversion}");
+    assert_eq!(conversion["audio"]["work"], "encode", "{conversion}");
+    assert_eq!(conversion["audio"]["source_codec"], "ac3", "{conversion}");
+    assert_eq!(conversion["audio"]["target_codec"], "aac", "{conversion}");
+    // The clip's sound is one channel, and converting keeps it at one.
+    assert_eq!(conversion["audio"]["channels"], 1, "{conversion}");
+    assert!(conversion.get("encoder").is_none(), "{conversion}");
     let scratch = tempfile::tempdir().unwrap();
     let whole = scratch.path().join("played.mp4");
     let (master, _) = fetch_all_of(&served, &answer, bearer, &whole).await;
@@ -735,6 +890,20 @@ async fn a_matroska_stream_arrives_and_starting_again_stops_it() {
     let (status, answer) = start(&served, bearer, &body).await;
     assert_eq!(status, 201, "{answer}");
     assert_eq!(answer["urls"]["kind"], "matroska", "{answer}");
+    // SRV-292: an admin sees one Matroska stream, with the Dolby Vision rewritten and TrueHD copied.
+    let (conversion, _) = conversion_seen(&served, answer["session_id"].as_str().unwrap()).await;
+    assert_eq!(conversion["container"], "matroska", "{conversion}");
+    assert_eq!(
+        conversion["video"]["work"], "dolby_vision_rewrite",
+        "{conversion}"
+    );
+    assert_eq!(conversion["video"]["source_codec"], "hevc", "{conversion}");
+    assert_eq!(conversion["video"]["target_codec"], "hevc", "{conversion}");
+    assert_eq!(
+        conversion["audio"]["source_codec"], "truehd",
+        "{conversion}"
+    );
+    assert_eq!(conversion["audio"]["work"], "copy", "{conversion}");
     let play = answer["urls"]["play"].as_str().unwrap();
     let whole = open(served.addr, "GET", play, bearer, None).await;
     assert_eq!(whole.status, 200);
