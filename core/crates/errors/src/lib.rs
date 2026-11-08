@@ -289,6 +289,9 @@ macro_rules! error_catalogue {
             // Advice: what a screen should say.
             /// Only approve a device you can see in front of you (threat model TOK-5).
             DeviceOnlyApproveWhatYouCanSee = 89, "DEVICE.ONLY_APPROVE_WHAT_YOU_CAN_SEE", ServerAdvice, Info, false, None, Everyone;
+
+            // Request area: a rate limit (SRV-026). Sent with `429` and `Retry-After`.
+            RequestRateLimited = 90, "REQUEST.RATE_LIMITED", ServerProblem, Blocking, true, WaitAndRetry, Everyone;
         }
     };
 }

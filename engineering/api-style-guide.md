@@ -156,7 +156,7 @@ Use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) problem documents, w
 | 412 | `If-Match` failed |
 | 413 | Body too large ([SRV-026](../backlog/server.md)) |
 | 422 | Not used. Validation errors are 400, to keep one rule |
-| 429 | Too many requests. Always sends `Retry-After` |
+| 429 | Too many requests. Always sends `Retry-After`. A rate limit's code is `REQUEST.RATE_LIMITED` (SRV-026) |
 | 500 | Our bug. The client gets a `code` and `correlation_id` only, and no stack trace |
 | 503 | Temporarily unable, such as during a migration. Sends `Retry-After` where known |
 

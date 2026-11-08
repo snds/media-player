@@ -16,6 +16,15 @@ async fn app() -> App {
     common::claimed(Layers::default()).await
 }
 
+/// Settings for the tests that walk every route with refused callers. They make far more refused
+/// requests from one address than a minute's rate limit allows, so it's raised here; the limit itself
+/// is tested in `rate_limits.rs` (SRV-026).
+fn walk_every_route() -> Layers {
+    Layers::default()
+        .with_file_text("[limits]\nanonymous_per_address = 1000000")
+        .unwrap()
+}
+
 fn owner_token(app: &App) -> String {
     token(app.owner.as_ref().unwrap()).to_string()
 }
@@ -340,7 +349,7 @@ async fn only_these_may_succeed(
 
 #[tokio::test]
 async fn no_token_reaches_any_signed_in_route() {
-    let app = app().await;
+    let app = common::claimed(walk_every_route()).await;
     for (operation, method, both) in operations("usr_x", "prf_x", "lib_x") {
         let (path, uri) = both.split_once('|').unwrap();
         for bearer in [None, Some("garbage"), Some("mpa_not_a_real_token")] {
@@ -378,7 +387,7 @@ fn with_query(uri: &str, query: &str) -> String {
 #[tokio::test]
 async fn no_refused_caller_reaches_any_signed_in_route() {
     let fixture = common::playback_with_no_ffmpeg();
-    let app = common::claimed_with(Layers::default(), fixture.playback).await;
+    let app = common::claimed_with(walk_every_route(), fixture.playback).await;
     let session = common::matroska_session(&app, fixture.folder.path()).await;
     let (owner, _) = app.user("viewer", "member").await;
     app.playback

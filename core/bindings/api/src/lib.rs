@@ -33,7 +33,9 @@ pub use types::*;
 /// all enum cases append-only (see `macros`). It's MAJOR because 1.5 had shifted the
 /// numbers of existing `ErrorCode` cases by adding codes in the middle. This was done
 /// before any app shipped, so no installed app reads the old numbers.
-pub const CORE_ABI: &str = "2.0";
+///
+/// 2.1 added `ErrorCode::RequestRateLimited`, at the end (SRV-026).
+pub const CORE_ABI: &str = "2.1";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

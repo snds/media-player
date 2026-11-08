@@ -24,6 +24,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -103,6 +121,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -143,6 +179,24 @@
           },
           "403": {
             "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -208,6 +262,24 @@
           },
           "403": {
             "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -296,6 +368,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -344,6 +434,24 @@
           },
           "403": {
             "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -413,7 +521,15 @@
             }
           },
           "429": {
-            "description": "Too many attempts",
+            "description": "Too many attempts. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -473,7 +589,15 @@
             }
           },
           "429": {
-            "description": "Too many attempts",
+            "description": "Too many attempts. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -550,7 +674,15 @@
             }
           },
           "429": {
-            "description": "Too many attempts",
+            "description": "Too many attempts. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -624,6 +756,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -655,6 +805,24 @@
           },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -695,6 +863,24 @@
           },
           "403": {
             "description": "The cookie was sent from another site",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -764,7 +950,15 @@
             }
           },
           "429": {
-            "description": "Too many requests",
+            "description": "Too many requests. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -832,7 +1026,15 @@
             }
           },
           "429": {
-            "description": "Too many wrong codes",
+            "description": "Too many wrong codes. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -902,7 +1104,15 @@
             }
           },
           "429": {
-            "description": "Too many wrong codes",
+            "description": "Too many wrong codes. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -979,7 +1189,15 @@
             }
           },
           "429": {
-            "description": "Too many wrong codes",
+            "description": "Too many wrong codes. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1027,6 +1245,24 @@
           },
           "400": {
             "description": "Still waiting, too fast, denied or expired. See `code`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1122,6 +1358,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1166,6 +1420,24 @@
           },
           "404": {
             "description": "No such device for this caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1230,6 +1502,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1273,6 +1563,24 @@
           },
           "403": {
             "description": "This device can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1352,6 +1660,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1420,6 +1746,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1481,6 +1825,24 @@
           },
           "404": {
             "description": "No such job",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1562,6 +1924,24 @@
           },
           "403": {
             "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1652,6 +2032,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1713,6 +2111,24 @@
           },
           "404": {
             "description": "No such library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1813,6 +2229,24 @@
           },
           "404": {
             "description": "No such library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1929,6 +2363,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2005,6 +2457,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2027,6 +2497,24 @@
             "description": "The OpenAPI document",
             "content": {
               "application/json": {}
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
             }
           }
         },
@@ -2123,7 +2611,15 @@
             }
           },
           "429": {
-            "description": "A limit is in the way, and `code` says which: `PLAYBACK.TOO_MANY_STREAMS` for this profile, `PLAYBACK.SERVER_BUSY` for the server. Sends `Retry-After`",
+            "description": "A limit is in the way, and `code` says which: `PLAYBACK.TOO_MANY_STREAMS` for this profile, `PLAYBACK.SERVER_BUSY` for the server. Sends `Retry-After`. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2202,6 +2698,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2273,6 +2787,24 @@
           },
           "404": {
             "description": "No such profile for this caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2386,6 +2918,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2463,7 +3013,15 @@
             }
           },
           "429": {
-            "description": "Too many wrong codes",
+            "description": "Too many wrong codes. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2493,6 +3051,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SetupStatus"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -2534,6 +3110,24 @@
           },
           "403": {
             "description": "This account has no watch state",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2622,6 +3216,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2690,6 +3302,24 @@
           },
           "413": {
             "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2771,6 +3401,24 @@
           },
           "403": {
             "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2861,6 +3509,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2922,6 +3588,24 @@
           },
           "404": {
             "description": "No such account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3008,6 +3692,24 @@
           },
           "404": {
             "description": "No such account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3105,6 +3807,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3174,6 +3894,24 @@
           },
           "404": {
             "description": "No such account for this caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {

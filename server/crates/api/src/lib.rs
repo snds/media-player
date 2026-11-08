@@ -1,7 +1,7 @@
 //! The HTTP API: an axum server that describes itself with OpenAPI 3.1 (SRV-020, SRV-024).
 //!
 //! The rules are in `engineering/api-style-guide.md`. Events go out over a WebSocket ([`events`],
-//! SRV-022). General rate limits come with SRV-026.
+//! SRV-022). Rate limits are in [`rate_limit`] (SRV-026).
 //!
 //! Sign-in is real (`mp-auth`), and each route declares what it needs. The config still only allows
 //! binding to this computer, and requests with a foreign `Host` are refused (threat model RA-6).
@@ -33,6 +33,7 @@ mod paging;
 mod plan_search;
 mod playback;
 pub mod problem;
+pub mod rate_limit;
 mod refresh_cookie;
 mod routes;
 
@@ -42,6 +43,7 @@ pub use playback::{
     KnownAbilities, MAX_FFMPEG_SESSIONS, MediaFacts, MediaProbe, Playback, ProbeFailure,
     RegisterError,
 };
+pub use rate_limit::RateLimiter;
 
 /// The exact API spec version. Discovery reports it, and it is `info.version` in the document.
 pub const SPEC_VERSION: &str = "1.0.0-alpha.3";
@@ -83,6 +85,8 @@ pub struct AppState {
     pub playback: Arc<Playback>,
     /// The event channel: its bus, tickets and timings.
     pub events: Arc<Events>,
+    /// Request counts for the rate limits (SRV-026). Size it with `limits.tracked_keys`.
+    pub limiter: Arc<RateLimiter>,
 }
 
 #[derive(OpenApi)]
@@ -221,7 +225,65 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(routes::media::list_playback_sessions))
         .routes(routes!(routes::playback::start_playback_session))
         .split_for_parts();
-    (router, refresh_body_is_optional(doc))
+    (
+        router,
+        rate_limits_are_listed(refresh_body_is_optional(doc)),
+    )
+}
+
+/// Every route can answer `429` for a rate limit (SRV-026), except media reads, which no limit
+/// counts. Routes that already list a `429` of their own keep its words, with the rate limit added.
+/// Each `429` says it sends `Retry-After`.
+fn rate_limits_are_listed(mut doc: utoipa::openapi::OpenApi) -> utoipa::openapi::OpenApi {
+    use utoipa::openapi::header::Header;
+    use utoipa::openapi::{Content, Object, Ref, RefOr, Response, Type};
+    const LIMITED: &str = "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`";
+    let mut retry_after = Header::new(Object::with_type(Type::Integer));
+    retry_after.description =
+        Some("Seconds to wait before trying again (RFC 9110 section 10.2.3).".into());
+    for (path, item) in doc.paths.paths.iter_mut() {
+        let media = path.starts_with("/media/");
+        let operations = [
+            (false, &mut item.put),
+            (false, &mut item.post),
+            (false, &mut item.delete),
+            (false, &mut item.patch),
+            (true, &mut item.get),
+            (true, &mut item.head),
+        ];
+        for (is_read, operation) in operations {
+            let Some(operation) = operation.as_mut() else {
+                continue;
+            };
+            if media && is_read {
+                continue;
+            }
+            let responses = &mut operation.responses.responses;
+            match responses.get_mut("429") {
+                Some(RefOr::T(response)) => {
+                    if !response.description.contains(rate_limit::RATE_LIMITED) {
+                        response.description = format!("{}. Or {LIMITED}", response.description);
+                    }
+                    response
+                        .headers
+                        .insert("Retry-After".into(), retry_after.clone().into());
+                }
+                Some(RefOr::Ref(_)) => {}
+                None => {
+                    let mut response = Response::new(LIMITED);
+                    response.content.insert(
+                        "application/problem+json".into(),
+                        Content::new(Some(Ref::from_schema_name("Problem"))).into(),
+                    );
+                    response
+                        .headers
+                        .insert("Retry-After".into(), retry_after.clone().into());
+                    responses.insert("429".into(), response.into());
+                }
+            }
+        }
+    }
+    doc
 }
 
 /// A browser refreshing with its cookie sends no body (WEB-105), so the refresh body isn't required.
@@ -263,6 +325,10 @@ pub fn router(state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             middleware::require_setup_done,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            rate_limit::guard,
         ))
         .layer(axum::middleware::from_fn(middleware::require_known_host))
         .layer(axum::middleware::from_fn(middleware::request_context))

@@ -229,6 +229,7 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
         openapi_json: Arc::new(mp_api::openapi_json()),
         playback: playback.clone(),
         events: events.clone(),
+        limiter: Arc::new(mp_api::RateLimiter::new(config.limits.tracked_keys)),
     };
     let listener = tokio::net::TcpListener::bind(config.bind)
         .await
@@ -242,7 +243,8 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
     let stop = shutdown.clone();
     let stopping_sessions = playback.clone();
     let stopping_events = events.clone();
-    // The peer address is what sign-in limits count against. Forwarded headers are never read. A cut
+    // The peer address is what sign-in and rate limits count against. A forwarded header is read only
+    // from a proxy in `server.trusted_proxies` (SRV-026). A cut
     // response closes its connection through the listener (SRV-287).
     let app =
         mp_api::router(state).into_make_service_with_connect_info::<mp_api::connection::Peer>();

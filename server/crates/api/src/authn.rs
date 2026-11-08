@@ -8,7 +8,9 @@
 //! refresh token can come in a cookie, which only refresh and sign-out read, behind their CSRF checks
 //! (`crate::refresh_cookie`, WEB-105). The event channel takes a one-time ticket in its URL, and only
 //! there ([`EventCaller`], SRV-022). An access token is never read from a cookie. The address used for throttling is the socket's
-//! peer: forwarded headers are never read (threat model RA-7).
+//! peer, and a forwarded header is read only from a proxy in `server.trusted_proxies` (threat model
+//! RA-7, SRV-026). Once a token checks out, [`Signed`] counts the request against its device's rate
+//! limit, and an unknown token counts against its address ([`crate::rate_limit`]).
 
 use std::collections::HashMap;
 use std::marker::PhantomData;
@@ -25,6 +27,7 @@ use sha2::{Digest, Sha256};
 
 use crate::AppState;
 use crate::problem::ApiError;
+use crate::rate_limit::{ClientAddr, Limit, enforce};
 
 impl From<AuthError> for ApiError {
     fn from(error: AuthError) -> Self {
@@ -149,16 +152,34 @@ where
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
         let state = AppState::from_ref(state);
-        let token = parts
-            .headers
-            .get(header::AUTHORIZATION)
-            .and_then(|h| h.to_str().ok())
-            .and_then(|h| h.split_once(' '))
-            .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
-            .map(|(_, token)| token)
-            .ok_or(AuthError::TokenInvalid)?;
-        Ok(Self(state.auth.authenticate(token).await?))
+        let principal = match bearer_principal(parts, &state).await {
+            Ok(principal) => principal,
+            Err(AuthError::TokenInvalid) => {
+                // A token the server doesn't know counts against its address, so making up tokens
+                // can't dodge the limit on requests with none (SRV-026).
+                let ClientAddress(address) = client_address(parts);
+                enforce(&state, &[(Limit::AnonymousPerAddress, &address)])?;
+                return Err(AuthError::TokenInvalid.into());
+            }
+            Err(other) => return Err(other.into()),
+        };
+        enforce(&state, &[(Limit::ApiPerDevice, &principal.device_id)])?;
+        Ok(Self(principal))
     }
+}
+
+/// The caller behind the request's bearer token, counted against no limit. Only media reads use this
+/// directly, because they're never counted. Everything else goes through [`Signed`].
+async fn bearer_principal(parts: &Parts, state: &AppState) -> Result<Principal, AuthError> {
+    let token = parts
+        .headers
+        .get(header::AUTHORIZATION)
+        .and_then(|h| h.to_str().ok())
+        .and_then(|h| h.split_once(' '))
+        .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
+        .map(|(_, token)| token)
+        .ok_or(AuthError::TokenInvalid)?;
+    state.auth.authenticate(token).await
 }
 
 /// Who is fetching media: a bearer token, or a signed media link in the `sig` query parameter (SRV-223).
@@ -198,7 +219,8 @@ where
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
         let Some(link) = media_link_in(parts.uri.query())?.map(str::to_owned) else {
-            let Signed(principal) = Signed::from_request_parts(parts, state).await?;
+            // Reading media is never rate limited (SRV-026), so this skips `Signed`'s counting.
+            let principal = bearer_principal(parts, &AppState::from_ref(state)).await?;
             return Ok(Self {
                 principal,
                 link: None,
@@ -306,20 +328,28 @@ where
     }
 }
 
-/// The address the request's socket came from. `unknown` when there's no socket, as in tests.
+/// The address the request came from: the socket's peer, or the client a trusted proxy names
+/// ([`crate::rate_limit::client_ip`], SRV-026). `unknown` when there's no socket, as in tests.
 pub(crate) struct ClientAddress(pub String);
 
 impl<S: Send + Sync> FromRequestParts<S> for ClientAddress {
     type Rejection = std::convert::Infallible;
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
-        Ok(Self(
-            parts
-                .extensions
-                .get::<ConnectInfo<SocketAddr>>()
-                .map_or_else(|| "unknown".to_string(), |info| info.0.ip().to_string()),
-        ))
+        Ok(client_address(parts))
     }
+}
+
+fn client_address(parts: &Parts) -> ClientAddress {
+    if let Some(ClientAddr(address)) = parts.extensions.get::<ClientAddr>() {
+        return ClientAddress(address.clone());
+    }
+    ClientAddress(
+        parts
+            .extensions
+            .get::<ConnectInfo<SocketAddr>>()
+            .map_or_else(|| "unknown".to_string(), |info| info.0.ip().to_string()),
+    )
 }
 
 /// First-run state (threat model SET-1). Until an owner exists, only setup is open, and setup needs
