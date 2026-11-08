@@ -31,6 +31,7 @@ mod paging;
 mod plan_search;
 mod playback;
 pub mod problem;
+mod refresh_cookie;
 mod routes;
 
 pub use authn::SetupGate;
@@ -45,6 +46,8 @@ pub const SPEC_VERSION: &str = "1.0.0-alpha.3";
 const TOKEN_SCHEME: &str = "access_token";
 /// The name of the security scheme for signed media links, which only `GET` under `/media/` takes.
 const MEDIA_LINK_SCHEME: &str = "media_link";
+/// The name of the security scheme for the browser's refresh cookie, which only refresh and sign-out read.
+const REFRESH_COOKIE_SCHEME: &str = "refresh_cookie";
 /// Largest accepted JSON body. SRV-026 will make limits per route.
 const MAX_BODY_BYTES: usize = 1024 * 1024;
 
@@ -116,6 +119,19 @@ impl utoipa::Modify for SecuritySchemes {
                  until it runs out or that device is signed out. Only `GET` and `HEAD` under `/media/` read it.",
             ))),
         );
+        doc.components.get_or_insert_default().add_security_scheme(
+            REFRESH_COOKIE_SCHEME,
+            SecurityScheme::ApiKey(ApiKey::Cookie(ApiKeyValue::with_description(
+                refresh_cookie::COOKIE_NAME,
+                "The refresh token as an `HttpOnly; Secure; SameSite=Strict` cookie, for browsers (WEB-105). \
+                 A sign-in or setup sends it instead of `refresh_token` in the body when the request has \
+                 `X-Token-Transport: cookie`, or `X-Token-Transport: session-cookie` for a shared computer, \
+                 whose cookie ends when the browser closes. It's sent only to `/api/v1/auth/refresh` and \
+                 `/api/v1/auth/sign-out`, and read only when the request carries `X-Token-Transport` again \
+                 and comes from this origin: `Sec-Fetch-Site: same-origin` or an `Origin` matching `Host`. \
+                 Each refresh replaces it, and a used one coming back signs the device out.",
+            ))),
+        );
         // The macro fills these from Cargo metadata. The licence is undecided (DR-01).
         doc.info.license = None;
         doc.info.contact = None;
@@ -123,7 +139,7 @@ impl utoipa::Modify for SecuritySchemes {
 }
 
 fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
-    OpenApiRouter::with_openapi(ApiDoc::openapi())
+    let (router, doc) = OpenApiRouter::with_openapi(ApiDoc::openapi())
         .routes(routes!(routes::discovery::get_server_discovery))
         .routes(routes!(routes::discovery::get_openapi_document))
         .routes(routes!(routes::setup::get_setup_status))
@@ -182,7 +198,23 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(routes::media::get_media_file))
         .routes(routes!(routes::media::stop_playback_session))
         .routes(routes!(routes::playback::start_playback_session))
-        .split_for_parts()
+        .split_for_parts();
+    (router, refresh_body_is_optional(doc))
+}
+
+/// A browser refreshing with its cookie sends no body (WEB-105), so the refresh body isn't required.
+/// The path macro has no way to say that without making the schema nullable.
+fn refresh_body_is_optional(mut doc: utoipa::openapi::OpenApi) -> utoipa::openapi::OpenApi {
+    let body = doc
+        .paths
+        .paths
+        .get_mut("/api/v1/auth/refresh")
+        .and_then(|item| item.post.as_mut())
+        .and_then(|op| op.request_body.as_mut());
+    if let Some(utoipa::openapi::RefOr::T(body)) = body {
+        body.required = Some(utoipa::openapi::Required::False);
+    }
+    doc
 }
 
 /// The OpenAPI document this build serves.

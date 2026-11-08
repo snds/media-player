@@ -56,6 +56,16 @@ describe('where the tokens live', () => {
     expect(k.token()).toBe('tok-1');
   });
 
+  it('refuses an answer with no refresh token, and keeps nothing from it', async () => {
+    const storage = memoryStorage();
+    const noRefresh: Partial<components['schemas']['TokenSet']> = pair(1);
+    delete noRefresh.refresh_token;
+    const { k } = keeper(serverWith({ 'POST /api/v1/auth/password': () => json(200, noRefresh) }), { storage });
+    await expect(k.signIn('owner', 'a passphrase')).rejects.toThrow('no refresh token');
+    expect(saved(storage)).toBeNull();
+    expect(k.hasSaved()).toBe(false);
+  });
+
   it('never puts a token in a URL', async () => {
     const time = manualTime();
     const server = serverWith();

@@ -10,7 +10,11 @@
 //! - [`LogRing::to_json_lines`] and [`LogRing::from_json_lines`] let a host keep the buffer
 //!   across restarts in its own storage.
 //!
+//! - [`session`] writes the structured playback-session log (CORE-061) into the ring.
+//!
 //! The ring takes the time from the caller, because WebAssembly has no clock of its own.
+
+pub mod session;
 
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;

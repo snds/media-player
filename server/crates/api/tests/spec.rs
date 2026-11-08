@@ -268,7 +268,43 @@ fn only_media_gets_take_a_signed_link() {
         "a new media route needs this count looked at"
     );
     let schemes = spec["components"]["securitySchemes"].as_object().unwrap();
-    assert_eq!(schemes.len(), 2, "{schemes:?}");
+    assert_eq!(schemes.len(), 3, "{schemes:?}");
+}
+
+/// The browser's refresh cookie (WEB-105) is a scheme of its own, and only refresh and sign-out take it.
+/// Refresh stays public, for native clients with the token in the body, so its body isn't required.
+#[test]
+fn only_refresh_and_sign_out_take_the_refresh_cookie() {
+    let spec = spec();
+    let scheme = &spec["components"]["securitySchemes"]["refresh_cookie"];
+    assert_eq!(scheme["type"], "apiKey");
+    assert_eq!(scheme["in"], "cookie");
+    assert_eq!(scheme["name"], "mp_refresh");
+    for (path, method, op) in operations(&spec) {
+        let takes_it = op["security"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s.get("refresh_cookie").is_some());
+        let expected = method == "post"
+            && ["/api/v1/auth/refresh", "/api/v1/auth/sign-out"].contains(&path.as_str());
+        assert_eq!(takes_it, expected, "{method} {path}");
+    }
+    let refresh = &spec["paths"]["/api/v1/auth/refresh"]["post"];
+    assert_eq!(refresh["requestBody"]["required"], false);
+    assert_eq!(
+        refresh["requestBody"]["content"]["application/json"]["schema"]["$ref"],
+        "#/components/schemas/RefreshRequest"
+    );
+    let token_set = &spec["components"]["schemas"]["TokenSet"];
+    let required: Vec<&str> = token_set["required"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert!(!required.contains(&"refresh_token"), "{required:?}");
+    assert!(required.contains(&"access_token"), "{required:?}");
 }
 
 /// A started session gives each URL twice, once with a signed link, and says until when it works.

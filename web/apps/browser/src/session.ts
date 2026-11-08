@@ -206,8 +206,12 @@ export class SessionKeeper {
   }
 
   private adopt(tokens: TokenSet, scope: CacheScope | undefined): void {
+    // The server leaves the refresh token out only when asked to set it as a cookie (`X-Token-Transport`),
+    // which this app doesn't ask for yet. Without it there's nothing to keep, so refuse the answer.
+    const refreshToken = tokens.refresh_token;
+    if (!refreshToken) throw new Error('The server sent no refresh token.');
     this.access = { token: tokens.access_token, expiresAt: this.now() + tokens.access_expires_in_secs * 1000 };
-    this.saved = { v: 1, refreshToken: tokens.refresh_token, deviceId: tokens.device_id, ...(scope ? { scope } : {}) };
+    this.saved = { v: 1, refreshToken, deviceId: tokens.device_id, ...(scope ? { scope } : {}) };
     // Saved at once: the old refresh token is spent, so losing the new one would mean signing in again.
     this.write();
     this.cancelTimer?.();

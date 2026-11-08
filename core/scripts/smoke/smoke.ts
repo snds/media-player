@@ -67,6 +67,16 @@ async function main() {
     const [a, b] = settings.settings.services;
     console.log(`settings services=${settings.settings.services.length} first=${a.id} audio=${a.canSendAudio} second=${b.id} audio=${b.canSendAudio}`);
   }
+  await core.dispatch({ type: "player", item: "clip", positionSecs: 0, event: "started" });
+  await core.dispatch({ type: "player", item: "clip", positionSecs: 40, event: "paused" });
+  await core.dispatch({ type: "player", item: "clip", positionSecs: 40, event: "stopped" });
+  const clip = await core.snapshot({ type: "playState", item: "clip" });
+  const logs = await core.logsJsonLines();
+  const lines = logs.split("\n").filter((l) => l.length > 0);
+  const playback = lines.filter((l) => l.includes('"target":"playback"')).length;
+  if (clip.type === "playState") console.log(`session position=${clip.positionSecs} log lines=${lines.length} playback=${playback}`);
+  await core.restoreLogs(logs);
+  console.log(`restored lines=${(await core.logsJsonLines()).split("\n").filter((l) => l.length > 0).length}`);
 }
 
 main();
