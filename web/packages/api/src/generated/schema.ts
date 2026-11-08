@@ -138,6 +138,10 @@ export interface paths {
          * Sign in with a password.
          * @description The fallback for when a passkey isn't available. Ten failures from one address lock that account
          *     for that address for 15 minutes, and even the right password is refused during the lock.
+         *
+         *     A browser sends `X-Token-Transport: cookie` to get its refresh token as the `refresh_cookie`
+         *     instead of in the body, or `X-Token-Transport: session-cookie` on a shared computer, where the
+         *     cookie ends when the browser closes. Such a request must come from this origin.
          */
         post: operations["sign_in_with_password"];
         delete?: never;
@@ -159,6 +163,10 @@ export interface paths {
          * Swap a refresh token for a new pair.
          * @description Each refresh token works once. If a used one comes back, someone else may hold it, so the
          *     device is signed out.
+         *
+         *     A browser holding the `refresh_cookie` sends `X-Token-Transport` and no body. It gets a new
+         *     cookie, kept the way the first one was, and no `refresh_token` in the answer. Without that
+         *     header the cookie isn't read, and the body is needed.
          */
         post: operations["refresh_tokens"];
         delete?: never;
@@ -198,7 +206,9 @@ export interface paths {
         put?: never;
         /**
          * Sign this device out.
-         * @description Its tokens stop working at once.
+         * @description Its tokens stop working at once. A browser holding the `refresh_cookie` and no access token
+         *     sends `X-Token-Transport` instead of a bearer token, and the cookie is cleared. A used refresh
+         *     token in the cookie signs the device out as reuse, and answers `401`.
          */
         post: operations["sign_out"];
         delete?: never;
@@ -592,7 +602,8 @@ export interface paths {
         /**
          * Create the server's owner.
          * @description Needs the one-time setup code, so that someone who merely reaches an unclaimed server can't
-         *     claim it. Works once. Signs the owner in on this device.
+         *     claim it. Works once. Signs the owner in on this device. A browser can send `X-Token-Transport`,
+         *     as for a password sign-in, to get the refresh token as the `refresh_cookie`.
          */
         post: operations["create_owner"];
         delete?: never;
@@ -2547,8 +2558,12 @@ export interface components {
              * @description Seconds until the refresh token runs out.
              */
             refresh_expires_in_secs: number;
-            /** @description Swap this for a new pair before or after the access token runs out. It works once. */
-            refresh_token: string;
+            /**
+             * @description Swap this for a new pair before or after the access token runs out. It works once. Left out
+             *     when the request asked for it as a cookie (`X-Token-Transport`), because then only the
+             *     browser's `refresh_cookie` holds it.
+             */
+            refresh_token?: string | null;
             /**
              * Format: int64
              * @description The number this device writes sync events under.
@@ -3001,7 +3016,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description This server has no owner yet */
+            /** @description This server has no owner yet, or a cookie was asked for from another site */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3028,7 +3043,8 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        /** @description Needed unless the token is in the `refresh_cookie`. */
+        requestBody?: {
             content: {
                 "application/json": components["schemas"]["RefreshRequest"];
             };
@@ -3043,8 +3059,26 @@ export interface operations {
                     "application/json": components["schemas"]["TokenSet"];
                 };
             };
+            /** @description No body, and no cookie asked for */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description That token no longer works */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The cookie was sent from another site */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3101,6 +3135,15 @@ export interface operations {
             };
             /** @description Not signed in */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The cookie was sent from another site */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4165,7 +4208,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Wrong setup code */
+            /** @description Wrong setup code, or a cookie was asked for from another site */
             403: {
                 headers: {
                     [name: string]: unknown;

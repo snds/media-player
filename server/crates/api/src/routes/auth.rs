@@ -1,8 +1,9 @@
 //! Password sign-in, tokens and the caller's own session (SRV-032, SRV-035).
 
 use axum::Json;
-use axum::extract::State;
-use axum::http::StatusCode;
+use axum::extract::{FromRequest, FromRequestParts, Request, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{IntoResponse, Response};
 use mp_auth::policy::{Permission, Principal, Role};
 use mp_auth::{ACCESS_TOKEN_LIFE_SECS, DeviceInfo, IssuedTokens, REFRESH_TOKEN_LIFE_SECS};
 use serde::{Deserialize, Serialize};
@@ -12,6 +13,7 @@ use crate::AppState;
 use crate::authn::{ChangeOwnPassword, ClientAddress, Need, UseOwnSession};
 use crate::extract::ApiJson;
 use crate::problem::{ApiError, Problem};
+use crate::refresh_cookie::{self, Keep};
 use crate::routes::users::{Profile, UserRole, profile_view};
 
 /// A new pair of tokens. These are the only copies: the server stores just their hashes.
@@ -30,8 +32,11 @@ use crate::routes::users::{Profile, UserRole, profile_view};
 pub(crate) struct TokenSet {
     /// Send as `Authorization: Bearer`. Never put it in a URL.
     pub access_token: String,
-    /// Swap this for a new pair before or after the access token runs out. It works once.
-    pub refresh_token: String,
+    /// Swap this for a new pair before or after the access token runs out. It works once. Left out
+    /// when the request asked for it as a cookie (`X-Token-Transport`), because then only the
+    /// browser's `refresh_cookie` holds it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refresh_token: Option<String>,
     /// Always `bearer`.
     pub token_type: String,
     /// Seconds until the access token runs out.
@@ -52,7 +57,7 @@ impl From<IssuedTokens> for TokenSet {
     fn from(t: IssuedTokens) -> Self {
         TokenSet {
             access_token: t.access_token,
-            refresh_token: t.refresh_token,
+            refresh_token: Some(t.refresh_token),
             token_type: "bearer".to_string(),
             access_expires_in_secs: ACCESS_TOKEN_LIFE_SECS,
             refresh_expires_in_secs: REFRESH_TOKEN_LIFE_SECS,
@@ -60,6 +65,32 @@ impl From<IssuedTokens> for TokenSet {
             sync_device_id: t.sync_device_id,
             profile_id: t.profile_id,
             profile_sync_id: t.profile_sync_id,
+        }
+    }
+}
+
+impl TokenSet {
+    /// The answer for these tokens, and the cookies that go with it. When the browser asked for the
+    /// cookie, the refresh token goes only there.
+    pub(crate) fn delivered(
+        tokens: IssuedTokens,
+        cookie: Option<Keep>,
+    ) -> (Self, Vec<header::HeaderValue>) {
+        let mut set = TokenSet::from(tokens);
+        let Some(keep) = cookie else {
+            return (set, Vec::new());
+        };
+        let token = set.refresh_token.take().unwrap_or_default();
+        (set, refresh_cookie::set(&token, keep))
+    }
+
+    /// A `200` with these tokens, as JSON and, when asked for, a cookie.
+    fn respond(tokens: IssuedTokens, cookie: Option<Keep>) -> Response {
+        let (set, cookies) = Self::delivered(tokens, cookie);
+        if cookies.is_empty() {
+            Json(set).into_response()
+        } else {
+            refresh_cookie::with(Json(set), cookies)
         }
     }
 }
@@ -89,6 +120,10 @@ pub(crate) struct PasswordSignIn {
 ///
 /// The fallback for when a passkey isn't available. Ten failures from one address lock that account
 /// for that address for 15 minutes, and even the right password is refused during the lock.
+///
+/// A browser sends `X-Token-Transport: cookie` to get its refresh token as the `refresh_cookie`
+/// instead of in the body, or `X-Token-Transport: session-cookie` on a shared computer, where the
+/// cookie ends when the browser closes. Such a request must come from this origin.
 #[utoipa::path(
     post,
     path = "/api/v1/auth/password",
@@ -100,15 +135,18 @@ pub(crate) struct PasswordSignIn {
         (status = 200, description = "Signed in", body = TokenSet),
         (status = 400, description = "A field is invalid", body = Problem, content_type = "application/problem+json"),
         (status = 401, description = "Wrong username or password", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "This server has no owner yet", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "This server has no owner yet, or a cookie was asked for from another site", body = Problem, content_type = "application/problem+json"),
         (status = 429, description = "Too many attempts", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn sign_in_with_password(
     State(state): State<AppState>,
     ClientAddress(address): ClientAddress,
+    headers: HeaderMap,
     ApiJson(request): ApiJson<PasswordSignIn>,
-) -> Result<Json<TokenSet>, ApiError> {
+) -> Result<Response, ApiError> {
+    // Checked before the password, so a refused request costs no hash and counts no failure.
+    let cookie = refresh_cookie::requested(&headers)?;
     let tokens = state
         .auth
         .sign_in_password(
@@ -122,7 +160,7 @@ pub(crate) async fn sign_in_with_password(
             request.profile_id.as_deref(),
         )
         .await?;
-    Ok(Json(tokens.into()))
+    Ok(TokenSet::respond(tokens, cookie))
 }
 
 /// A request to swap a refresh token.
@@ -137,25 +175,48 @@ pub(crate) struct RefreshRequest {
 ///
 /// Each refresh token works once. If a used one comes back, someone else may hold it, so the
 /// device is signed out.
+///
+/// A browser holding the `refresh_cookie` sends `X-Token-Transport` and no body. It gets a new
+/// cookie, kept the way the first one was, and no `refresh_token` in the answer. Without that
+/// header the cookie isn't read, and the body is needed.
 #[utoipa::path(
     post,
     path = "/api/v1/auth/refresh",
     operation_id = "refresh_tokens",
     tag = "auth",
-    security(()),
-    request_body = RefreshRequest,
+    security((), ("refresh_cookie" = [])),
+    request_body(content = RefreshRequest, description = "Needed unless the token is in the `refresh_cookie`."),
     responses(
         (status = 200, description = "A new pair", body = TokenSet),
+        (status = 400, description = "No body, and no cookie asked for", body = Problem, content_type = "application/problem+json"),
         (status = 401, description = "That token no longer works", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The cookie was sent from another site", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn refresh_tokens(
     State(state): State<AppState>,
-    ApiJson(request): ApiJson<RefreshRequest>,
-) -> Result<Json<TokenSet>, ApiError> {
-    Ok(Json(
-        state.auth.refresh(&request.refresh_token).await?.into(),
-    ))
+    request: Request,
+) -> Result<Response, ApiError> {
+    if refresh_cookie::requested(request.headers())?.is_none() {
+        let ApiJson(body) = ApiJson::<RefreshRequest>::from_request(request, &state).await?;
+        let tokens = state.auth.refresh(&body.refresh_token).await?;
+        return Ok(TokenSet::respond(tokens, None));
+    }
+    // How the cookie is kept was fixed at sign-in, whatever this request's header says.
+    let refreshed = match refresh_cookie::read(request.headers()) {
+        Ok((token, keep)) => state
+            .auth
+            .refresh(&token)
+            .await
+            .map(|tokens| (tokens, keep))
+            .map_err(ApiError::from),
+        Err(error) => Err(error),
+    };
+    Ok(match refreshed {
+        Ok((tokens, keep)) => TokenSet::respond(tokens, Some(keep)),
+        // A cookie that no longer works is no use to keep.
+        Err(error) => refresh_cookie::with(error, refresh_cookie::clear()),
+    })
 }
 
 /// How this device is allowed to act.
@@ -275,27 +336,53 @@ fn session_view(p: &Principal, profile: Profile, sync_device_ids: Vec<i64>) -> S
 
 /// Sign this device out.
 ///
-/// Its tokens stop working at once.
+/// Its tokens stop working at once. A browser holding the `refresh_cookie` and no access token
+/// sends `X-Token-Transport` instead of a bearer token, and the cookie is cleared. A used refresh
+/// token in the cookie signs the device out as reuse, and answers `401`.
 #[utoipa::path(
     post,
     path = "/api/v1/auth/sign-out",
     operation_id = "sign_out",
     tag = "auth",
-    security(("access_token" = [])),
+    security(("access_token" = []), ("refresh_cookie" = [])),
     responses(
         (status = 204, description = "Signed out"),
         (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The cookie was sent from another site", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn sign_out(
-    Need(principal, _): Need<UseOwnSession>,
     State(state): State<AppState>,
-) -> Result<StatusCode, ApiError> {
-    state
-        .auth
-        .revoke_device(&principal, &principal.device_id)
-        .await?;
-    Ok(StatusCode::NO_CONTENT)
+    request: Request,
+) -> Result<Response, ApiError> {
+    let (mut parts, _) = request.into_parts();
+    // A bearer token wins, and then the cookie plays no part.
+    let cookie = if parts.headers.contains_key(header::AUTHORIZATION) {
+        None
+    } else {
+        refresh_cookie::requested(&parts.headers)?
+    };
+    if cookie.is_none() {
+        let Need(principal, _) =
+            Need::<UseOwnSession>::from_request_parts(&mut parts, &state).await?;
+        state
+            .auth
+            .revoke_device(&principal, &principal.device_id)
+            .await?;
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    }
+    let outcome = match refresh_cookie::read(&parts.headers) {
+        Ok((token, _)) => state
+            .auth
+            .sign_out_with_refresh(&token)
+            .await
+            .map_err(ApiError::from),
+        Err(error) => Err(error),
+    };
+    Ok(match outcome {
+        Ok(()) => refresh_cookie::with(StatusCode::NO_CONTENT, refresh_cookie::clear()),
+        Err(error) => refresh_cookie::with(error, refresh_cookie::clear()),
+    })
 }
 
 /// A request holding the caller's password.

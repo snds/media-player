@@ -4,7 +4,9 @@
 //! A handler that takes [`Need`] can't run for a caller without that permission. The permission
 //! matrix is `mp_auth::policy`. Tokens are only ever read from the `Authorization` header, never
 //! from a URL (`engineering/core/04` section 3.2). The one thing read from a URL is a signed media link,
-//! and only by [`MediaCaller`], which only the `GET` routes under `/media/` take (SRV-223). The address used for throttling is the socket's
+//! and only by [`MediaCaller`], which only the `GET` routes under `/media/` take (SRV-223). A browser's
+//! refresh token can come in a cookie, which only refresh and sign-out read, behind their CSRF checks
+//! (`crate::refresh_cookie`, WEB-105). An access token is never read from a cookie. The address used for throttling is the socket's
 //! peer: forwarded headers are never read (threat model RA-7).
 
 use std::collections::HashMap;
