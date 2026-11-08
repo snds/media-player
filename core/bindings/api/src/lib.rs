@@ -25,7 +25,9 @@ pub mod router;
 pub mod types;
 
 pub use core_api_client::events::{ChannelSettings, EventChannel};
+pub use core_store::{KvStore, KvWrites, SET_ASIDE_PREFIX, set_aside_key};
 pub use facade::{Core, TimeSource};
+pub use local::KvStart;
 pub use remote::open_event_channel;
 pub use report::{FIRST_BACKOFF_MS, MAX_BACKOFF_MS, REPORT_EVERY_MS};
 pub use types::*;

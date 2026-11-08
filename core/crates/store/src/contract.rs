@@ -1,5 +1,5 @@
-//! What every backend of [`SyncStore`] must do. Memory and SQLite pass this today, and CORE-118's
-//! IndexedDB backend has to as well. Use it through [`contract_suite!`](crate::contract_suite).
+//! What every backend of [`SyncStore`] must do. Memory, SQLite and the key-value store the
+//! browser keeps in IndexedDB (CORE-118) all pass it. Use it through [`contract_suite!`](crate::contract_suite).
 
 use core_sync::{
     Change, ClockState, Cursor, DeviceId, EngineConfig, Event, EventId, Hlc, ItemId, Payload,

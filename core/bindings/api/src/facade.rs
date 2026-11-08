@@ -1,7 +1,8 @@
 //! What the facade calls do, in plain Rust with no binding code.
 //!
 //! This is the small real start of the boundary. It drives the real sync engine. Its store is
-//! SQLite in the host's data folder when the host names one (`Core::start_in`, CORE-161), and
+//! SQLite in the host's data folder when the host names one (`Core::start_in`, CORE-161), the
+//! browser's IndexedDB when the WebAssembly host opens it (`Core::start_on_kv`, CORE-118), and
 //! memory otherwise; [`crate::local`] has the rules. The runtime actor from core/01 does not
 //! exist yet, so calls run in place, under a lock, rather than on a single worker.
 //!
@@ -580,7 +581,9 @@ impl Inner {
 
 impl Core {
     /// Starts with the sync state in memory: a restart loses what wasn't synced, and the first
-    /// round after it takes a new device number. The WebAssembly build always starts this way.
+    /// round after it takes a new device number. The WebAssembly build starts this way for
+    /// `CoreHandle.start`, and for a shared-computer sign-in; `CoreHandle.open` uses
+    /// [`Core::start_on_kv`] instead.
     pub fn start(config: CoreConfig, time: Box<dyn TimeSource>) -> Result<Core, CoreError> {
         let (profile, device) = Self::own_numbers(&config);
         let opened = local::in_memory(profile, device).map_err(|e| store_problem(&e))?;
@@ -602,6 +605,48 @@ impl Core {
         let opened = local::on_disk(data_dir, profile, device, time.now_ms())
             .map_err(|e| store_problem(&e))?;
         Ok(Self::with(opened, (profile, device), time))
+    }
+
+    /// Starts on the browser's key-value store (CORE-118): what the WebAssembly host read from
+    /// IndexedDB, or why it couldn't. The host then writes [`Core::take_kv_writes`] after each
+    /// call. A damaged store starts fresh and shows `CORE.STORE_RESET`; nothing kept at all
+    /// runs in memory and shows `CORE.STORE_FAILED`. The app still starts either way.
+    pub fn start_on_kv(
+        config: CoreConfig,
+        time: Box<dyn TimeSource>,
+        start: crate::KvStart,
+    ) -> Result<Core, CoreError> {
+        let (profile, device) = Self::own_numbers(&config);
+        let opened = local::on_kv(start, profile, device).map_err(|e| store_problem(&e))?;
+        Ok(Self::with(opened, (profile, device), time))
+    }
+
+    /// What the browser's store changed since the last call, for the host to write in one
+    /// transaction. Empty for any other store.
+    pub fn take_kv_writes(&self) -> core_store::KvWrites {
+        match self.lock().engine.store_mut() {
+            LocalStore::Kv(store) => store.take_writes(),
+            _ => core_store::KvWrites::default(),
+        }
+    }
+
+    /// The host couldn't write `writes`. They are kept, to be written before anything newer at
+    /// the next try, and `SyncStatus` shows `CORE.STORE_FAILED` until an action succeeds.
+    pub fn kv_writes_failed(&self, writes: core_store::KvWrites, why: &str) {
+        let now = self.time.now_ms();
+        let problem = store_problem(&StoreError {
+            detail: why.to_owned(),
+        });
+        let line = problem_entry(&problem, now);
+        {
+            let mut inner = self.lock();
+            if let LocalStore::Kv(store) = inner.engine.store_mut() {
+                store.give_back(writes);
+            }
+            inner.problem = Some(problem);
+            inner.touch(ScreenId::SyncStatus);
+        }
+        self.write_log(vec![line]);
     }
 
     /// The numbers this device writes under before any server gives it its own.

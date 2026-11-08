@@ -237,6 +237,11 @@ jobs:
         run: ./scripts/smoke/smoke-ts.sh | tee target/smoke-ts.txt
       - name: Both must print the same
         run: diff target/smoke-kotlin.txt target/smoke-ts.txt
+      # CORE-118: the browser's store on real IndexedDB in headless Chromium: a reload keeps it,
+      # damage starts fresh, sign-out erases it, a shared-computer sign-in and a second tab write
+      # nothing.
+      - name: Browser store in headless Chromium
+        run: ./scripts/browser-store-test.sh --install-browser
       # The agreed lines. Swift (bindings-swift) and both smoke apps must print exactly these
       # (CORE-092). Taken from Kotlin now that Swift runs only in the full set; all three were
       # already required to match.
