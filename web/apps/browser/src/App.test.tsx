@@ -26,7 +26,7 @@ afterEach(cleanup);
 const ORIGIN = 'http://127.0.0.1:8096';
 const report = { schema_version: 1, surface: 'web', engines: [{ engine: 'mse' }] } as unknown as DeviceCaps;
 
-type Route = () => Response | Promise<Response>;
+type Route = (request: Request) => Response | Promise<Response>;
 
 /** The browser's cookie jar, shared between "reloads" by passing the same one. */
 type Jar = { value?: string; keep?: string };
@@ -815,23 +815,73 @@ describe('home, library and details on the items route (WEB-032, WEB-033, WEB-03
     fireEvent.keyDown(cards[2]!, { key: 'Home' });
     expect(document.activeElement).toBe(cards[0]);
   });
+});
 
-  it('searches after a pause in typing, groups the results, and says how many', async () => {
-    const { calls } = setup({ 'GET /api/v1/search': () => json(200, results([item()], [show])) });
-    await signIn();
-    const box = await screen.findByRole('searchbox');
-    fireEvent.input(box, { target: { value: 'cl' } });
-    fireEvent.input(box, { target: { value: 'clip' } });
-    await screen.findByRole('region', { name: 'Films, 1 result' });
-    expect(calls.filter((c) => c.path.startsWith('/api/v1/search')).map((c) => c.path)).toEqual(['/api/v1/search?q=clip&limit=50']);
-    expect(screen.getByRole('region', { name: 'Shows, 1 result' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Recently added' })).toBeNull();
-    // Clearing the search brings the rails back.
-    fireEvent.input(box, { target: { value: '' } });
-    await screen.findByRole('heading', { name: 'Recently added' });
+describe('search in the account bar (WEB-035)', () => {
+  const show = item({ id: 'itm_show', kind: 'show', title: 'Hill Stories', sort_title: 'hill stories', year: 2019 });
+  const searches = (calls: { path: string }[]) => calls.filter((c) => c.path.startsWith('/api/v1/search')).map((c) => c.path);
+  const field = () => screen.findByRole('combobox', { name: 'Search' }) as Promise<HTMLInputElement>;
+  /** Waits for the polite line, the one a screen reader hears, to say `text`. The panel shows the same words. */
+  const heard = (text: string) => waitFor(() => expect(document.getElementById('search-said')!.textContent).toBe(text));
+
+  it('is not on the sign-in page', async () => {
+    setup();
+    await screen.findByLabelText('Username');
+    expect(screen.queryByRole('combobox')).toBeNull();
   });
 
-  it("says when nothing matches, and a late answer to an older search doesn't replace a newer one", async () => {
+  it('groups results by kind, names each group with its count, says what landed, and opens a result', async () => {
+    const { calls } = setup({ 'GET /api/v1/search': () => json(200, results([item()], [show])) });
+    await signIn();
+    const box = await field();
+    fireEvent.input(box, { target: { value: 'cl' } });
+    fireEvent.input(box, { target: { value: 'clip' } });
+    const list = await screen.findByRole('listbox', { name: 'Search results' });
+    await within(list).findByRole('group', { name: 'Shows, 1 result' });
+    await waitFor(() => expect(within(list).queryByRole('option', { name: 'Clip film, film, 2001' })).toBeTruthy());
+    expect(within(list).getByRole('group', { name: 'Films, 1 result' })).toBeTruthy();
+    // The first letters at once, the rest after the pause; never one request per letter typed quickly.
+    await waitFor(() => expect(searches(calls)).toEqual(['/api/v1/search?q=cl&limit=50', '/api/v1/search?q=clip&limit=50']));
+    await heard('Films, 1 result. Shows, 1 result.');
+    expect(box.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(within(list).getByRole('option', { name: 'Clip film, film, 2001' }));
+    await screen.findByRole('heading', { name: 'Clip film' });
+    expect(screen.queryByRole('listbox', { name: 'Search results' })).toBeNull();
+  });
+
+  it('works with the keyboard alone: "/" to the field, arrows through the results, Escape clears, Enter opens', async () => {
+    setup({ 'GET /api/v1/search': () => json(200, results([item()], [show])) });
+    await signIn();
+    const box = await field();
+    fireEvent.keyDown(document.body, { key: '/' });
+    expect(document.activeElement).toBe(box);
+    fireEvent.input(box, { target: { value: 'clip' } });
+    const list = await screen.findByRole('listbox');
+    await within(list).findByRole('option', { name: 'Hill Stories, show, 2019' });
+    const options = within(list).getAllByRole('option');
+    expect(options.map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'false']);
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    expect(box.getAttribute('aria-activedescendant')).toBe(options[0]!.id);
+    expect(options[0]!.getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    expect(box.getAttribute('aria-activedescendant')).toBe(options[1]!.id);
+    fireEvent.keyDown(box, { key: 'ArrowUp' });
+    expect(box.getAttribute('aria-activedescendant')).toBe(options[0]!.id);
+
+    fireEvent.keyDown(box, { key: 'Escape' });
+    expect(box.value).toBe('');
+    expect(screen.queryByRole('option')).toBeNull();
+    expect(document.activeElement).toBe(box);
+
+    fireEvent.input(box, { target: { value: 'clip' } });
+    await within(list).findByRole('option', { name: 'Clip film, film, 2001' });
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await screen.findByRole('heading', { name: 'Clip film' });
+  });
+
+  it("a late answer to an older search never replaces a newer one, and nothing found says so in GP-5's words", async () => {
     const gates: (() => void)[] = [];
     setup({
       'GET /api/v1/search': async () => {
@@ -841,28 +891,106 @@ describe('home, library and details on the items route (WEB-032, WEB-033, WEB-03
       },
     });
     await signIn();
-    const box = await screen.findByRole('searchbox');
+    const box = await field();
     fireEvent.input(box, { target: { value: 'clip' } });
-    fireEvent.submit(box.closest('form')!);
+    fireEvent.keyDown(box, { key: 'Enter' });
     fireEvent.input(box, { target: { value: 'xyz' } });
-    fireEvent.submit(box.closest('form')!);
+    fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(gates).toHaveLength(2));
     gates[1]!();
-    await screen.findByText('Nothing called "xyz" in your library.');
+    await heard('Nothing called "xyz" in your library.');
     gates[0]!();
     await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(screen.getByText('Nothing called "xyz" in your library.')).toBeTruthy();
-    expect(screen.queryByRole('region', { name: /^Films/ })).toBeNull();
+    expect(document.getElementById('search-said')!.textContent).toBe('Nothing called "xyz" in your library.');
+    expect(screen.queryByRole('option')).toBeNull();
+  });
+
+  it('keeps the results on screen while the next search is on its way', async () => {
+    let release: (() => void) | undefined;
+    setup({
+      'GET /api/v1/search': async (request) => {
+        const q = new URL(request.url).searchParams.get('q');
+        if (q === 'clip') return json(200, results([item()]));
+        await new Promise<void>((resolve) => (release = resolve));
+        return json(200, results([], [show]));
+      },
+    });
+    await signIn();
+    const box = await field();
+    fireEvent.input(box, { target: { value: 'clip' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    const list = await screen.findByRole('listbox');
+    await within(list).findByRole('option', { name: 'Clip film, film, 2001' });
+    fireEvent.input(box, { target: { value: 'hill' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(release).toBeDefined());
+    expect(list.getAttribute('aria-busy')).toBe('true');
+    expect(within(list).getByRole('option', { name: 'Clip film, film, 2001' })).toBeTruthy();
+    release!();
+    await within(list).findByRole('option', { name: 'Hill Stories, show, 2019' });
+    expect(within(list).queryByRole('option', { name: 'Clip film, film, 2001' })).toBeNull();
+    expect(list.getAttribute('aria-busy')).toBe('false');
+  });
+
+  it('Show all opens one group in full, fetching its later pages, and Back returns to every group', async () => {
+    const many = Array.from({ length: 50 }, (_, i) => item({ id: `itm_${i}`, title: `Film ${i}` }));
+    const rest = Array.from({ length: 3 }, (_, i) => item({ id: `more_${i}`, title: `More ${i}` }));
+    const { calls } = setup({
+      'GET /api/v1/search': (request) =>
+        new URL(request.url).searchParams.get('cursor')
+          ? json(200, results(rest))
+          : json(200, { ...results(many, [show]), movies: { items: many, next_cursor: 'c1' } }),
+    });
+    await signIn();
+    const box = await field();
+    fireEvent.input(box, { target: { value: 'film' } });
+    const list = await screen.findByRole('listbox');
+    const films = await within(list).findByRole('group', { name: 'Films, more than 50 results' });
+    // Five in the grouped list, then Show all.
+    expect(within(films).getAllByRole('option')).toHaveLength(6);
+    fireEvent.click(within(films).getByRole('option', { name: 'Show all films' }));
+    const all = await within(list).findByRole('group', { name: 'Films, 53 results' });
+    expect(within(all).getAllByRole('option')).toHaveLength(54);
+    expect(within(list).queryByRole('group', { name: /^Shows/ })).toBeNull();
+    expect(searches(calls)).toContain('/api/v1/search?q=film&kind=movie&cursor=c1&limit=200');
+    fireEvent.click(within(all).getByRole('option', { name: 'Back to all results' }));
+    await within(list).findByRole('group', { name: 'Shows, 1 result' });
+  });
+
+  it('says plainly when the server fails, and when the browser is offline', async () => {
+    const { calls } = setup({ 'GET /api/v1/search': () => problem(500, 'INTERNAL', 'Something went wrong') });
+    await signIn();
+    const box = await field();
+    fireEvent.input(box, { target: { value: 'clip' } });
+    await heard("Search didn't work: Something went wrong. Try again.");
+    const before = searches(calls).length;
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+    try {
+      fireEvent.input(box, { target: { value: 'clips' } });
+      fireEvent.keyDown(box, { key: 'Enter' });
+      await heard("You're offline. Search works again when you're back online.");
+      expect(searches(calls)).toHaveLength(before);
+    } finally {
+      Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    }
   });
 
   it('a search of only spaces or symbols goes nowhere', async () => {
     const { calls } = setup();
     await signIn();
-    const box = await screen.findByRole('searchbox');
+    const box = await field();
     fireEvent.input(box, { target: { value: '  ?! ' } });
-    fireEvent.submit(box.closest('form')!);
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(calls.some((c) => c.path.startsWith('/api/v1/search'))).toBe(false);
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(searches(calls)).toEqual([]);
+  });
+
+  it('before anything is typed, says what can be searched', async () => {
+    setup();
+    await signIn();
+    const box = await field();
+    fireEvent.focus(box);
+    await heard('Type a title or a year.');
   });
 });
 

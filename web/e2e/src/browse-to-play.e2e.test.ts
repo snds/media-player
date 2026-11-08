@@ -694,14 +694,16 @@ describe("WEB-036: who's watching, against the real server", () => {
 
     // Search for what both titles share: only the G film comes back.
     const fromSearch = front.seen.length;
-    await page.getByRole('searchbox').fill('E2E');
-    await page.getByRole('searchbox').press('Enter');
-    const films = page.getByRole('region', { name: 'Films, 1 result' });
+    const search = page.getByRole('combobox', { name: 'Search' });
+    await search.fill('E2E');
+    await search.press('Enter');
+    const films = page.getByRole('group', { name: 'Films, 1 result' });
     await films.waitFor();
-    expect(await films.getByRole('button').allInnerTexts()).toEqual([expect.stringContaining(G)]);
+    expect(await films.getByRole('option').allInnerTexts()).toEqual([expect.stringContaining(G)]);
     expect(await page.locator('main').innerText()).not.toContain(R);
     expect(front.seen.slice(fromSearch).some((s) => s.url.startsWith('/api/v1/search?q=E2E'))).toBe(true);
-    await page.getByRole('searchbox').fill('');
+    await search.press('Escape');
+    await films.waitFor({ state: 'detached' });
     await recent.waitFor();
 
     // The library: one card, the G film. Arrow keys and Enter open it, as a TV remote would.

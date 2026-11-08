@@ -23,6 +23,8 @@ export const BUDGETS = {
 const LAZY_ONLY = [
   { name: 'hls.js', test: /[\\/]node_modules[\\/](\.pnpm[\\/]hls\.js@[^\\/]+[\\/]node_modules[\\/])?hls\.js[\\/]/ },
   { name: '@web/capabilities', test: /[\\/]packages[\\/]capabilities[\\/]src[\\/]/ },
+  // Search (WEB-035) is fetched after sign-in, so the sign-in page doesn't carry it.
+  { name: 'search', test: /[\\/]apps[\\/]browser[\\/]src[\\/](SearchBox\.tsx|search\.ts)$/ },
 ];
 
 type Chunk = Rollup.OutputChunk;
