@@ -157,6 +157,13 @@ impl<S: SyncStore> SyncEngine<S> {
         self.replica.into_store()
     }
 
+    /// The store, for a host that must reach it in place: the browser's store hands its
+    /// pending writes out through this (CORE-118). Changing what it holds behind the
+    /// engine's back breaks the engine.
+    pub fn store_mut(&mut self) -> &mut S {
+        self.replica.store_mut()
+    }
+
     /// Turn a user action into events, per the table in `core/docs/sync-rules.md`.
     pub fn act(
         &mut self,

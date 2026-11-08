@@ -1,5 +1,5 @@
-//! Storage behind a trait. SQLite is in `core-store`, with the contract every backend has to
-//! pass. The IndexedDB key-value store (CORE-118) comes later. [`MemoryStore`] is the simple
+//! Storage behind a trait. SQLite and the browser's key-value store (CORE-118) are in
+//! `core-store`, with the contract every backend has to pass. [`MemoryStore`] is the simple
 //! backend, for tests and the simulator.
 //!
 //! Two lifetimes matter on tvOS, which can delete its cache at any time:

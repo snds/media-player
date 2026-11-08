@@ -134,13 +134,18 @@ export interface WasmCoreHandle {
   listen(onChanges: (changesJson: string) => void): void;
 }
 
-/** `worker-wasm`: runs the core's WebAssembly build. `startCore` is its `CoreHandle.start`. */
-export function wasmTransport(startCore: (configJson: string) => WasmCoreHandle): CoreTransport {
+/**
+ * `worker-wasm`: runs the core's WebAssembly build. `startCore` is its `CoreHandle.start`, which keeps
+ * the sync state in memory, or `CoreHandle.open`, which keeps it in IndexedDB across reloads (CORE-118).
+ */
+export function wasmTransport(
+  startCore: (configJson: string) => WasmCoreHandle | Promise<WasmCoreHandle>,
+): CoreTransport {
   let handle: WasmCoreHandle | undefined;
   const pending: Array<(changesJson: string) => void> = [];
   return {
     async start(configJson) {
-      handle = startCore(configJson);
+      handle = await startCore(configJson);
       pending.splice(0).forEach((f) => handle!.listen(f));
     },
     invoke(method, argsJson) {

@@ -12,6 +12,7 @@ contract = []
 
 [dependencies]
 core-sync.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 
 # Apple: the system's own SQLite (`-lsqlite3`). Every Apple OS ships it, so bundling a second
@@ -21,9 +22,10 @@ serde_json.workspace = true
 [target.'cfg(target_vendor = "apple")'.dependencies]
 rusqlite = { version = "0.37" }
 
-# Everywhere else: bundled, compiled here. Android's NDK gives apps no system SQLite, and on
-# Windows and Linux this keeps one known version.
-[target.'cfg(not(target_vendor = "apple"))'.dependencies]
+# Everywhere else but WebAssembly: bundled, compiled here. Android's NDK gives apps no system
+# SQLite, and on Windows and Linux this keeps one known version. The WebAssembly build has no
+# SQLite at all: the browser keeps its state with `KvStore` in IndexedDB (CORE-118).
+[target.'cfg(not(any(target_vendor = "apple", target_arch = "wasm32")))'.dependencies]
 rusqlite = { version = "0.37", features = ["bundled"] }
 
 [dev-dependencies]

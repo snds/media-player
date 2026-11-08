@@ -18,15 +18,13 @@ core-sync.workspace = true
 core-decision.workspace = true
 core-errors.workspace = true
 core-diagnostics.workspace = true
+# The facade's store on disk (CORE-161) and the browser's key-value store (CORE-118).
+# core-store itself leaves SQLite out of the WebAssembly build.
+core-store.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 uniffi = { workspace = true, optional = true }
 ts-rs = { version = "12", optional = true }
-
-# The facade's store on disk (CORE-161). SQLite is C, so native builds only: the WebAssembly
-# build keeps its sync state in memory until CORE-118's IndexedDB store.
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-core-store.workspace = true
 
 [dev-dependencies]
 core-sim-server.workspace = true

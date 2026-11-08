@@ -5,9 +5,12 @@
 //!   cursor, the event log, and the server those numbers belong to. All of it survives a
 //!   restart, so a restart keeps its device number (sync rules, section 2) and pulls on from
 //!   where it stopped.
-//! - **In memory**, when the host names no folder, and always in the WebAssembly build, which
-//!   has no SQLite. A restart there loses everything unsent, and the first round after it takes
-//!   a new device number, as before. CORE-118's IndexedDB store is meant to end that.
+//! - **In the browser's IndexedDB** (CORE-118), when the WebAssembly host opens the core with
+//!   `CoreHandle.open`: the same state as key-value entries, in [`core_store::KvStore`]. The
+//!   host reads them at start and writes what changed after each call (`Core::start_on_kv`).
+//! - **In memory**, when the host names no folder or store, for a shared-computer sign-in in
+//!   the browser, and when nothing can be kept. A restart there loses everything unsent, and
+//!   the first round after it takes a new device number.
 //! - **A file that can't be read** never stops the app. It is moved aside, not deleted, as
 //!   `sync.sqlite3.unreadable-<ms>`, and a fresh file starts. The fresh file has no clock
 //!   state, so the first round takes a new device number: the old number is never reused.
@@ -34,18 +37,20 @@ pub(crate) struct Binding {
     pub profile: ProfileId,
 }
 
-/// The facade's store: SQLite on disk, or memory.
+/// The facade's store: SQLite on disk, the browser's key-value store, or memory.
 #[derive(Debug)]
 pub(crate) enum LocalStore {
     Memory(MemoryStore),
     #[cfg(not(target_arch = "wasm32"))]
     Disk(core_store::SqliteStore),
+    Kv(core_store::KvStore),
 }
 
 macro_rules! each {
     ($self:ident, $s:ident => $e:expr) => {
         match $self {
             LocalStore::Memory($s) => $e,
+            LocalStore::Kv($s) => $e,
             #[cfg(not(target_arch = "wasm32"))]
             LocalStore::Disk($s) => $e,
         }
@@ -78,16 +83,25 @@ impl LocalStore {
             LocalStore::Disk(store) => {
                 store.bind_to_server(events, clock, &binding.server_url, binding.profile)
             }
+            LocalStore::Kv(store) => {
+                store.bind_to_server(events, clock, &binding.server_url, binding.profile);
+                Ok(())
+            }
         }
     }
 
     /// Forgets everything, for a sign-out (CORE-169): on disk the file is wiped so no old
     /// bytes stay in it, and any earlier file set aside as unreadable is deleted too, since it
-    /// holds the same account's history.
+    /// holds the same account's history. The browser's store asks its host to clear every
+    /// entry, set-aside copies included.
     pub fn erase(&mut self) -> Result<(), StoreError> {
         match self {
             LocalStore::Memory(store) => {
                 *store = MemoryStore::new();
+                Ok(())
+            }
+            LocalStore::Kv(store) => {
+                store.erase_everything();
                 Ok(())
             }
             #[cfg(not(target_arch = "wasm32"))]
@@ -152,10 +166,9 @@ pub(crate) struct Opened {
     pub problem: Option<OpenProblem>,
 }
 
-/// Only the disk store makes these; the WebAssembly build has none.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) enum OpenProblem {
-    /// The file was unreadable. It was moved aside and a fresh one started.
+    /// The file, or the browser's entries, were unreadable. They were moved aside and a fresh
+    /// store started.
     StartedFresh(StoreError),
     /// Nothing could be kept on disk. The core runs in memory.
     MemoryOnly(StoreError),
@@ -167,6 +180,51 @@ pub(crate) fn in_memory(profile: ProfileId, device: DeviceId) -> Result<Opened, 
         engine: SyncEngine::open(LocalStore::memory(), EngineConfig::new(profile), || device)?,
         binding: None,
         problem: None,
+    })
+}
+
+/// What the browser's host found in IndexedDB at start (CORE-118), for `Core::start_on_kv`.
+#[derive(Debug)]
+pub enum KvStart {
+    /// The saved entries loaded, or there were none yet.
+    Saved(core_store::KvStore),
+    /// The saved entries couldn't be used ([`core_store::KvStore::load`] refused them), and the
+    /// host has set them aside under `unreadable-<ms>/`. The core starts fresh, which takes a
+    /// new device number at the next round, and shows `CORE.STORE_RESET`.
+    StartedFresh { why: String },
+    /// Nothing can be kept: storage refused, or another tab holds the store. The core runs in
+    /// memory and shows `CORE.STORE_FAILED`.
+    MemoryOnly { why: String },
+}
+
+/// The engine on the browser's store, or on memory if it can't be used.
+pub(crate) fn on_kv(
+    start: KvStart,
+    profile: ProfileId,
+    device: DeviceId,
+) -> Result<Opened, StoreError> {
+    let (store, problem) = match start {
+        KvStart::Saved(store) => (store, None),
+        KvStart::StartedFresh { why } => (
+            core_store::KvStore::new(),
+            Some(OpenProblem::StartedFresh(StoreError { detail: why })),
+        ),
+        KvStart::MemoryOnly { why } => {
+            let mut opened = in_memory(profile, device)?;
+            opened.problem = Some(OpenProblem::MemoryOnly(StoreError { detail: why }));
+            return Ok(opened);
+        }
+    };
+    let binding = store.server_binding().map(|(server_url, profile)| Binding {
+        server_url,
+        profile,
+    });
+    let profile = binding.as_ref().map_or(profile, |b| b.profile);
+    let engine = SyncEngine::open(LocalStore::Kv(store), EngineConfig::new(profile), || device)?;
+    Ok(Opened {
+        engine,
+        binding,
+        problem,
     })
 }
 

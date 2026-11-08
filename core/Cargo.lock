@@ -528,6 +528,7 @@ dependencies = [
  "core-store",
  "core-sync",
  "rusqlite",
+ "serde",
  "serde_json",
 ]
 
@@ -569,8 +570,11 @@ version = "0.0.1"
 dependencies = [
  "core-api",
  "js-sys",
+ "serde",
+ "serde_json",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]

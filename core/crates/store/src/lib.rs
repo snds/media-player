@@ -1,6 +1,8 @@
-//! Local storage for the core (CORE-030): SQLite with versioned migrations.
+//! Local storage for the core (CORE-030): SQLite with versioned migrations, and the key-value
+//! store the browser keeps in IndexedDB (CORE-118).
 //!
 //! - [`SqliteStore`]: the native backend of [`core_sync::SyncStore`].
+//! - [`KvStore`]: the browser's backend. Pure Rust, so it builds and is tested everywhere.
 //! - [`migrate`]: migrations, tested up and down, and the rule that caches are rebuilt.
 //! - [`contract`]: the suite every backend must pass (feature `contract`).
 //!
@@ -8,12 +10,16 @@
 //! their own tickets (CORE-031, CORE-072 and so on). Only the sync tables exist today, plus
 //! the server the sync numbers belong to (CORE-161).
 //!
-//! This crate compiles C, so it is for native builds. `core-api` depends on it only when not
-//! building for WebAssembly; the browser keeps sync state in memory until CORE-118's backend.
+//! SQLite is C, so it is left out of the WebAssembly build, which has only [`KvStore`].
 
 #[cfg(feature = "contract")]
 pub mod contract;
+mod kv;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod migrate;
+#[cfg(not(target_arch = "wasm32"))]
 mod sqlite;
 
+pub use kv::{KV_FORMAT, KvStore, KvWrites, SET_ASIDE_PREFIX, set_aside_key};
+#[cfg(not(target_arch = "wasm32"))]
 pub use sqlite::SqliteStore;
