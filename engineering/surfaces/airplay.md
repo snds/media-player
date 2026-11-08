@@ -76,7 +76,7 @@ AirPlay is driven from the sender's adapters. Only the rows that matter are list
 |---|---|
 | Route picked → first frame on Apple TV receiver (LAN) | ≤ 3 s |
 | Position drift after hand-over | ≤ 1 s |
-| Signed URL lifetime | Long enough for a 4 h film with refresh; exact value set in `SRV-223` ([core/02-playback-core.md](../core/02-playback-core.md)) |
+| Signed URL lifetime | 4 hours from the start, a working number set in `SRV-223` (`MEDIA_LINK_LIFE_MS`). There's no refresh: a session idle for 10 minutes goes anyway, and the sender starts a new one with new links ([core/02-playback-core.md](../core/02-playback-core.md)) |
 
 ## 10. Risks & spikes
 

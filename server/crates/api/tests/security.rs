@@ -8,6 +8,7 @@ use std::time::Duration;
 use axum::http::{StatusCode, header};
 use common::{App, OWNER_PASSWORD, PASSWORD, SETUP_CODE, assert_problem, token};
 use mp_api::RegisterError;
+use mp_auth::MediaTarget;
 use mp_config::Layers;
 use serde_json::{Value, json};
 
@@ -390,7 +391,7 @@ async fn no_refused_caller_reaches_any_signed_in_route() {
         "seven routes, with GET and HEAD each"
     );
 
-    // Nothing from the URL counts, even a good token.
+    // No token from the URL counts, even a good one, and even where a signed link goes.
     let good = token(&owner).to_string();
     for (operation, method, both) in &walk {
         let (path, uri) = both.split_once('|').unwrap();
@@ -400,6 +401,7 @@ async fn no_refused_caller_reaches_any_signed_in_route() {
             "api_key",
             "bearer",
             "authorization",
+            "sig",
         ] {
             let uri = with_query(uri, &format!("{query}={good}"));
             let body = sample_body(method, path);
@@ -409,6 +411,51 @@ async fn no_refused_caller_reaches_any_signed_in_route() {
                 StatusCode::UNAUTHORIZED,
                 "{method} {operation}: {body}"
             );
+        }
+    }
+
+    // A signed link only counts on `GET` and `HEAD` under `/media/`, and only for what it names (SRV-223).
+    // This session's own link, for its owner's device, opens nothing else. One for another session, or
+    // for a file, opens nothing here at all.
+    let links = app.auth.media_links();
+    let now = mp_db::now_ms();
+    let device = owner["device_id"].as_str().unwrap();
+    let own_link = links
+        .sign(MediaTarget::Session, &session, device, now + 60_000, now)
+        .unwrap();
+    let other_session = links
+        .sign(MediaTarget::Session, "ses_other", device, now + 60_000, now)
+        .unwrap();
+    let a_file = links
+        .sign(MediaTarget::File, &session, device, now + 60_000, now)
+        .unwrap();
+    let expired = links
+        .sign(MediaTarget::Session, &session, device, now - 1, now)
+        .unwrap();
+    for (operation, method, both) in &walk {
+        let (path, uri) = both.split_once('|').unwrap();
+        let on_this_session = path.starts_with("/media/") && path != "/media/files/{file_id}";
+        let mut tries = vec![
+            (&other_session, "AUTH.TOKEN_INVALID"),
+            (&a_file, "AUTH.TOKEN_INVALID"),
+        ];
+        if on_this_session {
+            tries.push((&expired, "AUTH.TOKEN_EXPIRED"));
+        } else {
+            tries.push((&own_link, "AUTH.TOKEN_INVALID"));
+        }
+        for (link, code) in tries {
+            let uri = with_query(uri, &format!("sig={link}"));
+            let body = sample_body(method, path);
+            let (status, headers, body) = app.send(&method.to_uppercase(), &uri, body, None).await;
+            assert_eq!(
+                status,
+                StatusCode::UNAUTHORIZED,
+                "{method} {operation}: {body}"
+            );
+            if method != "head" {
+                assert_problem(&headers, &body, status, code);
+            }
         }
     }
 
@@ -434,9 +481,9 @@ async fn no_refused_caller_reaches_any_signed_in_route() {
     }
 
     // An expired token, then a revoked device, then a disabled user, each their own account.
-    let (expired, _) = app.user("expired", "member").await;
+    let (expired_user, _) = app.user("expired", "member").await;
     sqlx::query("UPDATE device_tokens SET expires_at_ms = 1 WHERE device_id = $1")
-        .bind(expired["device_id"].as_str().unwrap())
+        .bind(expired_user["device_id"].as_str().unwrap())
         .execute(app.db.pool())
         .await
         .unwrap();
@@ -454,8 +501,32 @@ async fn no_refused_caller_reaches_any_signed_in_route() {
         .call("PATCH", &disable, Some(json!({"is_disabled": true})), true)
         .await;
     assert_eq!(status, StatusCode::OK);
+    // A link made for a device that was then signed out, or whose account was then disabled, is refused
+    // just as its token is. These links were made after, as if signed before and used now.
+    for (who, tokens) in [("revoked", &revoked), ("disabled", &disabled)] {
+        let device = tokens["device_id"].as_str().unwrap();
+        let link = links
+            .sign(MediaTarget::Session, &session, device, now + 60_000, now)
+            .unwrap();
+        for (operation, method, both) in walk
+            .iter()
+            .filter(|(_, _, both)| both.contains("/media/sessions/"))
+        {
+            let (_, uri) = both.split_once('|').unwrap();
+            let uri = with_query(uri, &format!("sig={link}"));
+            let (status, headers, body) = app.send(&method.to_uppercase(), &uri, None, None).await;
+            assert_eq!(
+                status,
+                StatusCode::UNAUTHORIZED,
+                "{who} {method} {operation}: {body}"
+            );
+            if method != "head" {
+                assert_problem(&headers, &body, status, "AUTH.TOKEN_REVOKED");
+            }
+        }
+    }
     for (who, tokens, code) in [
-        ("expired", &expired, "AUTH.TOKEN_EXPIRED"),
+        ("expired", &expired_user, "AUTH.TOKEN_EXPIRED"),
         ("revoked", &revoked, "AUTH.TOKEN_REVOKED"),
         ("disabled", &disabled, "AUTH.TOKEN_REVOKED"),
     ] {
@@ -490,6 +561,16 @@ async fn no_refused_caller_reaches_any_signed_in_route() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(headers[header::CONTENT_TYPE], "video/x-matroska");
     assert_eq!(headers[header::ACCEPT_RANGES], "none");
+    // And with its own link, and no header at all.
+    let (status, _, body) = app
+        .send(
+            "GET",
+            &with_query(&status_uri, &format!("sig={own_link}")),
+            None,
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
 }
 
 #[tokio::test]

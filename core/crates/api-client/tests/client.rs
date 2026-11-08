@@ -98,7 +98,13 @@ fn answer(status: &str, session: Option<&str>) -> serde_json::Value {
     if let Some(id) = session {
         a["session_id"] = j!(id);
         a["mode"] = j!("direct_play");
-        a["urls"] = j!({"kind": "file", "play": "/media/files/file_1", "stop": format!("/api/v1/playback/sessions/{id}")});
+        a["urls"] = j!({
+            "kind": "file",
+            "play": "/media/files/file_1",
+            "signed_play": "/media/files/file_1?sig=mps_test.body.mac",
+            "signed_until_ms": 1_800_014_400_000_i64,
+            "stop": format!("/api/v1/playback/sessions/{id}"),
+        });
     }
     a
 }

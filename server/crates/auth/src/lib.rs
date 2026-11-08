@@ -3,10 +3,12 @@
 //!
 //! - [`policy`]: the one place that says who may do what.
 //! - [`secret`]: password hashes, opaque tokens and pairing codes.
+//! - [`media_links`]: signed media links for players that can't send a header (SRV-223).
 //! - [`Auth`]: the operations, which the HTTP API calls and which check the policy themselves.
 
 mod cleanup;
 mod device_flow;
+pub mod media_links;
 pub mod policy;
 pub mod secret;
 mod service;
@@ -14,6 +16,9 @@ mod users;
 
 pub use cleanup::{CLEANUP_JOB_KIND, CleanupJobHandler};
 pub use device_flow::{DeviceCodeLookup, PollOutcome, StartedDeviceCode};
+pub use media_links::{
+    MEDIA_LINK_LIFE_MS, MEDIA_LINK_PARAMETER, MEDIA_LINK_PREFIX, MediaLinkKeys, MediaTarget,
+};
 pub use policy::{DeviceScope, LibraryScope, Limits, Permission, Principal, ProfileScope, Role};
 pub use service::{
     ACCESS_TOKEN_LIFE_SECS, Auth, DeviceInfo, FRESH_CHECK_LIFE_MS, IssuedTokens,

@@ -1518,6 +1518,8 @@ export interface components {
          *       "urls": {
          *         "kind": "file",
          *         "play": "/media/files/file_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *         "signed_play": "/media/files/file_01J9ZZZZZZZZZZZZZZZZZZZZZZ?sig=mps_AAAAAAAA.ZmlsZQ.AAAA",
+         *         "signed_until_ms": 1800014400000,
          *         "stop": "/api/v1/playback/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ"
          *       }
          *     }
@@ -1657,19 +1659,36 @@ export interface components {
          */
         PlaybackUrlKind: "file" | "hls" | "matroska";
         /**
-         * @description Where to go next. All relative to the server's own address, and all take the bearer token.
+         * @description Where to go next. All relative to the server's own address. `play`, `stop` and `stream_status` take the
+         *     bearer token. `signed_play` and `signed_stream_status` are the same addresses with a signed link in them,
+         *     for a player that can't send a header, such as an AirPlay or Cast receiver (SRV-223).
          * @example {
          *       "kind": "hls",
          *       "play": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/master.m3u8",
+         *       "signed_play": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/master.m3u8?sig=mps_AAAAAAAA.c2Vzc2lvbg.AAAA",
+         *       "signed_until_ms": 1800014400000,
          *       "stop": "/api/v1/playback/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ"
          *     }
          */
         PlaybackUrls: {
             /** @description What `play` is. */
             kind: components["schemas"]["PlaybackUrlKind"];
-            /** @description What the player opens. */
+            /** @description What the player opens, with the bearer token. */
             play: string;
-            /** @description `DELETE` this to stop. */
+            /**
+             * @description `play` with a signed link in its query, which needs no header. It works only for this caller's
+             *     device, only until `signed_until_ms`, and only while that device stays signed in. A playlist fetched
+             *     with it lists every URI with the same link. Treat it like a token: anyone holding it can play.
+             */
+            signed_play: string;
+            /** @description `stream_status` with the same signed link. */
+            signed_stream_status?: string | null;
+            /**
+             * Format: int64
+             * @description When the signed links stop working, in milliseconds since 1970. After that, start again.
+             */
+            signed_until_ms: number;
+            /** @description `DELETE` this to stop. Only with the bearer token, so a receiver can't stop anything. */
             stop: string;
             /** @description How a Matroska stream is going, which also says which route to report if it failed. */
             stream_status?: string | null;
@@ -4318,7 +4337,7 @@ export interface operations {
                     "application/octet-stream": string;
                 };
             };
-            /** @description Not signed in */
+            /** @description Not signed in, or the link is wrong, has run out, or is for a device that was signed out */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4378,7 +4397,7 @@ export interface operations {
                     "video/mp4": string;
                 };
             };
-            /** @description Not signed in */
+            /** @description Not signed in, or the link is wrong, has run out, or is for a device that was signed out */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4431,7 +4450,7 @@ export interface operations {
                     "application/vnd.apple.mpegurl": string;
                 };
             };
-            /** @description Not signed in */
+            /** @description Not signed in, or the link is wrong, has run out, or is for a device that was signed out */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4484,7 +4503,7 @@ export interface operations {
                     "application/vnd.apple.mpegurl": string;
                 };
             };
-            /** @description Not signed in */
+            /** @description Not signed in, or the link is wrong, has run out, or is for a device that was signed out */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4525,7 +4544,7 @@ export interface operations {
                     "video/mp4": string;
                 };
             };
-            /** @description Not signed in */
+            /** @description Not signed in, or the link is wrong, has run out, or is for a device that was signed out */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4583,7 +4602,7 @@ export interface operations {
                     "video/x-matroska": string;
                 };
             };
-            /** @description Not signed in */
+            /** @description Not signed in, or the link is wrong, has run out, or is for a device that was signed out */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4659,7 +4678,7 @@ export interface operations {
                     "application/json": components["schemas"]["MediaStreamStatus"];
                 };
             };
-            /** @description Not signed in */
+            /** @description Not signed in, or the link is wrong, has run out, or is for a device that was signed out */
             401: {
                 headers: {
                     [name: string]: unknown;

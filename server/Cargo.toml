@@ -47,6 +47,8 @@ dolby_vision = "=3.4.0"
 futures-util = { version = "0.3", default-features = false }
 getrandom = "0.4"
 hex = "0.4"
+# Signed media links (SRV-223). The same RustCrypto family as sha2, already in the lock file.
+hmac = "0.13"
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
