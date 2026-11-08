@@ -5,10 +5,11 @@
 //! - [`contract`]: the suite every backend must pass (feature `contract`).
 //!
 //! core/03 section 2 also lists items, rails, downloads and settings. Those tables arrive with
-//! their own tickets (CORE-031, CORE-072 and so on). Only the sync tables exist today.
+//! their own tickets (CORE-031, CORE-072 and so on). Only the sync tables exist today, plus
+//! the server the sync numbers belong to (CORE-161).
 //!
-//! This crate compiles C, so it is for native builds. `core-api` does not depend on it,
-//! because the WebAssembly build goes through the facade and uses CORE-118's backend.
+//! This crate compiles C, so it is for native builds. `core-api` depends on it only when not
+//! building for WebAssembly; the browser keeps sync state in memory until CORE-118's backend.
 
 #[cfg(feature = "contract")]
 pub mod contract;

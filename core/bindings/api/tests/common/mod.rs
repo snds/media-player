@@ -16,15 +16,49 @@ impl TimeSource for SystemClock {
     }
 }
 
-/// One device: the facade, started as an app starts it.
-pub fn device(install: &str) -> Core {
-    let config = CoreConfig {
+fn config(install: &str) -> CoreConfig {
+    CoreConfig {
         install_id: install.to_owned(),
         profile_id: "profile".to_owned(),
         app_version: "0.0.1".to_owned(),
         surface: "test".to_owned(),
-    };
-    Core::start(config, Box::new(SystemClock)).unwrap()
+    }
+}
+
+/// One device: the facade, started as an app starts it, with its state in memory.
+pub fn device(install: &str) -> Core {
+    Core::start(config(install), Box::new(SystemClock)).unwrap()
+}
+
+/// One device that keeps its state in `dir`, as an app with a data folder starts it. Starting
+/// it again on the same folder is a restart.
+pub fn device_in(install: &str, dir: &std::path::Path) -> Core {
+    Core::start_in(config(install), Box::new(SystemClock), dir).unwrap()
+}
+
+/// A new empty folder under the system's temporary folder, removed when dropped.
+pub struct TempDir(pub std::path::PathBuf);
+
+impl TempDir {
+    pub fn new(name: &str) -> TempDir {
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let path = std::env::temp_dir().join(format!(
+            "core-api-{name}-{}-{n}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&path).unwrap();
+        TempDir(path)
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
 }
 
 pub fn use_server(core: &Core, url: &str, token: &str) {

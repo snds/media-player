@@ -12,7 +12,9 @@
 //! migration, and the test `stored_event_format_is_pinned` fails to remind you.
 
 use crate::migrate::{self, SCHEMA, Schema};
-use core_sync::{ClockState, Cursor, DeviceId, Event, EventId, Hlc, StoreError, SyncStore, Target};
+use core_sync::{
+    ClockState, Cursor, DeviceId, Event, EventId, Hlc, ProfileId, StoreError, SyncStore, Target,
+};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use std::path::{Path, PathBuf};
 
@@ -181,6 +183,54 @@ impl SqliteStore {
     /// Overwrite the saved clock state. Used to test bad restores.
     pub fn overwrite_clock(&mut self, clock: ClockState) -> Result<(), StoreError> {
         write_clock(&self.conn, &clock).map_err(failed)
+    }
+
+    /// The server whose numbers this store's events carry, and the profile's number there
+    /// (CORE-161). `None` until [`Self::bind_to_server`].
+    pub fn server_binding(&self) -> Result<Option<(String, ProfileId)>, StoreError> {
+        self.conn
+            .query_row(
+                "SELECT server_url, profile FROM server_binding WHERE id = 1",
+                [],
+                |r| Ok((r.get(0)?, ProfileId(from_db(r.get(1)?)))),
+            )
+            .optional()
+            .map_err(failed)
+    }
+
+    /// Replaces everything this store holds with `events`, all unsent, saves `clock`, and
+    /// records the server and profile they are numbered for, as one atomic step. If this
+    /// fails, the file is left exactly as it was.
+    pub fn bind_to_server(
+        &mut self,
+        events: &[Event],
+        clock: &ClockState,
+        server_url: &str,
+        profile: ProfileId,
+    ) -> Result<(), StoreError> {
+        let tx = self.conn.transaction().map_err(failed)?;
+        tx.execute_batch(
+            "DELETE FROM event_queue; DELETE FROM event_log; DELETE FROM sync_cursor;",
+        )
+        .map_err(failed)?;
+        {
+            let mut queue = tx
+                .prepare_cached("INSERT INTO event_queue (device, seq, body) VALUES (?1, ?2, ?3)")
+                .map_err(failed)?;
+            for e in events {
+                write_event(&tx, e)?;
+                queue
+                    .execute(params![to_db(e.id.device.0), to_db(e.id.seq), encode(e)?])
+                    .map_err(failed)?;
+            }
+        }
+        write_clock(&tx, clock).map_err(failed)?;
+        tx.execute(
+            "INSERT OR REPLACE INTO server_binding (id, server_url, profile) VALUES (1, ?1, ?2)",
+            params![server_url, to_db(profile.0)],
+        )
+        .map_err(failed)?;
+        tx.commit().map_err(failed)
     }
 
     /// The raw connection, for tests of migrations and failures.

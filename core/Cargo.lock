@@ -431,6 +431,7 @@ dependencies = [
  "core-diagnostics",
  "core-errors",
  "core-sim-server",
+ "core-store",
  "core-sync",
  "serde",
  "serde_json",

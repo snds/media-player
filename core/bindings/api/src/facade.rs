@@ -1,8 +1,9 @@
 //! What the facade calls do, in plain Rust with no binding code.
 //!
-//! This is the small real start of the boundary. It drives the real sync engine with the
-//! simple in-memory store until CORE-030. The runtime actor from core/01 does not exist
-//! yet, so calls run in place, under a lock, rather than on a single worker.
+//! This is the small real start of the boundary. It drives the real sync engine. Its store is
+//! SQLite in the host's data folder when the host names one (`Core::start_in`, CORE-161), and
+//! memory otherwise; [`crate::local`] has the rules. The runtime actor from core/01 does not
+//! exist yet, so calls run in place, under a lock, rather than on a single worker.
 //!
 //! Every `CoreError` the facade hands a surface is also written to the local log ring
 //! (CORE-082), with its catalogue code, so a diagnostics bundle (CORE-083) can show it later.
@@ -30,6 +31,7 @@
 //! `SyncStatus` screen, and the `PlayState` screen of every item a pulled event touched.
 
 use crate::live::{LiveState, Touched, channel_state};
+use crate::local::{self, Binding, LocalStore, OpenProblem, Opened};
 use crate::remote::{self, ServerLink};
 use crate::types::*;
 use core_api_client::events::{ChannelState, DecodeError, EventSink, ReceivedEvent, decode_event};
@@ -37,8 +39,8 @@ use core_api_client::{ApiClient, PlainHttp};
 use core_diagnostics::session::{PlanNote, SessionEvent};
 use core_diagnostics::{Level, LogEntry, LogLimits, LogRing};
 use core_sync::{
-    Cursor, DeviceId, EngineConfig, ItemId, MemoryStore, Payload, PlaybackSession, PlayerReport,
-    ProfileId, StoreError, SyncEngine, UserAction,
+    Cursor, DeviceId, ItemId, Payload, PlaybackSession, PlayerReport, ProfileId, StoreError,
+    SyncEngine, UserAction,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
@@ -61,7 +63,7 @@ fn stable_id(text: &str) -> u64 {
 }
 
 struct Inner {
-    engine: SyncEngine<MemoryStore>,
+    engine: SyncEngine<LocalStore>,
     versions: BTreeMap<String, u32>,
     problem: Option<CoreError>,
     pending: Vec<ScreenChange>,
@@ -76,6 +78,9 @@ struct Inner {
     profile: ProfileId,
     /// The server `UseServer` named, if any (CORE-159).
     link: Option<ServerLink>,
+    /// The server whose numbers the engine writes under, once a round has bound to one. Kept
+    /// in the store with a data folder, so it holds across restarts (CORE-161).
+    bound_to: Option<String>,
 }
 
 struct ActiveSession {
@@ -94,6 +99,28 @@ pub struct Core {
     /// Held for a whole sync round, so only one runs at a time. `inner` is never held
     /// across the network.
     sync_round: Mutex<()>,
+    /// Every access token the host has given, newest last. Blanked from every log line and
+    /// problem text the core makes, whatever its form.
+    secrets: Mutex<Vec<String>>,
+}
+
+/// How many past tokens stay blanked. A refresh every few minutes for a long session still
+/// fits; a token older than this has long expired.
+const SECRETS_KEPT: usize = 16;
+
+/// Shorter "secrets" aren't blanked: blanking every `a` would wreck the log, and no real token
+/// is this short.
+const SECRET_MIN_LEN: usize = 4;
+
+/// Blanks each secret out of `text`.
+fn blank(text: &str, secrets: &[String]) -> String {
+    let mut out = text.to_owned();
+    for s in secrets.iter().rev() {
+        if s.len() >= SECRET_MIN_LEN && out.contains(s.as_str()) {
+            out = out.replace(s.as_str(), "[redacted]");
+        }
+    }
+    out
 }
 
 /// What a sync round changed.
@@ -117,6 +144,23 @@ fn store_problem(e: &StoreError) -> CoreError {
             e.detail
         ),
     )
+}
+
+/// What `SyncStatus` shows when the saved state couldn't be used at start (CORE-161).
+fn open_problem(problem: &OpenProblem) -> CoreError {
+    let text = match problem {
+        OpenProblem::StartedFresh(e) => format!(
+            "Your saved watch progress on this device couldn't be read, so it started again. \
+             Changes this device hadn't synced yet are lost. ({})",
+            e.detail
+        ),
+        OpenProblem::MemoryOnly(e) => format!(
+            "Your progress can't be kept on this device, so changes last only until the app \
+             closes. ({})",
+            e.detail
+        ),
+    };
+    CoreError::from_catalogue(core_errors::ErrorCode::StoreFailed, text)
 }
 
 fn screen_key(screen: &ScreenId) -> String {
@@ -364,16 +408,62 @@ impl Inner {
 }
 
 impl Core {
+    /// Starts with the sync state in memory: a restart loses what wasn't synced, and the first
+    /// round after it takes a new device number. The WebAssembly build always starts this way.
     pub fn start(config: CoreConfig, time: Box<dyn TimeSource>) -> Result<Core, CoreError> {
-        let device = DeviceId(stable_id(&config.install_id));
-        let profile = ProfileId(stable_id(&config.profile_id));
-        let engine = SyncEngine::open(MemoryStore::new(), EngineConfig::new(profile), || device)
+        let (profile, device) = Self::own_numbers(&config);
+        let opened = local::in_memory(profile, device).map_err(|e| store_problem(&e))?;
+        Ok(Self::with(opened, profile, time))
+    }
+
+    /// Starts with the sync state in `data_dir`, a folder the app keeps for the core
+    /// (CORE-161): the unsent queue, the pull cursor and the device number survive a restart.
+    /// The folder is made if missing. A saved file that can't be read is moved aside and a
+    /// fresh one started; that, or a folder that can't be written, shows as the `SyncStatus`
+    /// problem, and the app still starts. Native builds only.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn start_in(
+        config: CoreConfig,
+        time: Box<dyn TimeSource>,
+        data_dir: &std::path::Path,
+    ) -> Result<Core, CoreError> {
+        let (profile, device) = Self::own_numbers(&config);
+        let opened = local::on_disk(data_dir, profile, device, time.now_ms())
             .map_err(|e| store_problem(&e))?;
-        Ok(Core {
+        Ok(Self::with(opened, profile, time))
+    }
+
+    /// The numbers this device writes under before any server gives it its own.
+    fn own_numbers(config: &CoreConfig) -> (ProfileId, DeviceId) {
+        (
+            ProfileId(stable_id(&config.profile_id)),
+            DeviceId(stable_id(&config.install_id)),
+        )
+    }
+
+    fn with(opened: Opened, own_profile: ProfileId, time: Box<dyn TimeSource>) -> Core {
+        let Opened {
+            engine,
+            binding,
+            problem,
+        } = opened;
+        let problem = problem.as_ref().map(open_problem);
+        let mut log = LogRing::default();
+        if let Some(problem) = &problem {
+            log.push(problem_entry(problem, time.now_ms()));
+        }
+        let (profile, bound_to) = match binding {
+            Some(Binding {
+                server_url,
+                profile,
+            }) => (profile, Some(server_url)),
+            None => (own_profile, None),
+        };
+        Core {
             inner: Mutex::new(Inner {
                 engine,
                 versions: BTreeMap::new(),
-                problem: None,
+                problem,
                 pending: Vec::new(),
                 session: None,
                 next_plan: None,
@@ -381,11 +471,47 @@ impl Core {
                 live: LiveState::default(),
                 profile,
                 link: None,
+                bound_to,
             }),
-            log: Mutex::new(LogRing::default()),
+            log: Mutex::new(log),
             time,
             sync_round: Mutex::new(()),
-        })
+            secrets: Mutex::new(Vec::new()),
+        }
+    }
+
+    fn secrets(&self) -> std::sync::MutexGuard<'_, Vec<String>> {
+        self.secrets
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Remembers a secret the host gave, so nothing the core writes can show it.
+    fn keep_secret(&self, secret: &str) {
+        let mut secrets = self.secrets();
+        secrets.retain(|s| s != secret);
+        secrets.push(secret.to_owned());
+        if secrets.len() > SECRETS_KEPT {
+            secrets.remove(0);
+        }
+    }
+
+    /// The same error, with every secret blanked from its text.
+    fn scrubbed(&self, error: CoreError) -> CoreError {
+        let CoreError::Failed {
+            code,
+            severity,
+            retryable,
+            user_text,
+            fix,
+        } = error;
+        CoreError::Failed {
+            code,
+            severity,
+            retryable,
+            user_text: blank(&user_text, &self.secrets()),
+            fix,
+        }
     }
 
     /// The client for the server `UseServer` named, for the core's own event channel.
@@ -394,13 +520,14 @@ impl Core {
     }
 
     fn use_server(&self, server_url: String, access_token: String) {
+        self.keep_secret(&access_token);
         let mut inner = self.lock();
         let url = server_url.trim().trim_end_matches('/').to_owned();
-        match &inner.link {
-            Some(link) if link.url == url => {
+        match (&inner.link, &inner.bound_to) {
+            (Some(link), _) if link.url == url => {
                 link.client.set_access_token(Some(access_token));
             }
-            Some(link) if link.bound => {
+            (_, Some(bound)) if *bound != url => {
                 inner.problem = Some(remote::other_server());
             }
             _ => {
@@ -409,7 +536,6 @@ impl Core {
                 inner.link = Some(ServerLink {
                     url,
                     client: Arc::new(client),
-                    bound: false,
                 });
             }
         }
@@ -427,6 +553,7 @@ impl Core {
         let outcome = self.sync_round(&mut report);
         let now = self.time.now_ms();
         let mut lines = Vec::new();
+        let outcome = outcome.map_err(|e| self.scrubbed(e));
         let mut inner = self.lock();
         inner.problem = outcome.err();
         if let Some(problem) = &inner.problem {
@@ -453,10 +580,11 @@ impl Core {
 
     fn sync_round(&self, report: &mut RoundReport) -> Result<(), CoreError> {
         let store = |e: StoreError| store_problem(&e);
-        let (client, bound) = {
+        let (client, url, bound) = {
             let inner = self.lock();
             let link = inner.link.as_ref().ok_or_else(remote::not_linked)?;
-            (Arc::clone(&link.client), link.bound)
+            let bound = inner.bound_to.as_deref() == Some(link.url.as_str());
+            (Arc::clone(&link.client), link.url.clone(), bound)
         };
         if !bound {
             // The profile's number from the session, and a fresh device number.
@@ -471,17 +599,21 @@ impl Core {
                 engine,
                 profile: profile_now,
                 link,
+                bound_to,
                 ..
             } = &mut *inner;
-            let link = link
-                .as_mut()
-                .filter(|l| Arc::ptr_eq(&l.client, &client))
+            link.as_ref()
+                .filter(|l| Arc::ptr_eq(&l.client, &client) && bound_to.is_none())
                 .ok_or_else(remote::other_server)?;
-            if !remote::rebind(engine, *profile_now, device, profile).map_err(store)? {
+            let binding = Binding {
+                server_url: url.clone(),
+                profile,
+            };
+            if !remote::rebind(engine, *profile_now, &binding, device).map_err(store)? {
                 return Err(remote::other_server());
             }
             *profile_now = profile;
-            link.bound = true;
+            *bound_to = Some(url);
         }
         let me = self.lock().engine.device();
         let batch = self.lock().engine.next_push().map_err(store)?;
@@ -523,24 +655,32 @@ impl Core {
     /// Writes one error to the log ring, with its catalogue code.
     fn note(&self, error: &CoreError) {
         let entry = problem_entry(error, self.time.now_ms());
-        self.log().push(entry);
+        self.write_log(vec![entry]);
     }
 
+    /// Every line goes in with the host's secrets blanked. The ring blanks anything that looks
+    /// like a token as well; this catches a secret in any form.
     fn write_log(&self, lines: Vec<LogEntry>) {
         if lines.is_empty() {
             return;
         }
+        let secrets = self.secrets().clone();
         let mut log = self.log();
-        for line in lines {
+        for mut line in lines {
+            line.message = blank(&line.message, &secrets);
+            line.target = blank(&line.target, &secrets);
             log.push(line);
         }
     }
 
     /// The log ring as JSON lines, oldest first, for the host to keep in its own storage.
+    /// Blanked again on the way out, since lines restored from before a restart, or written
+    /// before the host named its token, never passed through [`Core::write_log`] with it.
     pub fn logs_json_lines(&self) -> String {
+        let secrets = self.secrets().clone();
         let mut log = self.log();
         log.prune(self.time.now_ms());
-        log.to_json_lines()
+        blank(&log.to_json_lines(), &secrets)
     }
 
     /// Puts back what [`Core::logs_json_lines`] wrote before a restart, ahead of anything

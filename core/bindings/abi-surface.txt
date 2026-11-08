@@ -1,4 +1,4 @@
-core-abi 2.3
+core-abi 2.5
 == core_api.swift
 import Foundation
 #if canImport(core_apiFFI)
@@ -3242,6 +3242,15 @@ public static func start(config: CoreConfig)throws  -> CoreHandle  {
     )
 })
 }
+public static func startWithDataDir(config: CoreConfig, dataDir: String)throws  -> CoreHandle  {
+    return try  FfiConverterTypeCoreHandle_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+        uniffiCallStatus in
+    uniffi_core_uniffi_fn_constructor_corehandle_start_with_data_dir(
+        FfiConverterTypeCoreConfig_lower(config),
+        FfiConverterString.lower(dataDir),uniffiCallStatus
+    )
+})
+}
 open func abiVersion() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
         uniffiCallStatus in
@@ -3457,6 +3466,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_core_uniffi_checksum_constructor_corehandle_start() != 51122) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_core_uniffi_checksum_constructor_corehandle_start_with_data_dir() != 45165) {
         return InitializationResult.apiChecksumMismatch
     }
     uniffiCallbackInitChangeListener()
