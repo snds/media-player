@@ -4,8 +4,9 @@
 #
 # Which jobs run when. Mac minutes cost 10 times Linux minutes on this private repo, and Windows
 # minutes 2 times, so the Mac and Windows jobs run only where they earn it. "Full" means: a push to
-# main that changes server/ or this workflow, the weekly run, a run by hand, a pull request labelled
-# `full-ci`, or a pull request that touches a platform-sensitive path (the list is in the `gate` job).
+# main that changes server/ or this workflow, the weekly run (when main changed this week), a run by
+# hand, a pull request labelled `full-ci`, or a pull request that touches a platform-sensitive path
+# (the list is in the `gate` job).
 #
 #   job                                            | pull request | full
 #   -----------------------------------------------|--------------|------------------------
@@ -79,7 +80,7 @@ jobs:
     steps:
       # Depth 2: a pull request's checkout is a merge commit, and its first parent is the base
       # branch, so the two commits give the files the pull request changes.
-      - if: github.event_name == 'pull_request' || github.event_name == 'push'
+      - if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'schedule'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
@@ -95,6 +96,10 @@ jobs:
           # only the core crates the server builds in gets the Linux jobs: the weekly run covers
           # macOS and Windows for those, and core.yml tests those crates on all three.
           OWN_PATHS: ^(server/|\.github/workflows/server\.yml)
+          # The weekly run is full only when main changed something this workflow watches (the
+          # `paths` list) in the last 8 days. A quiet week gets the Linux jobs: a full run of this
+          # workflow and core.yml costs about 260 weighted minutes, an eighth of the month's 2,000.
+          WATCHED_PATHS: ^(server/|core/crates/|core/Cargo\.toml$|\.github/workflows/server\.yml$)
           # Platform-sensitive: a change here can break macOS or Windows while Linux passes.
           # - this workflow, and the toolchain pin every platform builds with
           # - the FFmpeg build and its checks, which build differently on each platform
@@ -112,6 +117,14 @@ jobs:
               else why="a push to main that changes only core crates the server builds in"; fi
             else
               full=true; why="a push to main whose previous commit can't be fetched"
+            fi
+          elif [[ $EVENT == schedule ]]; then
+            if git fetch -q --shallow-since="8 days ago" origin main 2>/dev/null; then
+              hits=$(git log --since="8 days ago" --name-only --format= FETCH_HEAD | grep -E "$WATCHED_PATHS" || true)
+              if [[ -n $hits ]]; then full=true; why="the weekly run, after changes on main this week"
+              else why="the weekly run, in a week with no change on main that this workflow watches"; fi
+            else
+              full=true; why="the weekly run, and this week's history can't be fetched"
             fi
           elif [[ $EVENT != pull_request ]]; then
             full=true; why="a $EVENT run"
