@@ -1,11 +1,13 @@
 //! Accounts, roles, passwords, tokens and device pairing (SRV-030, SRV-032, SRV-033, SRV-035,
 //! SRV-036). Passkeys and OIDC come later. The threat model is `engineering/server-threat-model.md`.
 //!
+//! - [`address_group`]: which addresses count as one caller for limits and lockouts (SRV-262).
 //! - [`policy`]: the one place that says who may do what.
 //! - [`secret`]: password hashes, opaque tokens and pairing codes.
 //! - [`media_links`]: signed media links for players that can't send a header (SRV-223).
 //! - [`Auth`]: the operations, which the HTTP API calls and which check the policy themselves.
 
+mod address;
 mod cleanup;
 mod device_flow;
 pub mod media_links;
@@ -14,6 +16,7 @@ pub mod secret;
 mod service;
 mod users;
 
+pub use address::address_group;
 pub use cleanup::{CLEANUP_JOB_KIND, CleanupJobHandler};
 pub use device_flow::{DeviceCodeLookup, PollOutcome, StartedDeviceCode};
 pub use media_links::{
