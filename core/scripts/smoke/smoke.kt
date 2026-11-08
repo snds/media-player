@@ -38,6 +38,9 @@ fun main(): Unit = runBlocking {
         val code = e.code.toString().split("_").mapIndexed { i, p -> if (i == 0) p.lowercase() else p.lowercase().replaceFirstChar { c -> c.uppercase() } }.joinToString("")
         println("error code=$code fix=$fix")
     }
+    val entry = (core.call(DirectCall.DescribeError("AUTH.TOKEN_REVOKED")) as DirectReply.ErrorEntry).entry
+    val entryFix = entry.fix.toString().split("_").mapIndexed { i, p -> if (i == 0) p.lowercase() else p.lowercase().replaceFirstChar { c -> c.uppercase() } }.joinToString("")
+    println("catalogue id=${entry.id} severity=${entry.severity.toString().lowercase()} fix=$entryFix adminOnly=${entry.adminOnly} fromServer=${entry.fromServer}")
     val requestJson = java.io.File("scripts/smoke/plan-request.json").readText()
     val p = (core.call(DirectCall.PlanPlayback(requestJson)) as DirectReply.PlaybackPlan).plan
     val status = p.status.toString().lowercase()

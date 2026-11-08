@@ -46,6 +46,17 @@ The generator refuses any schema shape it doesn't know, rather than guessing. Ev
 
 Tests replace the clock and the random numbers, so they never really wait.
 
+## Errors and the catalogue
+
+**Every `ApiError` maps to one entry in the shared error catalogue** (`core/crates/errors`, CORE-080). `ApiError::error_code()` gives the code, and `entry()` gives its severity, whether retrying can help, and the fix.
+
+- A problem from the server maps to its own `code`. A code this build doesn't know becomes `API.UNKNOWN_PROBLEM`, so there's always an entry to show.
+- Each kind with no server code has its own, such as `NET.SERVER_UNREACHABLE` for no connection.
+- `field_codes()` maps each rejected field of a validation problem the same way.
+- The server's own `retryable` flag wins over the catalogue's.
+
+The catalogue's `server_drift` test reads the server's spec and source, and fails when the server can send a code the catalogue doesn't have.
+
 ## Not done yet
 
 - **TLS.** The one transport today, `PlainHttp`, speaks plain HTTP only and refuses `https://`. A TLS transport needs a library whose licence passes `deny.toml` first.

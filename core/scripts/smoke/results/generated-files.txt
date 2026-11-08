@@ -14,6 +14,7 @@
 ./ts/DirectCall.ts
 ./ts/DirectReply.ts
 ./ts/ErrorCode.ts
+./ts/ErrorEntryView.ts
 ./ts/FixAction.ts
 ./ts/PlanStatusView.ts
 ./ts/PlanView.ts

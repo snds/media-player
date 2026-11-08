@@ -1,7 +1,8 @@
 //! What a call can fail with.
 
 use crate::generated::Problem;
-use crate::transport::TransportError;
+use crate::transport::{TransportError, TransportErrorKind};
+use core_errors::{Entry, ErrorCode};
 use std::fmt;
 use std::time::Duration;
 
@@ -32,6 +33,50 @@ impl ApiError {
         match self {
             ApiError::Problem { problem, .. } => Some(&problem.code),
             _ => None,
+        }
+    }
+
+    /// This error's code in the shared catalogue (CORE-080). Every kind maps to one: a server
+    /// problem to its own code, or to `API.UNKNOWN_PROBLEM` when this build doesn't know it.
+    pub fn error_code(&self) -> ErrorCode {
+        match self {
+            ApiError::Transport(e) => match e.kind {
+                TransportErrorKind::Connect => ErrorCode::NetServerUnreachable,
+                TransportErrorKind::Timeout => ErrorCode::NetTimedOut,
+                TransportErrorKind::Broken => ErrorCode::NetConnectionBroken,
+                TransportErrorKind::Unsupported => ErrorCode::NetAddressUnsupported,
+            },
+            ApiError::Problem { problem, .. } => ErrorCode::from_server(&problem.code),
+            ApiError::Status { .. } => ErrorCode::ApiUnreadableError,
+            ApiError::Unexpected { .. } => ErrorCode::ApiUnexpectedAnswer,
+            ApiError::NotSignedIn => ErrorCode::ApiNotSignedIn,
+            ApiError::BadInput(_) => ErrorCode::ApiBadInput,
+        }
+    }
+
+    /// The catalogue entry: severity, whether retrying can help, and the fix.
+    pub fn entry(&self) -> &'static Entry {
+        self.error_code().entry()
+    }
+
+    /// Whether trying again can help. The server's own flag wins when it sent one.
+    pub fn retryable(&self) -> bool {
+        match self {
+            ApiError::Problem { problem, .. } => problem.retryable,
+            _ => self.entry().retryable,
+        }
+    }
+
+    /// The catalogue code of each rejected field in a validation problem, with the field.
+    pub fn field_codes(&self) -> Vec<(&str, ErrorCode)> {
+        match self {
+            ApiError::Problem { problem, .. } => problem
+                .errors
+                .iter()
+                .flatten()
+                .map(|e| (e.field.as_str(), ErrorCode::from_server(&e.code)))
+                .collect(),
+            _ => Vec::new(),
         }
     }
 }

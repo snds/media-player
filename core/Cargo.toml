@@ -16,6 +16,8 @@ core-store = { path = "crates/store" }
 core-mediainfo = { path = "crates/mediainfo" }
 core-capabilities = { path = "crates/capabilities" }
 core-decision = { path = "crates/decision" }
+core-errors = { path = "crates/errors" }
+core-diagnostics = { path = "crates/diagnostics" }
 core-api = { path = "bindings/api" }
 # Exact pin. CORE-005: runtime and bindgen must move together, on purpose.
 uniffi = "=0.32.2"
