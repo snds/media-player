@@ -640,20 +640,18 @@ fn write_unique(root: &Path, relative: &str) {
 }
 
 /// The stored file at a path, in the library folder at `folder`.
-async fn file_in(fx: &Fixture, folder: &Path, relative: &Path) -> Option<mp_db::FileState> {
+/// `relative` is in the stored form, with `/` between parts on every system.
+async fn file_in(fx: &Fixture, folder: &Path, relative: &str) -> Option<mp_db::FileState> {
     let folders = fx.db.library_folders(&fx.library_id).await.unwrap();
     let folder = folders
         .iter()
         .find(|f| Path::new(&f.path) == folder)
         .unwrap();
-    fx.db
-        .file_state(&folder.id, relative.to_str().unwrap())
-        .await
-        .unwrap()
+    fx.db.file_state(&folder.id, relative).await.unwrap()
 }
 
 async fn file_at(fx: &Fixture, relative: &str) -> Option<mp_db::FileState> {
-    file_in(fx, &fx.root, Path::new(relative)).await
+    file_in(fx, &fx.root, relative).await
 }
 
 #[tokio::test]
@@ -688,8 +686,8 @@ async fn a_renamed_or_moved_file_keeps_its_id_probe_and_streams_without_a_new_pr
     );
 
     assert_eq!(file_at(&fx, "A renamed.mkv").await.unwrap().id, a.id);
-    let b_path = Path::new("Films").join("B").join("b.mkv");
-    assert_eq!(file_in(&fx, &fx.root, &b_path).await.unwrap().id, b.id);
+    // Stored with `/` on every system, Windows included.
+    assert_eq!(file_at(&fx, "Films/B/b.mkv").await.unwrap().id, b.id);
     assert!(file_at(&fx, "a.mkv").await.is_none());
     assert_eq!(
         fx.db.library_file_counts(&fx.library_id).await.unwrap(),
@@ -776,11 +774,10 @@ async fn a_file_that_went_missing_and_turns_up_elsewhere_is_found_again() {
         .await
         .unwrap();
     assert_eq!((summary.moved, summary.probed), (1, 0), "{summary:?}");
-    let later = Path::new("later").join("a.mkv");
     let page = fx.db.files_page(&fx.library_id, None, 50).await.unwrap();
     assert_eq!(page.len(), 1);
     assert_eq!(page[0].id, a.id);
-    assert_eq!(page[0].relative_path, later.to_str().unwrap());
+    assert_eq!(page[0].relative_path, "later/a.mkv");
     assert!(page[0].missing_since_ms.is_none(), "the flag clears");
 }
 
@@ -889,6 +886,6 @@ async fn an_unplugged_folder_does_not_hand_its_files_to_another_folder() {
     assert_eq!((summary.moved, summary.folders_unreachable), (0, 1));
     std::fs::rename(&unplugged, &first).unwrap();
     assert_eq!(file_at(&fx, "a.mkv").await.unwrap().id, a.id);
-    let in_second = file_in(&fx, &second, Path::new("a.mkv")).await.unwrap();
+    let in_second = file_in(&fx, &second, "a.mkv").await.unwrap();
     assert_ne!(in_second.id, a.id);
 }

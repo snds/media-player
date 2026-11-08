@@ -359,8 +359,7 @@ fn walk_folders(
                 .path()
                 .strip_prefix(&root)
                 .ok()
-                .and_then(Path::to_str)
-                .map(str::to_string)
+                .and_then(stored_relative)
             else {
                 counters.unsupported_names.fetch_add(1, Ordering::Relaxed);
                 continue;
@@ -670,6 +669,24 @@ impl WorkerContext {
     }
 }
 
+/// A path inside a library folder in the one form the database stores on every system: its parts
+/// joined with `/`. Windows would otherwise give `sub\file.mkv`, which matches no row written as
+/// `sub/file.mkv`, shows a different path in the API, and doesn't survive moving the database to
+/// another system. Parts are joined, not characters replaced, because on Linux and macOS `\` is an
+/// ordinary character in a name. `None` for a name that isn't valid Unicode, or a path that isn't
+/// plainly inside the folder.
+pub fn stored_relative(relative: &Path) -> Option<String> {
+    let mut parts = Vec::new();
+    for component in relative.components() {
+        match component {
+            std::path::Component::Normal(part) => parts.push(part.to_str()?),
+            std::path::Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    (!parts.is_empty()).then(|| parts.join("/"))
+}
+
 /// True only when the file's folder is there and the file isn't. An unplugged disk or a folder
 /// that can't be read says nothing, so its files can't be handed to another path. Any error other
 /// than "not found" counts as still there.
@@ -776,5 +793,45 @@ impl JobHandler for ScanJobHandler {
             "scan finished"
         );
         Ok(serde_json::to_string(&summary).ok())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::stored_relative;
+
+    /// Built from parts with `join`, so the path uses whatever separator this system does. The
+    /// stored form must come out the same on every system.
+    #[test]
+    fn paths_are_stored_with_forward_slashes_on_every_system() {
+        let nested = Path::new("Films").join("Quiet Hill (1998)").join("a.mkv");
+        assert_eq!(
+            stored_relative(&nested).as_deref(),
+            Some("Films/Quiet Hill (1998)/a.mkv")
+        );
+        assert_eq!(
+            stored_relative(Path::new("a.mkv")).as_deref(),
+            Some("a.mkv")
+        );
+        assert_eq!(
+            stored_relative(&Path::new(".").join("b").join("a.mkv")).as_deref(),
+            Some("b/a.mkv")
+        );
+        assert_eq!(stored_relative(&Path::new("..").join("a.mkv")), None);
+        assert_eq!(stored_relative(Path::new("")), None);
+    }
+
+    /// On Windows `\` divides parts. Elsewhere it's an ordinary character, and a name holding one
+    /// keeps it, so the fix can't be a plain character swap.
+    #[test]
+    fn a_backslash_is_a_separator_only_where_the_system_says_so() {
+        let stored = stored_relative(Path::new(r"dir\a.mkv")).unwrap();
+        if cfg!(windows) {
+            assert_eq!(stored, "dir/a.mkv");
+        } else {
+            assert_eq!(stored, r"dir\a.mkv");
+        }
     }
 }
