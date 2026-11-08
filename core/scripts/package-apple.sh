@@ -39,11 +39,17 @@ for s in "${SLICES[@]}"; do
   IFS='|' read -r name rt _ _ <<<"$s"
   echo "== $name ($rt)"
   cargo build -q --locked -p core-uniffi --lib --profile "$PROFILE" --target "$rt"
+  # The bindgen tool and its crates (uniffi_bindgen, clap, goblin, askama, toml) must never
+  # ship: they live in core-uniffi-bindgen. One of them in the library fails the package.
+  if ar -t "target/$rt/$PROFILE/libcore_uniffi.a" | grep -E '^(uniffi_bindgen|clap|clap_builder|goblin|askama|toml)-'; then
+    echo "bindgen tooling is in the $name library; see core/bindings/uniffi-bindgen" >&2
+    exit 1
+  fi
   xcargs+=(-library "target/$rt/$PROFILE/libcore_uniffi.a" -headers "$WORK/headers")
 done
 
 # Generate Swift from the macOS build, so the package and the slices come from one source.
-cargo run -q --locked -p core-uniffi --bin uniffi-bindgen -- generate \
+cargo run -q --locked -p core-uniffi-bindgen --bin uniffi-bindgen -- generate \
   --library "target/aarch64-apple-darwin/$PROFILE/libcore_uniffi.dylib" \
   --language swift --out-dir "$WORK/swift" >/dev/null
 cp "$WORK"/swift/*.swift "$PKG/Sources/AppCore/"

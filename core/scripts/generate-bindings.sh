@@ -19,7 +19,7 @@ case "$(uname -s)" in
   *) LIB=target/debug/libcore_uniffi.so ;;
 esac
 for lang in swift kotlin; do
-  cargo run -q -p core-uniffi --bin uniffi-bindgen -- generate --library "$LIB" --language "$lang" --out-dir "$OUT/$lang" >/dev/null
+  cargo run -q -p core-uniffi-bindgen --bin uniffi-bindgen -- generate --library "$LIB" --language "$lang" --out-dir "$OUT/$lang" >/dev/null
 done
 
 cargo run -q -p core-api --features ts --bin core-api-gen -- "$OUT/ts"

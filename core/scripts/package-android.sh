@@ -54,6 +54,13 @@ for abi in $ABIS; do
   cp "target/$rt/$PROFILE/libcore_uniffi.so" "$AAR/jni/$abi/"
 done
 
+# The bindgen tool's crates must never be in what ships: they live in core-uniffi-bindgen.
+if cargo tree -q --locked -p core-uniffi -e normal,no-proc-macro --target aarch64-linux-android --prefix none \
+  | grep -E '^(uniffi_bindgen|clap|goblin|askama|toml) '; then
+  echo "bindgen tooling is in the Android library's dependencies; see core/bindings/uniffi-bindgen" >&2
+  exit 1
+fi
+
 # shellcheck disable=SC2086
 python3 scripts/check-android-libs.py "$AAR/jni" $ABIS
 # Sizes for CORE-014 (scripts/size-check.py), one row per ABI.
@@ -72,7 +79,7 @@ case "$(uname -s)" in
   Darwin) HOSTLIB=target/debug/libcore_uniffi.dylib ;;
   *) HOSTLIB=target/debug/libcore_uniffi.so ;;
 esac
-cargo run -q --locked -p core-uniffi --bin uniffi-bindgen -- generate --library "$HOSTLIB" \
+cargo run -q --locked -p core-uniffi-bindgen --bin uniffi-bindgen -- generate --library "$HOSTLIB" \
   --language kotlin --out-dir "$OUT/kotlin" >/dev/null
 # The host build, next to the AAR (not in it), so the Kotlin smoke app can run the AAR's
 # classes on a JVM (CORE-092, scripts/smoke/smoke-android-app.sh).

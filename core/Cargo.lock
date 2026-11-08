@@ -557,6 +557,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "core-uniffi-bindgen"
+version = "0.0.1"
+dependencies = [
+ "uniffi",
+]
+
+[[package]]
 name = "core-wasm"
 version = "0.0.1"
 dependencies = [

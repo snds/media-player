@@ -111,7 +111,7 @@ jobs:
           #   generator, the shared smoke scenario and the Swift smoke app
           # - the Apple package script and the size baseline it's checked against
           PLATFORM_PATHS: >-
-            ^(\.github/workflows/(core|core-release)\.yml|core/rust-toolchain\.toml|core/bindings/(uniffi|tauri)/|core/scripts/(generate-bindings|package-apple)\.sh|core/scripts/smoke/|core/smoke-apps/apple/|core/size-baseline\.tsv)
+            ^(\.github/workflows/(core|core-release)\.yml|core/rust-toolchain\.toml|core/bindings/(uniffi|uniffi-bindgen|tauri)/|core/scripts/(generate-bindings|package-apple)\.sh|core/scripts/smoke/|core/smoke-apps/apple/|core/size-baseline\.tsv)
         run: |
           full=false
           if [[ $EVENT == push && $REF == refs/heads/main ]]; then
@@ -271,7 +271,7 @@ jobs:
         run: |
           rm -rf generated/swift
           cargo build -q -p core-uniffi --locked
-          cargo run -q -p core-uniffi --locked --bin uniffi-bindgen -- generate --library target/debug/libcore_uniffi.dylib --language swift --out-dir generated/swift >/dev/null
+          cargo run -q -p core-uniffi-bindgen --locked --bin uniffi-bindgen -- generate --library target/debug/libcore_uniffi.dylib --language swift --out-dir generated/swift >/dev/null
       - name: Compile and run the generated Swift
         run: ./scripts/smoke/smoke-swift.sh | tee target/smoke-swift.txt
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
