@@ -1,0 +1,62 @@
+# The fake API server (CORE-090)
+
+_Written 2026-11-07. Code: [`core/sim/server`](../sim/server)._
+
+## Short answer
+
+**One fake server for core tests and UI teams, built from the server's own spec.** It answers the calls the API client covers, on the loopback address only. Every answer starts from an example in `server/openapi/openapi.json`, and is checked against that file before it goes out. So when the server changes its spec, the fake either follows on its own or a test says what no longer fits.
+
+**It can also be a bad network.** Latency, jitter, dropped connections, stalls, cut-off bodies and a server that hangs. Faults are seeded, so a run replays exactly.
+
+## Running it
+
+From `core/`:
+
+```
+cargo run -p core-sim-server -- --scenario signed-in --port 8096
+```
+
+It prints its address and the "kept" token pair, which is the spec's example `TokenSet`. An app can use those as if it had signed in earlier, or sign in with any username and any password except `wrong password`.
+
+Network flags: `--latency-ms N`, `--jitter-ms N`, `--drop N`, `--partial N` and `--hang N`, where N is a chance per thousand requests. `--stall-ms N` makes every answer wait N ms and then hang up. `--seed N` picks the run.
+
+## Scenarios
+
+| Name | What the server is like |
+|---|---|
+| `signed-in` | One library with one film. The kept tokens work. |
+| `token-expired` | The kept access token has run out (`AUTH.TOKEN_EXPIRED`). The kept refresh token gets a new pair, once. Signing in again works. |
+| `token-revoked` | The device was signed out on the server. Both kept tokens get `AUTH.TOKEN_REVOKED`. Only signing in again works. |
+| `empty-server` | No libraries yet. |
+| `empty-library` | One library with nothing in it. |
+| `server-busy` | The first playback starts get `429 PLAYBACK.SERVER_BUSY` with `Retry-After`. `--busy-retry-after SECS` and `--busy-times N` set it; the default is 2 seconds, twice. |
+| `unplayable` | Starting playback answers `200`: nothing on this device can play it, and no session is made. |
+
+Every scenario also answers the usual mistakes: an unknown library or file is `404`, a bad body is `400`, a missing or made-up token is `401 AUTH.TOKEN_INVALID`, and a session can be stopped once.
+
+"Server busy" is only on starting playback, because that's the only covered call where the spec lists `429` or `503`. The fake never sends a status the spec doesn't list.
+
+## How it stays in step with the spec
+
+- **Answers come from the spec's examples.** The spec is read at build time, so a changed example changes the fake.
+- **Each answer is checked as it's sent.** The status must be one the spec lists for that call, and the body must match its schema. Fields the spec doesn't have are refused too, which is stricter than JSON Schema on purpose. Anything that fails is written down, and every test asserts there was nothing.
+- **A new kind of schema rule is refused, not skipped.** The checker knows the keywords the spec uses today. If the spec starts using another one, such as `maxLength`, the checks fail until someone teaches it.
+- **The fake answers exactly what the client covers.** The `scenarios` test in `core-api-client` compares the two lists, and checks each call's method, path, token and success statuses against the spec.
+
+## In tests
+
+```rust
+let sim = SimServer::start(Scenario::TokenExpired, Conditions::none());
+let client = ApiClient::new(sim.url(), PlainHttp::default());
+// ...
+assert!(sim.violations().is_empty());
+```
+
+`Conditions::none().with_scripted(0, Fault::Drop)` drops only the first request. `with_fault(Fault::Drop, 300)` drops 3 in 10. `FakeServer::start(|n, request| reply)` still takes a hand-written script, for a test that needs an answer no scenario gives.
+
+## What it doesn't do yet
+
+- Only the 10 calls the client covers. Media routes, sync, devices and admin calls get `404`.
+- Plain HTTP only, like the client. No TLS.
+- One page of results. `limit` and `cursor` are accepted and ignored.
+- No 50k-item library (CORE-091), server restart or clock skew yet.

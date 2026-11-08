@@ -15,7 +15,7 @@ _Written 2026-11-07. Code: [`core/crates/api-client`](../crates/api-client)._
 - Libraries, one library, and a library's files. The server has no item model yet.
 - Starting playback with `core_capabilities::DeviceCaps` and an optional `core_decision::UserChoice`, and stopping it.
 
-To cover another call, add its `operationId` to `OPERATIONS` in `src/codegen.rs`, run the generator, and write the method in `src/client.rs`.
+To cover another call, add its `operationId` to `OPERATIONS` in `src/codegen.rs`, run the generator, and write the method in `src/client.rs`. Then teach the fake server to answer it ([sim-server.md](sim-server.md)): add the id to `COVERED` in `core/sim/server/src/scenario.rs`. The `scenarios` test fails until the two lists match.
 
 ## Regenerating
 
