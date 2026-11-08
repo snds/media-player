@@ -29,6 +29,7 @@ enum Kind {
     LoopbackAddress,
     DatabaseUrl,
     LogLevel,
+    Flag,
 }
 
 /// The description of one setting.
@@ -48,6 +49,7 @@ pub struct Setting {
 enum DefaultValue {
     Text(&'static str),
     Int(i64),
+    Flag(bool),
 }
 
 /// Every setting the server knows. Not editable through the API, on purpose:
@@ -135,6 +137,15 @@ pub const SETTINGS: &[Setting] = &[
         is_editable: true,
         is_secret: false,
     },
+    // Off until an owner turns it on: no ticket says it starts on, and the name may be personal.
+    // It also needs a non-loopback `server.bind`, which this version refuses (SRV-024).
+    Setting {
+        key: "discovery.advertise",
+        kind: Kind::Flag,
+        default: DefaultValue::Flag(false),
+        is_editable: true,
+        is_secret: false,
+    },
     // The most disk every playback session's segments may take together, in MiB (SRV-078). 16 GiB
     // unless set. The least is 256 MiB, room for a few films' segments ahead of their players.
     Setting {
@@ -202,6 +213,8 @@ pub struct Config {
     pub probe_workers: usize,
     pub walk_queue_capacity: usize,
     pub probe_timeout_secs: u64,
+    /// Whether the server announces itself on the local network with mDNS (SRV-024).
+    pub discovery_advertise: bool,
     pub segment_cache_max_mb: u64,
 }
 
@@ -298,6 +311,7 @@ impl Layers {
                 let default = match setting.default {
                     DefaultValue::Text(t) => Value::from(t),
                     DefaultValue::Int(i) => Value::from(i),
+                    DefaultValue::Flag(b) => Value::from(b),
                 };
                 (default, Source::Default)
             };
@@ -337,6 +351,7 @@ impl Layers {
             probe_workers: int("scan.probe_workers") as usize,
             walk_queue_capacity: int("scan.walk_queue_capacity") as usize,
             probe_timeout_secs: int("scan.probe_timeout_secs") as u64,
+            discovery_advertise: values["discovery.advertise"].0.as_bool() == Some(true),
             segment_cache_max_mb: int("playback.segment_cache_max_mb") as u64,
         };
         Ok(Resolved {
@@ -486,10 +501,13 @@ fn flatten(
         toml::Value::Integer(i) => {
             out.insert(prefix.to_string(), Value::from(*i));
         }
+        toml::Value::Boolean(b) => {
+            out.insert(prefix.to_string(), Value::from(*b));
+        }
         _ => issues.push(ConfigIssue {
             setting: prefix.to_string(),
             code: "CONFIG.WRONG_TYPE",
-            message: format!("Setting `{prefix}` must be text or a whole number."),
+            message: format!("Setting `{prefix}` must be text, a whole number, or true or false."),
         }),
     }
 }
@@ -690,6 +708,19 @@ fn check_value(setting: &Setting, raw: &Value) -> Result<Value, ConfigIssue> {
             }
             Ok(Value::from(text))
         }
+        Kind::Flag => match raw {
+            Value::Bool(b) => Ok(Value::from(*b)),
+            // Environment variables are always text.
+            Value::String(s) if s.trim() == "true" => Ok(Value::from(true)),
+            Value::String(s) if s.trim() == "false" => Ok(Value::from(false)),
+            _ => Err(issue(
+                "CONFIG.WRONG_TYPE",
+                format!(
+                    "Setting `{key}` must be true or false, but it is {}.",
+                    shown()
+                ),
+            )),
+        },
     }
 }
 
@@ -934,6 +965,25 @@ mod tests {
         let from_file = resolve(text, &[]).unwrap().config();
         let defaults = resolve("", &[]).unwrap().config();
         assert_eq!(from_file, defaults);
+    }
+
+    #[test]
+    fn advertising_is_off_unless_turned_on_and_takes_only_true_or_false() {
+        assert!(!resolve("", &[]).unwrap().config().discovery_advertise);
+        let on = "[discovery]\nadvertise = true\n";
+        assert!(resolve(on, &[]).unwrap().config().discovery_advertise);
+        let env_off = [("MP_SERVER_DISCOVERY__ADVERTISE", "false")];
+        assert!(!resolve(on, &env_off).unwrap().config().discovery_advertise);
+        let issue = only_issue(resolve("[discovery]\nadvertise = \"yes\"\n", &[]).unwrap_err());
+        assert_eq!(issue.setting, "discovery.advertise");
+        assert!(issue.message.contains("true or false"), "{}", issue.message);
+
+        let handle = ConfigHandle::new(Layers::default()).unwrap();
+        let change = ("discovery.advertise".to_string(), Some(json!(true)));
+        handle
+            .apply(handle.check_admin_changes(&[change]).unwrap())
+            .unwrap();
+        assert!(handle.get().discovery_advertise, "an admin can turn it on");
     }
 
     #[test]

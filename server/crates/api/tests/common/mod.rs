@@ -38,6 +38,8 @@ pub struct App {
     pub events: Arc<Events>,
     /// The owner's tokens, when the app was set up.
     pub owner: Option<Value>,
+    /// The state the router was built from.
+    pub state: AppState,
 }
 
 /// An app with no owner yet.
@@ -79,12 +81,13 @@ pub async fn unclaimed_full(layers: Layers, playback: Playback, settings: EventS
     App {
         _dir: dir,
         media,
-        router: router(state),
+        router: router(state.clone()),
         db,
         auth,
         playback,
         events,
         owner: None,
+        state,
     }
 }
 

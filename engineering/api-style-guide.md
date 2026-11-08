@@ -309,3 +309,41 @@ Each is **Draft, awaits Sean**, and the recommendation is the one written above.
 - **Generator behaviour.** The claims in §11 come from general experience. SRV-021 should confirm them on the actual generator.
 - **RFC 8594 and RFC 9457.** Cited from general knowledge. I read RFC 9745 and Spectral's page for this draft.
 - **24-hour key lifetime, limit figures.** Proposals, and not measured.
+
+## 16. Finding the server on the local network (mDNS)
+
+_Added 2026-11-08 with [SRV-024](../backlog/server.md). Code: `server/crates/net` (`mp-net`)._
+
+**The server can announce itself with mDNS and DNS-SD** ([RFC 6762](https://www.rfc-editor.org/rfc/rfc6762), [RFC 6763](https://www.rfc-editor.org/rfc/rfc6763)), so an app on the same network finds it without an address. The announcement tells the network only what `GET /.well-known/server` already tells anyone.
+
+**It's off by default.** The admin setting `discovery.advertise` (true or false) turns it on, and takes effect within about five seconds. It also needs `server.bind` beyond this computer. This version only allows loopback, so nothing is announced yet, and the port 5353 socket is never opened.
+
+| What | Value |
+|---|---|
+| Service type | `_mp-server._tcp.local.` A neutral code name ([legal check list](../docs/legal-check-list.md) row 12). It may change with the product name (PGM-002). Apple apps list it in `NSBonjourServices` |
+| Instance name | The server's name, then the last 4 letters of its ID, as in `Den (2r9w)`. Cut to 63 bytes |
+| Host name | `mp-` and the last 12 letters of the ID, as in `mp-6b0c5z7t2r9w.local` |
+| Port (SRV) | The API's TCP port |
+| Addresses | IPv4 only. The bound address, or the computer's local network address when bound to every interface |
+
+**TXT keys.** Exactly these five, in this order. A test fails if one is added, so a new key needs a look at threat model TOK-14 first.
+
+| Key | Value | Same as in `/.well-known/server` |
+|---|---|---|
+| `txtvers` | `1`. Raised only for a change apps can't ignore | — |
+| `id` | The server ID | `server_id` |
+| `api` | The current API major version, `v1` | first of `api_versions` |
+| `tls` | `1` if the port speaks TLS, `0` if not. An app needs this before it connects. Always `0` until SRV-180 | the scheme the app reached |
+| `name` | The owner's name for the server. Untrusted text, control characters removed, cut to 250 bytes | `name` |
+
+**Never in the advert:** tokens, account or device names, paths, the exact build, sign-in methods, or anything else. Apps check what they found with `GET /.well-known/server`, then pair as usual. A device on the network can pretend to be a server, so the first pairing shows the name and key (threat model INV-10).
+
+**Lifecycle:**
+- When it starts, or when the name, an address or the setting changes, the server sends the records twice, a second apart (RFC 6762 §8.3).
+- Records that went away get a goodbye first: the same record with a TTL of zero (§10.1).
+- Turning it off, or stopping the server, sends a goodbye for everything.
+- A query from port 5353 is answered to the group. One from another port is a one-shot query, answered straight back with its ID, the question and TTLs of at most 10 seconds (§6.7).
+
+**Shortcuts from the RFCs.** No probing (§8), because both names end in part of the ID, so two servers can't collide. No random answer delay or known-answer suppression (§6, §7.1), which only save traffic on a busy network. No IPv6.
+
+**Not verified:** a real network. Every test runs over loopback, with a plain socket standing in for the multicast group. `the_real_multicast_socket_opens` opens the real socket and is ignored by default. No app browses for it yet (CORE-025, APL-139).
