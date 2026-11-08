@@ -371,7 +371,11 @@ async fn the_folder_browser_shows_folders_inside_its_roots_and_nothing_else() {
     let mut refusals = vec![
         (real(&secret), "REQUEST.NOT_ALLOWED"),
         (top, top_code),
-        (in_root("../secret"), "LIBRARY.FOLDER_NOT_ABSOLUTE"),
+        // Written out, not joined: joining onto a Windows `\\?\` path would resolve the `..` first.
+        (
+            format!("{start}{sep}..{sep}secret", sep = std::path::MAIN_SEPARATOR),
+            "LIBRARY.FOLDER_NOT_ABSOLUTE",
+        ),
         ("media/Films".to_owned(), "LIBRARY.FOLDER_NOT_ABSOLUTE"),
         (in_root("note.txt"), "LIBRARY.NOT_A_FOLDER"),
         (in_root("missing"), "LIBRARY.FOLDER_UNREADABLE"),
