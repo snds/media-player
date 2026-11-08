@@ -71,6 +71,20 @@ jobs:
         run: cargo clippy -p core-wasm --target wasm32-unknown-unknown --locked -- -D warnings
       - name: Generate every binding
         run: ./scripts/generate-bindings.sh
+      # CORE-101: a surface change needs a CORE_ABI bump, MAJOR for any removal. Compares
+      # core/bindings/abi-surface.txt with the base branch's copy (none yet: it passes).
+      - name: ABI-diff gate
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          rm -f target/abi-base.txt
+          if [[ $EVENT == pull_request ]]; then base=$BASE_REF; else base=$BEFORE; fi
+          if git fetch -q --depth=1 origin "$base" 2>/dev/null; then
+            git show FETCH_HEAD:core/bindings/abi-surface.txt > target/abi-base.txt 2>/dev/null || rm -f target/abi-base.txt
+          fi
+          python3 scripts/abi-check.py check generated/swift target/abi-base.txt
       - name: Compile and run the generated Swift
         run: ./scripts/smoke/smoke-swift.sh | tee target/smoke-swift.txt
       - name: Fetch Kotlin tools
@@ -83,6 +97,93 @@ jobs:
         run: diff target/smoke-swift.txt target/smoke-kotlin.txt && diff target/smoke-swift.txt target/smoke-ts.txt
       - name: Tauri commands through Tauri's own test IPC
         run: cargo test -p core-tauri --features host --locked
+
+  apple-package:
+    # CORE-010: the XCFramework (iOS, tvOS, each with simulator, and macOS) in a Swift
+    # package. Unsigned. Every slice links the smoke script; macOS also runs it.
+    name: Apple package (XCFramework, Swift package)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned toolchain and the Apple targets
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-tvos aarch64-apple-tvos-sim
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/target
+          key: ${{ runner.os }}-core-apple-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
+      - name: Build the XCFramework and Swift package, and link every slice
+        run: ./scripts/package-apple.sh
+      - name: Run the Swift smoke through the package
+        run: ./scripts/smoke/smoke-swift-package.sh | tee target/smoke-package.txt
+      - name: Run the Swift smoke through the debug dylib
+        run: |
+          cargo build -q --locked -p core-uniffi
+          cargo run -q --locked -p core-uniffi --bin uniffi-bindgen -- generate --library target/debug/libcore_uniffi.dylib --language swift --out-dir generated/swift > /dev/null
+          ./scripts/smoke/smoke-swift.sh | tee target/smoke-dylib.txt
+      - name: Both must print the same
+        run: diff target/smoke-dylib.txt target/smoke-package.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: core-apple
+          path: core/target/apple/AppCore.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  android-package:
+    # CORE-011: the AAR for arm64-v8a, armeabi-v7a and x86_64, with AND-135's check (every
+    # ABI present, every .so 16 KB aligned). The Kotlin smoke runs the AAR's classes on a JVM.
+    name: Android package (AAR, 16 KB check)
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: 30.0.16248370 # the CORE-002 spike's NDK
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned toolchain and the Android targets
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install the pinned NDK
+        run: |
+          ndk=$ANDROID_HOME/ndk/$NDK_VERSION
+          [[ -d $ndk ]] || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/target
+            core/build-tools
+          key: ${{ runner.os }}-core-android-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
+      - name: Fetch Kotlin tools
+        run: ./scripts/fetch-kotlin-tools.sh
+      - name: Build the AAR and check every native library
+        run: ./scripts/package-android.sh
+      - name: Run the Kotlin smoke against the AAR's classes
+        run: ./scripts/smoke/smoke-kotlin-aar.sh | grep -v JAVA_TOOL | tee target/smoke-aar.txt
+      - name: Run the Kotlin smoke from the generated sources
+        run: |
+          cargo run -q --locked -p core-uniffi --bin uniffi-bindgen -- generate --library target/debug/libcore_uniffi.so --language kotlin --out-dir generated/kotlin > /dev/null
+          ./scripts/smoke/smoke-kotlin.sh | grep -v JAVA_TOOL | tee target/smoke-sources.txt
+      - name: Both must print the same
+        run: diff target/smoke-sources.txt target/smoke-aar.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: core-android
+          path: |
+            core/target/android/core-release.aar
+            core/target/android/core-release.pom
+          if-no-files-found: error
+          retention-days: 14
 
   quality:
     name: format and licences
