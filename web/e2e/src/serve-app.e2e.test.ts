@@ -71,6 +71,17 @@ describe('SRV-228: the server serves the web app on its own origin', () => {
     expect(await field.inputValue()).toBe(started.user_code);
     expect(new URL(page.url()).pathname).toBe('/link');
 
+    // The component library's dialog (WEB-018, on Ark UI) opens and closes under the policy too: Ark sets
+    // styles and focus from script, which must all be allowed. Escape closes it without turning the TV away.
+    await page.getByRole('button', { name: 'Find device' }).click();
+    await page.getByRole('heading', { level: 2, name: '“Den TV” wants to join' }).waitFor();
+    await page.getByRole('button', { name: 'Turn away…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Turn away “Den TV”?' });
+    await dialog.waitFor();
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    await expect.poll(() => page.evaluate(() => document.activeElement?.textContent)).toBe('Turn away…');
+
     // Home, on the same sign-in, opens the event channel to the same server, under the policy.
     await page.goto(`${server.origin}/`);
     await expect.poll(() => sockets.length, { timeout: 10_000 }).toBeGreaterThan(0);

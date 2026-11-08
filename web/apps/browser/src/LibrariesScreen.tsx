@@ -5,6 +5,8 @@
 // reconnects; scan lines follow `library.scan_progressed` with no polling. The server can't rename, change or
 // remove a library yet, so the screen says so instead of offering it. Loaded only when an admin opens it.
 import type { ApiClient, Library } from '@web/api';
+import { Button } from '@web/ui/button';
+import { Status } from '@web/ui/feedback';
 import { createEffect, createSignal, For, on, onCleanup, onMount, Show, untrack, type JSX } from 'solid-js';
 import { detectedLine, foldersCount, isForbidden, readLibraries, sayListError, sayScanError, scanNow, scanStarted, typeName } from './libraries';
 import { NotAllowed } from './NotAllowed';
@@ -116,29 +118,23 @@ export function LibrariesScreen(props: LibrariesProps): JSX.Element {
   return (
     <Show when={!denied()} fallback={<NotAllowed onBack={() => props.onBack()} />}>
       <section class="app__card" aria-labelledby="libraries-heading">
-        <button class="app__back" type="button" onClick={() => props.onBack()}>
-          Back to Home
-        </button>
+        <Button onClick={() => props.onBack()}>Back to Home</Button>
         <h1 class="app__title" id="libraries-heading" tabindex="-1" ref={(el) => (heading = el)}>
           Manage libraries
         </h1>
         <p class="app__body">Each library's folders, and what the server found in them. Scan now looks for new and changed files, and notes files that are gone.</p>
         <div class="app__actions">
-          <button class="app__button" type="button" onClick={() => props.onAdd()}>
+          <Button variant="primary" onClick={() => props.onAdd()}>
             Add a library
-          </button>
+          </Button>
         </div>
         <p class="app__card-note">Renaming a library, changing its folders or type, and removing it can't be done from here yet: the server doesn't offer them.</p>
-        <p class="app__status" role="status">
-          {said()}
-        </p>
+        <Status>{said()}</Status>
         <Show when={trouble()}>
           <p class="app__error" role="alert">
             {trouble()}
           </p>
-          <button class="app__back" type="button" onClick={() => void load()}>
-            Try again
-          </button>
+          <Button onClick={() => void load()}>Try again</Button>
         </Show>
         <Show when={libraries()} fallback={<Show when={!trouble()}><p class="app__status">Loading the libraries…</p></Show>}>
           {(list) => (
@@ -180,16 +176,14 @@ export function LibrariesScreen(props: LibrariesProps): JSX.Element {
                           </p>
                         </Show>
                         <div class="app__actions">
-                          <button
-                            class="app__back"
-                            type="button"
+                          <Button
                             aria-label={`Scan ${library.name} now`}
                             aria-describedby={error() ? `${lineId} ${errorId}` : lineId}
-                            disabled={starting().has(library.id)}
+                            loading={starting().has(library.id)}
                             onClick={() => onScan(library)}
                           >
                             Scan now
-                          </button>
+                          </Button>
                         </div>
                       </li>
                     );

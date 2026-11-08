@@ -1,0 +1,29 @@
+/* WEB-018: ProgressBar, Meter and Status, in the look the browser app had. */
+.ui-progress {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: calc(var(--size-space-md) * 6);
+  block-size: var(--size-space-sm);
+  accent-color: var(--color-accent);
+}
+
+.ui-meter {
+  inline-size: 100%;
+  block-size: var(--size-space-md);
+  accent-color: var(--color-accent);
+}
+
+.ui-status {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+/* Read by screen readers, not drawn. */
+.ui-visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

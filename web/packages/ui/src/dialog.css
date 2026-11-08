@@ -1,0 +1,38 @@
+/* WEB-018: Dialog. The look of the browser's own modal it replaced: the raised surface over a scrim. */
+.ui-dialog__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: var(--color-scrim);
+}
+
+/* Centres the dialog, keeps it clear of the edges, and scrolls when it's taller than the window. */
+.ui-dialog__positioner {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: var(--size-space-md);
+}
+
+.ui-dialog {
+  box-sizing: border-box;
+  inline-size: min(100%, 32rem);
+  padding: var(--size-space-lg);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--size-radius-lg);
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+}
+
+.ui-dialog > * + * {
+  margin-block-start: var(--size-space-md);
+}
+
+.ui-dialog__title {
+  margin: 0;
+  font: var(--type-headline);
+  letter-spacing: var(--type-headline-letter-spacing);
+}

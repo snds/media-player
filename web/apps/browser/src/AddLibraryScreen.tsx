@@ -4,6 +4,9 @@
 // focus. Once added, the app goes to Home, where the first scan's items show as they're found. Loaded only
 // when an admin opens it.
 import type { ApiClient, Library } from '@web/api';
+import { Button } from '@web/ui/button';
+import { Status } from '@web/ui/feedback';
+import { Select, TextField } from '@web/ui/field';
 import { createSignal, For, Show, untrack, type JSX } from 'solid-js';
 import { addLibrary, checkForm, CONTENT_CHOICES, sayAddError, type FormErrors } from './add-library';
 
@@ -48,72 +51,46 @@ export function AddLibraryScreen(props: AddLibraryProps): JSX.Element {
       .finally(() => setWorking(false));
   };
 
-  const describedBy = (hint: string, error: string | undefined, errorId: string) => (error ? `${hint} ${errorId}` : hint);
-
   return (
     <section class="app__card" aria-labelledby="add-library-heading">
-      <button class="app__back" type="button" onClick={() => props.onBack()}>
-        {props.backLabel ?? 'Back to Home'}
-      </button>
+      <Button onClick={() => props.onBack()}>{props.backLabel ?? 'Back to Home'}</Button>
       <h1 class="app__title" id="add-library-heading">
         Add a library
       </h1>
       <p class="app__body">The server reads the folder and everything in it. Films and shows start to appear on Home within seconds.</p>
       <form class="app__form" onSubmit={onSubmit} novalidate>
-        <label class="app__field">
-          <span>Name</span>
-          <input
-            id="add-library-name"
-            name="name"
-            autocomplete="off"
-            maxlength={200}
-            aria-invalid={errors().name ? 'true' : undefined}
-            aria-describedby={describedBy('add-library-name-hint', errors().name, 'add-library-name-error')}
-            ref={(el) => (nameField = el)}
-          />
-        </label>
-        <p class="app__card-note" id="add-library-name-hint">
-          What everyone sees, such as Films or Kids' shows.
-        </p>
-        <Show when={errors().name}>
-          <p class="app__error" id="add-library-name-error">
-            {errors().name}
-          </p>
-        </Show>
+        <TextField
+          label="Name"
+          hint="What everyone sees, such as Films or Kids' shows."
+          error={errors().name}
+          id="add-library-name"
+          name="name"
+          autocomplete="off"
+          maxlength={200}
+          ref={(el) => (nameField = el)}
+        />
 
-        <label class="app__field">
-          <span>Folder on the server</span>
-          <input
-            id="add-library-folder"
-            name="folder"
-            autocomplete="off"
-            autocapitalize="off"
-            autocorrect="off"
-            spellcheck={false}
-            aria-invalid={errors().folder ? 'true' : undefined}
-            aria-describedby={describedBy('add-library-folder-hint', errors().folder, 'add-library-folder-error')}
-            ref={(el) => (folderField = el)}
-          />
-        </label>
-        <p class="app__card-note" id="add-library-folder-hint">
-          The full path as the server's computer sees it, such as /mnt/media/films or D:\Films. Type it: this page can't browse the server's folders
-          yet.
-        </p>
-        <Show when={errors().folder}>
-          <p class="app__error" id="add-library-folder-error">
-            {errors().folder}
-          </p>
-        </Show>
+        <TextField
+          label="Folder on the server"
+          hint="The full path as the server's computer sees it, such as /mnt/media/films or D:\Films. Type it: this page can't browse the server's folders yet."
+          error={errors().folder}
+          id="add-library-folder"
+          name="folder"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck={false}
+          ref={(el) => (folderField = el)}
+        />
 
-        <label class="app__field">
-          <span>What it holds</span>
-          <select name="type" aria-describedby="add-library-type-hint">
-            <For each={CONTENT_CHOICES}>{(choice) => <option value={choice.value}>{choice.label}</option>}</For>
-          </select>
-        </label>
-        <p class="app__card-note" id="add-library-type-hint">
-          Left to the server, it looks at the files' names and folders and picks the closest.
-        </p>
+        <Select
+          label="What it holds"
+          hint="Left to the server, it looks at the files' names and folders and picks the closest."
+          id="add-library-type"
+          name="type"
+        >
+          <For each={CONTENT_CHOICES}>{(choice) => <option value={choice.value}>{choice.label}</option>}</For>
+        </Select>
 
         <Show when={errors().form}>
           <p class="app__error" role="alert">
@@ -121,12 +98,10 @@ export function AddLibraryScreen(props: AddLibraryProps): JSX.Element {
           </p>
         </Show>
         {/* Said politely while the server checks the folder, which can take a moment on a large share. */}
-        <p class="app__status" role="status">
-          {working() ? 'Adding the library…' : ''}
-        </p>
-        <button class="app__button" type="submit" disabled={working()}>
+        <Status>{working() ? 'Adding the library…' : ''}</Status>
+        <Button variant="primary" type="submit" loading={working()}>
           Add library
-        </button>
+        </Button>
       </form>
     </section>
   );

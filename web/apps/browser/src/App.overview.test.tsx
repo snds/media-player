@@ -297,7 +297,7 @@ describe('WEB-076: the admin overview', () => {
     fireEvent.click(open);
     await sessionsTable();
     const back = screen.getByRole('button', { name: 'Back to Home' });
-    expect(back.className).toBe('app__back');
+    expect(back.className).toBe('ui-button');
     // Every section has a heading a screen reader can jump by.
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'Playing now',

@@ -6,7 +6,10 @@
 // opens it.
 import { ApiProblem, type ApiClient } from '@web/api';
 import { createEffect, createSignal, For, on, onCleanup, onMount, Show, untrack, type JSX } from 'solid-js';
-import { Dialog } from './Dialog';
+import { Button } from '@web/ui/button';
+import { Dialog } from '@web/ui/dialog';
+import { Status } from '@web/ui/feedback';
+import { Checkbox, Select } from '@web/ui/field';
 import { NotAllowed } from './NotAllowed';
 import {
   adviceLine,
@@ -265,9 +268,7 @@ export function PairingScreen(props: PairingProps): JSX.Element {
   return (
     <Show when={!denied()} fallback={<NotAllowed onBack={props.onBack} />}>
       <section class="app__card" aria-labelledby="pairing-heading">
-        <button class="app__back" type="button" onClick={() => props.onBack()}>
-          Back to Home
-        </button>
+        <Button onClick={() => props.onBack()}>Back to Home</Button>
         <h1 class="app__title" id="pairing-heading" tabindex="-1" ref={(el) => (heading = el)}>
           Devices asking to join
         </h1>
@@ -276,18 +277,12 @@ export function PairingScreen(props: PairingProps): JSX.Element {
           own screen. Approve only a device you can see, showing the same code.
         </p>
         {/* Both are announced politely when they change: how many wait, and what just happened. */}
-        <p class="app__body" role="status">
-          {requests() ? queueLine(count()) : 'Reading the list…'}
-        </p>
-        <p class="app__body" role="status">
-          {said()}
-        </p>
+        <Status>{requests() ? queueLine(count()) : 'Reading the list…'}</Status>
+        <Status>{said()}</Status>
         <Show when={trouble()}>
           <div class="app__error" role="alert">
             <p class="app__body">{trouble()}</p>
-            <button class="app__back" type="button" onClick={() => void load()}>
-              Try again
-            </button>
+            <Button onClick={() => void load()}>Try again</Button>
           </div>
         </Show>
         <Show when={groupsError()}>
@@ -331,22 +326,16 @@ export function PairingScreen(props: PairingProps): JSX.Element {
                     </Show>
                     <p class="app__card-note">{adviceLine(r.advice_code)}</p>
                     <div class="app__actions">
-                      <button
-                        class="app__button"
-                        type="button"
+                      <Button
+                        variant="primary"
                         aria-label={`Approve ${r.device_name}, code ${r.user_code}`}
                         onClick={(e) => void openDialog('approve', r, e)}
                       >
                         Approve…
-                      </button>
-                      <button
-                        class="app__back"
-                        type="button"
-                        aria-label={`Turn away ${r.device_name}, code ${r.user_code}`}
-                        onClick={(e) => void openDialog('deny', r, e)}
-                      >
+                      </Button>
+                      <Button aria-label={`Turn away ${r.device_name}, code ${r.user_code}`} onClick={(e) => void openDialog('deny', r, e)}>
                         Turn away…
-                      </button>
+                      </Button>
                     </div>
                   </li>
                 );
@@ -361,10 +350,11 @@ export function PairingScreen(props: PairingProps): JSX.Element {
 
         <Show when={dialog()}>
           {(d) => (
-            <Dialog onClose={closeDialog} labelledBy="pairing-dialog-heading">
-              <h2 class="app__heading" id="pairing-dialog-heading">
-                {d().kind === 'approve' ? `Approve “${d().request.device_name}”?` : `Turn away “${d().request.device_name}”?`}
-              </h2>
+            <Dialog
+              onClose={closeDialog}
+              titleId="pairing-dialog-heading"
+              title={d().kind === 'approve' ? `Approve “${d().request.device_name}”?` : `Turn away “${d().request.device_name}”?`}
+            >
               <p class="app__body">
                 Check that its screen shows <strong class="app__code">{d().request.user_code}</strong>.
               </p>
@@ -386,34 +376,28 @@ export function PairingScreen(props: PairingProps): JSX.Element {
                       </p>
                     </Show>
                     <div class="app__actions">
-                      <button class="app__button" type="button" disabled={working()} onClick={() => onDeny(d().request)}>
+                      <Button variant="primary" loading={working()} onClick={() => onDeny(d().request)}>
                         Turn away
-                      </button>
-                      <button class="app__back" type="button" data-autofocus onClick={closeDialog}>
+                      </Button>
+                      <Button data-autofocus onClick={closeDialog}>
                         Cancel
-                      </button>
+                      </Button>
                     </div>
                   </>
                 }
               >
                 <form class="app__form" onSubmit={(e) => onApprove(d().request, e)}>
-                  <label class="app__field">
-                    <span>Profile it will use</span>
-                    <select name="profile" required data-autofocus>
-                      <option value="">Choose a profile</option>
-                      <For each={groups() ?? []}>
-                        {(g) => (
-                          <optgroup label={g.account}>
-                            <For each={g.profiles}>{(p) => <option value={p.id}>{p.is_child ? `${p.name} (kids)` : p.name}</option>}</For>
-                          </optgroup>
-                        )}
-                      </For>
-                    </select>
-                  </label>
-                  <label class="app__check">
-                    <input name="unattended" type="checkbox" />
-                    <span>It plays with nobody signed in, like a kiosk or a TV in a kids' room</span>
-                  </label>
+                  <Select label="Profile it will use" name="profile" required data-autofocus>
+                    <option value="">Choose a profile</option>
+                    <For each={groups() ?? []}>
+                      {(g) => (
+                        <optgroup label={g.account}>
+                          <For each={g.profiles}>{(p) => <option value={p.id}>{p.is_child ? `${p.name} (kids)` : p.name}</option>}</For>
+                        </optgroup>
+                      )}
+                    </For>
+                  </Select>
+                  <Checkbox name="unattended" label="It plays with nobody signed in, like a kiosk or a TV in a kids' room" />
                   <p class="app__card-note">The device can reach only that profile, and none of your admin rights.</p>
                   <Show when={dialogError()}>
                     <p class="app__error" role="alert">
@@ -421,12 +405,10 @@ export function PairingScreen(props: PairingProps): JSX.Element {
                     </p>
                   </Show>
                   <div class="app__actions">
-                    <button class="app__button" type="submit" disabled={working()}>
+                    <Button variant="primary" type="submit" loading={working()}>
                       Approve
-                    </button>
-                    <button class="app__back" type="button" onClick={closeDialog}>
-                      Cancel
-                    </button>
+                    </Button>
+                    <Button onClick={closeDialog}>Cancel</Button>
                   </div>
                 </form>
               </Show>

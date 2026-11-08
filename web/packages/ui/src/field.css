@@ -1,0 +1,50 @@
+/* WEB-018: TextField, Select and Checkbox. The look the browser app's forms had, now in one place. */
+.ui-field {
+  display: grid;
+  gap: var(--size-space-md);
+}
+
+/* The label over its control. */
+.ui-field__control {
+  display: grid;
+  gap: var(--size-space-xs);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-letter-spacing);
+}
+
+.ui-field__input {
+  min-block-size: var(--size-hit-min);
+  padding-inline: var(--size-space-sm);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--size-radius-sm);
+  background: var(--color-surface-base);
+  color: var(--color-text-primary);
+  font: var(--type-body);
+}
+
+.ui-field__input:focus-visible,
+.ui-check__input:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+}
+
+.ui-field__hint {
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-letter-spacing);
+}
+
+.ui-field__error {
+  margin: 0;
+  padding: var(--size-space-sm) var(--size-space-md);
+  border-radius: var(--size-radius-md);
+  background: var(--color-surface-overlay);
+}
+
+.ui-check {
+  display: flex;
+  gap: var(--size-space-sm);
+  align-items: center;
+  min-block-size: var(--size-hit-min);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-letter-spacing);
+}
