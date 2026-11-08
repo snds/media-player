@@ -519,7 +519,12 @@ impl Ctx<'_> {
     }
 
     fn picture(&self, t: &VideoTrack) -> PictureOutcome {
-        if let Some(dv) = t.hdr.dolby_vision {
+        if let Some(mut dv) = t.hdr.dolby_vision {
+            // A profile on the wrong codec, such as 8.1 on AV1, can't be what the stream is. The
+            // parser already calls it `Other`. This covers facts that never went through it.
+            if !dv.fits(t.codec) && !self.rules.wrong(Mutant::BelieveDvProfileOnWrongCodec) {
+                dv.kind = DvKind::Other;
+            }
             return self.picture_for_dv(dv);
         }
         let mut outcome = match t.hdr.transfer {

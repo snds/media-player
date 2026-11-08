@@ -313,6 +313,142 @@ fn bad_input_is_an_error_or_a_blank_never_a_panic() {
     assert_eq!(info.duration_ms, None);
 }
 
+/// ffprobe writes its own `mime_codec_string` for some streams, read from the stream's real bytes
+/// (the `avcC`, the AV1 sequence header). Ours is worked out from the parsed facts, so the two are
+/// separate readings: they must agree on every library stream where ffprobe has one.
+#[test]
+fn codec_strings_match_ffprobe_on_every_library_stream() {
+    use core_mediainfo::codec_string;
+    let mut compared = 0;
+    for row in manifest() {
+        let id = &row["id"];
+        if row["file"].is_empty() || id == "C-BROKEN-MOOV" {
+            continue;
+        }
+        let path =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("tests/fixtures/{id}.json"));
+        let raw: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let info = fixture(id);
+        for stream in raw["streams"].as_array().unwrap() {
+            let Some(theirs) = stream["mime_codec_string"].as_str() else {
+                continue;
+            };
+            let index = stream["index"].as_u64().unwrap() as u32;
+            let ours = match stream["codec_type"].as_str() {
+                Some("video") => info
+                    .video
+                    .iter()
+                    .find(|v| v.index == index)
+                    .and_then(codec_string::video),
+                Some("audio") => info
+                    .audio
+                    .iter()
+                    .find(|a| a.index == index)
+                    .and_then(codec_string::audio),
+                _ => continue,
+            };
+            // RFC 6381 hex digits don't depend on case. ffprobe writes them in lower case, and
+            // AV1's tier letter in upper case.
+            assert_eq!(
+                ours.map(|s| s.to_ascii_lowercase()),
+                Some(theirs.to_ascii_lowercase()),
+                "{id} stream {index}"
+            );
+            compared += 1;
+        }
+    }
+    assert!(compared >= 60, "only {compared} codec strings compared");
+    eprintln!("compared {compared} codec strings with ffprobe's");
+}
+
+/// By hand from Dolby's public HLS and ISOBMFF documents: the base layer goes in `CODECS`, Dolby
+/// Vision and its base's brand in `SUPPLEMENTAL-CODECS`. The library's files say level 1.
+#[test]
+fn dolby_vision_codec_strings_on_the_library() {
+    use core_mediainfo::codec_string::{dolby_vision_supplemental, plain_video, video};
+    let strings = |id: &str| {
+        let info = fixture(id);
+        let v = info.main_video().unwrap();
+        (
+            video(v).unwrap(),
+            plain_video(v).unwrap(),
+            dolby_vision_supplemental(v),
+        )
+    };
+    let hevc = "hvc1.2.4.L93.B0".to_owned();
+    for id in ["DV-P5", "DV-P5-MP4"] {
+        assert_eq!(
+            strings(id),
+            ("dvh1.05.01".into(), hevc.clone(), None),
+            "{id}"
+        );
+    }
+    for id in ["DV-P81", "DV-P81-MP4"] {
+        let want = Some("dvh1.08.01/db1p".to_owned());
+        assert_eq!(
+            strings(id),
+            ("dvh1.08.01".into(), hevc.clone(), want),
+            "{id}"
+        );
+    }
+    let want = Some("dvh1.08.01/db4h".to_owned());
+    assert_eq!(strings("DV-P84"), ("dvh1.08.01".into(), hevc.clone(), want));
+    for id in ["DV-P7-FEL-PLUMB", "DV-P7-MEL-PLUMB"] {
+        assert_eq!(
+            strings(id),
+            ("dvh1.07.01".into(), hevc.clone(), None),
+            "{id}"
+        );
+    }
+    for id in ["H-HDR10", "H-HDR10P", "H-HLG"] {
+        assert_eq!(strings(id), (hevc.clone(), hevc.clone(), None), "{id}");
+    }
+}
+
+/// Each profile belongs to one codec. A record on the wrong one is kept, but as `Other`, so the
+/// decision plays the base layer. Written examples in ffprobe's form, not real files.
+#[test]
+fn a_dolby_vision_profile_on_the_wrong_codec_is_not_believed() {
+    let dv = |codec: &str, profile: &str, dv_profile: u8, compat: u8| {
+        let json = stream_json(&format!(
+            r#"{{"index":0,"codec_type":"video","codec_name":"{codec}","profile":"{profile}","level":8,"pix_fmt":"yuv420p10le","width":3840,"height":2160,
+                "side_data_list":[{{"side_data_type":"DOVI configuration record","dv_profile":{dv_profile},"dv_level":6,"rpu_present_flag":1,"el_present_flag":0,"bl_present_flag":1,"dv_bl_signal_compatibility_id":{compat}}}]}}"#
+        ));
+        parse(&json).unwrap().video[0].hdr.dolby_vision.unwrap()
+    };
+    let wrong = [
+        ("av1", "Main", 8, 1, DvBaseLayer::Hdr10),
+        ("av1", "Main", 5, 0, DvBaseLayer::None),
+        ("av1", "Main", 7, 6, DvBaseLayer::Hdr10),
+        ("hevc", "Main 10", 10, 1, DvBaseLayer::Hdr10),
+        ("hevc", "Main 10", 9, 2, DvBaseLayer::Sdr),
+        ("h264", "High", 8, 4, DvBaseLayer::Hlg),
+        ("vp9", "Profile 2", 8, 1, DvBaseLayer::Hdr10),
+    ];
+    for (codec, profile, p, compat, base) in wrong {
+        let record = dv(codec, profile, p, compat);
+        assert_eq!(record.kind, DvKind::Other, "profile {p} on {codec}");
+        assert_eq!(record.profile, p, "the record is kept");
+        assert_eq!(record.base_layer(), base, "profile {p} on {codec}");
+    }
+    let right = [
+        ("hevc", "Main 10", 5, 0, DvKind::P5),
+        ("hevc", "Main 10", 7, 6, DvKind::P7),
+        ("hevc", "Main 10", 8, 1, DvKind::P8_1),
+        ("hevc", "Main 10", 8, 4, DvKind::P8_4),
+        ("av1", "Main", 10, 1, DvKind::P10),
+        ("av1", "Main", 10, 0, DvKind::P10),
+    ];
+    for (codec, profile, p, compat, kind) in right {
+        assert_eq!(
+            dv(codec, profile, p, compat).kind,
+            kind,
+            "profile {p} on {codec}"
+        );
+    }
+}
+
 /// CORE-165: the colour tags as ffprobe wrote them, on files whose tags we know.
 #[test]
 fn colour_tags_are_read_from_the_reference_library() {
