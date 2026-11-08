@@ -571,7 +571,7 @@
           "auth"
         ],
         "summary": "Swap a refresh token for a new pair.",
-        "description": "Each refresh token works once. If a used one comes back, someone else may hold it, so the\ndevice is signed out.\n\nA browser holding the `refresh_cookie` sends `X-Token-Transport` and no body. It gets a new\ncookie, kept the way the first one was, and no `refresh_token` in the answer. Without that\nheader the cookie isn't read, and the body is needed.",
+        "description": "Each refresh token works once. If a used one comes back, someone else may hold it, so the\ndevice is signed out.\n\nA browser holding the `refresh_cookie` sends `X-Token-Transport` and no body. It gets a new\ncookie, kept the way the first one was, and no `refresh_token` in the answer. The answer's\n`shared_computer` says which way that is, read from the cookie, whatever this request's header\nsays. Without that header the cookie isn't read, and the body is needed.",
         "operationId": "refresh_tokens",
         "requestBody": {
           "description": "Needed unless the token is in the `refresh_cookie`.",
@@ -6401,6 +6401,13 @@
               "null"
             ],
             "description": "Swap this for a new pair before or after the access token runs out. It works once. Left out\nwhen the request asked for it as a cookie (`X-Token-Transport`), because then only the\nbrowser's `refresh_cookie` holds it."
+          },
+          "shared_computer": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether this sign-in is a shared-computer one (WEB-105): `true` when its refresh cookie ends\nwhen the browser closes, `false` when it lasts the refresh token's life. Present only when the\nrefresh token is in the `refresh_cookie`, and left out for a token in the body. It's fixed at\nsign-in by `X-Token-Transport`, and every refresh reads it from the cookie itself, never from\nthe refresh request, so it says the same thing for the whole sign-in. A browser uses it to\nleave out anything it would otherwise keep on disk, such as an offline cache."
           },
           "sync_device_id": {
             "type": "integer",

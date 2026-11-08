@@ -140,6 +140,75 @@ async fn audit_actions(app: &App) -> Vec<String> {
         .collect()
 }
 
+async fn refresh_asking_for(app: &App, cookie: &str, transport: &str) -> (HeaderMap, Value) {
+    let (status, headers, body) = app
+        .request(browser(
+            "POST",
+            "/api/v1/auth/refresh",
+            None,
+            Some(transport),
+            Some(cookie),
+            SAME_ORIGIN,
+        ))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    (headers, body)
+}
+
+/// Each kind of browser sign-in says whether it's a shared-computer one, and every refresh says the
+/// same, read from the cookie. A refresh that asks for the other kind can't change it, in either
+/// direction, and neither can a field in the sign-in body.
+#[tokio::test]
+async fn the_answer_says_whether_the_sign_in_is_on_a_shared_computer_and_a_refresh_keeps_it() {
+    let app = app_with_member().await;
+    for (sign_in_with, shared, other) in [
+        ("cookie", false, "session-cookie"),
+        ("session-cookie", true, "cookie"),
+    ] {
+        let (headers, body) = browser_sign_in(&app, sign_in_with).await;
+        assert_eq!(body["shared_computer"], shared, "{sign_in_with}: {body}");
+        let mut cookie = cookie_value(&headers);
+        // Several refreshes, asking for the same kind, then for the other kind, then the same again.
+        for (round, ask) in [sign_in_with, other, other, sign_in_with, other]
+            .into_iter()
+            .enumerate()
+        {
+            let (headers, body) = refresh_asking_for(&app, &cookie, ask).await;
+            assert_eq!(
+                body["shared_computer"], shared,
+                "{sign_in_with}, refresh {round} asking for {ask}: {body}"
+            );
+            assert!(body.get("refresh_token").is_none(), "{body}");
+            let next = cookie_value(&headers);
+            assert_ne!(next, cookie);
+            assert_eq!(next.starts_with("shared."), shared, "{next}");
+            for c in set_cookies(&headers) {
+                assert_eq!(!c.contains("Max-Age"), shared, "{c}");
+            }
+            cookie = next;
+        }
+    }
+
+    // The body can't ask for it either: the field is the server's to fill.
+    let mut body = sign_in_body("sam");
+    body["shared_computer"] = json!(false);
+    let (status, _, answer) = app
+        .request(browser(
+            "POST",
+            "/api/v1/auth/password",
+            Some(body),
+            Some("session-cookie"),
+            None,
+            SAME_ORIGIN,
+        ))
+        .await;
+    if status == StatusCode::OK {
+        assert_eq!(answer["shared_computer"], true, "{answer}");
+    } else {
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    }
+}
+
 #[tokio::test]
 async fn a_browser_sign_in_gets_the_refresh_token_only_as_an_http_only_cookie() {
     let app = app_with_member().await;
@@ -555,6 +624,9 @@ async fn native_clients_are_unchanged() {
         .await;
     assert_eq!(status, StatusCode::OK, "{refreshed}");
     assert!(set_cookies(&headers).is_empty());
+    // Only a cookie sign-in says whether it's on a shared computer.
+    assert!(tokens.get("shared_computer").is_none(), "{tokens}");
+    assert!(refreshed.get("shared_computer").is_none(), "{refreshed}");
     assert!(
         refreshed["refresh_token"]
             .as_str()
@@ -616,9 +688,11 @@ async fn setup_in_a_browser_can_take_the_cookie() {
     assert_eq!(status, StatusCode::CREATED, "{body}");
     assert_eq!(headers[header::LOCATION], "/api/v1/auth/session");
     assert!(body.get("refresh_token").is_none(), "{body}");
+    assert_eq!(body["shared_computer"], false, "{body}");
     let cookie = cookie_value(&headers);
     let (status, _, body) = cookie_refresh(&app, &cookie).await;
     assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["shared_computer"], false, "{body}");
 }
 
 #[tokio::test]

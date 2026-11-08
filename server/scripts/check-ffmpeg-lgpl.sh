@@ -9,7 +9,9 @@ die() { echo "check-ffmpeg-lgpl: FAILED: $*" >&2; exit 1; }
 
 [ $# = 1 ] || die "usage: check-ffmpeg-lgpl.sh <ffmpeg>"
 ffmpeg=$1
-ffprobe=$(dirname "$ffmpeg")/ffprobe
+# On Windows the programs end in .exe, and so must the path given.
+case "$ffmpeg" in *.exe) exe=.exe ;; *) exe= ;; esac
+ffprobe=$(dirname "$ffmpeg")/ffprobe$exe
 [ -x "$ffmpeg" ] || die "no FFmpeg at $ffmpeg"
 [ -x "$ffprobe" ] || die "no ffprobe at $ffprobe"
 
