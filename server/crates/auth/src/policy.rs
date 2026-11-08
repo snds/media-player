@@ -129,6 +129,8 @@ pub enum Permission {
     ViewAudit,
     /// See and revoke anyone's devices.
     ManageDevices,
+    /// See and stop other people's playback sessions (SRV-286), for accounts the caller may manage.
+    ManagePlayback,
     /// Approve a device-code request, for a profile the caller may bind.
     ApproveDevices,
     /// Edit metadata, artwork and collections.
@@ -149,7 +151,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission.
-    pub const ALL: [Permission; 15] = [
+    pub const ALL: [Permission; 16] = [
         Permission::ManageOwnership,
         Permission::ManageUsers,
         Permission::ManageServer,
@@ -157,6 +159,7 @@ impl Permission {
         Permission::ViewJobs,
         Permission::ViewAudit,
         Permission::ManageDevices,
+        Permission::ManagePlayback,
         Permission::ApproveDevices,
         Permission::EditMetadata,
         Permission::BrowseLibraries,
@@ -177,6 +180,7 @@ impl Permission {
             Permission::ViewJobs => "view_jobs",
             Permission::ViewAudit => "view_audit",
             Permission::ManageDevices => "manage_devices",
+            Permission::ManagePlayback => "manage_playback",
             Permission::ApproveDevices => "approve_devices",
             Permission::EditMetadata => "edit_metadata",
             Permission::BrowseLibraries => "browse_libraries",
@@ -200,7 +204,8 @@ pub fn role_allows(role: Role, permission: Permission) -> bool {
         | P::ManageLibraries
         | P::ViewJobs
         | P::ViewAudit
-        | P::ManageDevices => matches!(role, R::Owner | R::Admin),
+        | P::ManageDevices
+        | P::ManagePlayback => matches!(role, R::Owner | R::Admin),
         // R4 is a proposal in experience/05 section 2.2, and [`Principal::may_bind`] holds them
         // to their own profiles.
         P::ApproveDevices => matches!(role, R::Owner | R::Admin | R::Member),
@@ -379,6 +384,15 @@ impl Principal {
             }
     }
 
+    /// Whether this caller may see and stop a playback session of this account (SRV-286). The same
+    /// rule as for that account's devices: the owner may for anyone, an admin for their own account
+    /// and anyone below admin. A session of the caller's own profile needs no permission at all, and
+    /// is checked where sessions are kept.
+    pub fn may_stop_playback_of(&self, target_user_id: &str, target_role: Role) -> bool {
+        self.allows(Permission::ManagePlayback)
+            && (target_user_id == self.user_id || self.may_manage(target_role))
+    }
+
     /// Whether this caller may bind a paired device to a profile of this account.
     pub fn may_bind(&self, target_user_id: &str, target_role: Role) -> bool {
         self.allows(Permission::ApproveDevices)
@@ -498,6 +512,7 @@ mod tests {
             (P::ViewJobs, [1, 1, 0, 0, 0, 0, 0, 0]),
             (P::ViewAudit, [1, 1, 0, 0, 0, 0, 0, 0]),
             (P::ManageDevices, [1, 1, 0, 0, 0, 0, 0, 0]),
+            (P::ManagePlayback, [1, 1, 0, 0, 0, 0, 0, 0]),
             (P::ApproveDevices, [1, 1, 0, 1, 0, 0, 0, 0]),
             (P::EditMetadata, [1, 1, 1, 0, 0, 0, 0, 0]),
             (P::BrowseLibraries, [1, 1, 1, 1, 1, 1, 1, 0]),
@@ -579,6 +594,39 @@ mod tests {
         for role in Role::ALL {
             assert!(!member.may_manage(role), "{role:?}");
         }
+    }
+
+    #[test]
+    fn only_owners_and_admins_stop_other_peoples_playback_and_not_from_a_paired_device() {
+        let owner = principal(Role::Owner, DeviceScope::Full, false);
+        let admin = principal(Role::Admin, DeviceScope::Full, false);
+        assert!(owner.may_stop_playback_of("usr_b", Role::Admin));
+        assert!(owner.may_stop_playback_of("usr_b", Role::Child));
+        assert!(
+            owner.may_stop_playback_of("usr_a", Role::Owner),
+            "another profile of their own"
+        );
+        assert!(admin.may_stop_playback_of("usr_b", Role::Member));
+        assert!(admin.may_stop_playback_of("usr_b", Role::Guest));
+        assert!(
+            admin.may_stop_playback_of("usr_a", Role::Admin),
+            "their own account"
+        );
+        assert!(!admin.may_stop_playback_of("usr_b", Role::Admin));
+        assert!(!admin.may_stop_playback_of("usr_b", Role::Owner));
+        for role in [Role::Curator, Role::Member, Role::Guest] {
+            let someone = principal(role, DeviceScope::Full, false);
+            for target in Role::ALL {
+                assert!(
+                    !someone.may_stop_playback_of("usr_b", target),
+                    "{role:?} {target:?}"
+                );
+            }
+        }
+        let tv = principal(Role::Owner, DeviceScope::Viewing, false);
+        assert!(!tv.may_stop_playback_of("usr_b", Role::Member));
+        let child = principal(Role::Owner, DeviceScope::Full, true);
+        assert!(!child.may_stop_playback_of("usr_b", Role::Member));
     }
 
     #[test]

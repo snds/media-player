@@ -11,37 +11,103 @@ use axum::http::{StatusCode, header};
 use common::playback::{FakeProbe, add_file, hdr10_tv, library, sdr_h264_mkv, start_body};
 use common::{App, assert_problem, token};
 use mp_api::Playback;
+use mp_api::connection::{Listener, OpenConnections, Peer};
 use mp_config::Layers;
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpSocket, TcpStream};
+use tokio_util::sync::CancellationToken;
 
 struct Served {
     app: App,
     addr: SocketAddr,
     library: Value,
+    /// How many connections the server has open.
+    open: OpenConnections,
+    /// Starts the server's shutdown, as `mp-server` does it: stop taking requests, then `stop_all`.
+    shut_down: CancellationToken,
+    /// Ends when the server has stopped.
+    stopped: tokio::task::JoinHandle<()>,
 }
 
-/// A server with no FFmpeg that plays `film.mkv` directly, over a real socket.
+/// A server with no FFmpeg that plays `film.mkv` directly, over a real socket, served as `mp-server`
+/// serves, so a cut read closes its connection (SRV-287).
 async fn serve() -> Served {
+    serve_checking(Duration::from_secs(30)).await
+}
+
+/// The same, checking a running read's device every `recheck`.
+async fn serve_checking(recheck: Duration) -> Served {
     let probe = FakeProbe::new([("film.mkv".to_owned(), sdr_h264_mkv())]);
-    let playback = Playback::without_ffmpeg().with_probe(probe);
+    let playback = Playback::without_ffmpeg()
+        .with_probe(probe)
+        .with_stream_recheck(recheck);
     let app = common::claimed_with(Layers::default(), playback).await;
     let socket = TcpSocket::new_v4().unwrap();
     socket.set_send_buffer_size(32 * 1024).unwrap();
     socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
-    let listener = socket.listen(16).unwrap();
-    let addr = listener.local_addr().unwrap();
+    let listener = Listener::new(socket.listen(16).unwrap());
+    let addr = axum::serve::Listener::local_addr(&listener).unwrap();
+    let open = listener.open_connections();
     let router = app.router.clone();
-    tokio::spawn(async move {
+    let shut_down = CancellationToken::new();
+    let stopping = shut_down.clone();
+    let playback = app.playback.clone();
+    let stopped = tokio::spawn(async move {
         let _ = axum::serve(
             listener,
-            router.into_make_service_with_connect_info::<SocketAddr>(),
+            router.into_make_service_with_connect_info::<Peer>(),
         )
+        .with_graceful_shutdown(async move {
+            stopping.cancelled().await;
+            playback.stop_all().await;
+        })
         .await;
     });
     let library = library(&app, "films").await;
-    Served { app, addr, library }
+    Served {
+        app,
+        addr,
+        library,
+        open,
+        shut_down,
+        stopped,
+    }
+}
+
+/// Waits until the server has no connection open, for no longer than `limit`. Comes back with how long
+/// it took.
+async fn all_closed(open: &OpenConnections, limit: Duration, what: &str) -> Duration {
+    let from = Instant::now();
+    while open.count() > 0 {
+        assert!(
+            from.elapsed() < limit,
+            "{what}: {} connections still open after {} ms",
+            open.count(),
+            limit.as_millis()
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    from.elapsed()
+}
+
+/// Every byte left on a socket, until it closes. Comes back with how many, or panics if it doesn't close
+/// within ten seconds.
+async fn drain(mut socket: BufReader<TcpStream>) -> usize {
+    let mut read = 0;
+    let mut chunk = vec![0; 64 * 1024];
+    let ending = async {
+        loop {
+            match socket.read(&mut chunk).await {
+                Ok(0) | Err(_) => return,
+                Ok(n) => read += n,
+            }
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), ending)
+        .await
+        .expect("the socket never closed");
+    read
 }
 
 /// Bytes that show where they came from, so a wrong range can't pass.
@@ -351,4 +417,129 @@ async fn another_devices_start_leaves_a_read_alone() {
     let (read, _) = reading.await.unwrap();
     // The head was already read, so what's left is the body, whole.
     assert_eq!(read, length);
+}
+
+/// SRV-287. A client that has stopped reading fills its socket, and hyper doesn't look at a body while
+/// the socket is full, so a cut used to wait for it to read again. Now each cut closes the connection
+/// at once, while the client still isn't reading: a stop, a new start on the device, and a sign-out
+/// within its check's time. What the client finds when it does read is what the socket held, and no
+/// more.
+#[tokio::test]
+async fn a_cut_read_closes_its_connection_even_when_the_client_isnt_reading() {
+    let check_every = Duration::from_millis(500);
+    let served = serve_checking(check_every).await;
+    let app = &served.app;
+    let length = 64 * 1024 * 1024;
+    let file = add_file(app, &served.library, "film.mkv", &pattern(length)).await;
+
+    for (n, how) in [
+        "stopping it",
+        "a new start on the same device",
+        "signing out",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (viewer, _) = app.user(&format!("viewer{n}"), "member").await;
+        let answer = start(app, &viewer, &file).await;
+        let (status, socket) = open(served.addr, &play_of(&answer), token(&viewer)).await;
+        assert_eq!(status, 200, "{how}");
+        // Long enough for everything between the file and the client to fill up.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(served.open.count(), 1, "{how}");
+        let limit = match how {
+            "stopping it" => {
+                let stop = answer["urls"]["stop"].as_str().unwrap();
+                let (status, _, _) = app.send("DELETE", stop, None, Some(token(&viewer))).await;
+                assert_eq!(status, StatusCode::NO_CONTENT);
+                Duration::from_secs(2)
+            }
+            "a new start on the same device" => {
+                start(app, &viewer, &file).await;
+                Duration::from_secs(2)
+            }
+            _ => {
+                let device = viewer["device_id"].as_str().unwrap();
+                let uri = format!("/api/v1/devices/{device}/revoke");
+                let (status, _, body) = app.call("POST", &uri, None, true).await;
+                assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
+                check_every + Duration::from_secs(2)
+            }
+        };
+        let took = all_closed(&served.open, limit, how).await;
+        let read = drain(socket).await;
+        assert!(
+            read < length / 4,
+            "{how}: {read} bytes got out after the cut"
+        );
+        eprintln!(
+            "  {how}: closed {} ms later, unread; {read} bytes were left in the socket",
+            took.as_millis()
+        );
+        app.playback.stop_all().await;
+    }
+}
+
+/// The control for the test above: a client that stops reading and isn't cut keeps its connection,
+/// and gets the rest of the file when it reads again.
+#[tokio::test]
+async fn a_client_that_pauses_keeps_its_connection_and_the_whole_file() {
+    let served = serve_checking(Duration::from_millis(200)).await;
+    let app = &served.app;
+    let length = 16 * 1024 * 1024;
+    let file = add_file(app, &served.library, "film.mkv", &pattern(length)).await;
+    let (viewer, _) = app.user("viewer", "member").await;
+    let answer = start(app, &viewer, &file).await;
+    let (status, socket) = open(served.addr, &play_of(&answer), token(&viewer)).await;
+    assert_eq!(status, 200);
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert_eq!(
+        served.open.count(),
+        1,
+        "a paused client lost its connection"
+    );
+    assert_eq!(drain(socket).await, length);
+}
+
+/// Shutting down (`stop_all`) cuts a read that's going, and a download whose client has stopped reading,
+/// and closes both connections, so the server stops at once instead of waiting out its grace time.
+#[tokio::test]
+async fn stopping_everything_cuts_reads_and_downloads_and_the_server_stops_at_once() {
+    let served = serve().await;
+    let app = &served.app;
+    let length = 64 * 1024 * 1024;
+    let file = add_file(app, &served.library, "film.mkv", &pattern(length)).await;
+    let (viewer, _) = app.user("viewer", "member").await;
+    let (saver, _) = app.user("saver", "member").await;
+
+    let answer = start(app, &viewer, &file).await;
+    let (status, socket) = open(served.addr, &play_of(&answer), token(&viewer)).await;
+    assert_eq!(status, 200);
+    // Six seconds for the whole film, at this pace.
+    let reading = tokio::spawn(read_paced(socket, length as f64 / 6.0));
+    let download_uri = format!("/media/files/{file}");
+    let (status, download) = open(served.addr, &download_uri, token(&saver)).await;
+    assert_eq!(status, 200);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(served.open.count(), 2);
+
+    let stopping_at = Instant::now();
+    served.shut_down.cancel();
+    tokio::time::timeout(Duration::from_secs(3), served.stopped)
+        .await
+        .expect("the server didn't stop")
+        .unwrap();
+    let took = stopping_at.elapsed();
+    assert_eq!(served.open.count(), 0);
+    let (read, _) = tokio::time::timeout(Duration::from_secs(3), reading)
+        .await
+        .expect("the read was never cut")
+        .unwrap();
+    assert!(read < length, "the read ended whole");
+    let saved = drain(download).await;
+    assert!(saved < length / 4, "{saved} bytes of the download got out");
+    eprintln!(
+        "  stopped {} ms later; the read got {read} bytes and the download {saved}",
+        took.as_millis()
+    );
 }

@@ -37,9 +37,9 @@
 //! check at its start isn't enough. While it runs, [`watch_stream`] asks every 30 seconds whether the
 //! device is still signed in, the account still enabled, and the file still in the profile's reach, and
 //! cuts the stream as an incomplete response if not. The access token running out doesn't cut it, because a running request has no way
-//! to refresh. A client that has stopped reading has its reader stopped at once, and it finds out when
-//! it reads again, after what the socket already holds. The socket itself stays open until then, since
-//! nothing here can close it from outside.
+//! to refresh. A cut also closes the connection (SRV-287, [`crate::connection`]), so a client that has
+//! stopped reading loses its reader and its socket at once, and finds only what the socket already held
+//! when it reads again. A stream that was sent whole leaves its connection open.
 //!
 //! **The original file** comes two ways, and both answer ranges themselves (SRV-290):
 //!
@@ -77,31 +77,39 @@
 //!   that was planned for. If it shrinks or changes partway, the connection is cut, so a player sees an
 //!   incomplete response and never a mix of two files. A file replaced by a rename goes on being
 //!   sent as the old one, which is still whole.
-//! - Being signed out cuts it, like `stream.mkv`, with the same limit for a client that isn't reading.
+//! - Being signed out cuts it, like `stream.mkv`, and closes its connection the same way. So does the
+//!   server stopping, for a download too.
 
+use std::collections::HashMap;
 use std::io::SeekFrom;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use axum::Json;
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Version, header};
 use axum::response::{IntoResponse, Response};
-use mp_auth::policy::Principal;
+use mp_auth::policy::{Permission, Principal, Role};
 use mp_auth::{Auth, MEDIA_LINK_PARAMETER};
 use mp_db::PlayableFile;
 use mp_transcode::{SessionManager, StreamStopper, http};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tokio_util::sync::{CancellationToken, DropGuard};
 use utoipa::ToSchema;
 
 use crate::AppState;
 use crate::authn::{MediaCaller, Signed};
+use crate::connection::Closer;
+use crate::extract::ApiQuery;
 use crate::media_files::{DiskProblem, on_disk, reachable_file, scan_stamp};
+use crate::paging::{PageQuery, next_cursor};
 use crate::playback::Reading;
 use crate::problem::{ApiError, Problem};
 use crate::routes::playback::limits_of;
+use crate::routes::rfc3339;
 
 /// Checks that went wrong this many times in a row count as a sign-out, which keeps SRV-035's 60 seconds
 /// true when the database can't answer.
@@ -338,6 +346,8 @@ pub(crate) struct StreamQuery {
         (status = 505, description = "HTTP/1.0 has no chunks, so a stream that failed would look like one that ended. No body"),
     )
 )]
+// Each argument is an extractor axum fills in. Bundling them would only hide what the route reads.
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn get_media_stream(
     MediaCaller {
         principal: caller, ..
@@ -348,6 +358,7 @@ pub(crate) async fn get_media_stream(
     method: Method,
     version: Version,
     headers: HeaderMap,
+    closer: Closer,
 ) -> Response {
     let (manager, file_id) = match session_for(&state, &session_id, &caller).await {
         Ok(found) => found,
@@ -361,6 +372,7 @@ pub(crate) async fn get_media_stream(
     };
     let (response, stopper) = http::stream(&manager, &session_id, &request).await;
     if let Some(stopper) = stopper {
+        closer.close_when_cut(stopper.clone());
         tokio::spawn(watch_stream(
             state.auth.clone(),
             state.db.clone(),
@@ -631,6 +643,8 @@ struct FileBody {
     file: tokio::fs::File,
     left: u64,
     stamp: (i64, i64),
+    /// Set once the last byte is handed over, so the transfer ending after that isn't a cut.
+    whole: Arc<AtomicBool>,
     cut: CancellationToken,
     /// Ends the watch on this device when the body goes, whichever way that happens.
     _ended: DropGuard,
@@ -657,6 +671,9 @@ impl FileBody {
         }
         chunk.truncate(read);
         self.left -= read as u64;
+        if self.left == 0 {
+            self.whole.store(true, Ordering::SeqCst);
+        }
         Ok(chunk)
     }
 }
@@ -706,6 +723,7 @@ pub(crate) async fn get_media_session_file(
     Path(session_id): Path<String>,
     method: Method,
     headers: HeaderMap,
+    closer: Closer,
 ) -> Response {
     let Some(read) = Arc::clone(&state.playback).direct_read(&session_id, &caller) else {
         return no_such_session();
@@ -715,7 +733,11 @@ pub(crate) async fn get_media_session_file(
         Err(refused) => return refused.into_response(),
     };
     let reading = (method != Method::HEAD).then_some(read.reading);
-    send_file(&state, &caller, file, &method, &headers, read.cut, reading).await
+    let cut = Cut {
+        token: read.cut,
+        closer,
+    };
+    send_file(&state, &caller, file, &method, &headers, cut, reading).await
 }
 
 /// Download the original file.
@@ -748,6 +770,7 @@ pub(crate) async fn get_media_file(
     Path(file_id): Path<String>,
     method: Method,
     headers: HeaderMap,
+    closer: Closer,
 ) -> Response {
     let file = match file_for(&state, &caller, &file_id).await {
         Ok(file) => file,
@@ -759,7 +782,11 @@ pub(crate) async fn get_media_file(
         Ok(_) => return ApiError::from(mp_auth::AuthError::Forbidden).into_response(),
         Err(error) => return error.into_response(),
     }
-    let cut = CancellationToken::new();
+    // Not a session's, so only the server stopping ends it early, besides the checks below.
+    let cut = Cut {
+        token: state.playback.download_cut(),
+        closer,
+    };
     send_file(&state, &caller, file, &method, &headers, cut, None).await
 }
 
@@ -779,17 +806,25 @@ async fn file_for(
     }
 }
 
-/// Sends a file, or one range of it, after checking it's still the one the scan found. Cancelling `cut`
-/// ends the transfer, and so does the device being signed out.
+/// What ends a file's transfer early, and closes its connection when it does.
+struct Cut {
+    token: CancellationToken,
+    closer: Closer,
+}
+
+/// Sends a file, or one range of it, after checking it's still the one the scan found. Cancelling the
+/// cut's token ends the transfer, and so does the device being signed out. Either way the connection is
+/// closed too, even if the client has stopped reading (SRV-287).
 async fn send_file(
     state: &AppState,
     caller: &Principal,
     file: PlayableFile,
     method: &Method,
     headers: &HeaderMap,
-    cut: CancellationToken,
+    cut: Cut,
     reading: Option<Reading>,
 ) -> Response {
+    let Cut { token: cut, closer } = cut;
     if file.missing_since_ms.is_some() {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -857,6 +892,9 @@ async fn send_file(
         if opened_stamp.ok() != Some(stamp) {
             return StatusCode::CONFLICT.into_response();
         }
+        let whole = Arc::new(AtomicBool::new(sent == 0));
+        let stopper = StreamStopper::from_token(cut.clone(), whole.clone());
+        closer.close_when_cut(stopper.clone());
         tokio::spawn(watch_stream(
             state.auth.clone(),
             state.db.clone(),
@@ -865,12 +903,13 @@ async fn send_file(
                 file_id: Some(file.id.clone()),
             },
             state.playback.stream_recheck(),
-            StreamStopper::from_token(cut.clone()),
+            stopper,
         ));
         file_body(FileBody {
             file: file_handle,
             left: sent,
             stamp,
+            whole,
             _ended: cut.clone().drop_guard(),
             cut,
             _reading: reading,
@@ -892,8 +931,13 @@ async fn open_at(path: &std::path::Path, first: u64) -> std::io::Result<tokio::f
 /// Stop a playback session.
 ///
 /// Stops its FFmpeg, deletes what it made, and cuts any stream it's sending. A direct-play session has
-/// nothing running, so stopping it frees its place in the profile's streams and cuts any read of its file. Only the account and
-/// profile it belongs to can do this. No role has a permission that covers other people's playback yet.
+/// nothing running, so stopping it frees its place in the profile's streams and cuts any read of its
+/// file. A cut stream's connection is closed too, even if its player has stopped reading.
+///
+/// The session's own account and profile can always stop it. Someone with the right to manage playback
+/// can stop other people's (SRV-286): the owner anyone's, an admin their own account's and those of
+/// accounts below admin. That stop is written to the audit log. To anyone else, a session that isn't
+/// theirs answers just as one that doesn't exist.
 #[utoipa::path(
     delete,
     path = "/api/v1/playback/sessions/{session_id}",
@@ -904,7 +948,7 @@ async fn open_at(path: &std::path::Path, first: u64) -> std::io::Result<tokio::f
     responses(
         (status = 204, description = "Stopped"),
         (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "This profile has no such session", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "This caller has no such session, or no say over it", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn stop_playback_session(
@@ -912,16 +956,34 @@ pub(crate) async fn stop_playback_session(
     State(state): State<AppState>,
     Path(session_id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
-    if state.playback.stop_direct(&session_id, &caller) {
-        return Ok(StatusCode::NO_CONTENT);
-    }
-    let manager = state
+    let summary = state
         .playback
-        .reachable_by(&session_id, &caller)
+        .summary(&session_id)
         .ok_or_else(session_not_found)?;
-    let stopped = http::stop(&manager, &session_id).await;
-    state.playback.forget_gone();
-    match stopped {
+    let own = summary.is_of(&caller);
+    if !own {
+        let mut roles = Roles::default();
+        if !roles.may_stop(&state, &caller, &summary.user_id).await? {
+            return Err(session_not_found());
+        }
+        // Written before the stop, so an admin's stop is never left out of the log.
+        let detail = serde_json::json!({
+            "user_id": summary.user_id,
+            "profile_id": summary.profile_id,
+            "device_id": summary.device_id,
+        });
+        state
+            .db
+            .audit(mp_db::NewAudit {
+                actor_user_id: Some(&caller.user_id),
+                actor_device_id: Some(&caller.device_id),
+                action: "playback.session_stopped",
+                target_id: Some(&session_id),
+                detail_json: Some(detail.to_string()),
+            })
+            .await?;
+    }
+    match state.playback.stop_session(&session_id).await {
         Ok(true) => Ok(StatusCode::NO_CONTENT),
         Ok(false) => Err(session_not_found()),
         Err(error) => {
@@ -929,6 +991,140 @@ pub(crate) async fn stop_playback_session(
             Err(ApiError::internal())
         }
     }
+}
+
+/// The roles of the accounts a request looks at, each read once.
+#[derive(Default)]
+struct Roles(HashMap<String, Option<Role>>);
+
+impl Roles {
+    /// Whether this caller may see and stop sessions of this account, which isn't the caller's own
+    /// profile. An account that's gone, or has a role this server doesn't know, is a no.
+    async fn may_stop(
+        &mut self,
+        state: &AppState,
+        caller: &Principal,
+        user_id: &str,
+    ) -> Result<bool, ApiError> {
+        if !caller.allows(Permission::ManagePlayback) {
+            return Ok(false);
+        }
+        let role = match self.0.get(user_id) {
+            Some(role) => *role,
+            None => {
+                let role = state
+                    .db
+                    .user(user_id)
+                    .await?
+                    .and_then(|user| Role::parse(&user.role));
+                self.0.insert(user_id.to_owned(), role);
+                role
+            }
+        };
+        Ok(role.is_some_and(|role| caller.may_stop_playback_of(user_id, role)))
+    }
+}
+
+/// One playback session, as an admin sees it.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({
+    "id": "01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+    "user_id": "usr_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+    "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+    "device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+    "started_at": "2026-11-07T20:00:00Z",
+    "runs_ffmpeg": false,
+    "file_id": "fil_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+}))]
+pub(crate) struct PlaybackSessionSummary {
+    /// The session. Stop it with `DELETE /api/v1/playback/sessions/{session_id}`.
+    pub id: String,
+    /// The account it belongs to.
+    pub user_id: String,
+    /// The profile it plays for.
+    pub profile_id: String,
+    /// The device that started it.
+    pub device_id: String,
+    /// When it started.
+    pub started_at: String,
+    /// Whether the server runs FFmpeg for it. If not, it's direct play of the original file.
+    pub runs_ffmpeg: bool,
+    /// The library file it plays.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_id: Option<String>,
+}
+
+/// One page of playback sessions.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({"items": [], "next_cursor": "c2Vzc2lvbnN8MDFK"}))]
+pub(crate) struct PlaybackSessionList {
+    /// The sessions, in ID order.
+    pub items: Vec<PlaybackSessionSummary>,
+    /// Pass this as `cursor` for the next page. Left out on the last page.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next_cursor: Option<String>,
+}
+
+/// List the playback sessions running now.
+///
+/// Needs the right to manage playback (SRV-286). It lists the caller's own sessions and those it may
+/// stop: everyone's for the owner, and for an admin their own account's and those of accounts below
+/// admin. Sessions live in memory, so a restart empties this list.
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/playback-sessions",
+    operation_id = "list_playback_sessions",
+    tag = "admin",
+    security(("access_token" = [])),
+    params(PageQuery),
+    responses(
+        (status = 200, description = "One page of sessions", body = PlaybackSessionList),
+        (status = 400, description = "Bad `limit` or `cursor`", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "This account can't do that", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn list_playback_sessions(
+    Signed(caller): Signed,
+    State(state): State<AppState>,
+    ApiQuery(page): ApiQuery<PageQuery>,
+) -> Result<Json<PlaybackSessionList>, ApiError> {
+    caller.require(Permission::ManagePlayback)?;
+    const SCOPE: &str = "playback_sessions";
+    let (limit, after) = page.resolve(SCOPE)?;
+    let limit_count = usize::try_from(limit).unwrap_or(usize::MAX);
+    let mut roles = Roles::default();
+    let mut items = Vec::new();
+    for summary in state.playback.summaries() {
+        if after
+            .as_deref()
+            .is_some_and(|after| summary.id.as_str() <= after)
+        {
+            continue;
+        }
+        if !summary.is_of(&caller) && !roles.may_stop(&state, &caller, &summary.user_id).await? {
+            continue;
+        }
+        items.push(PlaybackSessionSummary {
+            started_at: rfc3339(summary.started_at_ms),
+            id: summary.id,
+            user_id: summary.user_id,
+            profile_id: summary.profile_id,
+            device_id: summary.device_id,
+            runs_ffmpeg: summary.runs_ffmpeg,
+            file_id: summary.file_id,
+        });
+        if items.len() == limit_count {
+            break;
+        }
+    }
+    let next_cursor = next_cursor(
+        SCOPE,
+        items.last().map(|s| s.id.as_str()),
+        items.len(),
+        limit,
+    );
+    Ok(Json(PlaybackSessionList { items, next_cursor }))
 }
 
 #[cfg(test)]

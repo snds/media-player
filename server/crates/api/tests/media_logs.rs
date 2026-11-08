@@ -2,8 +2,9 @@
 //! with `set_default` can miss lines if any other thread logs first: `tracing` then caches "nobody's
 //! listening" for that line. `server-bin`'s `tests/end_to_end.rs` checks the real binary's logs too.
 //!
-//! The privacy filter takes route patterns under `/media/` for paths, so they log as `[path]`. That's
-//! less to go on, and nothing private. A signed link (SRV-223) is in the query, which no line holds.
+//! Each request's line names its route pattern, such as `/media/sessions/{session_id}/seg/{file}`, so a
+//! failing segment and a failing stream can be told apart (SRV-288). Never the real path, with its session
+//! ID, and never the query. A signed link (SRV-223) is in the query, which no line holds.
 
 mod common;
 
@@ -115,6 +116,23 @@ async fn playback_logs_hold_nothing_private() {
     let logs = String::from_utf8(sink.lock().unwrap().clone()).unwrap();
     assert!(logs.contains("request handled"), "the log is empty: {logs}");
     assert!(logs.contains("a session failed a request"), "{logs}");
+    // Each request's line says which route it was, as its pattern (SRV-288).
+    for route in [
+        "/media/sessions/{session_id}/master.m3u8",
+        "/media/sessions/{session_id}/seg/{file}",
+        "/media/sessions/{session_id}/stream.mkv",
+        "/media/sessions/{session_id}/stream/status",
+    ] {
+        let field = format!("\"route\":\"{route}\"");
+        assert!(logs.contains(&field), "no {field}: {logs}");
+    }
+    for line in logs.lines().filter(|l| l.contains("request handled")) {
+        assert!(!line.contains("[path]"), "a route logged as a path: {line}");
+        assert!(
+            !line.contains("[redacted"),
+            "a route lost to the filter: {line}"
+        );
+    }
     assert!(!logs.contains("SECRET"), "{logs}");
     assert!(!logs.contains(hls.id()), "a session's ID: {logs}");
     assert!(!logs.contains(stream.id()), "a session's ID: {logs}");

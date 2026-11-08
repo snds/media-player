@@ -601,6 +601,13 @@ async fn an_unclaimed_server_refuses_every_media_route() {
 
 /// What everyone but its owner gets on a session. It's the same as for a session that doesn't exist.
 async fn looks_like_nothing(app: &App, session: &str, bearer: &str, who: &str) {
+    cant_fetch_its_media(app, session, bearer, who).await;
+    cant_stop_it(app, session, bearer, who).await;
+}
+
+/// What everyone but its owner gets from a session's media routes: a plain 404, as for a session that
+/// doesn't exist. That's the owner and admins too, who may stop it (SRV-286) but never watch it.
+async fn cant_fetch_its_media(app: &App, session: &str, bearer: &str, who: &str) {
     for uri in [
         format!("/media/sessions/{session}/master.m3u8"),
         format!("/media/sessions/{session}/media.m3u8"),
@@ -624,7 +631,11 @@ async fn looks_like_nothing(app: &App, session: &str, bearer: &str, who: &str) {
             );
         }
     }
-    // Stopping is an ordinary API call. It reads just as it does for a made-up ID.
+}
+
+/// Stopping is an ordinary API call. For someone with no say over the session, it reads just as it does
+/// for a made-up ID.
+async fn cant_stop_it(app: &App, session: &str, bearer: &str, who: &str) {
     let (status, headers, mut body) = app
         .send(
             "DELETE",
@@ -697,10 +708,11 @@ async fn only_the_account_and_profile_that_own_a_session_reach_it() {
         .await;
     looks_like_nothing(&app, &session, token(&tablet), "another profile").await;
 
-    // The server's owner and an admin. No permission covers other people's playback yet.
-    looks_like_nothing(&app, &session, &owner_token(&app), "the server's owner").await;
+    // The server's owner and an admin can't fetch it. They could stop it, which `tests/admin_sessions.rs`
+    // covers (SRV-286), so that isn't tried here.
+    cant_fetch_its_media(&app, &session, &owner_token(&app), "the server's owner").await;
     let (admin, _) = app.user("admin", "admin").await;
-    looks_like_nothing(&app, &session, token(&admin), "an admin").await;
+    cant_fetch_its_media(&app, &session, token(&admin), "an admin").await;
 
     // After all that it's still there, and any device on the same profile reaches it.
     let tv = app
