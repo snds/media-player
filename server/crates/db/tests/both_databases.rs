@@ -302,6 +302,55 @@ async fn exercise(db: &Db) {
 
     items(db, &lib.id, &folders[0].id, &a, &b).await;
     search_and_rails(db).await;
+
+    // A scan of part of a folder flags only what's under it (SRV-042): not a sibling folder whose
+    // name starts the same, and a `%` or `_` in a name matches only itself.
+    for name in [
+        "dir/x.mkv",
+        "dir/sub/y.mkv",
+        "dir2/z.mkv",
+        "d%r/w.mkv",
+        "d_r/v.mkv",
+    ] {
+        db.upsert_probed_file(probed(name, "s5", 1)).await.unwrap();
+    }
+    assert_eq!(
+        db.mark_files_missing_under(&folders[0].id, "dir", "s6", 12)
+            .await
+            .unwrap(),
+        (2, vec![])
+    );
+    assert_eq!(
+        db.mark_files_missing_under(&folders[0].id, "d%r", "s6", 12)
+            .await
+            .unwrap(),
+        (1, vec![])
+    );
+    assert_eq!(
+        db.mark_files_missing_under(&folders[0].id, "dir/x.mkv", "s6", 13)
+            .await
+            .unwrap(),
+        (0, vec![]),
+        "already flagged"
+    );
+    let missing: Vec<String> = db
+        .files_page(&lib.id, None, 100)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|f| f.missing_since_ms == Some(12))
+        .map(|f| f.relative_path)
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    assert_eq!(missing, ["d%r/w.mkv", "dir/sub/y.mkv", "dir/x.mkv"]);
+    assert!(
+        db.items_missing_since(&folders[0].id, 12)
+            .await
+            .unwrap()
+            .is_empty(),
+        "none of them has an item"
+    );
 }
 
 fn facts(title: &str, source: FieldSource, keys: &[&str]) -> ItemFacts {
