@@ -1,0 +1,23 @@
+[package]
+name = "core-api-client"
+description = "Typed client for the server's HTTP API, generated from its OpenAPI document, with the retry policy."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+core-capabilities.workspace = true
+core-decision.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+core-mediainfo.workspace = true
+
+[[bin]]
+name = "core-client-gen"
+path = "src/bin/core-client-gen.rs"
+
+[lints]
+workspace = true

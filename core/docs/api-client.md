@@ -1,0 +1,54 @@
+# The API client (CORE-020, CORE-021)
+
+_Written 2026-11-07. Code: [`core/crates/api-client`](../crates/api-client)._
+
+## Short answer
+
+**The client's types come from the server's own spec, and a test fails when they drift.** `core-client-gen` reads `server/openapi/openapi.json` and writes `src/generated.rs`. The `spec_drift` test runs the same generator on every pull request and compares. If the server changes its spec, CI fails until someone regenerates and commits.
+
+**A request is only tried again when doing so can't run it twice.** A `POST` is retried only when it never reached the server, or when the server said it refused before doing any work.
+
+## What it covers
+
+- Sign-in with a password, refresh, the session and sign-out. The client keeps the access token in memory and sends it as `Authorization: Bearer`. Keeping the refresh token is the app's job, in secure storage (CORE-024).
+- The server's discovery document.
+- Libraries, one library, and a library's files. The server has no item model yet.
+- Starting playback with `core_capabilities::DeviceCaps` and an optional `core_decision::UserChoice`, and stopping it.
+
+To cover another call, add its `operationId` to `OPERATIONS` in `src/codegen.rs`, run the generator, and write the method in `src/client.rs`.
+
+## Regenerating
+
+From `core/`:
+
+```
+cargo run -p core-api-client --bin core-client-gen
+```
+
+The generator refuses any schema shape it doesn't know, rather than guessing. Every enum gets an `Other` value, because the spec says clients must accept values they don't know. Fields the client doesn't know are ignored.
+
+## Retry rules
+
+| What happened | `GET`, `PUT`, `DELETE` | `POST` |
+|---|---|---|
+| No connection made | Retry | Retry |
+| Timeout, or the connection broke | Retry | Stop: it may have run |
+| `429` with a problem marked `retryable` | Retry | Retry |
+| `503` with a problem marked `retryable` | Retry | Retry |
+| `500`, `502`, `504`, or `503` with no problem | Retry | Stop |
+| Any problem marked `retryable: false` | Stop | Stop |
+| Anything else | Stop | Stop |
+
+- **Tries:** 3 in all, by default.
+- **Wait:** "full jitter", a random time between zero and `min(4 s, 250 ms × 2^retry)`.
+- **`Retry-After` in seconds** replaces that wait. If it's longer than 10 s, the client stops at once and returns the problem with the wait, so the app can say so.
+- **Timeout:** 15 s for one try, from connecting to the last byte. Connecting has its own 5 s limit.
+
+Tests replace the clock and the random numbers, so they never really wait.
+
+## Not done yet
+
+- **TLS.** The one transport today, `PlainHttp`, speaks plain HTTP only and refuses `https://`. A TLS transport needs a library whose licence passes `deny.toml` first.
+- **WebAssembly.** The `Transport` trait is where the host's `fetch` goes. Nothing implements it yet.
+- **Refreshing by itself.** A `401` comes back to the app as a problem. Silent refresh is CORE-024.
+- **The event channel** is CORE-022.

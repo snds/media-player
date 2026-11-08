@@ -4,9 +4,12 @@ SolidJS, TypeScript and Vite, laid out as in [plans/03](../plans/03-web-and-tv-w
 Only what exists is listed. Other apps and packages arrive with their tickets.
 
 ```
-apps/browser/    The browser app. A hello screen only.
-packages/ui/     Hello component and mode helpers.
-tooling/         Lint rule and the tests that guard the workspace.
+apps/browser/           The browser app. A hello screen only.
+packages/api/           Typed API client, generated from the server's OpenAPI document (WEB-010).
+packages/capabilities/  The browser capability probe and the DeviceCaps types (WEB-014).
+packages/player/        The PlayerAdapter interface, its event model and a fake adapter (WEB-013).
+packages/ui/            Hello component and mode helpers.
+tooling/                Lint rule and the tests that guard the workspace.
 ```
 
 ## Commands
@@ -21,14 +24,20 @@ Run these from this folder. `pnpm install` also installs `../tokens`.
 | `pnpm lint` | Runs ESLint, including the ban on other UI frameworks |
 | `pnpm typecheck` | Runs TypeScript with no output |
 | `pnpm dev` | Starts the dev server on 127.0.0.1 |
+| `pnpm --filter @web/api run generate` | Rewrites the API client types after the server's `openapi.json` changes |
+| `pnpm --filter @web/capabilities run test:browser` | Runs the probe in headless Chromium. Install it first with `pnpm --filter @web/capabilities exec playwright-core install chromium-headless-shell` |
 
 ## Rules
 
 - **One UI paradigm (WEB-005).** `tooling/eslint/no-ui-frameworks.js` fails lint on React, jQuery, Vue, Svelte, Angular and others, in every import form. `tooling/test/no-ui-frameworks.test.ts` proves it, and also checks every `package.json` and the lockfile.
 - **Tokens only (WEB-006).** Styles use `var(--token)` from `@ds/tokens/tokens.css`, which is generated. `pnpm build` regenerates it, so a token change reaches the build with no hand edit. `pnpm test` fails if the committed files have drifted from the source, and a test changes a token in a temp copy and checks the built CSS.
 
+- **The API client matches the server (WEB-010).** `packages/api/src/generated/schema.ts` comes from `../server/openapi/openapi.json`. `pnpm test` fails when the two differ, so a server change needs `pnpm --filter @web/api run generate` in the same pull request.
+- **The capability report matches the core (WEB-014).** `packages/capabilities/src/caps.ts` copies `core_capabilities::DeviceCaps` by hand, because the server's document leaves it free-form. `pnpm test` reads the Rust source and fails when a variant, a field or the schema version differs.
+
 ## Not done
 
 - **Deploying.** No host is chosen and there are no funds for one, so CI builds and stops there.
-- **A real browser.** Tests run in jsdom. Nothing has been checked in Chromium, Firefox or Safari by this code.
+- **Real browsers.** Most tests run in jsdom or Node. Only the capability probe runs in a real browser, headless Chromium. Nothing has been checked in Chrome, Firefox, Safari or Edge.
+- **WebSocket events in the API client.** The server has no event channel yet (SRV-022), so there's nothing to generate.
 - **TV browser targets.** The build uses Vite's default target. TV builds need older Chromium targets (TVW-001).

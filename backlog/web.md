@@ -9,47 +9,47 @@ Stand up one web codebase that every shell can use.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| WEB-001 | Create web monorepo (Solid, TypeScript, Vite) with apps and packages layout | infra | P0 | 0 | S | — | A10 | Browser app builds and deploys a hello screen from CI. |
-| WEB-002 | Spike: Solid rail screen performance on 2021 LG and Samsung | spike | P0 | 0 | M | WEB-001 | D5 | Focus ≤ 100 ms p95 and scroll ≥ 50 fps with 6 rails × 30 posters, or fallback recorded. |
-| WEB-003 | Spike: browser direct-play reach on reference library | spike | P0 | 0 | S | WEB-001 | D1 | Share of files needing no video transcode measured per browser. |
-| WEB-004 | Spike: JASSUB ASS rendering on 2021 TVs | spike | P1 | 0 | S | WEB-001 | D7 | Typical anime tracks render with no dropped subtitle frames, or burn-in rule recorded. |
-| WEB-005 | Decision: lint rule banning a second UI paradigm | decision | P0 | 0 | S | WEB-001 | — | CI blocks imports of React, jQuery or other UI frameworks. |
-| WEB-006 | Wire generated CSS-variable tokens from the design system | infra | P0 | 0 | S | WEB-001 | A9 | Token changes flow to the web build with no hand edits. |
-| WEB-007 | Bundle-size and performance budgets in CI | test | P0 | 1 | S | WEB-001 | D5 | CI fails when initial JS > 180 KB (browser) or > 220 KB (TV). |
+| WEB-001 | Create web monorepo (Solid, TypeScript, Vite) with apps and packages layout | infra | P0 | 0 | S | — | A10 | Browser app builds and deploys a hello screen from CI. Partly met: the hello screen builds in CI (web CI run 42042751566 passed on `main` on 2026-11-05). Nothing deploys, because no host is chosen. |
+| WEB-002 | Spike: Solid rail screen performance on 2021 LG and Samsung | spike | P0 | 0 | M | WEB-001 | D5 | Focus ≤ 100 ms p95 and scroll ≥ 50 fps with 6 rails × 30 posters, or fallback recorded. Not started. Needs 2021 LG and Samsung TVs. |
+| WEB-003 | Spike: browser direct-play reach on reference library | spike | P0 | 0 | S | WEB-001 | D1 | Share of files needing no video transcode measured per browser. Partly met: per-format results in Chromium 152 only ([spikes/browser-reach/RESULT.md](../spikes/browser-reach/RESULT.md)). No share, because there is no reference library. |
+| WEB-004 | Spike: JASSUB ASS rendering on 2021 TVs | spike | P1 | 0 | S | WEB-001 | D7 | Typical anime tracks render with no dropped subtitle frames, or burn-in rule recorded. Not started. Needs 2021 TVs. |
+| WEB-005 | Decision: lint rule banning a second UI paradigm | decision | P0 | 0 | S | WEB-001 | — | CI blocks imports of React, jQuery or other UI frameworks. Met on 2026-11-07: `tooling/eslint/no-ui-frameworks.js` and its test fail lint on banned imports, package.json entries and lockfile entries; web CI run 42042751566 passed on `main` on 2026-11-05. |
+| WEB-006 | Wire generated CSS-variable tokens from the design system | infra | P0 | 0 | S | WEB-001 | A9 | Token changes flow to the web build with no hand edits. Met on 2026-11-07: `tooling/test/token-flow.test.ts` fails on drift and carries a changed token into the built CSS; web CI run 42042751566 passed on `main` on 2026-11-05. |
+| WEB-007 | Bundle-size and performance budgets in CI | test | P0 | 1 | S | WEB-001 | D5 | CI fails when initial JS > 180 KB (browser) or > 220 KB (TV). Not started. |
 
 ### Epic WEB-E02 — Shared packages
 Build the pieces every shell shares.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| WEB-010 | Generate TypeScript API client and WebSocket events from OpenAPI | feature | P0 | 1 | M | WEB-001 | A3 | Client regenerates in CI; contract tests pass against the server. |
-| WEB-011 | Cache-first data layer on IndexedDB | feature | P0 | 1 | M | WEB-010 | J4, D5 | Home renders from cache before the network returns. |
-| WEB-012 | Live store updates from WebSocket events | feature | P0 | 1 | S | WEB-010 | D8, J13 | Progress from another device appears within 2 s. |
-| WEB-013 | PlayerAdapter interface and event model | feature | P0 | 1 | S | WEB-001 | A1 | One interface used by every adapter; documented. |
-| WEB-014 | Capability probe package (browser) | feature | P0 | 1 | M | WEB-013 | D1 | Probe reports codecs, HDR and audio to the server at start. |
-| WEB-015 | Load core decision WASM with TypeScript fallback | feature | P1 | 1 | S | WEB-014 | A2 | Decision runs via WASM where available, TS otherwise, same results. |
-| WEB-016 | Focus package: Solid wrappers over Norigin spatial navigation | feature | P0 | 1 | L | WEB-001 | D5, A10 | FocusRow, FocusGrid and FocusTrap work with D-pad, keyboard and pointer. |
-| WEB-017 | Focus "never lost" recovery and walk tests | test | P0 | 1 | M | WEB-016 | D5 | Automated walk tests on every screen never leave focus on nothing. |
-| WEB-018 | Component library on Ark UI with our tokens | feature | P0 | 1 | L | WEB-006 | A9, A10 | Core components pass axe and keyboard tests. |
-| WEB-019 | Media components: poster card, rail, hero, details header | feature | P0 | 1 | L | WEB-018 | J4 | Components match design specs in all states and both form factors. |
-| WEB-020 | i18n package with plural rules and right-to-left support | feature | P0 | 1 | M | WEB-001 | — | All strings externalised; RTL layout snapshot tests pass. |
+| WEB-010 | Generate TypeScript API client and WebSocket events from OpenAPI | feature | P0 | 1 | M | WEB-001 | A3 | Client regenerates in CI; contract tests pass against the server. Partly met: `web/packages/api` is generated from `server/openapi/openapi.json`, and `pnpm test` fails in CI when it drifts. Missing: WebSocket events (the server has none yet, SRV-022), and contract tests against a running server. |
+| WEB-011 | Cache-first data layer on IndexedDB | feature | P0 | 1 | M | WEB-010 | J4, D5 | Home renders from cache before the network returns. Not started. |
+| WEB-012 | Live store updates from WebSocket events | feature | P0 | 1 | S | WEB-010 | D8, J13 | Progress from another device appears within 2 s. Not started. |
+| WEB-013 | PlayerAdapter interface and event model | feature | P0 | 1 | S | WEB-001 | A1 | One interface used by every adapter; documented. Met on 2026-11-07: `PlayerAdapter` and its events in `web/packages/player`, documented in its README, with a contract suite every adapter runs. Only the fake adapter exists, so "every adapter" is one so far; WEB-051 is the first real one. |
+| WEB-014 | Capability probe package (browser) | feature | P0 | 1 | M | WEB-013 | D1 | Probe reports codecs, HDR and audio to the server at start. Partly met: `web/packages/capabilities` reports codecs, HDR and audio as `DeviceCaps`, checked in headless Chromium and against the Rust type. Missing: an app that sends it when playback starts, the test-clip decode, re-probing on a display change, and Chrome, Firefox, Safari and Edge themselves. |
+| WEB-015 | Load core decision WASM with TypeScript fallback | feature | P1 | 1 | S | WEB-014 | A2 | Decision runs via WASM where available, TS otherwise, same results. Not started. |
+| WEB-016 | Focus package: Solid wrappers over Norigin spatial navigation | feature | P0 | 1 | L | WEB-001 | D5, A10 | FocusRow, FocusGrid and FocusTrap work with D-pad, keyboard and pointer. Not started. |
+| WEB-017 | Focus "never lost" recovery and walk tests | test | P0 | 1 | M | WEB-016 | D5 | Automated walk tests on every screen never leave focus on nothing. Not started. |
+| WEB-018 | Component library on Ark UI with our tokens | feature | P0 | 1 | L | WEB-006 | A9, A10 | Core components pass axe and keyboard tests. Not started. |
+| WEB-019 | Media components: poster card, rail, hero, details header | feature | P0 | 1 | L | WEB-018 | J4 | Components match design specs in all states and both form factors. Not started. |
+| WEB-020 | i18n package with plural rules and right-to-left support | feature | P0 | 1 | M | WEB-001 | — | All strings externalised; RTL layout snapshot tests pass. Not started. |
 
 ### Epic WEB-E03 — Browser watch experience
 Daily watching in a browser, at home and away.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| WEB-030 | Design: browser IA, top bar with pinnable libraries | design | P0 | 1 | M | — | D6, J4 | Approved IA with pin/reorder/hide flows. |
-| WEB-031 | Design: five states for every watch screen | design | P0 | 1 | M | WEB-030 | D4, D5 | Loading, loaded, empty, error, offline designed for each screen. |
-| WEB-032 | Home screen with continue watching, next up and library rails | feature | P0 | 1 | M | WEB-011, WEB-019 | J4, D6 | Rail order matches the core rail spec. |
-| WEB-033 | Library grid with sort, filter and A–Z jump | feature | P0 | 1 | M | WEB-019 | J4 | 10k-item library scrolls at 60 fps (virtualised). |
-| WEB-034 | Details pages for movie, show, season and episode | feature | P0 | 1 | M | WEB-019 | J4, J9 | Versions and languages are visible before pressing play. |
-| WEB-035 | Search with grouped results | feature | P0 | 1 | M | WEB-010 | J14 | First results in ≤ 150 ms on LAN. |
-| WEB-036 | Profile picker, kids profiles and PIN entry | feature | P0 | 1 | M | WEB-018 | J10, R6 | Child profiles cannot reach content above their ceiling. |
-| WEB-037 | Personal settings: subtitles style, quality, language | feature | P0 | 1 | S | WEB-018 | J9 | Settings sync to other devices. |
-| WEB-038 | Pin, reorder and hide libraries and rails | feature | P0 | 1 | S | WEB-032 | D6 | User order persists and syncs. |
-| WEB-039 | Pairing approval page for TV device codes | feature | P0 | 1 | S | WEB-010 | J3 | Entering a code pairs the TV in under 60 s end to end. |
-| WEB-040 | Guest invite landing page with smart app links | feature | P0 | 1 | M | WEB-010 | J6, D12 | Guest is watching in < 3 min in moderated tests. |
+| WEB-030 | Design: browser IA, top bar with pinnable libraries | design | P0 | 1 | M | — | D6, J4 | Approved IA with pin/reorder/hide flows. Not started. |
+| WEB-031 | Design: five states for every watch screen | design | P0 | 1 | M | WEB-030 | D4, D5 | Loading, loaded, empty, error, offline designed for each screen. Not started. |
+| WEB-032 | Home screen with continue watching, next up and library rails | feature | P0 | 1 | M | WEB-011, WEB-019 | J4, D6 | Rail order matches the core rail spec. Not started. |
+| WEB-033 | Library grid with sort, filter and A–Z jump | feature | P0 | 1 | M | WEB-019 | J4 | 10k-item library scrolls at 60 fps (virtualised). Not started. |
+| WEB-034 | Details pages for movie, show, season and episode | feature | P0 | 1 | M | WEB-019 | J4, J9 | Versions and languages are visible before pressing play. Not started. |
+| WEB-035 | Search with grouped results | feature | P0 | 1 | M | WEB-010 | J14 | First results in ≤ 150 ms on LAN. Not started. |
+| WEB-036 | Profile picker, kids profiles and PIN entry | feature | P0 | 1 | M | WEB-018 | J10, R6 | Child profiles cannot reach content above their ceiling. Not started. |
+| WEB-037 | Personal settings: subtitles style, quality, language | feature | P0 | 1 | S | WEB-018 | J9 | Settings sync to other devices. Not started. |
+| WEB-038 | Pin, reorder and hide libraries and rails | feature | P0 | 1 | S | WEB-032 | D6 | User order persists and syncs. Not started. |
+| WEB-039 | Pairing approval page for TV device codes | feature | P0 | 1 | S | WEB-010 | J3 | Entering a code pairs the TV in under 60 s end to end. Not started. |
+| WEB-040 | Guest invite landing page with smart app links | feature | P0 | 1 | M | WEB-010 | J6, D12 | Guest is watching in < 3 min in moderated tests. Not started. |
 | WEB-041 | Music mode in browser: home, album, artist, queue, now playing | feature | P1 | 2 | L | WEB-019 | J8, D16 | Gapless album playback in Chrome and Safari. |
 | WEB-042 | Shared-element transitions with View Transitions API | feature | P2 | 2 | S | WEB-034 | — | Poster → details transition; reduced-motion fallback. |
 
@@ -58,50 +58,50 @@ Honest, capable playback within browser limits.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| WEB-050 | Design: player chrome, track panel and stream-details panel | design | P0 | 1 | M | — | J5, J9, D4 | Approved designs for pointer, keyboard and touch. |
-| WEB-051 | MSE player adapter with hls.js; native HLS in Safari | feature | P0 | 1 | L | WEB-013 | D1 | Reference library plays per S-WEB-2 results in all four browsers. |
-| WEB-052 | Player chrome with auto-hide and keyboard shortcuts | feature | P0 | 1 | M | WEB-050, WEB-051 | J4 | All shortcuts work; controls hide after 3 s. |
-| WEB-053 | Trickplay scrubber with chapter marks | feature | P0 | 1 | M | WEB-052 | J4 | Thumbnails appear within 100 ms of hover. |
-| WEB-054 | Audio and subtitle track panel with clear labels | feature | P0 | 1 | M | WEB-052 | J9, D7 | Track choice remembered per show and profile. |
-| WEB-055 | ASS via JASSUB; PGS canvas renderer; WebVTT native | feature | P0 | 1 | L | WEB-051 | D7 | No server burn-in for ASS/PGS in Chrome, Edge, Safari, Firefox. |
-| WEB-056 | Stream-details panel with decision reasons | feature | P0 | 1 | M | WEB-051 | D4, J5 | Shows direct play/stream/transcode and plain-language reasons. |
-| WEB-057 | Skip intro, skip credits and up-next overlays | feature | P0 | 1 | M | WEB-052 | J4 | Overlays appear at server markers and can be dismissed. |
+| WEB-050 | Design: player chrome, track panel and stream-details panel | design | P0 | 1 | M | — | J5, J9, D4 | Approved designs for pointer, keyboard and touch. Not started. |
+| WEB-051 | MSE player adapter with hls.js; native HLS in Safari | feature | P0 | 1 | L | WEB-013 | D1 | Reference library plays per S-WEB-2 results in all four browsers. Not started. |
+| WEB-052 | Player chrome with auto-hide and keyboard shortcuts | feature | P0 | 1 | M | WEB-050, WEB-051 | J4 | All shortcuts work; controls hide after 3 s. Not started. |
+| WEB-053 | Trickplay scrubber with chapter marks | feature | P0 | 1 | M | WEB-052 | J4 | Thumbnails appear within 100 ms of hover. Not started. |
+| WEB-054 | Audio and subtitle track panel with clear labels | feature | P0 | 1 | M | WEB-052 | J9, D7 | Track choice remembered per show and profile. Not started. |
+| WEB-055 | ASS via JASSUB; PGS canvas renderer; WebVTT native | feature | P0 | 1 | L | WEB-051 | D7 | No server burn-in for ASS/PGS in Chrome, Edge, Safari, Firefox. Not started. |
+| WEB-056 | Stream-details panel with decision reasons | feature | P0 | 1 | M | WEB-051 | D4, J5 | Shows direct play/stream/transcode and plain-language reasons. Not started. |
+| WEB-057 | Skip intro, skip credits and up-next overlays | feature | P0 | 1 | M | WEB-052 | J4 | Overlays appear at server markers and can be dismissed. Not started. |
 | WEB-058 | Picture-in-Picture and media session controls | feature | P1 | 2 | S | WEB-051 | — | OS media keys and PiP work in Chrome and Safari. |
-| WEB-059 | "Report a problem" from the player | feature | P0 | 1 | S | WEB-056 | J12 | Report attaches the session log only with user consent. |
-| WEB-060 | Playback matrix tests across browsers | test | P0 | 1 | M | WEB-051 | D1 | Play-start, seek and track switch automated in CI for 4 browsers. |
+| WEB-059 | "Report a problem" from the player | feature | P0 | 1 | S | WEB-056 | J12 | Report attaches the session log only with user consent. Not started. |
+| WEB-060 | Playback matrix tests across browsers | test | P0 | 1 | M | WEB-051 | D1 | Play-start, seek and track switch automated in CI for 4 browsers. Not started. |
 
 ### Epic WEB-E05 — Admin console
 Set up, run and fix the server from one place.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| WEB-070 | Design: manage-surface IA and setup wizard | design | P0 | 0 | M | — | J1, D13 | Approved flows for wizard, libraries, users, remote access, health. |
-| WEB-071 | Setup wizard (owner, folders, type detection, remote access) | feature | P0 | 1 | L | WEB-070, WEB-010 | J1, D13 | First play on a TV in < 10 min in moderated tests. |
-| WEB-072 | Libraries management with live scan progress | feature | P0 | 1 | M | WEB-071 | J1 | Items appear during scan; scan never blocks the UI. |
-| WEB-073 | Users, roles and invites | feature | P0 | 1 | M | WEB-071 | J6, R1–R8 | Admin creates invite links with library and quality limits. |
-| WEB-074 | Devices list with revoke | feature | P0 | 1 | S | WEB-073 | R7 | Revoking a device signs it out within 10 s. |
-| WEB-075 | Remote access status and guided fixes | feature | P0 | 1 | M | WEB-071 | J1, D11 | Shows route in use and a named fix when unreachable. |
-| WEB-076 | Overview dashboard: sessions, transcodes, CPU/GPU | feature | P0 | 1 | M | WEB-012 | J12 | Live session list updates every 2 s. |
-| WEB-077 | Session timeline diagnostics with one-tap fixes | feature | P0 | 1 | L | WEB-076 | J12, D4 | Top 10 failure causes show a plain explanation and a fix button. |
-| WEB-078 | Playback and transcoding settings with hardware test | feature | P0 | 1 | M | WEB-071 | D13 | Hardware encoder auto-detected and tested from the UI. |
+| WEB-070 | Design: manage-surface IA and setup wizard | design | P0 | 0 | M | — | J1, D13 | Approved flows for wizard, libraries, users, remote access, health. Partly met: flows drafted in [experience/ia/manage-and-setup.md](../experience/ia/manage-and-setup.md), awaiting Sean's approval. The admin card sort hasn't run. |
+| WEB-071 | Setup wizard (owner, folders, type detection, remote access) | feature | P0 | 1 | L | WEB-070, WEB-010 | J1, D13 | First play on a TV in < 10 min in moderated tests. Not started. |
+| WEB-072 | Libraries management with live scan progress | feature | P0 | 1 | M | WEB-071 | J1 | Items appear during scan; scan never blocks the UI. Not started. |
+| WEB-073 | Users, roles and invites | feature | P0 | 1 | M | WEB-071 | J6, R1–R8 | Admin creates invite links with library and quality limits. Not started. |
+| WEB-074 | Devices list with revoke | feature | P0 | 1 | S | WEB-073 | R7 | Revoking a device signs it out within 10 s. Not started. |
+| WEB-075 | Remote access status and guided fixes | feature | P0 | 1 | M | WEB-071 | J1, D11 | Shows route in use and a named fix when unreachable. Not started. |
+| WEB-076 | Overview dashboard: sessions, transcodes, CPU/GPU | feature | P0 | 1 | M | WEB-012 | J12 | Live session list updates every 2 s. Not started. |
+| WEB-077 | Session timeline diagnostics with one-tap fixes | feature | P0 | 1 | L | WEB-076 | J12, D4 | Top 10 failure causes show a plain explanation and a fix button. Not started. |
+| WEB-078 | Playback and transcoding settings with hardware test | feature | P0 | 1 | M | WEB-071 | D13 | Hardware encoder auto-detected and tested from the UI. Not started. |
 | WEB-079 | Backup, restore and migration screens | feature | P1 | 5 | M | WEB-071 | J16, D18 | Import from Plex/Jellyfin/Emby runs from the console. |
 | WEB-080 | Metadata fix-match and bulk edit | feature | P1 | 6 | L | WEB-072 | J2, D14 | Mismatch fixed in 3 actions; locks survive rescans. |
 | WEB-081 | Plugin management screens | feature | P2 | 6 | M | WEB-071 | — | Install, configure and remove sandboxed plugins. |
-| WEB-082 | Code-split manage surface by role | infra | P0 | 1 | S | WEB-070 | — | Watch-only users never download admin code. |
+| WEB-082 | Code-split manage surface by role | infra | P0 | 1 | S | WEB-070 | — | Watch-only users never download admin code. Not started. |
 
 ### Epic WEB-E06 — Quality, accessibility and release
 Ship a browser app people can rely on.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| WEB-090 | Unit and component test setup (Vitest, Solid Testing Library) | test | P0 | 0 | S | WEB-001 | — | Tests run on every PR. |
-| WEB-091 | Playwright end-to-end suite for watch and admin flows | test | P0 | 1 | M | WEB-032, WEB-071 | J1, J4, J6 | J1, J4, J6 automated and green. |
-| WEB-092 | axe accessibility checks in CI | test | P0 | 1 | S | WEB-018 | P10 | No serious axe violations on key screens. |
+| WEB-090 | Unit and component test setup (Vitest, Solid Testing Library) | test | P0 | 0 | S | WEB-001 | — | Tests run on every PR. Met on 2026-11-07: Vitest with Solid Testing Library runs in `.github/workflows/web.yml` on every pull request that touches `web/`; web CI run 42042751566 passed on `main` on 2026-11-05. |
+| WEB-091 | Playwright end-to-end suite for watch and admin flows | test | P0 | 1 | M | WEB-032, WEB-071 | J1, J4, J6 | J1, J4, J6 automated and green. Not started. |
+| WEB-092 | axe accessibility checks in CI | test | P0 | 1 | S | WEB-018 | P10 | No serious axe violations on key screens. Not started. |
 | WEB-093 | Manual screen-reader pass (VoiceOver, NVDA) per release | test | P0 | 2 | S | WEB-092 | P10 | Checklist signed off each release. |
-| WEB-094 | Visual regression snapshots per theme and form factor | test | P1 | 1 | M | WEB-019 | — | Snapshot diffs reviewed on PRs. |
+| WEB-094 | Visual regression snapshots per theme and form factor | test | P1 | 1 | M | WEB-019 | — | Snapshot diffs reviewed on PRs. Not started. |
 | WEB-095 | WCAG 2.2 AA audit before beta | test | P0 | 3 | M | WEB-093 | P10 | External or internal audit report with all AA issues fixed. |
-| WEB-096 | Lighthouse CI performance budgets | test | P0 | 1 | S | WEB-007 | D5 | Warm home ≤ 1.0 s on reference laptop profile. |
-| WEB-097 | Web app developer guide and adapter docs | docs | P0 | 1 | S | WEB-013 | — | New developer can add a screen in a day. |
+| WEB-096 | Lighthouse CI performance budgets | test | P0 | 1 | S | WEB-007 | D5 | Warm home ≤ 1.0 s on reference laptop profile. Not started. |
+| WEB-097 | Web app developer guide and adapter docs | docs | P0 | 1 | S | WEB-013 | — | New developer can add a screen in a day. Partly met: adapter docs only, in `web/packages/player/README.md`. No developer guide for adding a screen. |
 
 ### Epic TVW-E01 — TV web foundations and spikes
 Make TV web viable before building it out.
@@ -183,10 +183,10 @@ Goal: the browser app is installable, secure on shared computers, and starts fas
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| WEB-104 | Spike: ManagedMediaSource playback on iPhone (eviction, AirPlay quirk) | spike | P0 | 1 | S | WEB-051 | engineering/surfaces/web.md | 2-hour HEVC and H.264 HLS plays on iOS 26 Safari and home-screen app without stalls; fallback rules recorded. |
-| WEB-105 | Session cookie auth (HttpOnly, SameSite) with shared-computer mode | feature | P0 | 1 | S | CORE-024 | D12, engineering/surfaces/web.md | No long-lived token readable by JS; shared-computer sessions end on browser close. |
-| WEB-106 | Detect DNS-rebinding-blocked routers with router-exception guidance | feature | P1 | 1 | S | SRV-228, WEB-075, CLD-020 | D11, S5, engineering/surfaces/web.md, experience/05-roles-and-server-journeys.md | Wizard and clients detect that the DNS name does not resolve to the LAN address (blocked private answers), show router-exception guidance, and offer relay or expert mode; LAN falls back where allowed. |
-| WEB-107 | Setup wizard: secure-address consent and passkey-later path | design | P0 | 1 | S | WEB-070, CLD-020 | J1, S5, experience/05-roles-and-server-journeys.md | Prototype test: owners understand what leaves the house; phone setup completes without passkey. |
+| WEB-104 | Spike: ManagedMediaSource playback on iPhone (eviction, AirPlay quirk) | spike | P0 | 1 | S | WEB-051 | engineering/surfaces/web.md | 2-hour HEVC and H.264 HLS plays on iOS 26 Safari and home-screen app without stalls; fallback rules recorded. Not started. |
+| WEB-105 | Session cookie auth (HttpOnly, SameSite) with shared-computer mode | feature | P0 | 1 | S | CORE-024 | D12, engineering/surfaces/web.md | No long-lived token readable by JS; shared-computer sessions end on browser close. Not started. |
+| WEB-106 | Detect DNS-rebinding-blocked routers with router-exception guidance | feature | P1 | 1 | S | SRV-228, WEB-075, CLD-020 | D11, S5, engineering/surfaces/web.md, experience/05-roles-and-server-journeys.md | Wizard and clients detect that the DNS name does not resolve to the LAN address (blocked private answers), show router-exception guidance, and offer relay or expert mode; LAN falls back where allowed. Not started. |
+| WEB-107 | Setup wizard: secure-address consent and passkey-later path | design | P0 | 1 | S | WEB-070, CLD-020 | J1, S5, experience/05-roles-and-server-journeys.md | Prototype test: owners understand what leaves the house; phone setup completes without passkey. Not started. |
 | WEB-108 | Service worker app shell keyed to server version | feature | P1 | 2 | S | WEB-001 | SRV-196, engineering/surfaces/web.md | After a server update the client prompts reload; an old shell never calls a newer API. |
 | WEB-109 | PWA manifest with shortcuts (Continue Watching, Search) | feature | P2 | 2 | S | WEB-032 | engineering/surfaces/web.md | Installable on Chrome, Edge, Safari macOS and iOS home screen; shortcuts open the right screen. |
 | WEB-110 | Cast Web Sender (Chrome) and AirPlay button (Safari) in the player | feature | P1 | 3 | M | WEB-051 | J13, engineering/surfaces/web.md | Cast to the custom receiver and AirPlay to an Apple TV both start at the current position. |
@@ -253,5 +253,5 @@ Goal: finish WEB-003 and carry its finding into the player.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| WEB-112 | Run the direct-play matrix in real browsers | test | P0 | 0 | S | WEB-003 | spikes/browser-reach/RESULT.md | Chrome, Firefox, Safari and Edge on macOS and Windows have per-format results. |
-| WEB-113 | Check playback support before playing | feature | P0 | 1 | S | WEB-112 | spikes/browser-reach/RESULT.md | The player checks MediaCapabilities first and treats silently missing audio or video as a failure. |
+| WEB-112 | Run the direct-play matrix in real browsers | test | P0 | 0 | S | WEB-003 | spikes/browser-reach/RESULT.md | Chrome, Firefox, Safari and Edge on macOS and Windows have per-format results. Not started. The spike ran Chromium only. |
+| WEB-113 | Check playback support before playing | feature | P0 | 1 | S | WEB-112 | spikes/browser-reach/RESULT.md | The player checks MediaCapabilities first and treats silently missing audio or video as a failure. Partly met: the capability probe asks MediaCapabilities first, so it never claims AC-3, DTS or TrueHD that would play silently. There is no player yet to treat missing audio or video as a failure. |
