@@ -77,6 +77,27 @@ export const noCache: CacheStore = {
   close: () => {},
 };
 
+/**
+ * A store that keeps answers in this tab's memory only, and loses them at a reload or when the tab
+ * closes. For a shared computer (WEB-105): screens still show what was read a moment ago, but nothing
+ * reaches IndexedDB. No limits: it lives only as long as one sign-in in one tab.
+ */
+export function memoryCache(): CacheStore {
+  const entries = new Map<string, Map<string, unknown>>();
+  return {
+    get: async <T>(scope: string, key: string) => entries.get(scope)?.get(key) as T | undefined,
+    put: async (scope, key, value) => {
+      const inScope = entries.get(scope) ?? new Map<string, unknown>();
+      entries.set(scope, inScope);
+      inScope.set(key, value);
+    },
+    clearScope: async (scope) => void entries.delete(scope),
+    clearAll: async () => entries.clear(),
+    persistent: false,
+    close: () => entries.clear(),
+  };
+}
+
 export interface OpenOptions {
   /** IndexedDB itself. Defaults to the global one. Tests pass a fake. */
   indexedDB?: IDBFactory | undefined;

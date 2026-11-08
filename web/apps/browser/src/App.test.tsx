@@ -10,6 +10,7 @@ import type { MediaFile } from '@web/api';
 import { applyMode } from '@web/ui';
 import { App, endedMessage, type AppDeps } from './App';
 import { accessOnly, answer, clip, cookieServer, detail, discovery, films, item, json, problem, profile, rails, results, session } from './fake-server';
+import { manualTime, memoryStorage } from './fake-session';
 
 const css = fs.readFileSync(createRequire(import.meta.url).resolve('@ds/tokens/tokens.css'), 'utf8');
 const read = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -430,6 +431,174 @@ describe('stays signed in, with the refresh token in an HttpOnly cookie (WEB-105
     setup({}, 'mse', Promise.resolve(store), quiet, jar);
     await screen.findByRole('heading', { name: 'Sign in' });
   });
+});
+
+/** Sam's scope in the cache. */
+const samScope = JSON.stringify(['srv_1', 'usr_1', 'prf_1']);
+
+/** Every entry really in the cache's IndexedDB, read past the store. */
+async function onDisk(idb: IDBFactory): Promise<{ scope: string; key: string }[]> {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const r = idb.open('mp-cache');
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+  if (!db.objectStoreNames.contains('entries')) {
+    db.close();
+    return [];
+  }
+  const all = await new Promise<unknown[]>((resolve) => {
+    const r = db.transaction('entries').objectStore('entries').getAll();
+    r.onsuccess = () => resolve(r.result);
+  });
+  db.close();
+  return all as { scope: string; key: string }[];
+}
+
+describe("a shared computer keeps nothing on disk, on the server's word (WEB-105, WEB-011)", () => {
+  const quiet = { setTimer: () => () => {} };
+  const someoneElse = '["srv_1","usr_2","prf_2"]';
+  const remembered = (userId = 'usr_1') => JSON.stringify({ username: 'owner', userId, profileId: 'prf_1' });
+
+  it('a shared-computer sign-in deletes what was saved, saves nothing while browsing, and keeps answers in memory only', async () => {
+    const { idb, store } = await primed();
+    await store.put(someoneElse, 'libraries', ['someone else']);
+    const memory = memoryStorage();
+    memory.setItem('mp-last-profile', remembered('usr_2'));
+    const answer = held(() => libs('Films', 'Shows'));
+    let hold = false;
+    setup({ 'GET /api/v1/libraries': () => (hold ? answer.route() : libs('Films')) }, 'mse', Promise.resolve(store), { ...quiet, memory });
+    await signIn(true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Films' }));
+    await screen.findByRole('button', { name: CLIP });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    await waitFor(async () => expect(await onDisk(idb)).toEqual([]));
+    expect(memory.map.size).toBe(0);
+    // Back to Home: the libraries read a moment ago show at once, from this tab's memory.
+    hold = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Home' }));
+    await screen.findByRole('button', { name: 'Films' });
+    expect(screen.getByRole('status').textContent).toContain('Showing what was saved');
+    answer.release();
+    await screen.findByRole('button', { name: 'Shows' });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(await onDisk(idb)).toEqual([]);
+  });
+
+  it('a reload on a shared computer: the refresh answer alone says so, and nothing saved shows, stays or is remembered', async () => {
+    const idb = new IDBFactory();
+    const cache = openCache({ indexedDB: idb });
+    const jar: Jar = {};
+    setup({}, 'mse', cache, quiet, jar);
+    await signIn(true);
+    await screen.findByRole('button', { name: 'Films' });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    cleanup();
+    // As if something had been saved anyway, and a profile remembered: the reload deletes both.
+    const store = await cache;
+    await store.put(samScope, 'libraries', [{ ...films, name: 'Saved list' }]);
+    const memory = memoryStorage();
+    memory.setItem('mp-last-profile', remembered());
+    const answer = held(() => libs('Films'));
+    const { calls } = setup({ 'GET /api/v1/libraries': answer.route }, 'mse', Promise.resolve(store), { ...quiet, memory }, jar);
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/libraries')).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.queryByRole('button', { name: 'Saved list' })).toBeNull();
+    expect(screen.queryByLabelText('Username')).toBeNull();
+    answer.release();
+    await screen.findByRole('button', { name: 'Films' });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(await onDisk(idb)).toEqual([]);
+    expect(memory.map.size).toBe(0);
+  });
+
+  it('an ordinary sign-in keeps using the cache, and a reload keeps the remembered profile', async () => {
+    const { idb, store, jar } = await signedInThenReloadWith({});
+    const memory = memoryStorage();
+    memory.setItem('mp-last-profile', remembered());
+    setup({}, 'mse', Promise.resolve(store), { ...quiet, memory }, jar);
+    await screen.findByRole('button', { name: 'Films' });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect((await onDisk(idb)).map((e) => e.key).sort()).toEqual(['home', 'items:lib_1', 'libraries']);
+    expect(memory.getItem('mp-last-profile')).toBe(remembered());
+  });
+
+  it("the server's word beats the box: a sign-in it calls shared remembers nobody and saves nothing", async () => {
+    const idb = new IDBFactory();
+    const memory = memoryStorage();
+    setup(
+      { 'POST /api/v1/auth/password': () => json(200, { ...accessOnly(1), shared_computer: true }) },
+      'mse',
+      openCache({ indexedDB: idb }),
+      { ...quiet, memory },
+    );
+    await signIn(false);
+    await screen.findByRole('button', { name: 'Films' });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(memory.map.size).toBe(0);
+    expect(await onDisk(idb)).toEqual([]);
+  });
+
+  it('a refresh that says shared, mid-session, deletes what was saved and saves nothing after', async () => {
+    const time = manualTime();
+    const idb = new IDBFactory();
+    let refreshes = 0;
+    setup(
+      {
+        'POST /api/v1/auth/refresh': () =>
+          refreshes++ === 0 ? problem(401, 'AUTH.TOKEN_INVALID', 'Not signed in') : json(200, { ...accessOnly(2), shared_computer: true }),
+      },
+      'mse',
+      openCache({ indexedDB: idb }),
+      { now: time.now, setTimer: time.setTimer },
+    );
+    await signIn();
+    await screen.findByRole('button', { name: 'Films' });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    await waitFor(async () => expect((await onDisk(idb)).length).toBeGreaterThan(0));
+    time.advance(900_000);
+    await waitFor(() => expect(refreshes).toBe(2));
+    await waitFor(async () => expect(await onDisk(idb)).toEqual([]));
+    fireEvent.click(screen.getByRole('button', { name: 'Films' }));
+    await screen.findByRole('button', { name: CLIP });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(await onDisk(idb)).toEqual([]);
+  });
+
+  it('Switch profile after a reload follows the server, not a guess from what this browser remembers', async () => {
+    // An ordinary sign-in, then the remembered profile is lost (site data cleared, say) and the page reloads.
+    const memory = memoryStorage();
+    const jar: Jar = {};
+    setup({}, 'mse', undefined, { ...quiet, memory }, jar);
+    await signIn();
+    await screen.findByRole('button', { name: 'Films' });
+    await waitFor(() => expect(memory.getItem('mp-last-profile')).toBe(remembered()));
+    cleanup();
+    memory.map.clear();
+    const { calls } = setup({}, 'mse', undefined, { ...quiet, memory }, jar);
+    await screen.findByRole('button', { name: 'Films' });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
+    fireEvent.input(await screen.findByLabelText('Username'), { target: { value: 'owner' } });
+    fireEvent.input(screen.getByLabelText('Password'), { target: { value: 'a passphrase' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('heading', { name: 'Libraries' });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    // Not a shared computer, as the server said: the sign-in keeps its long-lived cookie and is remembered.
+    expect(calls.filter((c) => c.path === '/api/v1/auth/password').map((c) => c.transport)).toEqual(['cookie']);
+    expect(memory.getItem('mp-last-profile')).toBe(remembered());
+  });
+
+  /** An ordinary sign-in with a fresh cache, then a "reload" with the same jar. */
+  async function signedInThenReloadWith(jar: Jar) {
+    const { idb, store } = await primed();
+    setup({}, 'mse', Promise.resolve(store), quiet, jar);
+    await signIn();
+    await screen.findByRole('button', { name: 'Films' });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    cleanup();
+    return { idb, store, jar };
+  }
 });
 
 describe('home, library and details on the items route (WEB-032, WEB-033, WEB-034)', () => {

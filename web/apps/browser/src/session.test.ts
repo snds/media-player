@@ -431,3 +431,79 @@ describe('switching profile is a new sign-in (WEB-036)', () => {
     expect(k.keep).toBe('session-cookie');
   });
 });
+
+describe("the server's word on a shared computer (WEB-105)", () => {
+  const quiet = { setTimer: () => () => {} };
+
+  /** A keeper that counts each time it's told this is a shared-computer sign-in. */
+  function counting(server: { fetch: typeof fetch }) {
+    let told = 0;
+    const { k } = keeper(server, { ...quiet, onSharedComputer: () => told++ });
+    return { k, told: () => told };
+  }
+
+  it('a shared-computer sign-in says so, and says it again at every refresh', async () => {
+    const server = cookieServer();
+    const { k, told } = counting(server);
+    await k.signIn('owner', 'a passphrase', true);
+    expect(k.sharedComputer).toBe(true);
+    expect(told()).toBe(1);
+    await k.refresh();
+    expect(k.sharedComputer).toBe(true);
+    expect(told()).toBe(2);
+  });
+
+  it('an ordinary sign-in says it is not shared, and never calls the hook', async () => {
+    const server = cookieServer();
+    const { k, told } = counting(server);
+    await k.signIn('owner', 'a passphrase');
+    await k.refresh();
+    expect(k.sharedComputer).toBe(false);
+    expect(told()).toBe(0);
+  });
+
+  it('a reload knows from the refresh answer alone, though this tab never saw the form', async () => {
+    const server = cookieServer();
+    await keeper(server, quiet).k.signIn('owner', 'a passphrase', true);
+    const { k, told } = counting(server);
+    expect(k.sharedComputer).toBeUndefined();
+    await k.resume();
+    expect(k.keep).toBeUndefined();
+    expect(k.sharedComputer).toBe(true);
+    expect(told()).toBe(1);
+
+    await keeper(server, quiet).k.signIn('owner', 'a passphrase');
+    const ordinary = counting(server);
+    await ordinary.k.resume();
+    expect(ordinary.k.sharedComputer).toBe(false);
+    expect(ordinary.told()).toBe(0);
+  });
+
+  it("the server's answer beats what this tab asked for", async () => {
+    const server = cookieServer({ 'POST /api/v1/auth/password': () => json(200, { ...accessOnly(1), shared_computer: true }) });
+    const { k, told } = counting(server);
+    await k.signIn('owner', 'a passphrase', false);
+    expect(k.sharedComputer).toBe(true);
+    expect(told()).toBe(1);
+  });
+
+  it('a server from before the field: the box on the form decides here, and a reload does not know', async () => {
+    const server = cookieServer({}, {}, { sharedFlag: false });
+    const { k, told } = counting(server);
+    await k.signIn('owner', 'a passphrase', true);
+    expect(k.sharedComputer).toBe(true);
+    expect(told()).toBe(1);
+    const reloaded = counting(server);
+    await reloaded.k.resume();
+    expect(reloaded.k.sharedComputer).toBeUndefined();
+    expect(reloaded.told()).toBe(0);
+  });
+
+  it('forgets the flag at sign-out', async () => {
+    const server = cookieServer();
+    const { k } = counting(server);
+    await k.signIn('owner', 'a passphrase', true);
+    await k.signOut();
+    expect(k.sharedComputer).toBeUndefined();
+  });
+});
