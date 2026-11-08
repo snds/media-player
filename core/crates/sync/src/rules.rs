@@ -1,19 +1,33 @@
 //! The rule set. `Rules::SHIPPED` is what `core/docs/sync-rules.md` describes.
 //!
-//! Every other value exists only with the `rule-variants` feature, which only
-//! `core/sim` turns on. They are rejected or deliberately wrong rules, kept so the
+//! Both Start over rules from DR-52 are always built, because Sean has not chosen
+//! between them yet (CORE-148). [`START_OVER_RULE`] is the one line that picks.
+//!
+//! Every other non-shipped value exists only with the `rule-variants` feature, which
+//! only `core/sim` turns on. They are rejected or deliberately wrong rules, kept so the
 //! simulator can show that its checks would catch them.
 
-/// How a reset chooses what to clear.
+/// How a Start over (a reset event) chooses what to clear. These are the two options
+/// in DR-52. Every device and the server must use the same one.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ResetRule {
-    /// DR-52, working call: clear per device only what the writer had seen.
+    /// DR-52 rule B, Claude's working call: clear, per device, only the progress the
+    /// resetting device had seen. A wrong clock can't wipe progress. The cost: progress
+    /// the reset never saw comes back, so Start over can look undone.
     SeenPerDevice,
-    /// The plain reading of the plans: clear everything with an earlier timestamp.
-    /// A wrong clock then wipes progress that truly came later.
-    #[cfg(feature = "rule-variants")]
+    /// DR-52 rule A: clear every progress event with an earlier timestamp. Start over
+    /// always sticks, but a slow clock makes truly later progress look earlier, and the
+    /// reset then wipes it silently.
     EarlierTimestamp,
 }
+
+/// **CORE-148: the Start over rule that ships.** Sean's choice is still open.
+///
+/// This is rule B, Claude's working call. To ship rule A, change this one line to
+/// [`ResetRule::EarlierTimestamp`], then update section 3 of `core/docs/sync-rules.md`
+/// and the expected numbers in `core/sim`. The reset event carries the same data under
+/// both rules, so nothing in the stored format changes.
+pub const START_OVER_RULE: ResetRule = ResetRule::SeenPerDevice;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ProgressRule {
@@ -90,7 +104,7 @@ pub struct Rules {
 
 impl Rules {
     pub const SHIPPED: Rules = Rules {
-        reset: ResetRule::SeenPerDevice,
+        reset: START_OVER_RULE,
         progress: ProgressRule::MaxPosition,
         tie: TieBreak::DeviceThenEvent,
         dedup: Dedup::ByEventId,
@@ -98,6 +112,16 @@ impl Rules {
         client_clock: ClientClockGuard::On,
         server_copy: ServerCopy::Adopt,
     };
+}
+
+impl Rules {
+    /// The shipped rules with a different Start over rule. Everything else is unchanged.
+    pub const fn with_start_over(reset: ResetRule) -> Rules {
+        Rules {
+            reset,
+            ..Rules::SHIPPED
+        }
+    }
 }
 
 impl Default for Rules {

@@ -2,7 +2,7 @@
 
 _The one source for every merge rule (CORE-149), and the table of user actions (CORE-150). The code is [core/crates/sync](../crates/sync). Written 2026-11-04 by Claude._
 
-**Two parts here are working calls, not decisions.** The Start over rule (DR-52, section 3) and the action table (section 6) are Claude's calls until Sean reviews them. [CORE-148](../../backlog/core.md)'s acceptance says "rule chosen by Sean", so it is not met until he chooses. If he picks differently, this file and `Rules::SHIPPED` change together.
+**Two parts here are working calls, not decisions.** The Start over rule (DR-52, section 3) and the action table (section 6) are Claude's calls until Sean reviews them. [CORE-148](../../backlog/core.md)'s acceptance says "rule chosen by Sean", so it is not met until he chooses. If he picks differently, this file and `START_OVER_RULE` in [rules.rs](../crates/sync/src/rules.rs) change together.
 
 ## 1. The answer first
 
@@ -35,6 +35,20 @@ Progress from a device the reset never saw survives. So does anything newer from
 **The cost.** If you press Start over while another device holds progress you have not seen, that progress comes back. In the simulator's harsh workload, about 26% of items with a Start over still show older progress at the end (5,900 of 22,873), and about 31% once Mark unwatched also resets (section 7). The old rule, "clear everything with an earlier timestamp", shows 2.2%, but it lost truly later progress in 523 of 10,000 runs at the plans' own ±10 minute skew. This workload is deliberately harsh, so a real home should see far less. Nobody has measured a real home.
 
 **This favours "never lose progress" over "Start over always sticks".** That fits D8, but it is Sean's call.
+
+**Swapping the rule is one line.** Both rules from DR-52 are always built. `START_OVER_RULE` in [rules.rs](../crates/sync/src/rules.rs) picks the one that ships, and every device and the server read it through `Rules::SHIPPED`. Rule A is `ResetRule::EarlierTimestamp`, rule B is `ResetRule::SeenPerDevice`. The reset event carries the same data under both, so the stored format doesn't change. If Sean picks rule A, change that line, this section, and the expected numbers in `core/sim` together.
+
+How the two compare, with every other shipped rule on (simulator rows `p1` and `r1`, 10,000 runs at ±10 minutes):
+
+| | Rule A: clear everything earlier | Rule B: clear only what was seen (ships) |
+|---|---|---|
+| Devices that disagree | 0 | 0 |
+| Runs that lost truly later progress | 730 | 0 |
+| Items still showing older progress after Start over | 2.4% | 31.4% |
+
+With perfect clocks, rule A loses nothing either (row `r2`). Its losses come only from clock error.
+
+Both rules are tested in [start_over_rules.rs](../crates/sync/tests/start_over_rules.rs): each against its own definition, in any order, with repeats, at skews up to a year, and through server compaction. Rule B never loses progress that truly came after the reset. Rule A loses it whenever the later device's clock runs slow enough.
 
 ## 4. Merge rules, field by field
 
@@ -83,6 +97,8 @@ Progress from a device the reset never saw survives. So does anything newer from
 | Set rating, set track | That field | Unchanged | Unchanged |
 | Remove from Continue Watching | Tombstone | Unchanged | Unchanged |
 
+**When playback saves progress (CORE-060).** A `PlaybackSession` in [session.rs](../crates/sync/src/session.rs) turns what the player reports into progress events. While playing it saves at least every 10 seconds. Pause and stop always save. It never sends the same position twice, and never saves after a stop. A host clock that jumps back restarts the 10-second window rather than stopping saves.
+
 Things the table leaves open:
 
 - **The 90% rule.** The simulator marks an item watched when a device crosses 90%. The experience plan says the server owns this. Real code for it does not exist yet.
@@ -129,6 +145,7 @@ The trait is `SyncStore` in [store.rs](../crates/sync/src/store.rs). The backend
 Run it with `core/sim/scripts/run-all.sh`. Results are in [core/sim/results](../sim/results).
 
 - **Simulator rows named `p…`** run every rule above, with the action table. All must converge and lose nothing.
+- **Rows named `r…`** run the same, with Start over rule A instead of rule B (section 3). They must converge. Their lost progress is counted, not failed, because it is rule A's known cost.
 - **Spike rows** (`a1`, `x3`, `f1` and so on) run the spike's rules and workload, and match its saved numbers.
 - **Rows marked MUST FAIL** run deliberately wrong rules. If they stop failing, the checks have gone blind.
 - **Green does not mean every rule is good.** The suite also asserts the old rules still fail.
