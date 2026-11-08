@@ -439,6 +439,7 @@ async fn items_list_and_detail_show_what_matching_stored() {
         )),
         season_number: None,
         episode_number: None,
+        air_date: None,
         match_source: FieldSource::Nfo,
         confidence_pct: 95,
     };
@@ -524,6 +525,124 @@ async fn items_list_and_detail_show_what_matching_stored() {
     assert_eq!(status, StatusCode::NOT_FOUND);
     let (status, _, _) = app.get("/api/v1/libraries/lib_nope/items").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn items_show_an_air_date_and_the_episodes_a_file_holds() {
+    use mp_db::{FieldSource, FileMatch, ItemFacts, MatchTarget, Sourced};
+
+    let app = app().await;
+    let lib = app.create_library("x", &app.media).await;
+    let id = lib["id"].as_str().unwrap();
+    let folder_id = lib["folders"][0]["id"].as_str().unwrap();
+    let facts = |key: &str, title: &str, season: Option<i64>, episode: Option<i64>| ItemFacts {
+        keys: vec![key.to_string()],
+        external_ids: Vec::new(),
+        title: Sourced::new(title.into(), FieldSource::Filename),
+        sort_title: None,
+        original_title: None,
+        year: None,
+        overview: None,
+        content_rating: None,
+        season_number: season,
+        episode_number: episode,
+        air_date: None,
+        match_source: FieldSource::Filename,
+        confidence_pct: 80,
+    };
+    let mut ids = Vec::new();
+    for (name, target) in [
+        (
+            "Harbour/Harbour S01E03E04.mkv",
+            MatchTarget::Episode {
+                show: facts("t:harbour:", "Harbour", None, None),
+                season: facts("s:1", "Season 1", Some(1), None),
+                episode: facts("e:3", "Gale", Some(1), Some(3)),
+                also: vec![facts("e:4", "Gale", Some(1), Some(4))],
+            },
+        ),
+        ("Ledger/Ledger 2024-03-15.mkv", {
+            let mut episode = facts("d:2024-03-15", "2024-03-15", None, None);
+            episode.air_date = Some("2024-03-15".into());
+            MatchTarget::Episode {
+                show: facts("t:ledger:", "Ledger", None, None),
+                season: facts("y:2024", "2024", None, None),
+                episode,
+                also: Vec::new(),
+            }
+        }),
+    ] {
+        let file_id = app
+            .db
+            .upsert_probed_file(mp_db::ProbedFile {
+                library_id: id.into(),
+                folder_id: folder_id.into(),
+                relative_path: name.into(),
+                size_bytes: 5,
+                modified_at_ms: 0,
+                scan_id: "s".into(),
+                probed_at_ms: 0,
+                probe_error_code: None,
+                fingerprint: None,
+                embedded_tags_json: None,
+                container: Some("matroska".into()),
+                duration_ms: Some(1000),
+                bit_rate_kbps: None,
+                streams: Vec::new(),
+            })
+            .await
+            .unwrap();
+        let items = app
+            .db
+            .apply_file_match_items(&FileMatch {
+                file_id,
+                library_id: id.into(),
+                signature: "m3;-".into(),
+                edition: None,
+                target,
+            })
+            .await
+            .unwrap();
+        ids.push(items);
+    }
+
+    let (status, _, three) = app.get(&format!("/api/v1/items/{}", ids[0][0].id)).await;
+    assert_eq!(status, StatusCode::OK, "{three}");
+    assert_eq!(three["episodes_in_file"], json!({"first": 3, "last": 4}));
+    let four_id = ids[0].last().unwrap().id.clone();
+    let (_, _, four) = app.get(&format!("/api/v1/items/{four_id}")).await;
+    assert_eq!(four["episode_number"], 4);
+    assert_eq!(four["episodes_in_file"], json!({"first": 3, "last": 4}));
+    assert_eq!(
+        four["files"][0]["id"], three["files"][0]["id"],
+        "both episodes list the one file"
+    );
+    assert_eq!(
+        four["files"][0]["item_id"], three["id"],
+        "which starts at 3"
+    );
+    // The list shows the marker too.
+    let season = three["parent_id"].as_str().unwrap();
+    let (_, _, listed) = app
+        .get(&format!("/api/v1/libraries/{id}/items?parent_id={season}"))
+        .await;
+    let listed = listed["items"].as_array().unwrap();
+    assert_eq!(listed.len(), 2);
+    assert!(listed.iter().all(|e| e["episodes_in_file"]["last"] == 4));
+
+    let (_, _, daily) = app.get(&format!("/api/v1/items/{}", ids[1][0].id)).await;
+    assert_eq!(daily["air_date"], "2024-03-15");
+    assert!(daily.get("season_number").is_none(), "{daily}");
+    assert!(daily.get("episode_number").is_none());
+    assert!(daily.get("episodes_in_file").is_none());
+    let (_, _, year) = app
+        .get(&format!(
+            "/api/v1/items/{}",
+            daily["parent_id"].as_str().unwrap()
+        ))
+        .await;
+    assert_eq!(year["title"], "2024");
+    assert!(year.get("season_number").is_none());
 }
 
 #[tokio::test]

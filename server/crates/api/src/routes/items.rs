@@ -97,9 +97,20 @@ pub(crate) struct Item {
     /// For a season or an episode.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub season_number: Option<i64>,
-    /// For an episode.
+    /// For an episode. Left out for a daily show's episode, placed by `air_date`, unless an NFO
+    /// file or tags gave the show's own numbering.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub episode_number: Option<i64>,
+    /// For an episode, the day it first aired, `YYYY-MM-DD`. A daily show's episodes sort and
+    /// follow on by it. A season with no number and a year for a title, such as `2024`, groups a
+    /// daily show's episodes by the year they aired.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub air_date: Option<String>,
+    /// For an episode held in one file with others, the episodes that file holds, so a client can
+    /// show "Episodes 3-4". Each has an item of its own, and all of them list the file. Playing
+    /// the file starts at the first, and finishing it counts every one of them as watched.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub episodes_in_file: Option<EpisodeRange>,
     /// The content rating as found, such as `PG-13` or `gb:15`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content_rating: Option<String>,
@@ -115,6 +126,16 @@ pub(crate) struct Item {
     pub created_at: String,
     /// When one of its fields last changed.
     pub updated_at: String,
+}
+
+/// The first and last episode numbers one file holds.
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[schema(example = json!({"first": 3, "last": 4}))]
+pub(crate) struct EpisodeRange {
+    /// The first episode, where the file's playback starts.
+    pub first: i64,
+    /// The last episode.
+    pub last: i64,
 }
 
 /// One page of items.
@@ -181,9 +202,20 @@ pub(crate) struct ItemDetail {
     /// For a season or an episode.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub season_number: Option<i64>,
-    /// For an episode.
+    /// For an episode. Left out for a daily show's episode, placed by `air_date`, unless an NFO
+    /// file or tags gave the show's own numbering.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub episode_number: Option<i64>,
+    /// For an episode, the day it first aired, `YYYY-MM-DD`. A daily show's episodes sort and
+    /// follow on by it. A season with no number and a year for a title, such as `2024`, groups a
+    /// daily show's episodes by the year they aired.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub air_date: Option<String>,
+    /// For an episode held in one file with others, the episodes that file holds, so a client can
+    /// show "Episodes 3-4". Each has an item of its own, and all of them list the file. Playing
+    /// the file starts at the first, and finishing it counts every one of them as watched.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub episodes_in_file: Option<EpisodeRange>,
     /// The content rating as found, such as `PG-13` or `gb:15`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content_rating: Option<String>,
@@ -240,6 +272,11 @@ pub(crate) fn item_view(row: ItemRow) -> Item {
         overview: row.overview,
         season_number: row.season_number,
         episode_number: row.episode_number,
+        air_date: row.air_date,
+        episodes_in_file: match (row.file_episode_first, row.file_episode_last) {
+            (Some(first), Some(last)) => Some(EpisodeRange { first, last }),
+            _ => None,
+        },
         content_rating: row.content_rating,
         rating_min_age: row.rating_min_age,
         match_confidence_pct: row.match_confidence_pct,
@@ -413,6 +450,8 @@ pub(crate) async fn get_item(
         overview: item.overview,
         season_number: item.season_number,
         episode_number: item.episode_number,
+        air_date: item.air_date,
+        episodes_in_file: item.episodes_in_file,
         content_rating: item.content_rating,
         rating_min_age: item.rating_min_age,
         match_source: item.match_source,

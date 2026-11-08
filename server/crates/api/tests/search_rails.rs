@@ -35,6 +35,7 @@ fn facts(key: &str, title: &str, age: Option<i64>) -> ItemFacts {
         }),
         season_number: None,
         episode_number: None,
+        air_date: None,
         match_source: FieldSource::Nfo,
         confidence_pct: 95,
     }
@@ -96,6 +97,7 @@ async fn episode(
                 show: facts(&format!("show:{}", show.0), show.0, show.1),
                 season,
                 episode: ep,
+                also: Vec::new(),
             },
         })
         .await
