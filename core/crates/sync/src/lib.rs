@@ -14,6 +14,7 @@
 //! - [`replica`]: a merge state kept in step with a store.
 //! - [`engine`]: what a device uses. User actions in; pushes and pulls out.
 //! - [`server`]: the server's side of the rules.
+//! - [`session`]: playback session tracking, which decides when progress saves.
 
 pub mod engine;
 pub mod event;
@@ -23,6 +24,7 @@ pub mod queue;
 pub mod replica;
 pub mod rules;
 pub mod server;
+pub mod session;
 pub mod store;
 
 pub use engine::{EngineConfig, PullOutcome, QueueStatus, SyncEngine, UserAction};
@@ -33,6 +35,7 @@ pub use event::{
 pub use hlc::{Clock, Hlc, MAX_REMOTE_LEAD_MS};
 pub use merge::{ItemState, ItemView, State, View};
 pub use replica::{Inserted, Replica};
-pub use rules::Rules;
+pub use rules::{ResetRule, Rules, START_OVER_RULE};
 pub use server::{Ingested, PullPage, PushReply, ServerConfig, ServerLog};
+pub use session::{PlaybackSession, PlayerReport, SAVE_EVERY_MS, SessionState};
 pub use store::{ClockState, MemoryStore, StoreError, SyncStore};

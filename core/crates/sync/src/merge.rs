@@ -71,8 +71,11 @@ pub struct ItemState {
     removed: Option<Order>,
     last_progress: Option<Order>,
     plays: u32,
-    #[cfg(feature = "rule-variants")]
-    every_progress: Vec<(Order, u32)>,
+    /// Rule A only (`ResetRule::EarlierTimestamp`). Progress newer than the newest reset
+    /// that can still decide the position: oldest first, positions strictly falling.
+    /// An event is left out when a newer one has an equal or larger position, because any
+    /// reset that spares the older one spares the newer one too. Kept empty under rule B.
+    since_reset: Vec<Written<u32>>,
     #[cfg(feature = "rule-variants")]
     last_written_position: Option<Written<u32>>,
 }
@@ -114,6 +117,29 @@ impl ItemState {
         );
     }
 
+    /// Rule A: keep `position_secs` if no reset is newer and no newer progress is as large.
+    fn add_since_reset(&mut self, order: Order, position_secs: u32) {
+        if self.newest_reset.is_some_and(|r| order < r) {
+            return;
+        }
+        let list = &mut self.since_reset;
+        if list
+            .iter()
+            .any(|w| w.order > order && w.value >= position_secs)
+        {
+            return;
+        }
+        list.retain(|w| !(w.order < order && w.value <= position_secs));
+        let at = list.partition_point(|w| w.order < order);
+        list.insert(
+            at,
+            Written {
+                order,
+                value: position_secs,
+            },
+        );
+    }
+
     fn apply_reset(&mut self, id: EventId, seen: &[(DeviceId, u64)]) {
         for &(device, seq) in seen {
             let known = self.seen.entry(device).or_insert(seq);
@@ -141,16 +167,18 @@ impl ItemState {
                 let known = self.seen.entry(e.id.device).or_insert(e.id.seq);
                 *known = (*known).max(e.id.seq);
                 self.add_mark(e.id, *position_secs);
-                #[cfg(feature = "rule-variants")]
-                {
-                    write_if_newer(tie, &mut self.last_written_position, order, *position_secs);
-                    self.every_progress.push((order, *position_secs));
+                if rules.reset == ResetRule::EarlierTimestamp {
+                    self.add_since_reset(order, *position_secs);
                 }
+                #[cfg(feature = "rule-variants")]
+                write_if_newer(tie, &mut self.last_written_position, order, *position_secs);
             }
             Change::Reset { seen } => {
                 self.apply_reset(e.id, seen);
                 if self.newest_reset.is_none_or(|r| order > r) {
                     self.newest_reset = Some(order);
+                    // Rule A: everything older than the newest reset is gone for good.
+                    self.since_reset.retain(|w| w.order > order);
                 }
                 #[cfg(feature = "rule-variants")]
                 write_if_newer(tie, &mut self.last_written_position, order, 0);
@@ -171,14 +199,10 @@ impl ItemState {
         match (rules.progress, rules.reset) {
             #[cfg(feature = "rule-variants")]
             (ProgressRule::LastWriterWins, _) => self.last_written_position.map_or(0, |w| w.value),
-            #[cfg(feature = "rule-variants")]
-            (ProgressRule::MaxPosition, ResetRule::EarlierTimestamp) => self
-                .every_progress
-                .iter()
-                .filter(|(o, _)| self.newest_reset.is_none_or(|r| *o > r))
-                .map(|(_, p)| *p)
-                .max()
-                .unwrap_or(0),
+            // Positions fall from oldest to newest, so the first is the largest.
+            (ProgressRule::MaxPosition, ResetRule::EarlierTimestamp) => {
+                self.since_reset.first().map_or(0, |w| w.value)
+            }
             (ProgressRule::MaxPosition, ResetRule::SeenPerDevice) => self
                 .marks
                 .values()
@@ -212,22 +236,8 @@ impl ItemState {
                     }));
                 }
             }
-            #[cfg(feature = "rule-variants")]
             ResetRule::EarlierTimestamp => {
-                let mut newest_first: Vec<(Order, u32)> = self
-                    .every_progress
-                    .iter()
-                    .copied()
-                    .filter(|(o, _)| self.newest_reset.is_none_or(|r| *o > r))
-                    .collect();
-                newest_first.sort_by_key(|(o, _)| std::cmp::Reverse(*o));
-                let mut best = None;
-                for (o, p) in newest_first {
-                    if best.is_none_or(|b| p > b) {
-                        keep.insert(o.id);
-                        best = Some(p);
-                    }
-                }
+                keep.extend(self.since_reset.iter().map(|w| w.order.id));
             }
         }
         keep.extend(self.newest_reset.map(|o| o.id));
