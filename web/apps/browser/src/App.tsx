@@ -66,7 +66,7 @@ type Screen =
   | { name: 'profiles'; profiles: Profile[]; boundId: string; focusId: string | undefined; lastId: string | undefined }
   | { name: 'confirm'; username: string; child: boolean }
   | { name: 'home'; libraries: Library[] }
-  | { name: 'library'; library: Library; items: Item[] }
+  | { name: 'library'; library: Library; items: Item[]; loading: boolean }
   | { name: 'item'; detail: ItemDetail; childItems: Item[]; back: Back }
   | { name: 'player'; detail: ItemDetail; childItems: Item[]; back: Back; file: MediaFile };
 
@@ -140,20 +140,33 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
 
   /**
    * Shows a list from the cache at once, if it has one, then the server's. `place` makes the screen
-   * for a value. Only the move that asked may change the screen.
+   * for a value; `done` is false for part of an answer still arriving page by page, which `fetchFresh`
+   * passes to `partial`. A part is shown only while nothing saved is on screen: a saved full list beats
+   * the first page of a fresh one. Only the move that asked may change the screen.
    */
-  const cacheFirst = async <T,>(key: string, fetchFresh: () => Promise<T>, place: (value: T) => Screen) => {
+  const cacheFirst = async <T,>(key: string, fetchFresh: (partial: (value: T) => void) => Promise<T>, place: (value: T, done: boolean) => Screen) => {
     const move = ++moves;
+    let savedShown = false;
     const show = (value: T, from: From) => {
       if (move !== moves) return;
-      setScreen(place(value));
-      if (from === 'cache') setBusy('Showing what was saved. Checking the server for changes…');
+      setScreen(place(value, true));
+      if (from === 'cache') {
+        savedShown = true;
+        setBusy('Showing what was saved. Checking the server for changes…');
+      }
     };
+    const partial = (value: T) => {
+      if (move !== moves || savedShown) return;
+      setScreen(place(value, false));
+      // The screen says how far it has got; the general "Loading…" adds nothing.
+      setBusy(undefined);
+    };
+    const fresh = () => fetchFresh(partial);
     if (!reads) {
-      show(await fetchFresh(), 'network');
+      show(await fresh(), 'network');
       return;
     }
-    await reads.read(key, fetchFresh, show);
+    await reads.read(key, fresh, show);
   };
 
   const run = async (label: string, task: () => Promise<void>) => {
@@ -343,10 +356,17 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
 
   const backHome = () => void run('Loading…', showHome);
 
-  /** A library's films and shows, through the items route that every profile may read (WEB-033). */
+  /**
+   * A library's films and shows, through the items route that every profile may read (WEB-033). A long
+   * one shows its first page at once, and grows as the rest arrives.
+   */
   const openLibrary = (library: Library) =>
     void run('Loading…', () =>
-      cacheFirst(`items:${library.id}`, () => listItems(server.client, library.id), (items): Screen => ({ name: 'library', library, items })),
+      cacheFirst<Item[]>(
+        `items:${library.id}`,
+        (partial) => listItems(server.client, library.id, undefined, partial),
+        (items, done): Screen => ({ name: 'library', library, items, loading: !done }),
+      ),
     );
 
   /** An item's page, with a show's seasons or a season's episodes (WEB-034). */
@@ -506,7 +526,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
           )}
         </Match>
         <Match when={screen().name === 'library' && (screen() as Extract<Screen, { name: 'library' }>)}>
-          {(s) => <LibraryScreen library={s().library} items={s().items} onBack={backHome} onItem={onItem} />}
+          {(s) => <LibraryScreen library={s().library} items={s().items} loading={s().loading} onBack={backHome} onItem={onItem} />}
         </Match>
         <Match when={screen().name === 'item' && (screen() as Extract<Screen, { name: 'item' }>)}>
           {(s) => (

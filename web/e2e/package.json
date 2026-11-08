@@ -6,7 +6,8 @@
   "license": "UNLICENSED",
   "scripts": {
     "typecheck": "tsc -p .",
-    "test:e2e": "vitest run --config vitest.e2e.config.ts"
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "test:scroll": "vitest run --config vitest.e2e.config.ts src/library-scroll.e2e.test.ts --silent=false"
   },
   "dependencies": {
     "@web/api": "workspace:*",
