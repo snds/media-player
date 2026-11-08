@@ -9,13 +9,15 @@
 //! The rules are in `core/docs/sync-rules.md`. Runs on SQLite. Postgres uses the same SQL and is
 //! **unverified**: the same test runs when `MP_TEST_POSTGRES_URL` is set, and no one has set it yet.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use async_trait::async_trait;
 use core_sync::server::{Compaction, ServerConfig, ServerLog};
-use core_sync::{Ack, Clock, Cursor, Event, Hlc, ProfileId, PullPage, PushReply};
+use core_sync::{
+    Ack, Clock, Cursor, Event, Hlc, ItemId, Payload, ProfileId, PullPage, PushReply, Rules, State,
+};
 use mp_auth::ProfileScope;
-use mp_db::{Db, DbError, JobRow, SyncLogRow, now_ms};
+use mp_db::{Db, DbError, JobRow, SyncLogRow, SyncWrite, WatchState, now_ms};
 use mp_jobs::{JobContext, JobError, JobHandler};
 
 #[cfg(test)]
@@ -61,6 +63,61 @@ fn hlc_from(wall_ms: i64, counter: i64) -> Hlc {
 
 fn parse(row: &SyncLogRow) -> Result<Event, SyncError> {
     serde_json::from_str(&row.event_json).map_err(|e| SyncError::Corrupt(e.to_string()))
+}
+
+/// The item an event is about, or `""` for a playlist event, as `sync_log.item_id` stores it.
+fn item_of(event: &Event) -> &str {
+    match &event.payload {
+        Payload::Item { item, .. } => item.0.as_str(),
+        Payload::Playlist { .. } => "",
+    }
+}
+
+/// Each item's watch state, from stored events, by `core-sync`'s merge rules (SRV-047). The events
+/// may come in any order: the rules give the same answer.
+pub fn watch_states(rules: Rules, events: &[Event]) -> BTreeMap<String, WatchState> {
+    let mut state = State::new(rules);
+    let mut activity: BTreeMap<String, i64> = BTreeMap::new();
+    for event in events {
+        state.apply(event);
+        if let Payload::Item { item, .. } = &event.payload {
+            let newest = activity.entry(item.0.clone()).or_insert(0);
+            *newest = (*newest).max(event.hlc.wall_ms as i64);
+        }
+    }
+    activity
+        .into_iter()
+        .map(|(item, last_activity_ms)| {
+            let view = state.item_view(&ItemId(item.clone()));
+            let watch = WatchState {
+                position_secs: i64::from(view.position_secs),
+                is_watched: i64::from(view.watched == Some(true)),
+                in_continue: i64::from(view.in_continue_watching()),
+                plays: i64::from(view.plays),
+                last_progress_ms: view.last_progress.map(|o| o.hlc.wall_ms as i64),
+                last_activity_ms,
+            };
+            (item, watch)
+        })
+        .collect()
+}
+
+/// Works out every watch state of the write's profile again from all its rows, and fills in the
+/// item of rows stored before rows named one.
+async fn rebuild_watch_states(
+    write: &mut SyncWrite<'_>,
+    rules: Rules,
+    rows: &[SyncLogRow],
+) -> Result<(), SyncError> {
+    let events = rows.iter().map(parse).collect::<Result<Vec<_>, _>>()?;
+    for (row, event) in rows.iter().zip(&events) {
+        write.set_row_item(row.seq, item_of(event)).await?;
+    }
+    write.clear_watch_states().await?;
+    for (item, watch) in watch_states(rules, &events) {
+        write.put_watch_state(&item, &watch).await?;
+    }
+    Ok(())
 }
 
 impl SyncLog {
@@ -115,6 +172,7 @@ impl SyncLog {
         let mut clock =
             Clock::restored(hlc_from(write.head.clock_wall_ms, write.head.clock_counter));
         let mut acknowledged = Vec::with_capacity(events.len());
+        let mut touched = BTreeSet::new();
         for mut event in events {
             let id = event.id;
             let (device, seq) = (id.device.0 as i64, id.seq as i64);
@@ -132,8 +190,29 @@ impl SyncLog {
             let json =
                 serde_json::to_string(&event).map_err(|e| SyncError::Corrupt(e.to_string()))?;
             let stored = (event.hlc.wall_ms as i64, i64::from(event.hlc.counter));
-            write.append(device, seq, stored, now as i64, &json).await?;
+            let item = item_of(&event);
+            write
+                .append(device, seq, stored, now as i64, &json, item)
+                .await?;
+            if !item.is_empty() {
+                touched.insert(item.to_string());
+            }
             acknowledged.push(Ack { id, hlc: event.hlc });
+        }
+        // Each changed item's watch state, from all its events, in the same transaction, so the
+        // home rails never see a push half applied (SRV-047).
+        let rules = self.config.rules;
+        if write.has_rows_without_item().await? {
+            let rows = write.all_rows().await?;
+            rebuild_watch_states(&mut write, rules, &rows).await?;
+        } else {
+            for item in touched {
+                let rows = write.item_rows(&item).await?;
+                let events = rows.iter().map(parse).collect::<Result<Vec<_>, _>>()?;
+                if let Some(watch) = watch_states(rules, &events).remove(&item) {
+                    write.put_watch_state(&item, &watch).await?;
+                }
+            }
         }
         let last = clock.last();
         write.head.clock_wall_ms = last.wall_ms as i64;
@@ -186,6 +265,9 @@ impl SyncLog {
     pub async fn compact_profile(&self, profile: i64, cutoff_ms: i64) -> Result<u64, SyncError> {
         let mut write = self.db.sync_write(profile).await?;
         let rows = write.all_rows().await?;
+        if write.has_rows_without_item().await? {
+            rebuild_watch_states(&mut write, self.config.rules, &rows).await?;
+        }
         // Stored times are final, so the replay must not re-time anything.
         let mut replay = ServerLog::new(ServerConfig {
             retime_limit_ms: None,

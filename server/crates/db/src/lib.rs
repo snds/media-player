@@ -16,10 +16,12 @@ mod audit;
 mod config_overrides;
 mod device_codes;
 mod files;
+mod home;
 mod identity;
 mod items;
 mod jobs;
 mod libraries;
+mod search;
 mod sync_log;
 mod throttle;
 mod tokens;
@@ -30,12 +32,14 @@ pub use device_codes::{DeviceCodeRow, NewDeviceCode};
 pub use files::{
     FileMove, FileRow, FileState, MoveCandidate, NewStream, PlayableFile, ProbedFile, StreamRow,
 };
+pub use home::{ContinueRow, WatchState};
 pub use items::{
     ContentRating, ExternalIdRow, FieldSource, FileMatch, FileRating, ItemEdit, ItemFacts,
     ItemField, ItemFieldRow, ItemKind, ItemRow, MatchTarget, Sourced, sort_title_of,
 };
 pub use jobs::{JobRow, NewJob};
 pub use libraries::{ContentFilter, FolderRow, LibraryFilter, LibraryRow, NewFolder, NewLibrary};
+pub use search::{SearchKind, SearchQuery, score_item};
 pub use sync_log::{SyncHead, SyncLogRow, SyncWrite};
 pub use throttle::ThrottleOutcome;
 pub use tokens::{DeviceRow, NewDevice, NewToken, SessionRow};
@@ -61,12 +65,15 @@ pub enum DbError {
 #[derive(Clone)]
 pub struct Db {
     pool: AnyPool,
+    /// SQLite, rather than Postgres. Only the full-text index differs (see `search.rs`).
+    sqlite: bool,
 }
 
 impl Db {
     /// Connects to a `sqlite:` or `postgres:` URL. Does not run migrations.
     pub async fn connect(url: &str, max_connections: u32) -> Result<Self, DbError> {
         sqlx::any::install_default_drivers();
+        let sqlite = url.starts_with("sqlite:");
         let pool = AnyPoolOptions::new()
             .max_connections(max_connections)
             .after_connect(|conn, _meta| {
@@ -82,12 +89,15 @@ impl Db {
             })
             .connect(url)
             .await?;
-        Ok(Self { pool })
+        Ok(Self { pool, sqlite })
     }
 
-    /// Applies any migrations not yet applied.
+    /// Applies any migrations not yet applied, then makes the full-text index if it's missing and
+    /// writes a search document for any item that has none (see `search.rs`).
     pub async fn migrate(&self) -> Result<(), DbError> {
         MIGRATOR.run(&self.pool).await?;
+        self.create_search_index().await?;
+        self.index_unsearchable_items().await?;
         Ok(())
     }
 

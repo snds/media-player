@@ -188,6 +188,8 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(routes::libraries::list_library_files))
         .routes(routes!(routes::items::list_library_items))
         .routes(routes!(routes::items::get_item))
+        .routes(routes!(routes::search::search_items))
+        .routes(routes!(routes::home::get_home))
         .routes(routes!(routes::jobs::get_job))
         .routes(routes!(routes::media::get_media_master_playlist))
         .routes(routes!(routes::media::get_media_playlist))

@@ -106,6 +106,35 @@ async fn pull_all(log: &SyncLog, page: i64, now: u64) -> Vec<Event> {
     }
 }
 
+/// The watch states each push keeps for the home rails (SRV-047) say what the model's view says.
+async fn assert_watch_states_match(db: &Db, view: &core_sync::View, context: &str) {
+    let stored: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM watch_states WHERE profile_sync_id = $1")
+            .bind(PROFILE)
+            .fetch_one(db.pool())
+            .await
+            .unwrap();
+    assert_eq!(stored as usize, view.items.len(), "watch states, {context}");
+    for (item, expected) in &view.items {
+        let state = db.watch_state(PROFILE, &item.0).await.unwrap().unwrap();
+        let got = (
+            state.position_secs,
+            state.is_watched == 1,
+            state.in_continue == 1,
+            state.plays,
+            state.last_progress_ms,
+        );
+        let want = (
+            i64::from(expected.position_secs),
+            expected.watched == Some(true),
+            expected.in_continue_watching(),
+            i64::from(expected.plays),
+            expected.last_progress.map(|o| o.hlc.wall_ms as i64),
+        );
+        assert_eq!(got, want, "watch state of {}, {context}", item.0);
+    }
+}
+
 async fn compare_with_core(db: &Db, seed: u64) {
     let log = SyncLog::new(db.clone());
     let mut model = ServerLog::new(ServerConfig::default());
@@ -140,6 +169,7 @@ async fn compare_with_core(db: &Db, seed: u64) {
     let theirs: Vec<Event> = model.entries().iter().map(|e| e.event.clone()).collect();
     assert_eq!(ours, theirs, "arrival order, seed {seed}");
     assert_eq!(replay(&ours), model.view(), "merged view, seed {seed}");
+    assert_watch_states_match(db, &model.view(), &format!("seed {seed}")).await;
     // SRV-090: any arrival order gives the same answer.
     let mut shuffled = ours.clone();
     for _ in 0..5 {
@@ -199,6 +229,25 @@ async fn compare_with_core(db: &Db, seed: u64) {
     let reply = log.ingest(PROFILE, vec![again.clone()], now).await.unwrap();
     assert_eq!(pull_all(&log, 500, now).await.len(), compacted.len());
     assert_eq!(reply.acknowledged[0].id, again.id);
+    assert_watch_states_match(db, &full_view, &format!("compacted, seed {seed}")).await;
+
+    // Rows stored before rows named their item: the next push works every state out again.
+    for sql in [
+        "UPDATE sync_log SET item_id = NULL",
+        "UPDATE watch_states SET position_secs = 99999, plays = 99999",
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .execute(db.pool())
+            .await
+            .unwrap();
+    }
+    log.ingest(PROFILE, vec![again], now).await.unwrap();
+    assert_watch_states_match(db, &full_view, &format!("rebuilt, seed {seed}")).await;
+    let unnamed: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sync_log WHERE item_id IS NULL")
+        .fetch_one(db.pool())
+        .await
+        .unwrap();
+    assert_eq!(unnamed, 0, "every row names its item again, seed {seed}");
 }
 
 async fn stored_events(log: &SyncLog) -> Result<Vec<Event>, crate::SyncError> {
