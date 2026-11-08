@@ -123,7 +123,6 @@ body {
 .app__back:focus-visible,
 .app__field input:focus-visible,
 .app__field select:focus-visible,
-.app__card-item:focus-visible,
 .app__letter:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus-ring);
 }
@@ -233,28 +232,6 @@ body {
   letter-spacing: var(--type-headline-letter-spacing);
 }
 
-/* A rail: one row that scrolls sideways, as on TV. */
-.app__rail {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(calc(var(--size-hit-min) * 4), max-content);
-  gap: var(--poster-card-gap);
-  margin: 0;
-  padding: var(--size-space-xs);
-  overflow-x: auto;
-  list-style: none;
-}
-
-/* A grid that wraps; the arrow keys read how many fit across from the layout. */
-.app__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(calc(var(--size-hit-min) * 4), 1fr));
-  gap: var(--poster-card-gap);
-  margin: 0;
-  padding: var(--size-space-xs);
-  list-style: none;
-}
-
 /*
  * The library grid, virtualised (WEB-033): a scroll box of its own, with only the rows in view drawn. Each
  * card is placed by the script from the sizes below, so every card is the same height and the grid knows
@@ -292,27 +269,9 @@ body {
   pointer-events: none;
 }
 
-.app__vgrid .app__card-item {
+.app__vgrid .ui-poster-card {
   block-size: 100%;
   overflow: hidden;
-}
-
-.app__card-item {
-  display: grid;
-  gap: var(--size-space-xs);
-  align-content: start;
-  box-sizing: border-box;
-  inline-size: 100%;
-  min-block-size: calc(var(--size-hit-min) * 2);
-  padding: var(--size-space-sm);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--poster-card-radius);
-  background: var(--color-surface-overlay);
-  color: var(--color-text-primary);
-  font: var(--type-label);
-  letter-spacing: var(--type-label-letter-spacing);
-  text-align: start;
-  cursor: pointer;
 }
 
 .app__card-note {

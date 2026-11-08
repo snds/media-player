@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { clip, item, rails } from './fake-server';
 import {
   cardLabel,
-  columnsOf,
   defaultVersion,
   factsLine,
   filterItems,
-  gridMove,
   hasMixedKinds,
   itemName,
   jumpIndex,
@@ -18,6 +16,7 @@ import {
   runtime,
   sortItems,
   timeLeft,
+  watchedShare,
   versionFacts,
 } from './items';
 
@@ -51,6 +50,13 @@ describe('names and facts', () => {
     expect(timeLeft({ position_secs: 60 })).toBeUndefined();
   });
 
+  it('gives how far a part-watched item has got for its bar, between 0 and 1, and nothing when the length is unknown', () => {
+    expect(watchedShare({ position_secs: 600, duration_ms: 2_400_000 })).toBe(0.25);
+    expect(watchedShare({ position_secs: 9_000, duration_ms: 600_000 })).toBe(1);
+    expect(watchedShare({ position_secs: 60 })).toBeUndefined();
+    expect(watchedShare({ position_secs: 60, duration_ms: 0 })).toBeUndefined();
+  });
+
   it('writes the facts line as year · rating · running time, leaving out what is unknown', () => {
     expect(factsLine(item(), 112 * 60_000)).toBe('2001 · US:G · 1 h 52 min');
     expect(factsLine(item({ year: null, content_rating: null }))).toBe('');
@@ -64,6 +70,8 @@ describe('home rails (WEB-032)', () => {
     const r = railsOf(rails({ recently_added: [item()], continue_watching: [{ item: item({ id: 'b' }), position_secs: 60, duration_ms: 3_600_000 }] }));
     expect(r.map((x) => x.title)).toEqual(['Continue watching', 'Recently added']);
     expect(r[0]!.cards[0]!.extra).toBe('59 min left');
+    expect(r[0]!.cards[0]!.progress).toBeCloseTo(1 / 60);
+    expect(r[1]!.cards[0]!.progress).toBeUndefined();
     expect(railsOf(rails())).toEqual([]);
   });
 });
@@ -100,45 +108,6 @@ describe('library grid (WEB-033)', () => {
     expect(jumpIndex(sorted, 'C')).toBe(3);
     expect(jumpIndex(sorted, '#')).toBe(0);
     expect(jumpIndex(sorted, 'Z')).toBeUndefined();
-  });
-});
-
-describe('keyboard and TV remote', () => {
-  it('counts the columns from the cards laid out on the first row', () => {
-    expect(columnsOf([0, 0, 0, 120, 120])).toBe(3);
-    expect(columnsOf([0, 0, 0])).toBe(3);
-    expect(columnsOf([])).toBe(1);
-  });
-
-  it('moves along a row, a row at a time up and down, and stops at the edges', () => {
-    // Three across, seven cards: 0 1 2 / 3 4 5 / 6
-    expect(gridMove('ArrowRight', 1, 7, 3)).toBe(2);
-    expect(gridMove('ArrowRight', 2, 7, 3)).toBe(2);
-    expect(gridMove('ArrowLeft', 3, 7, 3)).toBe(3);
-    expect(gridMove('ArrowDown', 1, 7, 3)).toBe(4);
-    expect(gridMove('ArrowDown', 4, 7, 3)).toBe(4);
-    expect(gridMove('ArrowDown', 3, 7, 3)).toBe(6);
-    expect(gridMove('ArrowUp', 1, 7, 3)).toBe(1);
-    expect(gridMove('ArrowRight', 6, 7, 3)).toBe(6);
-    expect(gridMove('Home', 5, 7, 3)).toBe(0);
-    expect(gridMove('End', 0, 7, 3)).toBe(6);
-    expect(gridMove('Enter', 0, 7, 3)).toBeUndefined();
-    expect(gridMove('ArrowRight', 0, 0, 3)).toBeUndefined();
-  });
-
-  it('moves a screenful with Page Up and Page Down in the same column, stopping at the first and last rows', () => {
-    // Four across, 30 cards (rows 0 to 7, the last holding 28 and 29), two rows to a screen.
-    expect(gridMove('PageDown', 1, 30, 4, 2)).toBe(9);
-    expect(gridMove('PageDown', 21, 30, 4, 2)).toBe(29);
-    // From column 2 near the end, the last row has no column 2: the row above it.
-    expect(gridMove('PageDown', 22, 30, 4, 2)).toBe(26);
-    expect(gridMove('PageDown', 29, 30, 4, 2)).toBe(29);
-    expect(gridMove('PageUp', 13, 30, 4, 2)).toBe(5);
-    expect(gridMove('PageUp', 6, 30, 4, 2)).toBe(2);
-    expect(gridMove('PageUp', 2, 30, 4, 2)).toBe(2);
-    // A list that doesn't know its screen leaves the keys to the browser.
-    expect(gridMove('PageDown', 1, 30, 4)).toBeUndefined();
-    expect(gridMove('PageUp', 13, 30, 4)).toBeUndefined();
   });
 });
 

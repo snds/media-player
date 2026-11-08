@@ -655,6 +655,11 @@ describe('home, library and details on the items route (WEB-032, WEB-033, WEB-03
     const cont = screen.getByRole('list', { name: 'Continue watching' });
     expect(within(cont).getByRole('button').getAttribute('aria-label')).toBe('Clip film, film, 2001, 45 min left, 1 of 1');
     expect(within(cont).getByRole('button').textContent).toContain('45 min left');
+    // WEB-019: the shared card draws how far it's got (1 min of 46) as a bar; a card not started has none.
+    const fill = within(cont).getByRole('button').querySelector<HTMLElement>('.ui-poster-card__progress-fill');
+    expect(parseFloat(fill!.style.inlineSize)).toBeCloseTo(100 / 46, 3);
+    const recent = screen.getByRole('list', { name: 'Recently added' });
+    expect(within(recent).getByRole('button').querySelector('.ui-poster-card__progress')).toBeNull();
   });
 
   it('a rail card opens its details, and Back returns Home', async () => {
@@ -754,7 +759,7 @@ describe('home, library and details on the items route (WEB-032, WEB-033, WEB-03
     const titles = () =>
       within(screen.getByRole('list', { name: 'Films' }))
         .getAllByRole('button')
-        .map((b) => b.querySelector('.app__card-title')!.textContent);
+        .map((b) => b.querySelector('.ui-poster-card__title')!.textContent);
     expect(titles()).toEqual(['An Apple', 'Middle', 'Zebra Days']);
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Jump to letter' })).getByRole('button', { name: 'Jump to Z' }));
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Zebra Days, film, 2020, 3 of 3');
