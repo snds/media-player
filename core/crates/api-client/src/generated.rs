@@ -531,14 +531,21 @@ pub enum PlaybackUrlKind {
     Other,
 }
 
-/// Where to go next. All relative to the server's own address, and all take the bearer token.
+/// Where to go next. All relative to the server's own address. `play`, `stop` and `stream_status` take the bearer token. `signed_play` and `signed_stream_status` are the same addresses with a signed link in them, for a player that can't send a header, such as an AirPlay or Cast receiver (SRV-223).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlaybackUrls {
     /// What `play` is.
     pub kind: PlaybackUrlKind,
-    /// What the player opens.
+    /// What the player opens, with the bearer token.
     pub play: String,
-    /// `DELETE` this to stop.
+    /// `play` with a signed link in its query, which needs no header. It works only for this caller's device, only until `signed_until_ms`, and only while that device stays signed in. A playlist fetched with it lists every URI with the same link. Treat it like a token: anyone holding it can play.
+    pub signed_play: String,
+    /// `stream_status` with the same signed link.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signed_stream_status: Option<String>,
+    /// When the signed links stop working, in milliseconds since 1970. After that, start again.
+    pub signed_until_ms: i64,
+    /// `DELETE` this to stop. Only with the bearer token, so a receiver can't stop anything.
     pub stop: String,
     /// How a Matroska stream is going, which also says which route to report if it failed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
