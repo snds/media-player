@@ -12,12 +12,14 @@
 //!
 //! The full write-up is `core/docs/sim-server.md`.
 
+pub mod events;
 pub mod http;
 pub mod net;
 pub mod scenario;
 pub mod spec;
 
-pub use http::{FakeServer, Reply, Seen, closed_address};
+pub use events::{Authed, EventHub};
+pub use http::{FakeServer, Reply, Seen, Upgrade, closed_address};
 pub use net::{Conditions, Fault};
 pub use scenario::{COVERED, FakeApi, Scenario, kept_tokens};
 pub use spec::Spec;

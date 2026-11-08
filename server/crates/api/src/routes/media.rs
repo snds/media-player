@@ -1054,6 +1054,20 @@ pub(crate) struct PlaybackSessionSummary {
     pub file_id: Option<String>,
 }
 
+/// How full the disk space for playback segments is (SRV-078). Every session that runs FFmpeg for HLS
+/// shares it. Past the limit, the segments used longest ago go first, idle sessions' before the rest, and
+/// any that's asked for again is made again.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({"used_bytes": 734003200, "max_bytes": 17179869184_u64, "evicted_segments": 12}))]
+pub(crate) struct SegmentCacheUsage {
+    /// Bytes every session's segments and working files take now, as of the server's latest look.
+    pub used_bytes: u64,
+    /// The limit, from the `playback.segment_cache_max_mb` setting.
+    pub max_bytes: u64,
+    /// Segments deleted to keep to the limit since the server started.
+    pub evicted_segments: u64,
+}
+
 /// One page of playback sessions.
 #[derive(Debug, Serialize, ToSchema)]
 #[schema(example = json!({"items": [], "next_cursor": "c2Vzc2lvbnN8MDFK"}))]
@@ -1063,13 +1077,17 @@ pub(crate) struct PlaybackSessionList {
     /// Pass this as `cursor` for the next page. Left out on the last page.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next_cursor: Option<String>,
+    /// The disk space segments take, on every page. Left out when the server has no FFmpeg.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub segment_cache: Option<SegmentCacheUsage>,
 }
 
 /// List the playback sessions running now.
 ///
 /// Needs the right to manage playback (SRV-286). It lists the caller's own sessions and those it may
 /// stop: everyone's for the owner, and for an admin their own account's and those of accounts below
-/// admin. Sessions live in memory, so a restart empties this list.
+/// admin. Sessions live in memory, so a restart empties this list. Every page also says how full the
+/// disk space for segments is (SRV-078).
 #[utoipa::path(
     get,
     path = "/api/v1/admin/playback-sessions",
@@ -1124,7 +1142,19 @@ pub(crate) async fn list_playback_sessions(
         items.len(),
         limit,
     );
-    Ok(Json(PlaybackSessionList { items, next_cursor }))
+    let segment_cache = state.playback.manager().map(|m| {
+        let usage = m.cache_usage();
+        SegmentCacheUsage {
+            used_bytes: usage.used_bytes,
+            max_bytes: usage.max_bytes,
+            evicted_segments: usage.evicted_segments,
+        }
+    });
+    Ok(Json(PlaybackSessionList {
+        items,
+        next_cursor,
+        segment_cache,
+    }))
 }
 
 #[cfg(test)]

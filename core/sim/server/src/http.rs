@@ -55,7 +55,48 @@ pub enum Reply {
     },
     /// Read the request and never answer, until the server is dropped.
     Hang,
+    /// Switch to WebSocket: answer `101` with this accept key, then hand the connection to
+    /// the session (see [`crate::events`]).
+    Upgrade(Upgrade),
 }
+
+type Session = dyn Fn(TcpStream, &AtomicBool) + Send + Sync;
+
+/// What runs on a connection after `101`. It's given the socket and the server's stop flag,
+/// and should end soon after the flag is set.
+#[derive(Clone)]
+pub struct Upgrade {
+    pub accept: String,
+    pub session: Arc<Session>,
+}
+
+impl Upgrade {
+    pub fn new(
+        accept: String,
+        session: impl Fn(TcpStream, &AtomicBool) + Send + Sync + 'static,
+    ) -> Upgrade {
+        Upgrade {
+            accept,
+            session: Arc::new(session),
+        }
+    }
+}
+
+impl std::fmt::Debug for Upgrade {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Upgrade")
+            .field("accept", &self.accept)
+            .finish_non_exhaustive()
+    }
+}
+
+impl PartialEq for Upgrade {
+    fn eq(&self, other: &Upgrade) -> bool {
+        self.accept == other.accept && Arc::ptr_eq(&self.session, &other.session)
+    }
+}
+
+impl Eq for Upgrade {}
 
 /// An answer with a JSON body.
 pub fn json(status: u16, body: serde_json::Value) -> Reply {
@@ -252,6 +293,15 @@ fn answer(mut stream: TcpStream, reply: Reply, stopping: &AtomicBool) {
             let _ = stream.write_all(head(status, &headers, body.len()).as_bytes());
             let _ = stream.write_all(&body.as_bytes()[..keep.min(body.len())]);
             let _ = stream.flush();
+        }
+        Reply::Upgrade(upgrade) => {
+            let head = format!(
+                "HTTP/1.1 101 Switching Protocols\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-accept: {}\r\n\r\n",
+                upgrade.accept
+            );
+            if stream.write_all(head.as_bytes()).is_ok() {
+                (upgrade.session)(stream, stopping);
+            }
         }
         Reply::Silent(how_long) => std::thread::sleep(how_long),
         Reply::HangUp => {}

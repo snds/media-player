@@ -20,6 +20,7 @@
 //! Rockchip arguments are written from FFmpeg's public documentation and have never run. See
 //! `spikes/server-transcode/RESULT.md`.
 
+pub mod cache;
 pub mod colour;
 pub mod dv_index;
 pub mod dv_matroska;
@@ -34,8 +35,11 @@ pub mod plain_matroska;
 pub mod plain_remux;
 pub mod session;
 pub mod supervisor;
+#[doc(hidden)]
+pub mod testing;
 pub mod tonemap;
 
+pub use cache::{CacheLimits, CacheUsage, SegmentCache};
 pub use dv_index::{Boundaries, SegmentPlan};
 pub use dv_matroska::{
     DvMatroskaSession, LiveStream, MatroskaConfig, MatroskaRoute, MatroskaSession, StreamFailure,

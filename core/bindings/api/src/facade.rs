@@ -25,7 +25,9 @@
 //!   session starts it is the session's `decision`; while the session runs, a new plan is a
 //!   `switch`. No line names the item, so no title or address reaches the log.
 
+use crate::live::{LiveState, Touched, channel_state};
 use crate::types::*;
+use core_api_client::events::{ChannelState, DecodeError, EventSink, ReceivedEvent, decode_event};
 use core_diagnostics::session::{PlanNote, SessionEvent};
 use core_diagnostics::{Level, LogEntry, LogLimits, LogRing};
 use core_sync::{
@@ -58,6 +60,8 @@ struct Inner {
     /// The latest plan made with no session running. The next session logs it.
     next_plan: Option<PlanNote>,
     sessions_started: u32,
+    /// What the event channel brought (CORE-022).
+    live: LiveState,
 }
 
 struct ActiveSession {
@@ -95,6 +99,7 @@ fn screen_key(screen: &ScreenId) -> String {
     match screen {
         ScreenId::SyncStatus => "syncStatus".to_owned(),
         ScreenId::PlayState { item } => format!("playState/{item}"),
+        ScreenId::LiveEvents => "liveEvents".to_owned(),
     }
 }
 
@@ -108,6 +113,16 @@ fn problem_entry(error: &CoreError, now_ms: u64) -> LogEntry {
     } = error;
     let id = core_errors::ErrorCode::from(*code).id();
     LogEntry::new(now_ms, log_level(*severity), "core", user_text).with_code(id)
+}
+
+/// The log line for an event message the core couldn't read. None of its text goes in.
+fn rejected_entry(now_ms: u64) -> LogEntry {
+    LogEntry::new(
+        now_ms,
+        Level::Warn,
+        "events",
+        "A message from the server's event channel could not be read, so it was skipped.",
+    )
 }
 
 fn log_level(severity: Severity) -> Level {
@@ -132,7 +147,10 @@ fn user_action(action: Action) -> Option<(String, UserAction)> {
         Action::RemoveFromContinueWatching { item } => {
             (item, UserAction::RemoveFromContinueWatching)
         }
-        Action::Player { .. } | Action::PlayerFailed { .. } => return None,
+        Action::Player { .. }
+        | Action::PlayerFailed { .. }
+        | Action::ServerEvent { .. }
+        | Action::EventChannel { .. } => return None,
     })
 }
 
@@ -158,6 +176,16 @@ fn plan_note(plan: &PlanView) -> PlanNote {
 }
 
 impl Inner {
+    /// Names the screens an event channel change touched.
+    fn touch_live(&mut self, touched: Touched) {
+        if touched.live {
+            self.touch(ScreenId::LiveEvents);
+        }
+        if touched.sync_status {
+            self.touch(ScreenId::SyncStatus);
+        }
+    }
+
     fn touch(&mut self, screen: ScreenId) {
         let version = self.versions.entry(screen_key(&screen)).or_insert(0);
         *version += 1;
@@ -324,6 +352,7 @@ impl Core {
                 session: None,
                 next_plan: None,
                 sessions_started: 0,
+                live: LiveState::default(),
             }),
             log: Mutex::new(LogRing::default()),
             time,
@@ -393,6 +422,21 @@ impl Core {
                 position_secs,
                 code,
             } => inner.player_failed(item, position_secs, &code, now, &mut lines),
+            Action::ServerEvent { text } => match decode_event(&text) {
+                Ok(event) => {
+                    let touched = inner.live.event(&event);
+                    inner.touch_live(touched);
+                }
+                Err(_) => {
+                    let touched = inner.live.rejected();
+                    inner.touch_live(touched);
+                    lines.push(rejected_entry(now));
+                }
+            },
+            Action::EventChannel { state } => {
+                let touched = inner.live.channel(state);
+                inner.touch_live(touched);
+            }
             other => {
                 if let Some((item, action)) = user_action(other) {
                     inner.act(item, action, now, &mut lines);
@@ -414,6 +458,7 @@ impl Core {
                     problem: inner.problem.clone(),
                 }
             }
+            ScreenId::LiveEvents => inner.live.view(),
             ScreenId::PlayState { item } => {
                 let view = inner.engine.item_view(&ItemId(item.clone()));
                 ViewState::PlayState {
@@ -457,6 +502,31 @@ impl Core {
     /// Screens changed since the last call. Each transport delivers these in its own way.
     pub fn take_changes(&self) -> Vec<ScreenChange> {
         std::mem::take(&mut self.lock().pending)
+    }
+}
+
+/// The core's own event channel on native targets (CORE-022) delivers here, from its thread.
+/// Screens change exactly as for `Action::ServerEvent` and `Action::EventChannel`.
+impl EventSink for Core {
+    fn on_event(&self, event: &ReceivedEvent) {
+        let mut inner = self.lock();
+        let touched = inner.live.event(event);
+        inner.touch_live(touched);
+    }
+
+    fn on_state(&self, state: &ChannelState) {
+        let mut inner = self.lock();
+        let touched = inner.live.channel(channel_state(state));
+        inner.touch_live(touched);
+    }
+
+    fn on_rejected(&self, _: &DecodeError) {
+        let now = self.time.now_ms();
+        let mut inner = self.lock();
+        let touched = inner.live.rejected();
+        inner.touch_live(touched);
+        drop(inner);
+        self.write_log(vec![rejected_entry(now)]);
     }
 }
 

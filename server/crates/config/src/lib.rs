@@ -55,7 +55,7 @@ enum DefaultValue {
 /// Every setting the server knows. Not editable through the API, on purpose:
 /// `scan.ffprobe_path` (the server runs that file, so an API write would be code execution);
 /// `database.url` and `server.data_dir` (needed before the database opens);
-/// `server.bind` and `jobs.workers` (read once at startup).
+/// `server.bind`, `jobs.workers` and `playback.segment_cache_max_mb` (read once at startup).
 pub const SETTINGS: &[Setting] = &[
     Setting {
         key: "server.name",
@@ -146,6 +146,18 @@ pub const SETTINGS: &[Setting] = &[
         is_editable: true,
         is_secret: false,
     },
+    // The most disk every playback session's segments may take together, in MiB (SRV-078). 16 GiB
+    // unless set. The least is 256 MiB, room for a few films' segments ahead of their players.
+    Setting {
+        key: "playback.segment_cache_max_mb",
+        kind: Kind::Int {
+            min: 256,
+            max: 16 * 1024 * 1024,
+        },
+        default: DefaultValue::Int(16 * 1024),
+        is_editable: false,
+        is_secret: false,
+    },
 ];
 
 /// Where a setting's value came from.
@@ -203,6 +215,7 @@ pub struct Config {
     pub probe_timeout_secs: u64,
     /// Whether the server announces itself on the local network with mDNS (SRV-024).
     pub discovery_advertise: bool,
+    pub segment_cache_max_mb: u64,
 }
 
 /// One row of the settings view for the admin API.
@@ -339,6 +352,7 @@ impl Layers {
             walk_queue_capacity: int("scan.walk_queue_capacity") as usize,
             probe_timeout_secs: int("scan.probe_timeout_secs") as u64,
             discovery_advertise: values["discovery.advertise"].0.as_bool() == Some(true),
+            segment_cache_max_mb: int("playback.segment_cache_max_mb") as u64,
         };
         Ok(Resolved {
             config: Arc::new(config),

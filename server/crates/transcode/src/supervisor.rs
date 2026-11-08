@@ -413,15 +413,13 @@ fn tail(text: &str) -> String {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
-    use std::os::unix::fs::PermissionsExt;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicU32, Ordering};
 
     /// A stand-in for FFmpeg: a shell script. Its argument says which attempt this is.
     fn script(dir: &std::path::Path, body: &str) -> PathBuf {
         let path = dir.join("fake.sh");
-        std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        crate::testing::write_executable(&path, &format!("#!/bin/sh\n{body}\n")).unwrap();
         path
     }
 

@@ -1312,6 +1312,146 @@ async fn parking_and_stop_leave_nothing_running_or_on_disk() {
     ));
 }
 
+/// Bytes in every session folder under `root`, files only, as the disk has them.
+fn bytes_on_disk(root: &Path) -> u64 {
+    let Ok(sessions) = std::fs::read_dir(root) else {
+        return 0;
+    };
+    sessions
+        .filter_map(Result::ok)
+        .filter(|e| e.file_name() != "keyframes" && e.path().is_dir())
+        .filter_map(|e| std::fs::read_dir(e.path()).ok())
+        .flatten()
+        .filter_map(Result::ok)
+        .filter_map(|e| e.metadata().ok())
+        .filter(|m| m.is_file())
+        .map(|m| m.len())
+        .sum()
+}
+
+/// SRV-078 for transcode sessions, whose FFmpeg writes segments itself: three players at once keep to
+/// one limit, measured on disk by this test. A segment the cache deleted after FFmpeg finished the film
+/// is encoded again when it's asked for.
+#[tokio::test]
+async fn transcode_sessions_keep_to_one_limit_and_a_deleted_segment_is_made_again() {
+    use mp_transcode::cache::CacheLimits;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+    let Some(tools) = tools() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let Some(report) = working_report(&tools, &dir.path().join("t")).await else {
+        return;
+    };
+    let Some(codec) = any_codec(
+        &report,
+        "transcode_sessions_keep_to_one_limit_and_a_deleted_segment_is_made_again",
+    ) else {
+        return;
+    };
+    let source = make_source(&tools, dir.path(), Source::Pq, 30).await;
+    let (_, job) = plan_job(
+        &tools,
+        &report,
+        &source,
+        screen_caps(codec, 8, false),
+        &dir.path().join("c"),
+        None,
+    )
+    .await;
+    let config = SessionConfig {
+        ahead_segments: 3,
+        ..SessionConfig::default()
+    };
+    // One session alone says how big a segment gets.
+    let alone = Session::start(tools.clone(), job.clone(), &dir.path().join("a"), config, 0)
+        .await
+        .unwrap();
+    let total = alone.total_segments();
+    let mut biggest = 0;
+    for n in 0..total {
+        biggest = biggest.max(
+            std::fs::metadata(alone.segment(n).await.unwrap())
+                .unwrap()
+                .len(),
+        );
+    }
+    alone.stop().await.unwrap();
+    // Three players, each with three segments ahead, one being written, and room kept back for two
+    // more: eighteen of the biggest. A little over that.
+    let limit = biggest * 24;
+    let root = dir.path().join("s");
+    let manager = Arc::new(
+        SessionManager::new(tools.clone(), root.clone(), config).with_cache_limits(CacheLimits {
+            max_bytes: limit,
+            check_every: Duration::from_millis(20),
+            recently_served: Duration::ZERO,
+            ..CacheLimits::default()
+        }),
+    );
+    let done = Arc::new(AtomicBool::new(false));
+    let peak = Arc::new(AtomicU64::new(0));
+    let sampler = {
+        let (done, peak, root) = (done.clone(), peak.clone(), root.clone());
+        std::thread::spawn(move || {
+            while !done.load(Ordering::SeqCst) {
+                peak.fetch_max(bytes_on_disk(&root), Ordering::SeqCst);
+                std::thread::sleep(Duration::from_micros(500));
+            }
+        })
+    };
+    let mut sessions = vec![];
+    for _ in 0..3 {
+        sessions.push(manager.start(job.clone(), 0).await.unwrap());
+    }
+    let play = |s: Arc<Session>| async move {
+        for n in 0..total {
+            let got = std::fs::read(s.segment(n).await.unwrap()).unwrap();
+            assert!(!got.is_empty(), "segment {n}");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::join!(
+        play(sessions[0].clone()),
+        play(sessions[1].clone()),
+        play(sessions[2].clone())
+    );
+    let usage = manager.cache().enforce();
+    assert!(usage.evicted_segments > 0, "{usage:?}");
+    done.store(true, Ordering::SeqCst);
+    sampler.join().unwrap();
+    let peak = peak.load(Ordering::SeqCst);
+    eprintln!(
+        "  {total} segments a session, the biggest {biggest} bytes, the limit {limit}, the most on disk {peak}, {} deleted",
+        usage.evicted_segments
+    );
+    assert!(
+        peak <= limit,
+        "{peak} bytes on disk with a limit of {limit}"
+    );
+    // FFmpeg reached the film's end long ago, and segment 0 went. Asking for it encodes it again.
+    let first = sessions[0].dir().join("seg00000.m4s");
+    assert!(!first.exists(), "segment 0 was never deleted");
+    let again = tokio::time::timeout(Duration::from_secs(20), sessions[0].segment(0))
+        .await
+        .expect("a deleted segment never came back")
+        .unwrap();
+    let bytes = std::fs::read(again).unwrap();
+    assert!(!bytes.is_empty());
+    let init = sessions[0].init_segment().await.unwrap();
+    let joined = dir.path().join("again.mp4");
+    let mut whole = std::fs::read(init).unwrap();
+    whole.extend(bytes);
+    std::fs::write(&joined, whole).unwrap();
+    let facts = stream_facts(&tools, &joined).await;
+    assert!(
+        facts["frames"].as_array().is_some_and(|f| !f.is_empty()),
+        "no frame decodes from it: {facts}"
+    );
+    manager.stop_all().await;
+    assert_eq!(bytes_on_disk(&root), 0);
+}
+
 #[cfg(unix)]
 async fn assert_process_gone(pid: u32) {
     for _ in 0..50 {

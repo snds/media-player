@@ -1,0 +1,121 @@
+// WEB-012: reading the server's event channel (SRV-022). Each text message is one `ServerEvent`. Events
+// are hints, never the truth: the app fetches what it shows again when one arrives. So a message this
+// code doesn't understand is dropped, never an error: an unknown `type`, a `version` newer than the one
+// it was written for, a known type with its facts missing, and any field it doesn't know.
+import type { components } from '@web/api';
+
+/** The newest `version` of each type's `data` this code reads. A newer one would mean a change that breaks it. */
+export const KNOWN_VERSION = 1;
+
+/** Why the server closed a connection, as `connection.closing` says it. `unknown` for a reason added later. */
+export type CloseReason = components['schemas']['CloseReasonView'] | 'unknown';
+export type ScanState = components['schemas']['ScanStateView'];
+
+export interface ChangedItem {
+  id: string;
+  /** What it is: `movie`, `show`, `season`, `episode`, or a kind added later. */
+  kind: string;
+  /** Its show or season, if it has one. */
+  parentId: string | undefined;
+  /** `added` or `updated`. A change added later counts as `updated`. */
+  change: 'added' | 'updated';
+}
+
+export type LiveEvent =
+  | { type: 'connection.ready'; deviceId: string; heartbeatSecs: number; idleTimeoutSecs: number }
+  | { type: 'connection.closing'; reason: CloseReason }
+  | { type: 'library.scan_progressed'; libraryId: string; jobId: string | undefined; state: ScanState; filesSeen: number; filesDone: number }
+  | { type: 'library.items_changed'; libraryId: string; items: ChangedItem[] }
+  | { type: 'watch_state.changed'; profileId: string; byDeviceId: string };
+
+type Obj = Record<string, unknown>;
+
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
+const count = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
+
+const CLOSE_REASONS: readonly string[] = ['signed_out', 'replaced', 'too_slow', 'idle', 'server_stopping'];
+const SCAN_STATES: readonly string[] = ['running', 'finished', 'ended'];
+
+function changedItem(v: unknown): ChangedItem | undefined {
+  if (!isObj(v)) return undefined;
+  const id = str(v['id']);
+  const kind = str(v['kind']);
+  if (!id || !kind) return undefined;
+  return { id, kind, parentId: str(v['parent_id']), change: v['change'] === 'added' ? 'added' : 'updated' };
+}
+
+/**
+ * One message from the channel, or undefined for anything to ignore. Takes the raw message: text that
+ * isn't JSON, a binary frame or anything else is ignored too.
+ */
+export function decodeEvent(raw: unknown): LiveEvent | undefined {
+  if (typeof raw !== 'string' || raw.length > 1_000_000) return undefined;
+  let message: unknown;
+  try {
+    message = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+  if (!isObj(message) || !isObj(message['data'])) return undefined;
+  const version = message['version'];
+  if (typeof version !== 'number' || !Number.isInteger(version) || version > KNOWN_VERSION) return undefined;
+  const data = message['data'];
+  switch (message['type']) {
+    case 'connection.ready': {
+      const ready = data['ready'];
+      if (!isObj(ready)) return undefined;
+      const deviceId = str(ready['device_id']);
+      const heartbeatSecs = count(ready['heartbeat_secs']);
+      const idleTimeoutSecs = count(ready['idle_timeout_secs']);
+      if (!deviceId || heartbeatSecs === undefined || idleTimeoutSecs === undefined) return undefined;
+      return { type: 'connection.ready', deviceId, heartbeatSecs, idleTimeoutSecs };
+    }
+    case 'connection.closing': {
+      const closing = data['closing'];
+      if (!isObj(closing)) return undefined;
+      const reason = closing['reason'];
+      return { type: 'connection.closing', reason: typeof reason === 'string' && CLOSE_REASONS.includes(reason) ? (reason as CloseReason) : 'unknown' };
+    }
+    case 'library.scan_progressed': {
+      const scan = data['scan'];
+      if (!isObj(scan)) return undefined;
+      const libraryId = str(scan['library_id']);
+      const state = scan['state'];
+      const filesSeen = count(scan['files_seen']);
+      const filesDone = count(scan['files_done']);
+      if (!libraryId || typeof state !== 'string' || !SCAN_STATES.includes(state) || filesSeen === undefined || filesDone === undefined) return undefined;
+      return { type: 'library.scan_progressed', libraryId, jobId: str(scan['job_id']), state: state as ScanState, filesSeen, filesDone };
+    }
+    case 'library.items_changed': {
+      const changed = data['items'];
+      if (!isObj(changed)) return undefined;
+      const libraryId = str(changed['library_id']);
+      const list = changed['items'];
+      if (!libraryId || !Array.isArray(list)) return undefined;
+      const items = list.map(changedItem).filter((i): i is ChangedItem => i !== undefined);
+      // The server never sends one with none; one that says nothing usable is nothing to act on.
+      if (items.length === 0) return undefined;
+      return { type: 'library.items_changed', libraryId, items };
+    }
+    case 'watch_state.changed': {
+      const ws = data['watch_state'];
+      if (!isObj(ws)) return undefined;
+      const profileId = str(ws['profile_id']);
+      const byDeviceId = str(ws['by_device_id']);
+      if (!profileId || !byDeviceId) return undefined;
+      return { type: 'watch_state.changed', profileId, byDeviceId };
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** What a screen says about a scan, for admins (the server sends scans only to accounts that may see them). */
+export function scanLine(libraryName: string | undefined, scan: Pick<Extract<LiveEvent, { type: 'library.scan_progressed' }>, 'state' | 'filesSeen' | 'filesDone'>): string {
+  const name = libraryName ?? 'a library';
+  if (scan.state === 'finished') return `Finished scanning ${name}.`;
+  if (scan.state === 'ended') return `Scanning ${name} stopped early.`;
+  const files = scan.filesSeen === 1 ? 'file' : 'files';
+  return `Scanning ${name}: ${scan.filesDone.toLocaleString('en')} of ${scan.filesSeen.toLocaleString('en')} ${files}…`;
+}

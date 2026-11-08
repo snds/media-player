@@ -38,6 +38,73 @@ api_enum! {
         /// the position and ends the session. A code this build doesn't know is logged as
         /// `API.UNKNOWN_PROBLEM`.
         PlayerFailed { item: String, position_secs: u32, code: String },
+        /// One text message from the server's event channel (CORE-022), for a host that holds
+        /// the WebSocket itself, such as a browser. The core reads it as a `ServerEvent`: types
+        /// it doesn't know are counted and skipped, and a message it can't read is counted and
+        /// logged, never fatal. The `LiveEvents` screen shows the result.
+        ServerEvent { text: String },
+        /// Where the host's event channel stands. After a reconnect the core asks for a sync
+        /// pull, because events sent while disconnected are lost.
+        EventChannel { state: EventChannelState },
+    }
+}
+
+api_names! {
+    /// Where the event channel stands (CORE-022).
+    #[repr(u8)]
+    pub enum EventChannelState {
+        /// Not open, or closed by the app.
+        Offline = 1,
+        /// Opening for the first time.
+        Connecting = 2,
+        /// Open: `connection.ready` arrived.
+        Connected = 3,
+        /// Dropped, and waiting or trying to open again.
+        Reconnecting = 4,
+        /// The server closed it because this device was signed out. It won't reopen.
+        SignedOut = 5,
+        /// The same device opened another channel. It won't reopen.
+        Replaced = 6,
+        /// The server refused the token or ticket. Sign in or refresh, then open it again.
+        NotSignedIn = 7,
+        /// The server refused this device, or the address can't be reached at all.
+        Refused = 8,
+    }
+}
+
+api_names! {
+    /// Where a library scan stands, from `library.scan_progressed`.
+    #[repr(u8)]
+    pub enum ScanStateView {
+        Running = 1,
+        Finished = 2,
+        /// Stopped before the end, such as by an error or a cancel.
+        Ended = 3,
+        /// A state this build doesn't know yet.
+        Unknown = 4,
+    }
+}
+
+api_record! {
+    /// The latest progress of one library's scan.
+    pub struct ScanProgressView {
+        pub library_id: String,
+        pub state: ScanStateView,
+        pub files_seen: u32,
+        pub files_done: u32,
+    }
+}
+
+api_record! {
+    /// One item a scan added or brought up to date. Fetch it again to show it.
+    pub struct ChangedItemView {
+        pub library_id: String,
+        pub item_id: String,
+        /// `movie`, `show`, `season`, `episode`, or `other` for a kind this build doesn't know.
+        pub kind: String,
+        pub parent_id: Option<String>,
+        /// New, rather than brought up to date.
+        pub added: bool,
     }
 }
 
@@ -66,6 +133,8 @@ api_enum! {
     pub enum ScreenId {
         SyncStatus,
         PlayState { item: String },
+        /// What the event channel brought: its state, scans and changed items (CORE-022).
+        LiveEvents,
     }
 }
 
@@ -85,6 +154,20 @@ api_enum! {
             watched: Option<bool>,
             rating: Option<u8>,
             in_continue_watching: bool,
+        },
+        LiveEvents {
+            channel: EventChannelState,
+            /// The latest progress of each library's scan, by library id.
+            scans: Vec<ScanProgressView>,
+            /// Items changed since the channel opened, newest last, at most 100.
+            changed_items: Vec<ChangedItemView>,
+            /// How many times the core wanted a sync pull: another device changed this
+            /// profile's watch state, or the channel reconnected. The pull itself is CORE-159.
+            sync_pulls_wanted: u32,
+            /// Events of a type, or a version, this build doesn't read.
+            ignored_events: u32,
+            /// Messages that weren't valid events.
+            rejected_events: u32,
         },
     }
 }
@@ -446,7 +529,23 @@ mod tests {
     #[test]
     fn plain_name_enums_are_numbered_from_one_in_order() {
         // The append-only rule: a case's number is its place, which is what UniFFI sends.
-        let lists: [&[u8]; 5] = [
+        let lists: [&[u8]; 7] = [
+            &[
+                EventChannelState::Offline as u8,
+                EventChannelState::Connecting as u8,
+                EventChannelState::Connected as u8,
+                EventChannelState::Reconnecting as u8,
+                EventChannelState::SignedOut as u8,
+                EventChannelState::Replaced as u8,
+                EventChannelState::NotSignedIn as u8,
+                EventChannelState::Refused as u8,
+            ],
+            &[
+                ScanStateView::Running as u8,
+                ScanStateView::Finished as u8,
+                ScanStateView::Ended as u8,
+                ScanStateView::Unknown as u8,
+            ],
             &[
                 Severity::Info as u8,
                 Severity::Warn as u8,

@@ -139,6 +139,20 @@ export class SessionKeeper {
     return this.current?.scope;
   }
 
+  /** The device this sign-in is, while signed in. Not a secret: it names the event connection (WEB-012). */
+  get deviceId(): string | undefined {
+    return this.current?.deviceId;
+  }
+
+  /**
+   * The server said, on the event channel, that this device was signed out (WEB-012): forget the sign-in
+   * here and say so, as when a call is refused with AUTH.TOKEN_REVOKED. Nothing is sent: the server has
+   * already ended it.
+   */
+  endedByServer(): void {
+    if (this.current) this.end('revoked', true);
+  }
+
   /** How this tab's sign-in keeps its cookie, if it signed in here. A reload doesn't know. */
   get keep(): Keep | undefined {
     return this.current?.keep;
@@ -311,7 +325,10 @@ export class SessionKeeper {
       if (this.generation === generation && this.access?.token === used) this.end('revoked', true);
       return response;
     }
-    if (code !== 'AUTH.TOKEN_EXPIRED') return response;
+    // AUTH.TOKEN_INVALID for a token this tab was given: another tab of this site swapped the shared
+    // cookie, and the server drops every older access token of the device at a swap. This tab swaps too,
+    // and sends again (WEB-012 found it: the tab holding the event connection kept being refused).
+    if (code !== 'AUTH.TOKEN_EXPIRED' && code !== 'AUTH.TOKEN_INVALID') return response;
     // Another call may have swapped it already while this one was out; then just use the new one.
     if (this.access?.token === used) {
       try {

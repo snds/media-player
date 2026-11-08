@@ -1,4 +1,4 @@
-core-abi 2.0
+core-abi 2.1
 == core_api.swift
 import Foundation
 #if canImport(core_apiFFI)
@@ -477,6 +477,59 @@ public func FfiConverterTypeAlternativeView_lift(_ buf: RustBuffer) throws -> Al
 public func FfiConverterTypeAlternativeView_lower(_ value: AlternativeView) -> RustBuffer {
     return FfiConverterTypeAlternativeView.lower(value)
 }
+public struct ChangedItemView: Equatable, Hashable {
+    public var libraryId: String
+    public var itemId: String
+    public var kind: String
+    public var parentId: String?
+    public var added: Bool
+    public init(libraryId: String, itemId: String,
+        kind: String, parentId: String?,
+        added: Bool) {
+        self.libraryId = libraryId
+        self.itemId = itemId
+        self.kind = kind
+        self.parentId = parentId
+        self.added = added
+    }
+}
+#if compiler(>=6)
+extension ChangedItemView: Sendable {}
+#endif
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeChangedItemView: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ChangedItemView {
+        return
+            try ChangedItemView(
+                libraryId: FfiConverterString.read(from: &buf),
+                itemId: FfiConverterString.read(from: &buf),
+                kind: FfiConverterString.read(from: &buf),
+                parentId: FfiConverterOptionString.read(from: &buf),
+                added: FfiConverterBool.read(from: &buf)
+        )
+    }
+    public static func write(_ value: ChangedItemView, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.libraryId, into: &buf)
+        FfiConverterString.write(value.itemId, into: &buf)
+        FfiConverterString.write(value.kind, into: &buf)
+        FfiConverterOptionString.write(value.parentId, into: &buf)
+        FfiConverterBool.write(value.added, into: &buf)
+    }
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeChangedItemView_lift(_ buf: RustBuffer) throws -> ChangedItemView {
+    return try FfiConverterTypeChangedItemView.lift(buf)
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeChangedItemView_lower(_ value: ChangedItemView) -> RustBuffer {
+    return FfiConverterTypeChangedItemView.lower(value)
+}
 public struct ConnectedSubtitleServiceView: Equatable, Hashable {
     public var id: String
     public var name: String
@@ -797,6 +850,53 @@ public func FfiConverterTypeReasonView_lift(_ buf: RustBuffer) throws -> ReasonV
 public func FfiConverterTypeReasonView_lower(_ value: ReasonView) -> RustBuffer {
     return FfiConverterTypeReasonView.lower(value)
 }
+public struct ScanProgressView: Equatable, Hashable {
+    public var libraryId: String
+    public var state: ScanStateView
+    public var filesSeen: UInt32
+    public var filesDone: UInt32
+    public init(libraryId: String, state: ScanStateView, filesSeen: UInt32, filesDone: UInt32) {
+        self.libraryId = libraryId
+        self.state = state
+        self.filesSeen = filesSeen
+        self.filesDone = filesDone
+    }
+}
+#if compiler(>=6)
+extension ScanProgressView: Sendable {}
+#endif
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeScanProgressView: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ScanProgressView {
+        return
+            try ScanProgressView(
+                libraryId: FfiConverterString.read(from: &buf),
+                state: FfiConverterTypeScanStateView.read(from: &buf),
+                filesSeen: FfiConverterUInt32.read(from: &buf),
+                filesDone: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+    public static func write(_ value: ScanProgressView, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.libraryId, into: &buf)
+        FfiConverterTypeScanStateView.write(value.state, into: &buf)
+        FfiConverterUInt32.write(value.filesSeen, into: &buf)
+        FfiConverterUInt32.write(value.filesDone, into: &buf)
+    }
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeScanProgressView_lift(_ buf: RustBuffer) throws -> ScanProgressView {
+    return try FfiConverterTypeScanProgressView.lift(buf)
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeScanProgressView_lower(_ value: ScanProgressView) -> RustBuffer {
+    return FfiConverterTypeScanProgressView.lower(value)
+}
 public struct ScreenChange: Equatable, Hashable {
     public var screen: ScreenId
     public var version: UInt32
@@ -947,6 +1047,10 @@ public enum Action: Equatable, Hashable {
     )
     case playerFailed(item: String, positionSecs: UInt32, code: String
     )
+    case serverEvent(text: String
+    )
+    case eventChannel(state: EventChannelState
+    )
 }
 #if compiler(>=6)
 extension Action: Sendable {}
@@ -976,6 +1080,10 @@ public struct FfiConverterTypeAction: FfiConverterRustBuffer {
         case 8: return .player(item: try FfiConverterString.read(from: &buf), positionSecs: try FfiConverterUInt32.read(from: &buf), event: try FfiConverterTypePlayerEvent.read(from: &buf)
         )
         case 9: return .playerFailed(item: try FfiConverterString.read(from: &buf), positionSecs: try FfiConverterUInt32.read(from: &buf), code: try FfiConverterString.read(from: &buf)
+        )
+        case 10: return .serverEvent(text: try FfiConverterString.read(from: &buf)
+        )
+        case 11: return .eventChannel(state: try FfiConverterTypeEventChannelState.read(from: &buf)
         )
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -1015,6 +1123,12 @@ public struct FfiConverterTypeAction: FfiConverterRustBuffer {
             FfiConverterString.write(item, into: &buf)
             FfiConverterUInt32.write(positionSecs, into: &buf)
             FfiConverterString.write(code, into: &buf)
+        case let .serverEvent(text):
+            writeInt(&buf, Int32(10))
+            FfiConverterString.write(text, into: &buf)
+        case let .eventChannel(state):
+            writeInt(&buf, Int32(11))
+            FfiConverterTypeEventChannelState.write(state, into: &buf)
         }
     }
 }
@@ -1597,6 +1711,71 @@ public func FfiConverterTypeErrorCode_lift(_ buf: RustBuffer) throws -> ErrorCod
 public func FfiConverterTypeErrorCode_lower(_ value: ErrorCode) -> RustBuffer {
     return FfiConverterTypeErrorCode.lower(value)
 }
+public enum EventChannelState: UInt8, Equatable, Hashable {
+    case offline = 1
+    case connecting = 2
+    case connected = 3
+    case reconnecting = 4
+    case signedOut = 5
+    case replaced = 6
+    case notSignedIn = 7
+    case refused = 8
+}
+#if compiler(>=6)
+extension EventChannelState: Sendable {}
+#endif
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEventChannelState: FfiConverterRustBuffer {
+    typealias SwiftType = EventChannelState
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> EventChannelState {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        case 1: return .offline
+        case 2: return .connecting
+        case 3: return .connected
+        case 4: return .reconnecting
+        case 5: return .signedOut
+        case 6: return .replaced
+        case 7: return .notSignedIn
+        case 8: return .refused
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+    public static func write(_ value: EventChannelState, into buf: inout [UInt8]) {
+        switch value {
+        case .offline:
+            writeInt(&buf, Int32(1))
+        case .connecting:
+            writeInt(&buf, Int32(2))
+        case .connected:
+            writeInt(&buf, Int32(3))
+        case .reconnecting:
+            writeInt(&buf, Int32(4))
+        case .signedOut:
+            writeInt(&buf, Int32(5))
+        case .replaced:
+            writeInt(&buf, Int32(6))
+        case .notSignedIn:
+            writeInt(&buf, Int32(7))
+        case .refused:
+            writeInt(&buf, Int32(8))
+        }
+    }
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEventChannelState_lift(_ buf: RustBuffer) throws -> EventChannelState {
+    return try FfiConverterTypeEventChannelState.lift(buf)
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEventChannelState_lower(_ value: EventChannelState) -> RustBuffer {
+    return FfiConverterTypeEventChannelState.lower(value)
+}
 public enum FixAction: UInt8, Equatable, Hashable {
     case retry = 1
     case waitAndRetry = 2
@@ -1804,10 +1983,60 @@ public func FfiConverterTypePlayerEvent_lift(_ buf: RustBuffer) throws -> Player
 public func FfiConverterTypePlayerEvent_lower(_ value: PlayerEvent) -> RustBuffer {
     return FfiConverterTypePlayerEvent.lower(value)
 }
+public enum ScanStateView: UInt8, Equatable, Hashable {
+    case running = 1
+    case finished = 2
+    case ended = 3
+    case unknown = 4
+}
+#if compiler(>=6)
+extension ScanStateView: Sendable {}
+#endif
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeScanStateView: FfiConverterRustBuffer {
+    typealias SwiftType = ScanStateView
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ScanStateView {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        case 1: return .running
+        case 2: return .finished
+        case 3: return .ended
+        case 4: return .unknown
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+    public static func write(_ value: ScanStateView, into buf: inout [UInt8]) {
+        switch value {
+        case .running:
+            writeInt(&buf, Int32(1))
+        case .finished:
+            writeInt(&buf, Int32(2))
+        case .ended:
+            writeInt(&buf, Int32(3))
+        case .unknown:
+            writeInt(&buf, Int32(4))
+        }
+    }
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeScanStateView_lift(_ buf: RustBuffer) throws -> ScanStateView {
+    return try FfiConverterTypeScanStateView.lift(buf)
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeScanStateView_lower(_ value: ScanStateView) -> RustBuffer {
+    return FfiConverterTypeScanStateView.lower(value)
+}
 public enum ScreenId: Equatable, Hashable {
     case syncStatus
     case playState(item: String
     )
+    case liveEvents
 }
 #if compiler(>=6)
 extension ScreenId: Sendable {}
@@ -1823,6 +2052,7 @@ public struct FfiConverterTypeScreenId: FfiConverterRustBuffer {
         case 1: return .syncStatus
         case 2: return .playState(item: try FfiConverterString.read(from: &buf)
         )
+        case 3: return .liveEvents
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -1833,6 +2063,8 @@ public struct FfiConverterTypeScreenId: FfiConverterRustBuffer {
         case let .playState(item):
             writeInt(&buf, Int32(2))
             FfiConverterString.write(item, into: &buf)
+        case .liveEvents:
+            writeInt(&buf, Int32(3))
         }
     }
 }
@@ -2049,6 +2281,13 @@ public enum ViewState: Equatable, Hashable {
     )
     case playState(item: String, positionSecs: UInt32, watched: Bool?, rating: UInt8?, inContinueWatching: Bool
     )
+    case liveEvents(channel: EventChannelState,
+        scans: [ScanProgressView],
+        changedItems: [ChangedItemView],
+        syncPullsWanted: UInt32,
+        ignoredEvents: UInt32,
+        rejectedEvents: UInt32
+    )
 }
 #if compiler(>=6)
 extension ViewState: Sendable {}
@@ -2064,6 +2303,8 @@ public struct FfiConverterTypeViewState: FfiConverterRustBuffer {
         case 1: return .syncStatus(queuedEvents: try FfiConverterUInt32.read(from: &buf), queueNearlyFull: try FfiConverterBool.read(from: &buf), problem: try FfiConverterOptionTypeCoreError.read(from: &buf)
         )
         case 2: return .playState(item: try FfiConverterString.read(from: &buf), positionSecs: try FfiConverterUInt32.read(from: &buf), watched: try FfiConverterOptionBool.read(from: &buf), rating: try FfiConverterOptionUInt8.read(from: &buf), inContinueWatching: try FfiConverterBool.read(from: &buf)
+        )
+        case 3: return .liveEvents(channel: try FfiConverterTypeEventChannelState.read(from: &buf), scans: try FfiConverterSequenceTypeScanProgressView.read(from: &buf), changedItems: try FfiConverterSequenceTypeChangedItemView.read(from: &buf), syncPullsWanted: try FfiConverterUInt32.read(from: &buf), ignoredEvents: try FfiConverterUInt32.read(from: &buf), rejectedEvents: try FfiConverterUInt32.read(from: &buf)
         )
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -2082,6 +2323,14 @@ public struct FfiConverterTypeViewState: FfiConverterRustBuffer {
             FfiConverterOptionBool.write(watched, into: &buf)
             FfiConverterOptionUInt8.write(rating, into: &buf)
             FfiConverterBool.write(inContinueWatching, into: &buf)
+        case let .liveEvents(channel,scans,changedItems,syncPullsWanted,ignoredEvents,rejectedEvents):
+            writeInt(&buf, Int32(3))
+            FfiConverterTypeEventChannelState.write(channel, into: &buf)
+            FfiConverterSequenceTypeScanProgressView.write(scans, into: &buf)
+            FfiConverterSequenceTypeChangedItemView.write(changedItems, into: &buf)
+            FfiConverterUInt32.write(syncPullsWanted, into: &buf)
+            FfiConverterUInt32.write(ignoredEvents, into: &buf)
+            FfiConverterUInt32.write(rejectedEvents, into: &buf)
         }
     }
 }
@@ -2270,6 +2519,28 @@ fileprivate struct FfiConverterSequenceTypeAlternativeView: FfiConverterRustBuff
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeChangedItemView: FfiConverterRustBuffer {
+    typealias SwiftType = [ChangedItemView]
+    public static func write(_ value: [ChangedItemView], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeChangedItemView.write(item, into: &buf)
+        }
+    }
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ChangedItemView] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ChangedItemView]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeChangedItemView.read(from: &buf))
+        }
+        return seq
+    }
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeConnectedSubtitleServiceView: FfiConverterRustBuffer {
     typealias SwiftType = [ConnectedSubtitleServiceView]
     public static func write(_ value: [ConnectedSubtitleServiceView], into buf: inout [UInt8]) {
@@ -2307,6 +2578,28 @@ fileprivate struct FfiConverterSequenceTypeReasonView: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeReasonView.read(from: &buf))
+        }
+        return seq
+    }
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeScanProgressView: FfiConverterRustBuffer {
+    typealias SwiftType = [ScanProgressView]
+    public static func write(_ value: [ScanProgressView], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeScanProgressView.write(item, into: &buf)
+        }
+    }
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ScanProgressView] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ScanProgressView]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeScanProgressView.read(from: &buf))
         }
         return seq
     }

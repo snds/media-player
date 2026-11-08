@@ -14,6 +14,8 @@ _Written 2026-11-07. Code: [`core/crates/api-client`](../crates/api-client)._
 - The server's discovery document.
 - Libraries, one library, and a library's files. The server has no item model yet.
 - Starting playback with `core_capabilities::DeviceCaps` and an optional `core_decision::UserChoice`, and stopping it.
+- The event channel: a one-time ticket, and the WebSocket itself (CORE-022, [event-channel.md](event-channel.md)).
+- One page of sync events, which the event channel pulls when watch state changes. Applying them is CORE-159.
 
 To cover another call, add its `operationId` to `OPERATIONS` in `src/codegen.rs`, run the generator, and write the method in `src/client.rs`. Then teach the fake server to answer it ([sim-server.md](sim-server.md)): add the id to `COVERED` in `core/sim/server/src/scenario.rs`. The `scenarios` test fails until the two lists match.
 
@@ -62,4 +64,4 @@ The catalogue's `server_drift` test reads the server's spec and source, and fail
 - **TLS.** The one transport today, `PlainHttp`, speaks plain HTTP only and refuses `https://`. A TLS transport needs a library whose licence passes `deny.toml` first.
 - **WebAssembly.** The `Transport` trait is where the host's `fetch` goes. Nothing implements it yet.
 - **Refreshing by itself.** A `401` comes back to the app as a problem. Silent refresh is CORE-024.
-- **The event channel** is CORE-022.
+- **The event channel** (CORE-022) has its own write-up: [event-channel.md](event-channel.md). The generator describes its WebSocket route like any other call, with `101` as its one success.

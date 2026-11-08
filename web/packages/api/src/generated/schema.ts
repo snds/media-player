@@ -76,7 +76,8 @@ export interface paths {
          * List the playback sessions running now.
          * @description Needs the right to manage playback (SRV-286). It lists the caller's own sessions and those it may
          *     stop: everyone's for the owner, and for an admin their own account's and those of accounts below
-         *     admin. Sessions live in memory, so a restart empties this list.
+         *     admin. Sessions live in memory, so a restart empties this list. Every page also says how full the
+         *     disk space for segments is (SRV-078).
          */
         get: operations["list_playback_sessions"];
         put?: never;
@@ -2276,6 +2277,7 @@ export interface components {
             items: components["schemas"]["PlaybackSessionSummary"][];
             /** @description Pass this as `cursor` for the next page. Left out on the last page. */
             next_cursor?: string | null;
+            segment_cache?: components["schemas"]["SegmentCacheUsage"] | null;
         };
         /**
          * @description One playback session, as an admin sees it.
@@ -2590,6 +2592,33 @@ export interface components {
              * @description That device's newest event the writer had seen, for this item.
              */
             seq: number;
+        };
+        /**
+         * @description How full the disk space for playback segments is (SRV-078). Every session that runs FFmpeg for HLS
+         *     shares it. Past the limit, the segments used longest ago go first, idle sessions' before the rest, and
+         *     any that's asked for again is made again.
+         * @example {
+         *       "evicted_segments": 12,
+         *       "max_bytes": 17179869184,
+         *       "used_bytes": 734003200
+         *     }
+         */
+        SegmentCacheUsage: {
+            /**
+             * Format: int64
+             * @description Segments deleted to keep to the limit since the server started.
+             */
+            evicted_segments: number;
+            /**
+             * Format: int64
+             * @description The limit, from the `playback.segment_cache_max_mb` setting.
+             */
+            max_bytes: number;
+            /**
+             * Format: int64
+             * @description Bytes every session's segments and working files take now, as of the server's latest look.
+             */
+            used_bytes: number;
         };
         /**
          * @description What anyone may learn about this server before signing in. Module lists and owner policy
