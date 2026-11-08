@@ -542,30 +542,43 @@ impl LiveStream {
 
     /// What stops this stream from outside. It works even when nobody is reading.
     pub fn stopper(&self) -> StreamStopper {
-        StreamStopper(self.stopper.clone())
+        StreamStopper {
+            token: self.stopper.clone(),
+            whole: self.whole.clone(),
+        }
     }
 }
 
 /// Stops one stream from outside, as an incomplete response, and its reader goes with it. It only ever
 /// touches this stream, and not one that later replaced it on the same session.
 #[derive(Clone)]
-pub struct StreamStopper(CancellationToken);
+pub struct StreamStopper {
+    token: CancellationToken,
+    whole: Arc<AtomicBool>,
+}
 
 impl StreamStopper {
-    /// One that stops whatever else watches this token, such as a file being sent.
-    pub fn from_token(token: CancellationToken) -> StreamStopper {
-        StreamStopper(token)
+    /// One that stops whatever else watches this token, such as a file being sent. `whole` says when
+    /// everything it had to send has been handed over, so a stop after that isn't a cut.
+    pub fn from_token(token: CancellationToken, whole: Arc<AtomicBool>) -> StreamStopper {
+        StreamStopper { token, whole }
     }
 
     /// Stops the stream. Whatever is still in the buffer doesn't go out.
     pub fn stop(&self) {
-        self.0.cancel();
+        self.token.cancel();
     }
 
     /// Comes back once the stream has been stopped, replaced or dropped. A stream that reached the
     /// film's end comes back here too, when its response is done with it.
     pub async fn stopped(&self) {
-        self.0.cancelled().await;
+        self.token.cancelled().await;
+    }
+
+    /// Whether everything was handed over to the response before it stopped. After
+    /// [`StreamStopper::stopped`], `false` means it was cut short, and the response is incomplete.
+    pub fn ended_whole(&self) -> bool {
+        self.whole.load(Ordering::SeqCst)
     }
 }
 

@@ -75,6 +75,20 @@ static PATH_START: LazyLock<Regex> = LazyLock::new(|| {
 });
 /// Routes the server itself exposes. These are safe to log, once their query strings are cleaned.
 const ROUTE_PREFIXES: &[&str] = &["/api/", "/.well-known/"];
+/// The media routes' patterns, as the request log writes them (SRV-288). `/media/` is also where Linux
+/// mounts discs and drives, so a real path there could be someone's library. Only these exact patterns
+/// stay, with their `{...}` names unfilled, and anything else under `/media/` is still a path. A test in
+/// `mp-api` checks this list against the routes the API really has.
+pub const MEDIA_ROUTE_PATTERNS: &[&str] = &[
+    "/media/sessions/{session_id}/master.m3u8",
+    "/media/sessions/{session_id}/media.m3u8",
+    "/media/sessions/{session_id}/init.mp4",
+    "/media/sessions/{session_id}/seg/{file}",
+    "/media/sessions/{session_id}/stream.mkv",
+    "/media/sessions/{session_id}/stream/status",
+    "/media/sessions/{session_id}/file",
+    "/media/files/{file_id}",
+];
 /// A media or subtitle file name without any folder.
 static MEDIA_FILE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
@@ -96,7 +110,7 @@ pub fn scrub(text: &str) -> Cow<'_, str> {
     out = JWT.replace_all(&out, REDACTED).into_owned();
     out = OPAQUE.replace_all(&out, REDACTED).into_owned();
     out = cut_paths(out);
-    if MEDIA_FILE.is_match(&out) {
+    if MEDIA_FILE.is_match(&without_media_routes(&out)) {
         // A bare file name can start with any number of words, so keep none of this value.
         return Cow::Borrowed("[redacted: held a file name]");
     }
@@ -105,6 +119,44 @@ pub fn scrub(text: &str) -> Cow<'_, str> {
     } else {
         Cow::Owned(out)
     }
+}
+
+/// The length of the media route pattern that starts `text`, if one does and ends where a word could.
+/// So `/media/files/{file_id}/x` isn't one.
+fn media_route_at(text: &str) -> Option<usize> {
+    MEDIA_ROUTE_PATTERNS
+        .iter()
+        .find(|pattern| {
+            text.strip_prefix(**pattern).is_some_and(|rest| {
+                rest.chars()
+                    .next()
+                    .is_none_or(|c| c.is_whitespace() || matches!(c, '?' | '"' | '\'' | ','))
+            })
+        })
+        .map(|pattern| pattern.len())
+}
+
+/// The text with each media route pattern taken out, so the file-name check doesn't take
+/// `stream.mkv` in a pattern for someone's film.
+fn without_media_routes(text: &str) -> Cow<'_, str> {
+    if !text.contains("/media/") {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("/media/") {
+        out.push_str(&rest[..at]);
+        let candidate = &rest[at..];
+        match media_route_at(candidate) {
+            Some(length) => rest = &candidate[length..],
+            None => {
+                out.push_str("/media/");
+                rest = &candidate["/media/".len()..];
+            }
+        }
+    }
+    out.push_str(rest);
+    Cow::Owned(out)
 }
 
 fn cut_paths(text: String) -> String {
@@ -116,6 +168,10 @@ fn cut_paths(text: String) -> String {
         let candidate = &text[found.start()..];
         if ROUTE_PREFIXES.iter().any(|p| candidate.starts_with(p)) {
             search_from = found.end();
+            continue;
+        }
+        if let Some(length) = media_route_at(candidate) {
+            search_from = found.start() + length;
             continue;
         }
         let mut kept = text[..found.start()].to_string();
@@ -160,6 +216,44 @@ mod tests {
         assert_eq!(
             scrub("GET /api/v1/items?token=abc&limit=2"),
             "GET /api/v1/items?token=[redacted]&limit=2"
+        );
+    }
+
+    #[test]
+    fn media_route_patterns_stay_and_real_media_paths_go() {
+        for pattern in MEDIA_ROUTE_PATTERNS {
+            assert_eq!(scrub(pattern), *pattern);
+            let line = format!("GET {pattern} failed");
+            assert_eq!(scrub(&line), line);
+        }
+        // Their queries are cleaned like any route's.
+        assert_eq!(
+            scrub("/media/sessions/{session_id}/stream.mkv?sig=mps_abc.def"),
+            "/media/sessions/{session_id}/stream.mkv?sig=[redacted]"
+        );
+        // A real path under /media/, as Linux mounts drives, is still a path, and so is a filled-in
+        // route or anything that only starts like a pattern.
+        assert_eq!(scrub("cannot open /media/films/x"), "cannot open [path]");
+        for not_a_pattern in [
+            "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/stream.mkv",
+            "/media/sessions/{session_id}/stream.mkv/../../home/me/x",
+            "/media/files/{file_id}/x",
+            "/media/sessions/{session_id}/stream.mkvx",
+        ] {
+            assert_eq!(scrub(not_a_pattern), "[path]", "{not_a_pattern}");
+        }
+        assert_eq!(
+            scrub("/media/sessions/{session_id}/file and /media/usb/My Film.mkv"),
+            "/media/sessions/{session_id}/file and [path]"
+        );
+        // A film's name with no folder still takes the whole value, pattern or not.
+        assert_eq!(
+            scrub("/media/sessions/{session_id}/file for My Film.mkv"),
+            "[redacted: held a file name]"
+        );
+        assert_eq!(
+            scrub("/media/sessions/{session_id}/file and /media/usb/notes"),
+            "/media/sessions/{session_id}/file and [path]"
         );
     }
 

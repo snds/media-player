@@ -20,6 +20,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use common::{App, token};
+use mp_api::connection::{Listener, OpenConnections, Peer};
 use mp_config::Layers;
 use mp_dovi::Options;
 use mp_dovi::synth::{Fault, Layer, p7_clip, p7_clip_repeated};
@@ -64,9 +65,12 @@ struct Served {
     addr: SocketAddr,
     manager: Arc<SessionManager>,
     folder: tempfile::TempDir,
+    /// How many connections the server has open.
+    open: OpenConnections,
 }
 
-/// The real router with a real manager, on a socket, checking streams every `recheck`.
+/// The real router with a real manager, on a socket, checking streams every `recheck`. Served as
+/// `mp-server` serves, so a cut stream closes its connection (SRV-287).
 async fn serve(tools: &FfmpegTools, recheck: Duration) -> Served {
     let folder = tempfile::tempdir().unwrap();
     let manager = Arc::new(
@@ -89,13 +93,14 @@ async fn serve(tools: &FfmpegTools, recheck: Duration) -> Served {
     let socket = TcpSocket::new_v4().unwrap();
     socket.set_send_buffer_size(SOCKET_BUFFER).unwrap();
     socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
-    let listener = socket.listen(16).unwrap();
-    let addr = listener.local_addr().unwrap();
+    let listener = Listener::new(socket.listen(16).unwrap());
+    let addr = axum::serve::Listener::local_addr(&listener).unwrap();
+    let open = listener.open_connections();
     let router = app.router.clone();
     tokio::spawn(async move {
         let _ = axum::serve(
             listener,
-            router.into_make_service_with_connect_info::<SocketAddr>(),
+            router.into_make_service_with_connect_info::<Peer>(),
         )
         .await;
     });
@@ -104,6 +109,7 @@ async fn serve(tools: &FfmpegTools, recheck: Duration) -> Served {
         addr,
         manager,
         folder,
+        open,
     }
 }
 
@@ -695,10 +701,10 @@ async fn a_stream_is_cut_when_the_check_keeps_failing() {
 }
 
 /// A client that has stopped reading can't be told anything, and hyper doesn't look at the body while the
-/// socket is full. Its reader still goes, within the check's time, and when it reads again it gets what
-/// the socket held and then the cut.
+/// socket is full. Its reader still goes, within the check's time, and so does its connection, while it
+/// still isn't reading (SRV-287). When it reads again it gets what the socket held, and then the end.
 #[tokio::test]
-async fn a_client_that_stopped_reading_loses_the_reader_and_then_the_stream() {
+async fn a_client_that_stopped_reading_loses_the_reader_and_its_connection() {
     let Some(tools) = tools() else { return };
     let served = serve(&tools, CHECK_EVERY).await;
     let (viewer, _) = served.app.user("viewer", "member").await;
@@ -711,6 +717,7 @@ async fn a_client_that_stopped_reading_loses_the_reader_and_then_the_stream() {
     // Give everything between here and the reader time to fill up.
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert_eq!(session.active_runs(), 1, "the clip wasn't long enough");
+    assert_eq!(served.open.count(), 1);
 
     served.revoke(&viewer).await;
     let revoked_at = Instant::now();
@@ -722,6 +729,17 @@ async fn a_client_that_stopped_reading_loses_the_reader_and_then_the_stream() {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     assert!(process_is_gone(pid), "FFmpeg was left");
+    while served.open.count() > 0 {
+        assert!(
+            revoked_at.elapsed() < CHECK_EVERY + SLACK,
+            "the connection outlived the sign-out, unread"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    eprintln!(
+        "  closed unread {} ms after the sign-out",
+        revoked_at.elapsed().as_millis()
+    );
 
     let body = opened.body().await;
     assert!(!body.ended_whole, "it ended looking complete");

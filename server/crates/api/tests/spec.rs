@@ -458,9 +458,32 @@ fn list_responses_have_items_and_next_cursor() {
         "ProfileList",
         "DeviceList",
         "AuditEventList",
+        "PlaybackSessionList",
     ] {
         let properties = &spec["components"]["schemas"][name]["properties"];
         assert!(properties["items"].is_object(), "{name}");
         assert!(properties["next_cursor"].is_object(), "{name}");
+    }
+}
+
+/// The privacy filter keeps media route patterns readable in the request log (SRV-288) only if it knows
+/// them. Its list and the API's `/media/` routes must be the same, so a new route can't log as `[path]`
+/// and an old one can't be left in the list.
+#[test]
+fn the_log_filter_knows_every_media_route_and_no_other() {
+    let spec = spec();
+    let mut in_the_api: Vec<&str> = spec["paths"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .filter(|path| path.starts_with("/media/"))
+        .collect();
+    in_the_api.sort_unstable();
+    let mut in_the_filter = mp_diagnostics::redact::MEDIA_ROUTE_PATTERNS.to_vec();
+    in_the_filter.sort_unstable();
+    assert_eq!(in_the_api, in_the_filter);
+    for path in in_the_api {
+        assert_eq!(mp_diagnostics::redact::scrub(path), path);
     }
 }
