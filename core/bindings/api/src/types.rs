@@ -46,6 +46,20 @@ api_enum! {
         /// Where the host's event channel stands. After a reconnect the core asks for a sync
         /// pull, because events sent while disconnected are lost.
         EventChannel { state: EventChannelState },
+        /// Sync with this server, signed in with this access token (CORE-159). `server_url`
+        /// is the address the app signed in to, such as `http://192.168.1.20:8096`. Send it
+        /// again with the new token after a refresh. Nothing goes over the network until
+        /// `SyncNow`. Once the core has synced with one server it won't switch to another
+        /// until it restarts. The token is kept in memory only and is never logged.
+        UseServer { server_url: String, access_token: String },
+        /// Push this device's queued changes, then pull and apply everyone else's, until
+        /// caught up (CORE-159, `core/docs/sync-rules.md` section 5). The first time, the core
+        /// asks the server for a new device number to write under. A failure shows as the
+        /// `SyncStatus` problem, and nothing queued is lost; send it again to retry. The
+        /// core's own event channel sends this by itself when another device changes watch
+        /// state, and after a reconnect. It waits on the network, so call it off the main
+        /// thread.
+        SyncNow,
     }
 }
 

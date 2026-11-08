@@ -154,4 +154,38 @@ Run it with `core/sim/scripts/run-all.sh`. Results are in [core/sim/results](../
 
 **On SQLite:** `core-sim matrix --store sqlite` runs the same matrix on SQLite in memory, and `sim/tests/convergence.rs` checks that SQLite gives the same outcome as memory, seed for seed, also on real files for a few runs. Results: [matrix-sqlite-10000.txt](../sim/results/matrix-sqlite-10000.txt).
 
-**Not tested:** power loss (a killed process is tested, in `crates/store/tests/sqlite.rs`), real networks, real devices or real clock behaviour. More than 3 devices. Several profiles at once. A lost offline queue. A wrong server clock or a malicious client. Whether any of this makes sense to a person. Field rates of any failure.
+**Not tested here:** power loss (a killed process is tested, in `crates/store/tests/sqlite.rs`), real networks, real devices or real clock behaviour. More than 3 devices. Several profiles at once. A lost offline queue. A wrong server clock or a malicious client. Whether any of this makes sense to a person. Field rates of any failure. Section 11 adds one real server, on this machine's loopback address.
+
+## 11. On the wire, and a sync round (CORE-158, CORE-159)
+
+**The wire format.** An event crosses the network as one flat object with a `kind`, as `SyncEvent` in [the server's spec](../../server/openapi/openapi.json) says. Pushes send `{"events": [...]}` to `POST /api/v1/sync/events`, and pulls read pages from `GET /api/v1/sync/events?cursor=…&limit=…`.
+
+| Core | Wire |
+|---|---|
+| Event id: device, seq | `device_id`, `seq` |
+| HLC: milliseconds, counter | `time.wall_ms`, `time.counter` |
+| Profile | `profile_sync_id` |
+| Item or playlist | `item_id`, `playlist_id` |
+| Progress, reset, watched, rating, track | `kind` plus `position_secs`, `seen` (a list of `device_id` and `seq`), `is_watched`, `rating`, `track` |
+| Continue Watching removal, play counted | `kind` alone: `continue_watching_removed`, `play_counted` |
+| Playlist add, remove, move | `kind` plus `item_id`, and `after_item_id` for add and move. Left out means the top. |
+| Pull cursor | `next_cursor`, a string. Today it holds the arrival number, and the core keeps it as a number. |
+
+**One example per kind** is in [wire-examples.json](../crates/sync/wire-examples.json), each paired with the same event in the core's own form. The client's converter ([sync.rs](../crates/api-client/src/sync.rs)) and the server's ([routes/sync.rs](../../server/crates/api/src/routes/sync.rs)) both have a test that reads every example both ways. So if either side changes its reading, a test fails.
+
+**A pulled event the core can't read is skipped, and counted.** That covers a `kind` newer than the app. It is logged as a warning, and the cursor still moves past it, so one such event can't stop sync for good. The app needs an update to see it.
+
+**A sync round** is what `Action::SyncNow` runs, in the facade:
+
+1. **The first round after a start takes the server's numbers.** It reads the profile's number from `GET /api/v1/auth/session`, and asks `POST /api/v1/sync/device-ids` for a new device number. The facade's store is still in memory, so every start has lost its clock state, and section 2 says such a device must take a new number. Each start uses up one number until the facade keeps its clock state on disk.
+2. **Events written before that are kept.** No one has seen them, so they are renamed to the new numbers, in order, with their times. A reset's marks for the old device move with them, so a Start over made offline still clears what it cleared.
+3. **Push** the queue, then mark what the server acknowledged, taking any time it changed.
+4. **Pull** pages of 200 from the saved cursor until a page is empty. A pull also brings back this device's own events, which is how a lost push reply is acknowledged.
+
+A failure at any step shows as the `SyncStatus` problem, with its catalogue code, and is logged. Nothing queued is lost: the next round sends it again, and the server drops repeats. Only one round runs at a time. One asked for during another waits, then runs, so a change that arrived meanwhile is still pulled.
+
+**Live updates.** When a push lands, the server tells the profile's other devices on the event channel, as `watch_state.changed`. The core's own channel then runs a round by itself. It does the same after a reconnect, because the server keeps nothing for a closed channel ([event-channel.md](event-channel.md)).
+
+**Where it is tested.** `bindings/api/tests/sync_now.rs` runs two devices through the shared fake server on every run. The fake stores pushes, serves pages by cursor, and refuses a device number it didn't give. `bindings/api/tests/sync_real_server.rs` runs two devices through the real `mp-server` binary when `MP_SERVER_BIN` names one. The core's CI doesn't build the server, so there it says it was skipped.
+
+**Not done yet.** The facade's store is in memory, so a restart loses the queue too (CORE-030 has the SQLite store; the facade doesn't use it yet). A browser host has no way to give the core its `fetch`, so `SyncNow` only works on native targets for now. Nothing runs a round on a timer, or when the network comes back.

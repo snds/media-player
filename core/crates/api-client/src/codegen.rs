@@ -30,6 +30,8 @@ pub const OPERATIONS: &[&str] = &[
     "create_event_ticket",
     "open_event_channel",
     "pull_sync_events",
+    "push_sync_events",
+    "create_sync_device_id",
 ];
 
 const KEYWORDS: &[&str] = &[
