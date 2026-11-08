@@ -1,0 +1,20 @@
+{
+  "name": "@web/capabilities",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test:browser": "vitest run --config vitest.browser.config.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "@web/api": "workspace:*",
+    "playwright-core": "1.64.1",
+    "vite": "8.3.5"
+  }
+}
