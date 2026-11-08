@@ -8,7 +8,7 @@ import { openCache, type CacheStore } from '@web/data';
 import { FakeAdapter, type PlayerAdapter } from '@web/player';
 import { applyMode } from '@web/ui';
 import { App, endedMessage, type AppDeps } from './App';
-import { accessOnly, answer, clip, cookieServer, discovery, films, json, problem, session } from './fake-server';
+import { accessOnly, answer, clip, cookieServer, discovery, films, json, problem, profile, session } from './fake-server';
 
 const css = fs.readFileSync(createRequire(import.meta.url).resolve('@ds/tokens/tokens.css'), 'utf8');
 const read = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -33,6 +33,7 @@ function setup(overrides: Record<string, Route> = {}, engine = 'mse', cache?: Pr
   const server = cookieServer({
     'GET /.well-known/server': () => json(200, discovery),
     'GET /api/v1/auth/session': () => json(200, session()),
+    'GET /api/v1/users/usr_1/profiles': () => json(200, { items: [profile()], next_cursor: null }),
     'GET /api/v1/libraries': () => json(200, { items: [films], next_cursor: null }),
     'GET /api/v1/libraries/lib_1/files': () => json(200, { items: [clip], next_cursor: null }),
     'POST /api/v1/playback/sessions': () => json(201, answer(), { location: '/api/v1/playback/sessions/ses_1' }),
@@ -92,7 +93,14 @@ describe('browse to play', () => {
       body: { username: 'owner', password: 'a passphrase', device_name: 'Web browser', platform: 'web' },
     });
     const after = calls.slice(2);
-    expect(after.map((c) => c.path).sort()).toEqual(['/.well-known/server', '/api/v1/auth/session', '/api/v1/libraries', '/api/v1/libraries/lib_1/files?limit=200']);
+    expect(after.map((c) => c.path).sort()).toEqual([
+      '/.well-known/server',
+      '/api/v1/auth/session',
+      '/api/v1/libraries',
+      '/api/v1/libraries/lib_1/files?limit=200',
+      // One profile: nobody is asked who's watching (WEB-036).
+      '/api/v1/users/usr_1/profiles?limit=200',
+    ]);
     for (const c of after) expect(c.authorization).toBe('Bearer tok-1');
   });
 

@@ -88,7 +88,7 @@ export class SessionKeeper {
 
   private access: { token: string; expiresAt: number } | undefined;
   /** Who is signed in. Kept in memory only; a reload gets it again from a swap. */
-  private current: { deviceId: string; scope?: CacheScope } | undefined;
+  private current: { deviceId: string; scope?: CacheScope; keep?: Keep } | undefined;
   /** Moves on at every sign-in and every forgetting, so an answer for an older one is dropped. */
   private generation = 0;
   private refreshing: Promise<TokenSet> | undefined;
@@ -131,13 +131,34 @@ export class SessionKeeper {
     return this.current?.scope;
   }
 
-  /** Signs in. `shared` is the shared-computer choice: the sign-in ends when the browser closes. */
-  async signIn(username: string, password: string, shared = false): Promise<TokenSet> {
+  /** How this tab's sign-in keeps its cookie, if it signed in here. A reload doesn't know. */
+  get keep(): Keep | undefined {
+    return this.current?.keep;
+  }
+
+  /**
+   * Signs in. `shared` is the shared-computer choice: the sign-in ends when the browser closes. `profileId`
+   * binds one of the account's profiles; without it, the server binds the main one.
+   *
+   * Signing in while already signed in is how a profile is switched (WEB-036): the server can't move a
+   * device to another profile, so the new sign-in makes a new device, and the old one is signed out once
+   * the new one works. That sign-out carries the old device's bearer token and no transport header, so the
+   * server leaves the cookie, which now holds the new refresh token, alone.
+   */
+  async signIn(username: string, password: string, shared = false, profileId?: string): Promise<TokenSet> {
     const keep: Keep = shared ? 'session-cookie' : 'cookie';
+    const previous = this.current ? this.access?.token : undefined;
     // Under the lock, so a swap in another tab can't cross the new cookie being set.
-    const data = await this.underLock(() => signInWithPassword(this.plain, username, password, { [TRANSPORT_HEADER]: keep }));
+    const data = await this.underLock(() => signInWithPassword(this.plain, username, password, { [TRANSPORT_HEADER]: keep }, profileId));
     this.forgetLocal();
-    this.adopt(data, undefined);
+    this.adopt(data, undefined, keep);
+    if (previous) {
+      // Best effort: if it fails, the old device's refresh token is in no cookie any more, so nobody can
+      // use it, and it runs out by itself.
+      await this.plain
+        .POST('/api/v1/auth/sign-out', { headers: { authorization: `Bearer ${previous}` } })
+        .catch(() => undefined);
+    }
     return data;
   }
 
@@ -212,7 +233,7 @@ export class SessionKeeper {
     throw problem;
   }
 
-  private adopt(tokens: TokenSet, scope: CacheScope | undefined): void {
+  private adopt(tokens: TokenSet, scope: CacheScope | undefined, keep: Keep | undefined = this.current?.keep): void {
     // The server leaves the refresh token out of the answer when it sets the cookie. One in the answer
     // means it didn't, and script would be holding it: refuse it and keep nothing.
     if (tokens.refresh_token !== undefined) {
@@ -220,7 +241,7 @@ export class SessionKeeper {
       throw new Error('The server sent the refresh token where this page can read it, so it was not used. The server may need updating.');
     }
     this.access = { token: tokens.access_token, expiresAt: this.now() + tokens.access_expires_in_secs * 1000 };
-    this.current = { deviceId: tokens.device_id, ...(scope ? { scope } : {}) };
+    this.current = { deviceId: tokens.device_id, ...(scope ? { scope } : {}), ...(keep ? { keep } : {}) };
     this.cancelTimer?.();
     const wait = Math.max(0, this.access.expiresAt - REFRESH_EARLY_MS - this.now());
     // A failure here is handled where it matters: the next call tries again, or ends the sign-in.

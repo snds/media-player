@@ -34,8 +34,25 @@ export const discovery: components['schemas']['ServerDiscovery'] = {
   auth_methods: ['password'],
 };
 
+/** A profile as the server shows it. `kids` makes it a child's, with a ceiling of 10. */
+export function profile(id = 'prf_1', name = 'Sam', kids = false, userId = 'usr_1'): components['schemas']['Profile'] {
+  return {
+    id,
+    sync_id: 1,
+    user_id: userId,
+    name,
+    is_primary: id === 'prf_1',
+    is_child: kids,
+    all_libraries: !kids,
+    can_download: !kids,
+    is_remote_allowed: true,
+    created_at: '2026-11-07T00:00:00Z',
+    ...(kids ? { rating_ceiling_age: 10 } : {}),
+  };
+}
+
 /** The session for a sign-in bound to `profileId`. Only the fields the app reads are filled in properly. */
-export const session = (profileId = 'prf_1', userId = 'usr_1') =>
+export const session = (profileId = 'prf_1', userId = 'usr_1', bound = profile(profileId, profileId === 'prf_1' ? 'Sam' : profileId)) =>
   ({
     user_id: userId,
     account_role: 'owner',
@@ -44,7 +61,7 @@ export const session = (profileId = 'prf_1', userId = 'usr_1') =>
     device_access: 'full',
     sync_device_ids: [1],
     permissions: [],
-    profile: { id: profileId },
+    profile: bound,
   }) as unknown as components['schemas']['Session'];
 
 export const films: Library = { id: 'lib_1', name: 'Films', content_type: 'movies', created_at: '2026-11-07T00:00:00Z', folders: [] };

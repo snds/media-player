@@ -8,14 +8,14 @@
 //   pnpm --filter @web/e2e exec playwright-core install chromium-headless-shell
 //   pnpm --filter @web/e2e run test:e2e
 // MP_SERVER_BIN and MP_TEST_FFMPEG name other builds.
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApiClient, speaksOurDocument, type ApiClient, type Library, type PlaybackAnswer } from '@web/api';
+import { createApiClient, speaksOurDocument, type ApiClient, type components, type Library, type PlaybackAnswer } from '@web/api';
 import type { DeviceCaps } from '@web/capabilities';
 import { connect, listFiles, listLibraries, signIn, start, stopSession } from '../../apps/browser/src/server';
 import { startFront, type Front, type Seen } from './front';
@@ -52,10 +52,12 @@ let browser: Browser;
 let appDir: string;
 let library: Library;
 let ownerClient: ApiClient;
+let ffmpegPath: string;
 
 beforeAll(async () => {
   const bin = serverBinary();
   const { ffmpeg, ffprobe } = ffmpegTools();
+  ffmpegPath = ffmpeg;
   server = await startServer(bin, ffprobe);
   try {
     ownerClient = (await claim(server)).client;
@@ -440,6 +442,148 @@ describe('Browse to play in the app', () => {
     await page.getByRole('button', { name: 'Films' }).waitFor();
     for (const c of (await context.cookies()).filter((c) => c.name === 'mp_refresh')) expect(c.expires).toBe(-1);
     expect(await readableStorage(page)).not.toMatch(/mp[ar]_/);
+    await context.close();
+  });
+});
+
+describe("WEB-036: who's watching, against the real server", () => {
+  /** Synthetic member account. Not a real account anywhere. */
+  const SAM = { username: 'sam', password: 'e2e member passphrase' };
+  let family: Library;
+  let samProfile: components['schemas']['Profile'];
+  let miaProfile: components['schemas']['Profile'];
+
+  // A second library with two rated films: a 4-second one rated US:G, and a 3-second one rated US:R, each
+  // with its own NFO. Sam is a member with all libraries; Mia is Sam's child profile, ceiling 10, given
+  // only this library. The owner sets it up, through the API, as a person would.
+  beforeAll(async () => {
+    const folder = path.join(path.dirname(server.mediaDir), 'family');
+    mkdirSync(folder, { recursive: true });
+    makeClip(ffmpegPath, path.join(folder, 'kids.mkv'), 4);
+    writeFileSync(path.join(folder, 'kids.nfo'), '<movie><title>E2E kids film</title><mpaa>US:G</mpaa></movie>');
+    makeClip(ffmpegPath, path.join(folder, 'grown.mkv'), 3);
+    writeFileSync(path.join(folder, 'grown.nfo'), '<movie><title>E2E grown-up film</title><mpaa>US:R</mpaa></movie>');
+    family = await addLibrary(ownerClient, 'Family', folder);
+    const user = await ownerClient.POST('/api/v1/users', { body: { ...SAM, display_name: 'Sam', role: 'member' } });
+    if (!user.data) throw new Error(`Could not create Sam: ${JSON.stringify(user.error)}`);
+    const userId = user.data.id;
+    const child = await ownerClient.POST('/api/v1/users/{user_id}/profiles', {
+      params: { path: { user_id: userId } },
+      body: { name: 'Mia', is_child: true, rating_ceiling_age: 10 },
+    });
+    if (!child.data) throw new Error(`Could not create Mia: ${JSON.stringify(child.error)}`);
+    miaProfile = child.data;
+    const access = await ownerClient.PUT('/api/v1/profiles/{profile_id}/library-access', {
+      params: { path: { profile_id: miaProfile.id } },
+      body: { all_libraries: false, library_ids: [family.id] },
+    });
+    if (access.response.status >= 300) throw new Error(`Could not give Mia the library: ${JSON.stringify(access.error)}`);
+    const listed = await ownerClient.GET('/api/v1/users/{user_id}/profiles', { params: { path: { user_id: userId } } });
+    samProfile = listed.data!.items.find((p) => p.is_primary)!;
+  });
+
+  const focused = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+  const libraryButtons = (page: Page) => page.locator('.app__list .app__item').allInnerTexts();
+
+  /** The titles in Family for a sign-in made the way the picker makes it: Sam's password, naming a profile. */
+  async function familyTitlesAs(profileId: string | undefined): Promise<string[]> {
+    const conn = connect(server.origin);
+    const tokens = await signIn(conn.client, SAM.username, SAM.password, {}, profileId);
+    expect(tokens.profile_id).toBe(profileId ?? samProfile.id);
+    conn.setToken(tokens.access_token);
+    const items = await conn.client.GET('/api/v1/libraries/{library_id}/items', { params: { path: { library_id: family.id } } });
+    await conn.client.POST('/api/v1/auth/sign-out');
+    return (items.data?.items ?? []).map((i) => i.title).sort();
+  }
+
+  it("J10: a sign-in that names the kids profile reaches only the film under its ceiling; the main profile reaches both", async () => {
+    expect(await familyTitlesAs(miaProfile.id)).toEqual(['E2E kids film']);
+    expect(await familyTitlesAs(undefined)).toEqual(['E2E grown-up film', 'E2E kids film']);
+  });
+
+  it('asks who is watching, picks the kids profile by keyboard, keeps it after a reload, and switches back only with the password', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const from = front.seen.length;
+    await page.goto(`${front.origin}/`);
+    await page.getByLabel('Username').fill(SAM.username);
+    await page.getByLabel('Password').fill(SAM.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+
+    // One row, focus on the first, arrows move along it, Enter picks.
+    await page.getByRole('heading', { name: "Who's watching?" }).waitFor();
+    expect(samProfile.name).toBe('Sam');
+    expect(await focused(page)).toBe('Sam, profile, 1 of 2');
+    await page.keyboard.press('ArrowRight');
+    expect(await focused(page)).toBe('Mia, kids profile, 2 of 2');
+    await page.keyboard.press('Enter');
+    await page.getByText('Watching as Mia').waitFor();
+
+    // The server bound Mia at the second sign-in, and the first device was signed out with its own token.
+    const signIns = front.seen.slice(from).filter((s) => s.url === '/api/v1/auth/password');
+    expect(signIns.map((s) => s.status)).toEqual([200, 200]);
+    expect(signIns.map((s) => (JSON.parse(s.body!) as { profile_id?: string }).profile_id ?? null)).toEqual([null, miaProfile.id]);
+    const outs = front.seen.slice(from).filter((s) => s.url === '/api/v1/auth/sign-out');
+    expect(outs).toHaveLength(1);
+    expect(outs[0]).toMatchObject({ status: 204 });
+    expect(outs[0]!.headers.authorization).toMatch(/^Bearer /);
+    expect(outs[0]!.headers['x-token-transport']).toBeUndefined();
+
+    // J10: in the app, Mia reaches only the library she was given. (The app's file list is an admin route,
+    // so the films themselves are checked through the items route below.)
+    await page.getByRole('status').waitFor({ state: 'detached' });
+    expect(await libraryButtons(page)).toEqual(['Family']);
+
+    // Remembered here: IDs and the name only. A reload stays on Mia, with no picker and no password.
+    const memory = await page.evaluate(() => localStorage.getItem('mp-last-profile'));
+    expect(JSON.parse(memory!)).toEqual({ username: 'sam', userId: samProfile.user_id, profileId: miaProfile.id });
+    const beforeReload = front.seen.length;
+    await page.reload();
+    await page.getByText('Watching as Mia').waitFor();
+    expect(await page.getByRole('heading', { name: "Who's watching?" }).count()).toBe(0);
+    expect(front.seen.slice(beforeReload).some((s) => s.url === '/api/v1/auth/password')).toBe(false);
+    await page.getByRole('status').waitFor({ state: 'detached' });
+
+    // Switching from a kids profile asks for the password first, and names no other profile.
+    await page.getByRole('button', { name: 'Switch profile' }).click();
+    await page.getByRole('heading', { name: 'Switch profile' }).waitFor();
+    expect(await page.locator('main').innerText()).not.toContain('Sam');
+    await page.getByLabel('Password').fill('a wrong passphrase');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    expect(await page.getByRole('alert').innerText()).toBeTruthy();
+    expect(await page.getByRole('heading', { name: "Who's watching?" }).count()).toBe(0);
+    await page.getByLabel('Password').fill(SAM.password);
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('heading', { name: "Who's watching?" }).waitFor();
+    expect(await focused(page)).toBe('Mia, kids profile, 2 of 2, used last time');
+    await page.getByRole('button', { name: /^Sam/ }).click();
+    await page.getByText('Watching as Sam').waitFor();
+    await page.getByRole('status').waitFor({ state: 'detached' });
+
+    // Sam sees both libraries. Mia's saved answers are gone from the browser.
+    expect((await libraryButtons(page)).sort()).toEqual(['Family', 'Films']);
+    const entries = await page.evaluate(
+      () =>
+        new Promise<{ scope: string }[]>((resolve, reject) => {
+          const open = indexedDB.open('mp-cache');
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const all = open.result.transaction('entries').objectStore('entries').getAll();
+            all.onsuccess = () => resolve(all.result as { scope: string }[]);
+          };
+        }),
+    );
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) expect(entry.scope).not.toContain(miaProfile.id);
+    expect(entries.some((e) => e.scope.includes(samProfile.id))).toBe(true);
+    // No token anywhere script can read, after all that.
+    const storage = await page.evaluate(() => JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]));
+    expect(JSON.stringify(entries) + storage).not.toMatch(/mp[ar]_/);
+
+    // Signing out forgets the remembered profile too.
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.getByRole('heading', { name: 'Sign in' }).waitFor();
+    expect(await page.evaluate(() => localStorage.length)).toBe(0);
     await context.close();
   });
 });
