@@ -54,9 +54,19 @@ assert!(sim.violations().is_empty());
 
 `Conditions::none().with_scripted(0, Fault::Drop)` drops only the first request. `with_fault(Fault::Drop, 300)` drops 3 in 10. `FakeServer::start(|n, request| reply)` still takes a hand-written script, for a test that needs an answer no scenario gives.
 
+## The event channel
+
+`GET /api/v1/events` is a real WebSocket on the fake (CORE-022), signed in with the bearer token or a one-time ticket from `POST /api/v1/events/tickets`. Each connection starts with `connection.ready`. Tests drive it through `sim.api.events()`:
+
+- `send(type, member, data)` sends an event, checked against `ServerEvent` in the spec. `send_raw(text)` sends anything, such as a malformed or future event.
+- `ping(payload)`, `close(code, reason, closing)`, `hang_up()` and `hang_up_next(n)` drive the connection. `set_keepalive(heartbeat, idle)` sets what `connection.ready` says. The fake never pings by itself.
+- `seen()` reports connections opened and how, pongs, and the client's closes. `wait_for` waits for one of them.
+- Signing out through the API closes the channel with 4001 after `connection.closing`, like the server.
+- Client frames must be masked and at most 4 KiB, like the server. Anything else is written down as a violation.
+
 ## What it doesn't do yet
 
-- Only the 10 calls the client covers. Media routes, sync, devices and admin calls get `404`.
+- Only the 13 calls the client covers. Media routes, sync pushes, devices and admin calls get `404`. A sync pull answers the spec's example page.
 - Plain HTTP only, like the client. No TLS.
 - One page of results. `limit` and `cursor` are accepted and ignored.
 - No 50k-item library (CORE-091), server restart or clock skew yet.

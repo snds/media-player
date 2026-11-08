@@ -12,6 +12,8 @@ uniffi = ["dep:uniffi"]
 ts = ["dep:ts-rs"]
 
 [dependencies]
+# The event decoder and the native channel's sink (CORE-022).
+core-api-client.workspace = true
 core-sync.workspace = true
 core-decision.workspace = true
 core-errors.workspace = true
@@ -20,6 +22,9 @@ serde.workspace = true
 serde_json.workspace = true
 uniffi = { workspace = true, optional = true }
 ts-rs = { version = "12", optional = true }
+
+[dev-dependencies]
+core-sim-server.workspace = true
 
 [[bin]]
 name = "core-api-gen"
