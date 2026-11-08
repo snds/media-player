@@ -546,3 +546,197 @@ async fn a_reporting_scan_tells_the_bus_of_its_items_and_how_it_went() {
     // Its season and show come along, as the match updates them too, and nothing else.
     assert_eq!(changed.len(), 3, "{changed:?}");
 }
+
+/// Like [`TagProbe`], but each file takes a while, as a real probe does.
+struct SlowProbe(Duration);
+
+#[async_trait::async_trait]
+impl Probe for SlowProbe {
+    async fn probe(&self, path: &Path) -> Result<ProbeReport, ProbeError> {
+        tokio::time::sleep(self.0).await;
+        TagProbe.probe(path).await
+    }
+}
+
+/// SRV-044: the first items go out the moment they're stored, without waiting for the next report.
+/// Here reports are a minute apart, so only that can tell of an item before the scan ends.
+#[tokio::test]
+async fn the_first_items_go_out_at_once_not_at_the_next_report() {
+    const FILES: u64 = 20;
+    let fx = fixture("movies").await;
+    for n in 0..FILES {
+        write(&fx.root, &format!("Synthetic Film {n:02} (2001).mkv"), "x");
+    }
+    let bus = mp_events::Bus::new(1024);
+    let mut sub = bus.subscribe(mp_events::Listener {
+        user_id: "u".into(),
+        profile_id: "p".into(),
+        device_id: "d".into(),
+    });
+    let settings = ScanSettings {
+        probe_workers: 1,
+        walk_queue_capacity: 4,
+        probe_timeout: Duration::from_secs(10),
+        playback_cooldown: Duration::from_millis(1),
+    };
+    scan_library_reporting(
+        &fx.db,
+        Arc::new(SlowProbe(Duration::from_millis(15))),
+        PlaybackGate::default(),
+        &settings,
+        &fx.library_id,
+        &CancellationToken::new(),
+        Arc::new(ScanProgress::default()),
+        Some(ScanEvents {
+            bus: bus.clone(),
+            job_id: None,
+            every: Duration::from_secs(60),
+        }),
+    )
+    .await
+    .unwrap();
+    let got = drain(&mut sub);
+    let first = got
+        .iter()
+        .position(|e| matches!(e, mp_events::Event::ItemsChanged { .. }))
+        .expect("items were told of");
+    match &got[first + 1] {
+        mp_events::Event::ScanProgressed(p) => {
+            assert_eq!(p.state, mp_events::ScanState::Running, "{got:?}");
+            assert!(p.files_done < FILES / 2, "{p:?}");
+        }
+        other => panic!("expected the count after the items, got {other:?}"),
+    }
+    // Later items wait for the next report, here the last one, so a big scan isn't one event per item.
+    let batches = got
+        .iter()
+        .filter(|e| matches!(e, mp_events::Event::ItemsChanged { .. }))
+        .count();
+    assert_eq!(batches, 2, "{got:?}");
+}
+
+/// SRV-044: a first scan of a few hundred files tells of its first items long before it ends, and
+/// says early on about how many files it has to go through, so an app can show "12 of about 300".
+#[tokio::test]
+async fn a_first_scan_tells_of_its_first_items_early_and_of_how_many_files_are_coming() {
+    const FILES: u64 = 300;
+    let fx = fixture("movies").await;
+    for n in 0..FILES {
+        // Made-up names; the bytes don't matter to the fake probe.
+        write(
+            &fx.root,
+            &format!("Shelf {:02}/Synthetic Film {n:03} (2001).mkv", n % 10),
+            &n.to_string(),
+        );
+    }
+    // Not counted: an ignored folder and a file that isn't media.
+    write(&fx.root, ".hidden/Synthetic Film 999 (2001).mkv", "x");
+    write(&fx.root, "Shelf 00/notes.txt", "x");
+    let bus = mp_events::Bus::new(4096);
+    let mut sub = bus.subscribe(mp_events::Listener {
+        user_id: "u".into(),
+        profile_id: "p".into(),
+        device_id: "d".into(),
+    });
+    let started = std::time::Instant::now();
+    let heard = tokio::spawn(async move {
+        let mut heard = Vec::new();
+        loop {
+            match sub.next().await {
+                mp_events::Next::Event(event) => {
+                    let event = (*event).clone();
+                    let finished = matches!(
+                        &event,
+                        mp_events::Event::ScanProgressed(p)
+                            if p.state != mp_events::ScanState::Running
+                    );
+                    heard.push((started.elapsed(), event));
+                    if finished {
+                        return heard;
+                    }
+                }
+                mp_events::Next::Closed(reason) => panic!("closed: {reason:?}"),
+            }
+        }
+    });
+    let settings = ScanSettings {
+        probe_workers: 2,
+        walk_queue_capacity: 8,
+        probe_timeout: Duration::from_secs(10),
+        playback_cooldown: Duration::from_millis(1),
+    };
+    let summary = scan_library_reporting(
+        &fx.db,
+        Arc::new(SlowProbe(Duration::from_millis(4))),
+        PlaybackGate::default(),
+        &settings,
+        &fx.library_id,
+        &CancellationToken::new(),
+        Arc::new(ScanProgress::default()),
+        Some(ScanEvents {
+            bus: bus.clone(),
+            job_id: Some("job_first".into()),
+            every: Duration::from_millis(25),
+        }),
+    )
+    .await
+    .unwrap();
+    let took = started.elapsed();
+    assert_eq!(summary.matched, FILES);
+    let heard = heard.await.unwrap();
+
+    let first_items = heard
+        .iter()
+        .position(|(_, e)| matches!(e, mp_events::Event::ItemsChanged { .. }))
+        .expect("items were told of");
+    let at = heard[first_items].0;
+    // Each batch of items is followed by the count it was sent with: the scan had most of its files
+    // still to go when the first items went out.
+    let Some((_, mp_events::Event::ScanProgressed(then))) = heard.get(first_items + 1) else {
+        panic!("no count after the first items: {heard:?}");
+    };
+    assert_eq!(then.state, mp_events::ScanState::Running);
+    assert!(
+        then.files_done < FILES / 2,
+        "the first items came only after {} of {FILES} files",
+        then.files_done
+    );
+    // And every item that went out was readable by then: stored first, told of after.
+    if let mp_events::Event::ItemsChanged { items, .. } = &heard[first_items].1 {
+        for item in items {
+            assert!(fx.db.item(&item.item_id).await.unwrap().is_some());
+        }
+    }
+
+    // The count of files comes early, ahead of the walk, which waits on the probes.
+    let early = heard.iter().find_map(|(_, e)| match e {
+        mp_events::Event::ScanProgressed(p)
+            if p.state == mp_events::ScanState::Running && p.files_expected.is_some() =>
+        {
+            Some(p.clone())
+        }
+        _ => None,
+    });
+    let early = early.expect("a running scan said how many files were coming");
+    assert_eq!(early.files_expected, Some(FILES));
+    assert!(
+        early.files_seen < FILES && early.files_done < FILES / 2,
+        "the count came too late to help: {early:?}"
+    );
+    match &heard.last().unwrap().1 {
+        mp_events::Event::ScanProgressed(p) => {
+            assert_eq!(p.state, mp_events::ScanState::Finished);
+            assert_eq!(
+                (p.files_seen, p.files_done, p.files_expected),
+                (FILES, FILES, Some(FILES))
+            );
+        }
+        other => panic!("expected a finished scan last, got {other:?}"),
+    }
+    println!(
+        "SRV-044: {FILES} files; first items told of after {} ms, at file {} of {FILES}; scan took {} ms",
+        at.as_millis(),
+        then.files_done,
+        took.as_millis()
+    );
+}

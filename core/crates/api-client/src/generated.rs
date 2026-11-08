@@ -410,6 +410,9 @@ pub struct LibraryList {
 pub struct LibraryScanProgress {
     /// Files finished with so far, whatever the result.
     pub files_done: u64,
+    /// About how many media files the scan covers in all. The server counts them by name alone, ahead of the scan, which waits on reading each file, so an app can say "300 of about 4,000" early on. Null until the count is done. Files added or removed while the scan runs can make it a little off, so treat it as an estimate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub files_expected: Option<u64>,
     /// Media files found so far.
     pub files_seen: u64,
     /// The scan's job, from `GET /api/v1/jobs/{job_id}`.
