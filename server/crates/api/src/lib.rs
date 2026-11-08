@@ -178,6 +178,7 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(routes::media::get_media_segment))
         .routes(routes!(routes::media::get_media_stream))
         .routes(routes!(routes::media::get_media_stream_status))
+        .routes(routes!(routes::media::get_media_session_file))
         .routes(routes!(routes::media::get_media_file))
         .routes(routes!(routes::media::stop_playback_session))
         .routes(routes!(routes::playback::start_playback_session))

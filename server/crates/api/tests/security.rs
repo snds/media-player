@@ -388,8 +388,8 @@ async fn no_refused_caller_reaches_any_signed_in_route() {
     let media_routes = walk.iter().filter(|(_, _, both)| both.contains("/media/"));
     assert_eq!(
         media_routes.count(),
-        14,
-        "seven routes, with GET and HEAD each"
+        16,
+        "eight routes, with GET and HEAD each"
     );
 
     // No token from the URL counts, even a good one, and even where a signed link goes.
@@ -415,9 +415,9 @@ async fn no_refused_caller_reaches_any_signed_in_route() {
         }
     }
 
-    // A signed link only counts on `GET` and `HEAD` under `/media/`, and only for what it names (SRV-223).
-    // This session's own link, for its owner's device, opens nothing else. One for another session, or
-    // for a file, opens nothing here at all.
+    // A signed link only counts on `GET` and `HEAD` under `/media/sessions/`, and only for what it names
+    // (SRV-223). This session's own link, for its owner's device, opens nothing else, the download
+    // included (SRV-290). One for another session opens nothing here at all.
     let links = app.auth.media_links();
     let now = mp_db::now_ms();
     let device = owner["device_id"].as_str().unwrap();
@@ -427,19 +427,13 @@ async fn no_refused_caller_reaches_any_signed_in_route() {
     let other_session = links
         .sign(MediaTarget::Session, "ses_other", device, now + 60_000, now)
         .unwrap();
-    let a_file = links
-        .sign(MediaTarget::File, &session, device, now + 60_000, now)
-        .unwrap();
     let expired = links
         .sign(MediaTarget::Session, &session, device, now - 1, now)
         .unwrap();
     for (operation, method, both) in &walk {
         let (path, uri) = both.split_once('|').unwrap();
-        let on_this_session = path.starts_with("/media/") && path != "/media/files/{file_id}";
-        let mut tries = vec![
-            (&other_session, "AUTH.TOKEN_INVALID"),
-            (&a_file, "AUTH.TOKEN_INVALID"),
-        ];
+        let on_this_session = path.starts_with("/media/sessions/");
+        let mut tries = vec![(&other_session, "AUTH.TOKEN_INVALID")];
         if on_this_session {
             tries.push((&expired, "AUTH.TOKEN_EXPIRED"));
         } else {

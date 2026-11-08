@@ -1869,7 +1869,7 @@
           "playback"
         ],
         "summary": "Stop a playback session.",
-        "description": "Stops its FFmpeg, deletes what it made, and cuts any stream it's sending. A direct-play session has\nnothing running, so stopping it only frees its place in the profile's streams. Only the account and\nprofile it belongs to can do this. No role has a permission that covers other people's playback yet.",
+        "description": "Stops its FFmpeg, deletes what it made, and cuts any stream it's sending. A direct-play session has\nnothing running, so stopping it frees its place in the profile's streams and cuts any read of its file. Only the account and\nprofile it belongs to can do this. No role has a permission that covers other people's playback yet.",
         "operationId": "stop_playback_session",
         "parameters": [
           {
@@ -2792,14 +2792,94 @@
         "tags": [
           "media"
         ],
-        "summary": "Get the original file.",
-        "description": "For direct play. It takes one `Range` at a time, and a player can seek with it. It's reached by library\naccess, like starting a session is, and someone who can't reach the file gets what a file that doesn't\nexist gets. Its length and `ETag` come from the file itself. A device signed out mid-file is cut off.",
+        "summary": "Download the original file.",
+        "description": "For a profile allowed to download (`can_download` in its limits). Anyone else who can reach the file\ngets 403, and someone who can't reach it gets what a file that doesn't exist gets. It isn't counted\nagainst the profile's streams. Players use their session's `play` URL instead. It takes one `Range` at\na time, so a download can pick up where it stopped. A device signed out mid-file is cut off.",
         "operationId": "get_media_file",
         "parameters": [
           {
             "name": "file_id",
             "in": "path",
             "description": "The file",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The whole file",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "One range of it",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This profile isn't allowed to download",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This caller has no such file, or it isn't on disk. No body"
+          },
+          "409": {
+            "description": "It isn't what the last scan found, or that scan couldn't read it. No body"
+          },
+          "416": {
+            "description": "Several ranges, or one this file can't answer. No body"
+          },
+          "500": {
+            "description": "It couldn't be read. No body"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/media/sessions/{session_id}/file": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "Play the original file of a direct-play session.",
+        "description": "For direct play: the start's `play` URL when its `kind` is `file`. It takes one `Range` at a time, and a\nplayer seeks with it. Only the session's own account and profile reach it, as with the session's other\nroutes, and the file's library is checked again each time. Its length and `ETag` come from the file\nitself. A read is cut when the session ends: stopped, gone idle, or replaced by a new start on the same\ndevice. A device signed out mid-file is cut off too.",
+        "operationId": "get_media_session_file",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "The direct-play session",
             "required": true,
             "schema": {
               "type": "string"
@@ -2838,7 +2918,7 @@
             }
           },
           "404": {
-            "description": "This caller has no such file, or it isn't on disk. No body"
+            "description": "This profile has no such direct-play session, can't reach its file now, or the file isn't on disk. No body"
           },
           "409": {
             "description": "It isn't what the last scan found, or that scan couldn't read it. No body"
@@ -4928,8 +5008,8 @@
           "status": "ready",
           "urls": {
             "kind": "file",
-            "play": "/media/files/file_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
-            "signed_play": "/media/files/file_01J9ZZZZZZZZZZZZZZZZZZZZZZ?sig=mps_AAAAAAAA.ZmlsZQ.AAAA",
+            "play": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/file",
+            "signed_play": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/file?sig=mps_AAAAAAAA.c2Vzc2lvbg.AAAA",
             "signed_until_ms": 1800014400000,
             "stop": "/api/v1/playback/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ"
           }

@@ -1,0 +1,20 @@
+[package]
+name = "core-sim-server"
+description = "Fake API server on the loopback address, built from the server's OpenAPI document, with scripted scenarios and bad network conditions."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "core-sim-server"
+path = "src/main.rs"
+
+[dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,6 +1,6 @@
 //! SRV-223: signed media links, for a player that can't send a header. Each test plays the attack or the
 //! receiver through the real router. None needs FFmpeg: a Matroska session answers its status with nothing
-//! running, and the original file needs none. `playback_ffmpeg.rs` follows a signed HLS session down to
+//! running, and a direct-play session's file needs none. `playback_ffmpeg.rs` follows a signed HLS session down to
 //! real segments, and `media_logs.rs` checks that a link never reaches the log.
 
 mod common;
@@ -100,7 +100,9 @@ async fn a_direct_play_start_gives_a_signed_link_that_plays_with_no_header() {
     assert_eq!(status, StatusCode::CREATED, "{answer}");
     let urls = &answer["urls"];
     assert_eq!(urls["kind"], "file");
+    let session = answer["session_id"].as_str().unwrap();
     let play = urls["play"].as_str().unwrap();
+    assert_eq!(play, format!("/media/sessions/{session}/file"));
     let signed = urls["signed_play"].as_str().unwrap();
     assert!(signed.starts_with(&format!("{play}?sig=mps_")), "{signed}");
     assert!(!signed.contains(token(&viewer)), "a bearer token in a URL");
@@ -124,7 +126,13 @@ async fn a_direct_play_start_gives_a_signed_link_that_plays_with_no_header() {
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(body["code"], "AUTH.TOKEN_INVALID");
 
-    // A file's link carries its own library check, made again on every request.
+    // The download takes no link at all, only the bearer token (SRV-290).
+    let link = signed.split_once("?sig=").unwrap().1;
+    let (status, _, body) = bare_json(&app, &format!("/media/files/{file}?sig={link}")).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(body["code"], "AUTH.TOKEN_INVALID");
+
+    // The library check is made again on every request.
     app.grant(profile["id"].as_str().unwrap(), &[]).await;
     let (status, _, got) = bare(&app, "GET", signed).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
@@ -160,7 +168,7 @@ async fn a_link_opens_only_its_own_session_for_its_own_profile() {
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{tail}: {body}");
         assert_problem(&headers, &body, status, "AUTH.TOKEN_INVALID");
     }
-    // Nor on a file with the same ID, nor on stopping.
+    // Nor on the download of a file with the same ID, nor on stopping.
     let uri = format!("/media/files/{first}?sig={link}");
     assert_eq!(bare_json(&app, &uri).await.0, StatusCode::UNAUTHORIZED);
     let (status, _, _) = app
@@ -377,16 +385,23 @@ async fn read_paced(mut socket: BufReader<TcpStream>, per_second: f64) -> (usize
 #[tokio::test]
 async fn signing_out_cuts_a_transfer_through_a_link_mid_file() {
     let check_every = Duration::from_millis(200);
-    let playback = Playback::without_ffmpeg().with_stream_recheck(check_every);
+    let probe = FakeProbe::new([("film.mkv".to_owned(), sdr_h264_mkv())]);
+    let playback = Playback::without_ffmpeg()
+        .with_probe(probe)
+        .with_stream_recheck(check_every);
     let app = common::claimed_with(Layers::default(), playback).await;
     let addr = serve(&app).await;
     let films = library(&app, "films").await;
     let (viewer, _) = app.user("viewer", "member").await;
     let length = 64 * 1024 * 1024;
     let file = add_file(&app, &films, "film.mkv", &vec![7u8; length]).await;
-    let link = link_for(&app, MediaTarget::File, &file, &viewer, MINUTE_MS);
+    let (status, _, answer) = app
+        .start_session(token(&viewer), start_body(&file, &hdr10_tv()))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{answer}");
+    let signed = answer["urls"]["signed_play"].as_str().unwrap().to_owned();
 
-    let (status, socket) = open_bare(addr, &format!("/media/files/{file}?sig={link}")).await;
+    let (status, socket) = open_bare(addr, &signed).await;
     assert_eq!(status, 200);
     let reading = tokio::spawn(read_paced(socket, length as f64 / 6.0));
     tokio::time::sleep(check_every * 2).await;
@@ -405,6 +420,6 @@ async fn signing_out_cuts_a_transfer_through_a_link_mid_file() {
     );
 
     // And the same link opens nothing now.
-    let (status, _) = open_bare(addr, &format!("/media/files/{file}?sig={link}")).await;
+    let (status, _) = open_bare(addr, &signed).await;
     assert_eq!(status, 401);
 }
