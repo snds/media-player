@@ -457,11 +457,26 @@ async fn numbers_alone_dates_and_episode_ranges_become_episodes_and_a_hand_edit_
         (
             daily.title.as_str(),
             daily.season_number,
-            daily.episode_number
+            daily.episode_number,
+            daily.air_date.as_deref()
         ),
-        ("2024-03-15", Some(2024), Some(315))
+        ("2024-03-15", None, None, Some("2024-03-15")),
+        "a date, not season 2024 episode 315"
+    );
+    let year = fx
+        .db
+        .item(daily.parent_id.as_deref().unwrap())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (year.kind.as_str(), year.title.as_str(), year.season_number),
+        ("season", "2024", None),
+        "grouped by the year it aired"
     );
 
+    // A file holding two episodes gives two items in one season, both reaching the file. The
+    // file's own item, where playback starts, is the first.
     let double = item_of(
         &fx,
         "Harbour Lights/Season 1/Harbour Lights - S01E01-E02 - Pilot.mkv",
@@ -469,9 +484,37 @@ async fn numbers_alone_dates_and_episode_ranges_become_episodes_and_a_hand_edit_
     .await
     .unwrap();
     assert_eq!(
-        (double.title.as_str(), double.episode_number),
-        ("Pilot", Some(1))
+        (
+            double.title.as_str(),
+            double.episode_number,
+            double.file_episode_first,
+            double.file_episode_last
+        ),
+        ("Pilot", Some(1), Some(1), Some(2))
     );
+    let episodes = fx
+        .db
+        .items_page(&fx.library_id, double.parent_id.as_deref(), None, 10)
+        .await
+        .unwrap();
+    let numbers: Vec<_> = episodes
+        .iter()
+        .map(|e| (e.episode_number, e.file_episode_first, e.file_episode_last))
+        .collect();
+    assert_eq!(numbers.len(), 2, "{episodes:?}");
+    assert!(
+        numbers.contains(&(Some(2), Some(1), Some(2))),
+        "{numbers:?}"
+    );
+    let second_half = episodes
+        .iter()
+        .find(|e| e.episode_number == Some(2))
+        .unwrap();
+    let files = fx.db.item_files(&second_half.id, 10).await.unwrap();
+    let first_files = fx.db.item_files(&double.id, 10).await.unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].id, first_files[0].id, "the same file");
+    assert_eq!(files[0].item_id.as_deref(), Some(double.id.as_str()));
     assert!(
         item_of(&fx, "Harbour Lights/Season 1/Extras/Gag reel.mkv")
             .await

@@ -51,6 +51,7 @@ fn facts(key: &str, title: &str, rating: Option<ContentRating>) -> ItemFacts {
         content_rating: rating.map(|r| Sourced::new(r, FieldSource::Nfo)),
         season_number: None,
         episode_number: None,
+        air_date: None,
         match_source: FieldSource::Nfo,
         confidence_pct: 95,
     }
@@ -99,6 +100,7 @@ async fn rate_episode(
             show: facts(&format!("show:{}", show.0), show.0, age(show.1)),
             season: facts("s1", "Season 1", None),
             episode: facts(&format!("e:{file_id}"), file_id, age(episode)),
+            also: Vec::new(),
         },
     };
     app.db.apply_file_match(&found).await.unwrap()

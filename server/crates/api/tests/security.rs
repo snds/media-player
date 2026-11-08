@@ -944,6 +944,7 @@ async fn rated_item(app: &App, library: &Value, name: &str, min_age: Option<i64>
                 )),
                 season_number: None,
                 episode_number: None,
+                air_date: None,
                 match_source: FieldSource::Filename,
                 confidence_pct: 60,
             }),

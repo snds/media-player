@@ -63,6 +63,8 @@ pub struct Nfo {
     pub episode: Option<i64>,
     /// An episode's `<showtitle>`.
     pub show_title: Option<String>,
+    /// An episode's `<aired>`, as `YYYY-MM-DD`, when it's a real day.
+    pub aired: Option<String>,
 }
 
 static IMDB_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\btt\d{7,10}\b").unwrap());
@@ -246,7 +248,15 @@ fn store(nfo: &mut Nfo, field: Field) {
                 nfo.year = Some(year);
             }
         }
-        "premiered" | "aired" if nfo.year.is_none() => nfo.year = year_of(value),
+        "aired" => {
+            if nfo.aired.is_none() {
+                nfo.aired = date_of(value);
+            }
+            if nfo.year.is_none() {
+                nfo.year = year_of(value);
+            }
+        }
+        "premiered" if nfo.year.is_none() => nfo.year = year_of(value),
         "season" => nfo.season = small_number(value),
         "episode" => nfo.episode = small_number(value),
         "uniqueid" => {
@@ -274,6 +284,17 @@ pub(crate) fn year_of(text: &str) -> Option<i64> {
         .parse::<i64>()
         .ok()
         .filter(|y| (1870..=2200).contains(y))
+}
+
+/// A day from a field such as `2024-03-15`, as `YYYY-MM-DD`, if the day exists.
+pub(crate) fn date_of(text: &str) -> Option<String> {
+    let text = text.trim();
+    let mut parts = text.get(..10)?.split('-');
+    let (y, m, d) = (parts.next()?, parts.next()?, parts.next()?);
+    if (y.len(), m.len(), d.len()) != (4, 2, 2) {
+        return None;
+    }
+    crate::filename::iso_date(y.parse().ok()?, m.parse().ok()?, d.parse().ok()?)
 }
 
 fn small_number(text: &str) -> Option<i64> {
@@ -392,6 +413,10 @@ mod tests {
         assert_eq!((episode.season, episode.episode), (Some(2), Some(5)));
         assert_eq!(episode.show_title.as_deref(), Some("Harbour Lights"));
         assert_eq!(episode.year, Some(2012));
+        assert_eq!(episode.aired.as_deref(), Some("2012-01-01"));
+        assert_eq!(show.aired, None, "a show's premiere isn't an air date");
+        assert_eq!(date_of("2012-02-30"), None, "no such day");
+        assert_eq!(date_of("2012"), None);
     }
 
     #[test]

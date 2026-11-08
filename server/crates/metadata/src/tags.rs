@@ -25,6 +25,9 @@ pub struct EmbeddedTags {
     pub season: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub episode: Option<i64>,
+    /// The day it aired, as `YYYY-MM-DD`, from a full date in the same tags as `year`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub air_date: Option<String>,
     /// A content rating as written, such as `PG-13` or `mpaa|PG-13|300|`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rating: Option<String>,
@@ -46,6 +49,7 @@ impl EmbeddedTags {
                 // Matroska's DATE_RELEASED, MP4's date, and the odd plain year.
                 "date_released" | "date" | "year" => {
                     tags.year = tags.year.or_else(|| crate::nfo::year_of(value));
+                    tags.air_date = tags.air_date.take().or_else(|| crate::nfo::date_of(value));
                 }
                 "show" | "tvshow" => tags.show = tags.show.take().or_else(text),
                 "season_number" | "season" => {
@@ -93,6 +97,12 @@ mod tests {
         ]);
         assert_eq!(tags.title.as_deref(), Some("Low Tide"));
         assert_eq!(tags.year, Some(2012));
+        assert_eq!(tags.air_date.as_deref(), Some("2012-01-01"));
+        assert_eq!(
+            EmbeddedTags::from_pairs([("date", "2012")]).air_date,
+            None,
+            "a year alone is no day"
+        );
         assert_eq!(tags.show.as_deref(), Some("Harbour Lights"));
         assert_eq!((tags.season, tags.episode), (Some(2), Some(5)));
         assert_eq!(tags.rating.as_deref(), Some("TV-14"));
