@@ -24,10 +24,31 @@ export interface ChangedItem {
 export type LiveEvent =
   | { type: 'connection.ready'; deviceId: string; heartbeatSecs: number; idleTimeoutSecs: number }
   | { type: 'connection.closing'; reason: CloseReason }
-  | { type: 'library.scan_progressed'; libraryId: string; jobId: string | undefined; state: ScanState; filesSeen: number; filesDone: number }
+  | {
+      type: 'library.scan_progressed';
+      libraryId: string;
+      jobId: string | undefined;
+      state: ScanState;
+      filesSeen: number;
+      filesDone: number;
+      /** About how many files the scan covers, once the server has counted them (SRV-044). */
+      filesExpected: number | undefined;
+    }
   | { type: 'library.items_changed'; libraryId: string; items: ChangedItem[] }
   | { type: 'watch_state.changed'; profileId: string; byDeviceId: string }
-  | { type: 'pairing.queue_changed'; requestId: string; change: PairingChange };
+  | { type: 'pairing.queue_changed'; requestId: string; change: PairingChange }
+  | {
+      type: 'playback.session_changed';
+      sessionId: string;
+      change: SessionChange;
+      playState: PlayState;
+      positionMs: number;
+    };
+
+/** What happened to a playback session (SRV-292). `changed` for a change added later. */
+export type SessionChange = components['schemas']['SessionChangeView'] | 'changed';
+/** What a player says it's doing. `not_reported` stands in for a state added later. */
+export type PlayState = components['schemas']['PlayStateView'];
 
 /** What happened to a request in the pairing queue (SRV-039). `changed` for a change added later. */
 export type PairingChange = components['schemas']['PairingChangeView'] | 'changed';
@@ -41,6 +62,8 @@ const count = (v: unknown): number | undefined => (typeof v === 'number' && Numb
 const CLOSE_REASONS: readonly string[] = ['signed_out', 'replaced', 'too_slow', 'idle', 'server_stopping'];
 const SCAN_STATES: readonly string[] = ['running', 'finished', 'ended'];
 const PAIRING_CHANGES: readonly string[] = ['requested', 'approved', 'denied'];
+const SESSION_CHANGES: readonly string[] = ['started', 'state_changed', 'position', 'ended'];
+const PLAY_STATES: readonly string[] = ['not_reported', 'playing', 'paused', 'buffering'];
 
 function changedItem(v: unknown): ChangedItem | undefined {
   if (!isObj(v)) return undefined;
@@ -90,7 +113,15 @@ export function decodeEvent(raw: unknown): LiveEvent | undefined {
       const filesSeen = count(scan['files_seen']);
       const filesDone = count(scan['files_done']);
       if (!libraryId || typeof state !== 'string' || !SCAN_STATES.includes(state) || filesSeen === undefined || filesDone === undefined) return undefined;
-      return { type: 'library.scan_progressed', libraryId, jobId: str(scan['job_id']), state: state as ScanState, filesSeen, filesDone };
+      return {
+        type: 'library.scan_progressed',
+        libraryId,
+        jobId: str(scan['job_id']),
+        state: state as ScanState,
+        filesSeen,
+        filesDone,
+        filesExpected: count(scan['files_expected']),
+      };
     }
     case 'library.items_changed': {
       const changed = data['items'];
@@ -123,16 +154,46 @@ export function decodeEvent(raw: unknown): LiveEvent | undefined {
         change: typeof change === 'string' && PAIRING_CHANGES.includes(change) ? (change as PairingChange) : 'changed',
       };
     }
+    case 'playback.session_changed': {
+      const session = data['playback_session'];
+      if (!isObj(session)) return undefined;
+      const sessionId = str(session['session_id']);
+      const positionMs = count(session['position_ms']);
+      if (!sessionId || positionMs === undefined) return undefined;
+      const change = session['change'];
+      const playState = session['play_state'];
+      return {
+        type: 'playback.session_changed',
+        sessionId,
+        change: typeof change === 'string' && SESSION_CHANGES.includes(change) ? (change as SessionChange) : 'changed',
+        playState: typeof playState === 'string' && PLAY_STATES.includes(playState) ? (playState as PlayState) : 'not_reported',
+        positionMs,
+      };
+    }
     default:
       return undefined;
   }
 }
 
-/** What a screen says about a scan, for admins (the server sends scans only to accounts that may see them). */
-export function scanLine(libraryName: string | undefined, scan: Pick<Extract<LiveEvent, { type: 'library.scan_progressed' }>, 'state' | 'filesSeen' | 'filesDone'>): string {
+/**
+ * What a screen says about a scan, for admins (the server sends scans only to accounts that may see them).
+ * `adding` is for a library new to this browser, whose first scan fills it ("Adding Films: 120 of about
+ * 4,000 files"); a library already known is being checked again. The total is the server's estimate,
+ * counted by name ahead of the scan, so it says "about", and "so far" until it's known.
+ */
+export function scanLine(
+  libraryName: string | undefined,
+  scan: Pick<Extract<LiveEvent, { type: 'library.scan_progressed' }>, 'state' | 'filesDone'> & { filesExpected?: number | undefined },
+  adding = true,
+): string {
   const name = libraryName ?? 'a library';
-  if (scan.state === 'finished') return `Finished scanning ${name}.`;
-  if (scan.state === 'ended') return `Scanning ${name} stopped early.`;
-  const files = scan.filesSeen === 1 ? 'file' : 'files';
-  return `Scanning ${name}: ${scan.filesDone.toLocaleString('en')} of ${scan.filesSeen.toLocaleString('en')} ${files}…`;
+  const verb = adding ? 'adding' : 'checking';
+  const Verb = adding ? 'Adding' : 'Checking';
+  if (scan.state === 'finished') return `Finished ${verb} ${name}.`;
+  if (scan.state === 'ended') return `${Verb} ${name} stopped early.`;
+  const done = scan.filesDone.toLocaleString('en');
+  if (scan.filesExpected === undefined) return `${Verb} ${name}: ${done} ${scan.filesDone === 1 ? 'file' : 'files'} so far`;
+  // An estimate: files added during the scan can take it past the count.
+  const about = Math.max(scan.filesExpected, scan.filesDone);
+  return `${Verb} ${name}: ${done} of about ${about.toLocaleString('en')} ${about === 1 ? 'file' : 'files'}`;
 }

@@ -402,6 +402,19 @@ body {
   accent-color: var(--color-accent);
 }
 
+/* How far into the film each session is (WEB-076): the time in words, then a bar under it. */
+.app__progress-text {
+  display: block;
+}
+
+.app__progress {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: calc(var(--size-space-md) * 6);
+  block-size: var(--size-space-sm);
+  accent-color: var(--color-accent);
+}
+
 /* Read by screen readers, not drawn. */
 .app__visually-hidden {
   position: absolute;

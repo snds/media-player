@@ -260,6 +260,28 @@ describe('EventChannel', () => {
     expect(t.time.pending()).toEqual([]);
   });
 
+  it('says when it opens and closes, so a screen can stop or start reading on a timer', async () => {
+    const said: boolean[] = [];
+    const t = setup({ onOpenChange: (open) => said.push(open) });
+    t.channel.start();
+    await settle();
+    // Not open until the server says it's ready.
+    expect(said).toEqual([]);
+    t.sockets.last().send(ready());
+    expect(said).toEqual([true]);
+    t.sockets.last().drop();
+    expect(said).toEqual([true, false]);
+    // A connection that fails before it's ready was never open: nothing more to say.
+    t.time.advance(500);
+    await settle();
+    t.sockets.last().drop();
+    expect(said).toEqual([true, false]);
+    t.time.advance(1000);
+    await settle();
+    t.sockets.last().send(ready());
+    expect(said).toEqual([true, false, true]);
+  });
+
   it('with resyncFirst, fetches the screens again at the first connection too, for a tab taking over', async () => {
     const t = setup({ resyncFirst: true });
     t.channel.start();

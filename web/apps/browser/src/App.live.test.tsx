@@ -227,12 +227,37 @@ describe('WEB-012: the event channel', () => {
     const scans = screen.getByLabelText('Library scans');
     expect(scans.getAttribute('aria-live')).toBe('polite');
     expect(scans.closest('[role="alert"]')).toBeNull();
+    // Films was on Home already, so its scan checks it again rather than adding it.
     socket.send(scanProgress('lib_1', 'running', 1200, 300));
-    await waitFor(() => expect(scans.textContent).toBe('Scanning Films: 300 of 1,200 files…'));
-    socket.send(scanProgress('lib_1', 'finished', 1200, 1200));
-    await waitFor(() => expect(scans.textContent).toBe('Finished scanning Films.'));
+    await waitFor(() => expect(scans.textContent).toBe('Checking Films: 300 files so far'));
+    socket.send(scanProgress('lib_1', 'running', 1200, 320, 4000));
+    await waitFor(() => expect(scans.textContent).toBe('Checking Films: 320 of about 4,000 files'));
+    socket.send(scanProgress('lib_1', 'finished', 4000, 4000, 4000));
+    await waitFor(() => expect(scans.textContent).toBe('Finished checking Films.'));
     // Gone after SCAN_DONE_SHOW_MS; checked with a short version of the wait below.
     expect(SCAN_DONE_SHOW_MS).toBeGreaterThanOrEqual(3000);
+  });
+
+  it('a library added after Home loaded: its scan is "Adding", under its real name, read once', async () => {
+    const t = setup({ routes: { 'GET /api/v1/libraries/lib_new': () => json(200, { ...films, id: 'lib_new', name: 'Home videos' }) } });
+    const socket = await connected(t);
+    const scans = screen.getByLabelText('Library scans');
+    socket.send(scanProgress('lib_new', 'running', 10, 1));
+    await waitFor(() => expect(scans.textContent).toBe('Adding Home videos: 1 file so far'));
+    socket.send(scanProgress('lib_new', 'running', 10, 120, 4000));
+    await waitFor(() => expect(scans.textContent).toBe('Adding Home videos: 120 of about 4,000 files'));
+    socket.send(scanProgress('lib_new', 'finished', 4000, 4000, 4000));
+    await waitFor(() => expect(scans.textContent).toBe('Finished adding Home videos.'));
+    expect(count(t.calls, '/api/v1/libraries/lib_new')).toBe(1);
+  });
+
+  it('a library whose name cannot be read is still said to be added', async () => {
+    const t = setup();
+    const socket = await connected(t);
+    const scans = screen.getByLabelText('Library scans');
+    socket.send(scanProgress('lib_gone', 'running', 10, 3, 9));
+    await waitFor(() => expect(scans.textContent).toBe('Adding a library: 3 of about 9 files'));
+    await waitFor(() => expect(count(t.calls, '/api/v1/libraries/lib_gone')).toBe(1));
   });
 
   it('a finished scan line goes after SCAN_DONE_SHOW_MS', async () => {
@@ -250,7 +275,7 @@ describe('WEB-012: the event channel', () => {
     const socket = await connected(t);
     socket.send(scanProgress('lib_1', 'ended', 3, 1));
     const scans = screen.getByLabelText('Library scans');
-    await waitFor(() => expect(scans.textContent).toBe('Scanning Films stopped early.'));
+    await waitFor(() => expect(scans.textContent).toBe('Checking Films stopped early.'));
     expect(timers).toHaveLength(1);
     timers[0]!.fn();
     await waitFor(() => expect(scans.textContent).toBe(''));
