@@ -16,14 +16,55 @@ use crate::libraries::{ContentFilter, LibraryFilter};
 use crate::search::refresh_search_doc;
 use crate::{Db, DbError, new_id, now_ms};
 
-/// Joins an item, aliased `i`, to its parent and grandparent, for [`ITEM_RATING_AGE`].
-pub(crate) const ITEM_RATING_JOINS: &str = " LEFT JOIN items rp ON rp.id = i.parent_id
-     LEFT JOIN items rg ON rg.id = rp.parent_id";
+/// The rating ceiling as SQL (SRV-036, SRV-291). This is the one place the rule is written: every
+/// query that returns, counts or plays an item or a file under a ceiling uses [`item_allowed`] or
+/// [`file_allowed`], so no route can apply a different one.
+///
+/// An item, alone, fits a ceiling of `$n` when all of these hold:
+///
+/// - Its age is known and fits: its own rating, or else its season's, or else its show's.
+/// - Its parent fits by the same rule, and so does its grandparent. So an episode is never seen
+///   when its season or show isn't, even when the episode's own rating is lower: its title, its
+///   show's ID and its search words would say the show is there. A show with no known rating
+///   hides its episodes, whatever their own ratings (unknown isn't suitable for everyone).
+///
+/// It fits, in full, when it fits alone and so does every episode it shares a file with
+/// (`S01E03-E04`): playing the file plays them all, so they're seen together or not at all.
+fn item_fits_alone(item: &str, param: &str, tag: &str) -> String {
+    format!(
+        "EXISTS (SELECT 1 FROM items {tag}i
+             LEFT JOIN items {tag}p ON {tag}p.id = {tag}i.parent_id
+             LEFT JOIN items {tag}g ON {tag}g.id = {tag}p.parent_id
+             WHERE {tag}i.id = {item}
+               AND COALESCE({tag}i.rating_min_age, {tag}p.rating_min_age, {tag}g.rating_min_age) <= {param}
+               AND ({tag}p.id IS NULL OR COALESCE({tag}p.rating_min_age, {tag}g.rating_min_age) <= {param})
+               AND ({tag}g.id IS NULL OR {tag}g.rating_min_age <= {param}))"
+    )
+}
 
-/// The youngest age an item's rating allows: its own, or else its parent's, or its grandparent's,
-/// the same rule as [`Db::file_rating`]. NULL when none is known, which a ceiling leaves out.
-pub(crate) const ITEM_RATING_AGE: &str =
-    "COALESCE(i.rating_min_age, rp.rating_min_age, rg.rating_min_age)";
+/// SQL that's true when item `{item}` fits the ceiling in parameter `{param}`, as
+/// [`item_fits_alone`] explains: it, its parents, and every episode it shares a file with.
+pub(crate) fn item_allowed(item: &str, param: &str) -> String {
+    format!(
+        "({alone} AND NOT EXISTS (SELECT 1 FROM file_episodes ca
+             JOIN file_episodes cb ON cb.file_id = ca.file_id
+             WHERE ca.item_id = {item} AND NOT {sibling}))",
+        alone = item_fits_alone(item, param, "ra"),
+        sibling = item_fits_alone("cb.item_id", param, "rb"),
+    )
+}
+
+/// SQL that's true when file `{file}`, whose item is `{item}`, fits the ceiling in `{param}`: it
+/// has an item, that item fits ([`item_allowed`]), and so does every episode the file holds. A
+/// file with no item never fits a ceiling.
+pub(crate) fn file_allowed(file: &str, item: &str, param: &str) -> String {
+    format!(
+        "({item} IS NOT NULL AND {allowed} AND NOT EXISTS (SELECT 1 FROM file_episodes cf
+             WHERE cf.file_id = {file} AND NOT {held}))",
+        allowed = item_allowed(item, param),
+        held = item_fits_alone("cf.item_id", param, "rf"),
+    )
+}
 
 /// A [`ContentFilter`] as SQL, for a query whose item is aliased `i`: the joins to add after the
 /// `FROM`, the conditions to add to the `WHERE`, and the values to bind, in that order.
@@ -50,8 +91,10 @@ impl FilterSql {
             *next += 1;
         }
         if filter.max_age.is_some() {
-            joins.push_str(ITEM_RATING_JOINS);
-            clauses.push_str(&format!(" AND {ITEM_RATING_AGE} <= ${next}"));
+            clauses.push_str(&format!(
+                " AND {}",
+                item_allowed("i.id", &format!("${next}"))
+            ));
             *next += 1;
         }
         Some(Self {
@@ -642,36 +685,20 @@ impl Db {
         id: &str,
         filter: ContentFilter<'_>,
     ) -> Result<Option<ItemRow>, DbError> {
-        let granted = match filter.libraries {
-            LibraryFilter::Nothing => return Ok(None),
-            LibraryFilter::All => None,
-            LibraryFilter::GrantedTo(profile_id) => Some(profile_id),
+        let mut next = 2;
+        let Some(scope) = FilterSql::new(filter, &mut next) else {
+            return Ok(None);
         };
         let columns = prefixed(ITEM_COLUMNS, "i");
-        let mut sql = format!("SELECT {columns} FROM items i");
-        if granted.is_some() {
-            sql.push_str(" JOIN profile_library_access a ON a.library_id = i.library_id");
-        }
-        if filter.max_age.is_some() {
-            sql.push_str(ITEM_RATING_JOINS);
-        }
-        sql.push_str(" WHERE i.id = $1");
-        let mut next = 2;
-        if granted.is_some() {
-            sql.push_str(&format!(" AND a.profile_id = ${next}"));
-            next += 1;
-        }
-        if filter.max_age.is_some() {
-            sql.push_str(&format!(" AND {ITEM_RATING_AGE} <= ${next}"));
-        }
-        let mut query = sqlx::query_as::<_, ItemRow>(sqlx::AssertSqlSafe(sql)).bind(id);
-        if let Some(profile_id) = granted {
-            query = query.bind(profile_id);
-        }
-        if let Some(age) = filter.max_age {
-            query = query.bind(age);
-        }
-        Ok(query.fetch_optional(&self.pool).await?)
+        let sql = format!(
+            "SELECT {columns} FROM items i{joins} WHERE i.id = $1{clauses}",
+            joins = scope.joins,
+            clauses = scope.clauses,
+        );
+        Ok(scope
+            .bind(sqlx::query_as::<_, ItemRow>(sqlx::AssertSqlSafe(sql)).bind(id))
+            .fetch_optional(&self.pool)
+            .await?)
     }
 
     /// One page of a library's items in ID order, starting after `after`. With no parent, the
@@ -700,9 +727,6 @@ impl Db {
     ) -> Result<Vec<ItemRow>, DbError> {
         let columns = prefixed(ITEM_COLUMNS, "i");
         let mut sql = format!("SELECT {columns} FROM items i");
-        if max_age.is_some() {
-            sql.push_str(ITEM_RATING_JOINS);
-        }
         sql.push_str(" WHERE i.library_id = $1 AND i.id > $2");
         let mut next = 3;
         match parent_id {
@@ -713,7 +737,10 @@ impl Db {
             }
         }
         if max_age.is_some() {
-            sql.push_str(&format!(" AND {ITEM_RATING_AGE} <= ${next}"));
+            sql.push_str(&format!(
+                " AND {}",
+                item_allowed("i.id", &format!("${next}"))
+            ));
             next += 1;
         }
         sql.push_str(&format!(" ORDER BY i.id ASC LIMIT ${next}"));
@@ -742,16 +769,38 @@ impl Db {
     /// The files that hold an item, its versions, in ID order. At most `limit`. An episode held in
     /// a file with others has that file too, though the file's own item is the first of them.
     pub async fn item_files(&self, item_id: &str, limit: i64) -> Result<Vec<FileRow>, DbError> {
-        Ok(sqlx::query_as::<_, FileRow>(sqlx::AssertSqlSafe(format!(
-            "SELECT {FILE_ROW_COLUMNS} FROM media_files
-             WHERE item_id = $1 OR id IN (SELECT file_id FROM file_episodes WHERE item_id = $2)
-             ORDER BY id ASC LIMIT $3"
-        )))
-        .bind(item_id)
-        .bind(item_id)
-        .bind(limit)
-        .fetch_all(&self.pool)
-        .await?)
+        self.item_files_rated(item_id, limit, None).await
+    }
+
+    /// The same, keeping only files a profile with this ceiling may play (see
+    /// [`ContentFilter::max_age`]), so an item's detail never names a file the caller can't reach.
+    pub async fn item_files_rated(
+        &self,
+        item_id: &str,
+        limit: i64,
+        max_age: Option<i64>,
+    ) -> Result<Vec<FileRow>, DbError> {
+        let columns = prefixed(FILE_ROW_COLUMNS, "f");
+        let mut sql = format!(
+            "SELECT {columns} FROM media_files f
+             WHERE (f.item_id = $1 OR f.id IN (SELECT file_id FROM file_episodes WHERE item_id = $2))"
+        );
+        let mut next = 3;
+        if max_age.is_some() {
+            sql.push_str(&format!(
+                " AND {}",
+                file_allowed("f.id", "f.item_id", &format!("${next}"))
+            ));
+            next += 1;
+        }
+        sql.push_str(&format!(" ORDER BY f.id ASC LIMIT ${next}"));
+        let mut query = sqlx::query_as::<_, FileRow>(sqlx::AssertSqlSafe(sql))
+            .bind(item_id)
+            .bind(item_id);
+        if let Some(age) = max_age {
+            query = query.bind(age);
+        }
+        Ok(query.bind(limit).fetch_all(&self.pool).await?)
     }
 
     /// The tracks of every file an item holds, in one query.
@@ -966,8 +1015,10 @@ impl Db {
         Ok(moved.len() as u64)
     }
 
-    /// The rating that applies to a file, for checking a profile's ceiling (SRV-291). An
-    /// episode with no rating of its own takes its season's, then its show's.
+    /// The rating that applies to a file, for showing it (SRV-291). An episode with no rating of
+    /// its own takes its season's, then its show's. Whether a ceiling lets a caller reach the
+    /// file is decided in SQL by [`file_allowed`], which also looks at the parents and at the
+    /// other episodes the file holds; this alone isn't that check.
     pub async fn file_rating(&self, file_id: &str) -> Result<Option<FileRating>, DbError> {
         #[derive(sqlx::FromRow)]
         struct Row {

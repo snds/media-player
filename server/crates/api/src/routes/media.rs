@@ -1416,6 +1416,7 @@ struct Names {
     profiles: HashMap<String, Option<String>>,
     devices: HashMap<String, Option<(String, String)>>,
     items: HashMap<String, Option<String>>,
+    files: HashMap<String, bool>,
 }
 
 impl Names {
@@ -1441,27 +1442,71 @@ impl Names {
         Ok(found)
     }
 
-    async fn item(&mut self, state: &AppState, id: &str) -> Result<Option<String>, ApiError> {
+    /// The item's title, if the caller may see the item: the caller's own libraries and rating
+    /// ceiling apply here too (SRV-036), so an admin with a ceiling isn't told what's above it.
+    async fn item(
+        &mut self,
+        state: &AppState,
+        caller: &Principal,
+        id: &str,
+    ) -> Result<Option<String>, ApiError> {
         if let Some(found) = self.items.get(id) {
             return Ok(found.clone());
         }
-        let found = state.db.item(id).await?.map(|i| i.title);
+        let found = match caller.content_scope() {
+            Ok(scope) if scope.max_age.is_some() => state
+                .db
+                .item_filtered(id, scope.filter())
+                .await?
+                .map(|i| i.title),
+            Ok(_) => state.db.item(id).await?.map(|i| i.title),
+            Err(_) => None,
+        };
         self.items.insert(id.to_owned(), found.clone());
         Ok(found)
     }
 
-    /// One session as the list shows it.
+    /// Whether the caller may reach the file, by the same rule as playing it.
+    async fn file(
+        &mut self,
+        state: &AppState,
+        caller: &Principal,
+        id: &str,
+    ) -> Result<bool, ApiError> {
+        if let Some(found) = self.files.get(id) {
+            return Ok(*found);
+        }
+        let found = reachable_file(&state.db, caller, id).await?.is_some();
+        self.files.insert(id.to_owned(), found);
+        Ok(found)
+    }
+
+    /// One session as the list shows it. For a caller with a rating ceiling, what it plays is left
+    /// out when the caller couldn't reach it themselves: its file, its item and the item's title.
     async fn view(
         &mut self,
         state: &AppState,
-        summary: SessionSummary,
+        caller: &Principal,
+        mut summary: SessionSummary,
     ) -> Result<PlaybackSessionSummary, ApiError> {
         let profile_name = self.profile(state, &summary.profile_id).await?;
         let device = self.device(state, &summary.device_id).await?;
         let item_title = match &summary.item_id {
-            Some(id) => self.item(state, id).await?,
+            Some(id) => self.item(state, caller, id).await?,
             None => None,
         };
+        // Only a ceiling can hide anything from someone allowed this list, who reaches every library.
+        if caller.rating_ceiling().is_some() {
+            let file_reachable = match &summary.file_id {
+                Some(id) => self.file(state, caller, id).await?,
+                None => false,
+            };
+            if item_title.is_none() || !file_reachable {
+                summary.item_id = None;
+                summary.file_id = None;
+            }
+        }
+        let item_title = item_title.filter(|_| summary.item_id.is_some());
         let conversion = match summary.conversion {
             Some(conversion) => {
                 let now = state.playback.encode_progress(&summary.id).await;
@@ -1570,7 +1615,7 @@ pub(crate) async fn list_playback_sessions(
         if !summary.is_of(&caller) && !roles.may_stop(&state, &caller, &summary.user_id).await? {
             continue;
         }
-        items.push(names.view(&state, summary).await?);
+        items.push(names.view(&state, &caller, summary).await?);
         if items.len() == limit_count {
             break;
         }

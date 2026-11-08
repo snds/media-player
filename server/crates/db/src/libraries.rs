@@ -475,15 +475,33 @@ impl Db {
         first_library_id: &str,
         last_library_id: &str,
     ) -> Result<Vec<(String, i64)>, DbError> {
-        Ok(sqlx::query_as::<_, (String, i64)>(
-            "SELECT library_id, COUNT(*) FROM items
-             WHERE parent_id IS NULL AND library_id >= $1 AND library_id <= $2
-             GROUP BY library_id",
-        )
+        self.library_item_counts_rated(first_library_id, last_library_id, None)
+            .await
+    }
+
+    /// The same, counting only the films and shows a profile with this ceiling may see (see
+    /// [`ContentFilter::max_age`]), so a count never says how much is hidden.
+    pub async fn library_item_counts_rated(
+        &self,
+        first_library_id: &str,
+        last_library_id: &str,
+        max_age: Option<i64>,
+    ) -> Result<Vec<(String, i64)>, DbError> {
+        let allowed = match max_age {
+            Some(_) => format!(" AND {}", crate::items::item_allowed("i.id", "$3")),
+            None => String::new(),
+        };
+        let mut query = sqlx::query_as::<_, (String, i64)>(sqlx::AssertSqlSafe(format!(
+            "SELECT i.library_id, COUNT(*) FROM items i
+             WHERE i.parent_id IS NULL AND i.library_id >= $1 AND i.library_id <= $2{allowed}
+             GROUP BY i.library_id"
+        )))
         .bind(first_library_id)
-        .bind(last_library_id)
-        .fetch_all(&self.pool)
-        .await?)
+        .bind(last_library_id);
+        if let Some(age) = max_age {
+            query = query.bind(age);
+        }
+        Ok(query.fetch_all(&self.pool).await?)
     }
 
     /// A library's newest scan job, whatever its state.

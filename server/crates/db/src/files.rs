@@ -1,16 +1,6 @@
+use crate::items::file_allowed;
 use crate::libraries::{ContentFilter, LibraryFilter};
 use crate::{Db, DbError, map_unique, new_id};
-
-/// Joins a file, aliased `f`, to its item and the item's parents, for [`FILE_RATING_AGE`].
-pub(crate) const FILE_RATING_JOINS: &str = " LEFT JOIN items ri ON ri.id = f.item_id
-     LEFT JOIN items rp ON rp.id = ri.parent_id
-     LEFT JOIN items rg ON rg.id = rp.parent_id";
-
-/// The youngest age a file's rating allows: its item's own, or else its season's, or its show's.
-/// NULL for a file with no item or no known rating, and NULL is never `<=` anything, so a ceiling
-/// leaves such a file out.
-pub(crate) const FILE_RATING_AGE: &str =
-    "COALESCE(ri.rating_min_age, rp.rating_min_age, rg.rating_min_age)";
 
 /// A list of columns, each with this table alias in front.
 pub(crate) fn prefixed(columns: &str, alias: &str) -> String {
@@ -203,9 +193,6 @@ impl Db {
         if granted.is_some() {
             sql.push_str(" JOIN profile_library_access a ON a.library_id = f.library_id");
         }
-        if filter.max_age.is_some() {
-            sql.push_str(FILE_RATING_JOINS);
-        }
         sql.push_str(" WHERE f.id = $1");
         let mut next = 2;
         if granted.is_some() {
@@ -213,7 +200,10 @@ impl Db {
             next += 1;
         }
         if filter.max_age.is_some() {
-            sql.push_str(&format!(" AND {FILE_RATING_AGE} <= ${next}"));
+            sql.push_str(&format!(
+                " AND {}",
+                file_allowed("f.id", "f.item_id", &format!("${next}"))
+            ));
         }
         let mut query = sqlx::query_as::<_, PlayableFile>(sqlx::AssertSqlSafe(sql)).bind(file_id);
         if let Some(profile_id) = granted {
@@ -518,9 +508,10 @@ impl Db {
             }
             Some(age) => {
                 sqlx::query_as::<_, FileRow>(sqlx::AssertSqlSafe(format!(
-                    "SELECT {columns} FROM media_files f {FILE_RATING_JOINS}
-                     WHERE f.library_id = $1 AND f.id > $2 AND {FILE_RATING_AGE} <= $3
-                     ORDER BY f.id ASC LIMIT $4"
+                    "SELECT {columns} FROM media_files f
+                     WHERE f.library_id = $1 AND f.id > $2 AND {allowed}
+                     ORDER BY f.id ASC LIMIT $4",
+                    allowed = file_allowed("f.id", "f.item_id", "$3"),
                 )))
                 .bind(library_id)
                 .bind(after)
