@@ -910,7 +910,6 @@ mod fallback {
 #[cfg(all(test, unix))]
 mod fake_ffmpeg {
     use super::*;
-    use std::os::unix::fs::PermissionsExt;
 
     /// A stand-in FFmpeg that lists a hardware encoder and fails when asked to use it, as a machine
     /// with a broken driver does. The real thing is covered in tests/hdr_to_sdr.rs.
@@ -929,8 +928,7 @@ exit 1
     async fn a_broken_driver_is_flagged_and_never_offered() {
         let dir = tempfile::tempdir().unwrap();
         let ff = dir.path().join("ffmpeg");
-        std::fs::write(&ff, SCRIPT).unwrap();
-        std::fs::set_permissions(&ff, std::fs::Permissions::from_mode(0o755)).unwrap();
+        crate::testing::write_executable(&ff, SCRIPT).unwrap();
         let tools = FfmpegTools::beside(&ff);
         let report = SelfTest::run_with(&tools, &dir.path().join("w"), true)
             .await
@@ -961,8 +959,8 @@ exit 1
     async fn too_old_an_ffmpeg_is_refused_with_a_fix() {
         let dir = tempfile::tempdir().unwrap();
         let ff = dir.path().join("ffmpeg");
-        std::fs::write(&ff, "#!/bin/sh\necho 'ffmpeg version 6.1 Copyright'\n").unwrap();
-        std::fs::set_permissions(&ff, std::fs::Permissions::from_mode(0o755)).unwrap();
+        crate::testing::write_executable(&ff, "#!/bin/sh\necho 'ffmpeg version 6.1 Copyright'\n")
+            .unwrap();
         let err = FfmpegTools::beside(&ff).identify().await.unwrap_err();
         assert!(
             matches!(err, FfmpegError::Unsupported(ref t) if t.contains("Replace the file")),

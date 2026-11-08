@@ -1535,14 +1535,16 @@ fn pid_of(film: &Path) -> Option<String> {
 #[cfg(unix)]
 #[tokio::test]
 async fn an_ffmpeg_that_keeps_dying_fails_with_a_route() {
-    use std::os::unix::fs::PermissionsExt;
     let Some(tools) = tools() else { return };
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("p7.mkv");
     std::fs::write(&path, p7_clip(Layer::Mel, &[]).unwrap()).unwrap();
     let broken = dir.path().join("broken");
-    std::fs::write(&broken, "#!/bin/sh\necho 'driver said no' >&2\nexit 1\n").unwrap();
-    std::fs::set_permissions(&broken, std::fs::Permissions::from_mode(0o755)).unwrap();
+    mp_transcode::testing::write_executable(
+        &broken,
+        "#!/bin/sh\necho 'driver said no' >&2\nexit 1\n",
+    )
+    .unwrap();
     let fake = FfmpegTools {
         ffmpeg: broken,
         ffprobe: tools.ffprobe.clone(),
