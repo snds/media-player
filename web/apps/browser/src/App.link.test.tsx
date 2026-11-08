@@ -1,6 +1,7 @@
 // WEB-039 (code part) in the app: "Pair a device", the page at the address a TV shows. Any sign-in the server
 // lets approve devices may use it, members too, for the profiles the server would let it bind. A code from the
-// address fills the field and is looked up, but nothing is approved until Approve is pressed.
+// address only fills the field: nothing is sent until Find device is pressed, and nothing is approved until
+// Approve is. Turning a device away asks first.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@solidjs/testing-library';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DeviceCaps } from '@web/capabilities';
@@ -75,11 +76,12 @@ function setup(options: Options = {}) {
   };
   render(() => <App mode={{ form: 'desktop', theme: 'dark', motion: 'full' }} deps={deps} />);
   const codeCalls = (what: 'lookup' | 'approve' | 'deny') => server.calls.filter((c) => c.method === 'POST' && c.path === `/api/v1/device-codes/${what}`);
+  const anyCodeCall = () => server.calls.filter((c) => c.path.startsWith('/api/v1/device-codes'));
   const advance = (ms: number) => {
     clock += ms;
     time.advance(ms);
   };
-  return { calls: server.calls, codeCalls, advance, left: () => left };
+  return { calls: server.calls, codeCalls, anyCodeCall, advance, left: () => left };
 }
 
 async function signIn(home = true) {
@@ -96,7 +98,7 @@ const codeField = () => screen.findByLabelText('Code on the device') as Promise<
 async function typeCode(value: string) {
   const field = await codeField();
   fireEvent.input(field, { target: { value } });
-  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Find device' }));
   return field;
 }
 
@@ -134,27 +136,47 @@ describe('WEB-039: opening the page', () => {
   });
 });
 
+/** Lets real time pass, so any call already started would have reached the fake server. */
+const settle = () => new Promise((r) => setTimeout(r, 50));
+
 describe('WEB-039: a code from the address', () => {
-  it('fills the field and is looked up, but nothing is approved or turned away until a button is pressed', async () => {
+  it('only fills the field: no request reaches the device-code routes until Find device is pressed', async () => {
     const t = setup({ link: { code: 'BCDFGHJK' } });
     await signIn(false);
+    const field = await codeField();
+    expect(field.value).toBe('BCDF-GHJK');
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    expect(screen.getByText(/The code from the link is filled in\. Check it matches/)).toBeTruthy();
+    // However long the page sits open, a link spends none of the person's tries.
+    t.advance(60_000);
+    await settle();
+    expect(t.anyCodeCall()).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Find device' }));
     const heading = await screen.findByRole('heading', { level: 2, name: '“Living Room TV” wants to join' });
     expect(t.codeCalls('lookup').map((c) => c.body)).toEqual([{ user_code: 'BCDFGHJK' }]);
-    // However long it waits, the page approves nothing by itself.
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    // Found, it's still not approved or turned away by itself.
     t.advance(60_000);
-    // Real time too, so any call already started would have reached the fake server.
-    await new Promise((r) => setTimeout(r, 50));
+    await settle();
     expect(t.codeCalls('approve')).toHaveLength(0);
     expect(t.codeCalls('deny')).toHaveLength(0);
-    // Focus moved to what was found.
-    expect(document.activeElement).toBe(heading);
-    expect(screen.getByText('BCDF-GHJK')).toBeTruthy();
     // The person chooses: with two profiles nothing is chosen for them, and Approve without one says so.
     const select = screen.getByLabelText('Profile it will use') as HTMLSelectElement;
     expect(select.value).toBe('');
     fireEvent.submit(select.form!);
     expect(await screen.findByText('Choose the profile this device will use.')).toBeTruthy();
     expect(t.codeCalls('approve')).toHaveLength(0);
+  });
+
+  it("a code from the address with letters codes never use is caught at Find device, and still sends nothing", async () => {
+    const t = setup({ link: { code: 'BCDFGH0K' } });
+    await signIn(false);
+    await codeField();
+    fireEvent.click(screen.getByRole('button', { name: 'Find device' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^Codes never use the number 0\./);
+    await settle();
+    expect(t.anyCodeCall()).toHaveLength(0);
   });
 });
 
@@ -191,12 +213,31 @@ describe('WEB-039: typing a code', () => {
     expect([...select.querySelectorAll('optgroup')].map((g) => g.label)).toEqual(['Your profiles', 'Alex']);
   });
 
-  it('turns a device away, and says it can ask again', async () => {
+  it('asks before turning a device away, with Cancel focused, and turns it away only from the question', async () => {
     const t = setup();
     await signIn();
     fireEvent.click(screen.getByRole('button', { name: 'Pair a device' }));
     await typeCode('BCDFGHJK');
-    fireEvent.click(await screen.findByRole('button', { name: 'Turn away' }));
+    const ask = await screen.findByRole('button', { name: 'Turn away…' });
+    fireEvent.click(ask);
+    let dialog = await screen.findByRole('dialog', { name: 'Turn away “Living Room TV”?' });
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await settle();
+    expect(t.codeCalls('deny')).toHaveLength(0);
+
+    // Escape and Cancel both leave it, with focus back on the button that asked.
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(ask));
+    fireEvent.click(ask);
+    dialog = await screen.findByRole('dialog', { name: 'Turn away “Living Room TV”?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(t.codeCalls('deny')).toHaveLength(0);
+
+    fireEvent.click(ask);
+    dialog = await screen.findByRole('dialog', { name: 'Turn away “Living Room TV”?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Turn away' }));
     await screen.findByRole('heading', { level: 2, name: 'Turned away “Living Room TV”' });
     expect(t.codeCalls('deny').map((c) => c.body)).toEqual([{ user_code: 'BCDFGHJK' }]);
     expect(t.codeCalls('approve')).toHaveLength(0);

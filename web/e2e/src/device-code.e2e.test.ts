@@ -1,8 +1,10 @@
 // WEB-039 (code part), end to end: "Pair a device" against the real server, in headless Chromium. A TV starts the
 // device code flow (RFC 8628) as one would, and is given a short code and the address to type it at. A member
-// opens the address with the code in it (the TV's QR code), signs in, sees what asked, and approves it; the page
-// approves nothing until Approve is pressed. The owner types a second code by hand, any case and with spaces, and
-// gives that TV a member's profile. Each TV then polls the token endpoint and gets tokens for the chosen profile.
+// opens the address with the code in it (the TV's QR code) and signs in: the code only fills the field, and
+// nothing reaches the device-code routes until Find device is pressed. They see what asked and approve it. The
+// owner types a second code by hand, any case and with spaces, and gives that TV a member's profile; a third is
+// turned away through its confirmation. Each approved TV polls the token endpoint and gets tokens for the chosen
+// profile; the one turned away is told so.
 // Its own server, apart from the other e2e files'.
 //
 // The server doesn't serve the web app yet, so the address it gives the TV is on its own port. This test opens
@@ -105,14 +107,25 @@ describe('WEB-039: pairing a TV by its code, against the real server', () => {
     await page.getByLabel('Password').fill(SAM.password);
     await page.getByRole('button', { name: 'Sign in' }).click();
 
-    // Signed in, it lands on the page, with the code looked up and what asked shown, and focus on it.
+    // Signed in, it lands on the page with the code in the field, and has sent nothing about it.
+    const field = page.getByLabel('Code on the device');
+    await field.waitFor();
+    expect(await field.inputValue()).toBe(started.user_code);
+    await page.waitForTimeout(500);
+    expect(front.seen.filter((s) => s.url.startsWith('/api/v1/device-codes'))).toEqual([]);
+    expect((await poll(started.device_code)).code).toBe('DEVICE.AUTHORIZATION_PENDING');
+
+    // Find device looks it up, shows what asked, and moves focus there.
+    await page.getByRole('button', { name: 'Find device' }).click();
     const heading = page.getByRole('heading', { level: 2, name: '“Den TV” wants to join' });
     await heading.waitFor();
     expect(await heading.evaluate((el) => el === document.activeElement)).toBe(true);
     expect(await page.getByText(started.user_code, { exact: true }).count()).toBe(1);
     expect(await page.locator('dd').allInnerTexts()).toEqual(expect.arrayContaining(['Android TV', 'just now']));
 
-    // Nothing approved by itself: the TV is still waiting.
+    // Found, still nothing approved by itself. (The TV already polled once; it waits its interval first.)
+    expect(front.seen.filter((s) => s.url.startsWith('/api/v1/device-codes')).map((s) => s.url)).toEqual(['/api/v1/device-codes/lookup']);
+    await new Promise((r) => setTimeout(r, (started.interval_secs + 1) * 1000));
     expect((await poll(started.device_code)).code).toBe('DEVICE.AUTHORIZATION_PENDING');
     // A member is offered their own profile, and only it, chosen for them since there's one.
     const select = page.getByLabel('Profile it will use');
@@ -189,6 +202,20 @@ describe('WEB-039: pairing a TV by its code, against the real server', () => {
     await field.fill(started.user_code);
     await page.keyboard.press('Enter');
     await page.getByRole('alert').filter({ hasText: 'No device is waiting with that code.' }).waitFor();
+
+    // A third TV is turned away, only after its confirmation, which opens on Cancel.
+    const third = await startPairing('Garage TV');
+    await field.fill(third.user_code);
+    await page.keyboard.press('Enter');
+    await page.getByRole('heading', { level: 2, name: '“Garage TV” wants to join' }).waitFor();
+    await page.getByRole('button', { name: 'Turn away…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Turn away “Garage TV”?' });
+    await dialog.waitFor();
+    expect(await dialog.getByRole('button', { name: 'Cancel' }).evaluate((el) => el === document.activeElement)).toBe(true);
+    expect(front.seen.filter((s) => s.url === '/api/v1/device-codes/deny')).toHaveLength(0);
+    await dialog.getByRole('button', { name: 'Turn away', exact: true }).click();
+    await page.getByRole('heading', { level: 2, name: 'Turned away “Garage TV”' }).waitFor();
+    expect((await poll(third.device_code)).code).toBe('DEVICE.ACCESS_DENIED');
     await page.context().close();
   });
 });

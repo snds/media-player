@@ -1,7 +1,9 @@
 // WEB-039 (code part): "Pair a device", the page at the address a TV shows (`/link`). The person types the code
 // on the TV, sees what is asking (its name, kind, when it asked and when the code runs out), chooses which of
 // their profiles it gets, and approves it or turns it away. A code from the address (`/link?code=`, the TV's QR
-// code) is filled in and looked up, but only the Approve button approves. Loaded only when opened.
+// code) only fills the field: nothing is sent until the person presses Find device, because every lookup of a
+// wrong code spends one of their tries before the lockout, and a crafted link must not spend them. Only the
+// Approve button approves. Loaded only when opened.
 import type { ApiClient } from '@web/api';
 import { createSignal, For, onCleanup, onMount, Show, untrack, type JSX } from 'solid-js';
 import {
@@ -17,13 +19,14 @@ import {
   type CodeTrouble,
   type DeviceCodeDetails,
 } from './device-code';
+import { Dialog } from './Dialog';
 import { adviceLine, ago, bindableProfiles, expiresIn, PAIRING_TICK_MS, platformName, type ProfileGroup } from './pairing';
 
 export interface DeviceCodeProps {
   client: ApiClient;
   setTimer: (fn: () => void, ms: number) => () => void;
   now: () => number;
-  /** The code from the address, already normalised. Fills the field and is looked up; never approved by itself. */
+  /** The code from the address, already normalised. Only fills the field: never looked up or approved by itself. */
   initialCode: string | undefined;
   onBack: () => void;
 }
@@ -58,9 +61,12 @@ export function DeviceCodeScreen(props: DeviceCodeProps): JSX.Element {
   const [nowMs, setNowMs] = createSignal(clockNow());
   const [groups, setGroups] = createSignal<ProfileGroup[]>();
   const [groupsError, setGroupsError] = createSignal<string>();
+  // The turn-away confirmation is open: the TV can't undo it, so it's asked first.
+  const [confirmDeny, setConfirmDeny] = createSignal(false);
   let field: HTMLInputElement | undefined;
   let foundHeading: HTMLHeadingElement | undefined;
   let doneHeading: HTMLHeadingElement | undefined;
+  let denyButton: HTMLButtonElement | undefined;
   let stopped = false;
   let cancelTick: (() => void) | undefined;
 
@@ -68,6 +74,7 @@ export function DeviceCodeScreen(props: DeviceCodeProps): JSX.Element {
   const backToField = (message: string | undefined) => {
     cancelTick?.();
     cancelTick = undefined;
+    setConfirmDeny(false);
     setStep({ name: 'enter' });
     setWorking(undefined);
     setFieldError(message);
@@ -152,6 +159,7 @@ export function DeviceCodeScreen(props: DeviceCodeProps): JSX.Element {
     }
     if (stopped) return;
     if (trouble === 'expired' || trouble === 'used') return backToField(sayCodeTrouble(trouble));
+    if (!approving) closeDeny();
     setWorking(undefined);
     setActionError(sayCodeTrouble(trouble, error));
   };
@@ -174,6 +182,13 @@ export function DeviceCodeScreen(props: DeviceCodeProps): JSX.Element {
     void act(found, true, () => approveCode(client, found.code, profileId, unattended), profileName);
   };
 
+  /** Closes the turn-away question, with focus back on the button that asked it. */
+  const closeDeny = () => {
+    setConfirmDeny(false);
+    queueMicrotask(() => denyButton?.focus());
+  };
+
+  /** Turns the device away, only from the confirmation's own Turn away button. */
   const onDeny = () => {
     const found = step();
     if (found.name !== 'found') return;
@@ -189,6 +204,7 @@ export function DeviceCodeScreen(props: DeviceCodeProps): JSX.Element {
       cancelTick?.();
       cancelTick = undefined;
       setWorking(undefined);
+      setConfirmDeny(false);
       setTyped('');
       setStep({ name: 'done', approved: approving, deviceName: found.details.device_name, profileName });
       queueMicrotask(() => doneHeading?.focus());
@@ -203,11 +219,8 @@ export function DeviceCodeScreen(props: DeviceCodeProps): JSX.Element {
     backToField(undefined);
   };
 
-  onMount(() => {
-    // A code from the address is looked up so the person sees what asked; approving still needs the button.
-    if (initialCode) void look(initialCode);
-    else field?.focus();
-  });
+  // A code from the address waits in the field for Find device: opening a link sends nothing.
+  onMount(() => field?.focus());
   onCleanup(() => {
     stopped = true;
     cancelTick?.();
@@ -228,7 +241,11 @@ export function DeviceCodeScreen(props: DeviceCodeProps): JSX.Element {
       </p>
 
       <Show when={step().name === 'enter'}>
-        <p class="app__body">Type the code your TV or other device shows. It has 8 letters, like BCDF-GHJK.</p>
+        <p class="app__body">
+          {initialCode
+            ? 'The code from the link is filled in. Check it matches the code on your TV or other device, then press Find device.'
+            : 'Type the code your TV or other device shows. It has 8 letters, like BCDF-GHJK.'}
+        </p>
         <form class="app__form" onSubmit={onLook} novalidate>
           <label class="app__field">
             <span>Code on the device</span>
@@ -259,7 +276,7 @@ export function DeviceCodeScreen(props: DeviceCodeProps): JSX.Element {
             </p>
           </Show>
           <button class="app__button" type="submit" disabled={!!working()}>
-            Continue
+            Find device
           </button>
         </form>
       </Show>
@@ -334,14 +351,43 @@ export function DeviceCodeScreen(props: DeviceCodeProps): JSX.Element {
                 <button class="app__button" type="submit" disabled={!!working() || !groups()}>
                   Approve
                 </button>
-                <button class="app__back" type="button" disabled={!!working()} onClick={onDeny}>
-                  Turn away
+                <button
+                  class="app__back"
+                  type="button"
+                  disabled={!!working()}
+                  ref={(el) => (denyButton = el)}
+                  onClick={() => {
+                    setActionError(undefined);
+                    setConfirmDeny(true);
+                  }}
+                >
+                  Turn away…
                 </button>
                 <button class="app__back" type="button" disabled={!!working()} onClick={another}>
                   Use a different code
                 </button>
               </div>
             </form>
+            <Show when={confirmDeny()}>
+              <Dialog onClose={closeDeny} labelledBy="link-deny-heading">
+                <h2 class="app__heading" id="link-deny-heading">
+                  Turn away “{s().details.device_name}”?
+                </h2>
+                <p class="app__body">
+                  It won't get in with the code <strong class="app__code">{showCode(s().code)}</strong>. This can't be undone: to join, it will
+                  need a new code.
+                </p>
+                {/* A failure closes this and is said beside the device, with the other problems. */}
+                <div class="app__actions">
+                  <button class="app__button" type="button" disabled={!!working()} onClick={onDeny}>
+                    Turn away
+                  </button>
+                  <button class="app__back" type="button" data-autofocus onClick={closeDeny}>
+                    Cancel
+                  </button>
+                </div>
+              </Dialog>
+            </Show>
           </div>
         )}
       </Show>
