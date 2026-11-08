@@ -18,6 +18,7 @@ import {
   itemName,
   jumpIndex,
   jumpLetters,
+  loadingLine,
   railsOf,
   resultGroups,
   sortItems,
@@ -32,6 +33,7 @@ import {
   type SortKey,
 } from './items';
 import { fileName } from './server';
+import { VirtualGrid, type GridHandle } from './VirtualGrid';
 
 /** What a list can move focus to from outside, such as the A–Z jump. */
 export interface ListHandle {
@@ -110,6 +112,9 @@ export function CardList<T>(props: {
   );
 }
 
+/** A card's small line: a film's or show's year. Seasons and episodes have none. */
+const yearNote = (item: Item) => (item.year != null && item.kind !== 'episode' && item.kind !== 'season' ? String(item.year) : undefined);
+
 /** Cards for items, named as GP-4 asks. */
 function ItemCards(props: {
   label: string;
@@ -125,7 +130,7 @@ function ItemCards(props: {
       items={props.items}
       layout={props.layout}
       name={itemName}
-      note={(item) => props.notes?.get(item.id) ?? (item.year != null && item.kind !== 'episode' && item.kind !== 'season' ? String(item.year) : undefined)}
+      note={(item) => props.notes?.get(item.id) ?? yearNote(item)}
       aria={(item, i, n) => cardLabel(item, i, n, props.notes?.get(item.id))}
       onOpen={props.onOpen}
       {...(props.handle ? { handle: props.handle } : {})}
@@ -266,18 +271,21 @@ export function HomeScreen(props: {
 
 /**
  * A library (WEB-033, GP-5): its films and shows as a grid, with Sort, a Films/Shows filter when it holds
- * both, and an A–Z jump when sorted by title. The jump moves focus to the first card under that letter.
+ * both, and an A–Z jump when sorted by title. The jump moves focus to the first card under that letter,
+ * scrolling to it however far down it is. The grid is virtualised (VirtualGrid), so 10,000 titles scroll
+ * smoothly. `loading` means more pages are still arriving: the grid shows what has come so far.
  */
 export function LibraryScreen(props: {
   library: Library;
   items: readonly Item[];
+  loading?: boolean;
   onBack: () => void;
   onItem: (item: Item) => void;
 }): JSX.Element {
   const [sort, setSort] = createSignal<SortKey>('title');
   const [kind, setKind] = createSignal<KindFilter>('all');
   const shown = createMemo(() => sortItems(filterItems(props.items, kind()), sort()));
-  let grid: ListHandle | undefined;
+  let grid: GridHandle | undefined;
 
   const jump = (letter: string) => {
     const i = jumpIndex(shown(), letter);
@@ -322,7 +330,20 @@ export function LibraryScreen(props: {
             </For>
           </nav>
         </Show>
-        <ItemCards label={props.library.name} items={shown()} layout="grid" onOpen={props.onItem} handle={(h) => (grid = h)} />
+        <Show when={props.loading}>
+          <p class="app__body">{loadingLine(props.items.length)}</p>
+        </Show>
+        <VirtualGrid
+          label={props.library.name}
+          items={shown()}
+          key={(item) => item.id}
+          name={itemName}
+          note={yearNote}
+          aria={(item, i, n) => cardLabel(item, i, n, undefined, props.loading ?? false)}
+          loading={props.loading ?? false}
+          onOpen={props.onItem}
+          handle={(h) => (grid = h)}
+        />
       </Show>
     </section>
   );

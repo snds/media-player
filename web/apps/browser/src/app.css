@@ -255,6 +255,48 @@ body {
   list-style: none;
 }
 
+/*
+ * The library grid, virtualised (WEB-033): a scroll box of its own, with only the rows in view drawn. Each
+ * card is placed by the script from the sizes below, so every card is the same height and the grid knows
+ * where any row sits without drawing it. The probe carries the card's least width and its height; the
+ * list's gap is read from the list itself.
+ */
+.app__vgrid-scroll {
+  position: relative;
+  block-size: 70vh;
+  min-block-size: calc(var(--size-hit-min) * 8);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--size-space-xs);
+}
+
+.app__vgrid {
+  position: relative;
+  gap: var(--poster-card-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  contain: layout;
+}
+
+.app__vgrid > li {
+  position: absolute;
+  contain: layout paint style;
+}
+
+.app__vgrid-probe {
+  position: absolute;
+  inline-size: calc(var(--size-hit-min) * 4);
+  block-size: calc(var(--size-hit-min) * 3);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.app__vgrid .app__card-item {
+  block-size: 100%;
+  overflow: hidden;
+}
+
 .app__card-item {
   display: grid;
   gap: var(--size-space-xs);
