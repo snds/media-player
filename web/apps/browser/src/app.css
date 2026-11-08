@@ -60,7 +60,8 @@ body {
   letter-spacing: var(--type-label-letter-spacing);
 }
 
-.app__field input {
+.app__field input,
+.app__field select {
   min-block-size: var(--size-hit-min);
   padding-inline: var(--size-space-sm);
   border: 1px solid var(--color-border-subtle);
@@ -120,7 +121,10 @@ body {
 .app__button:focus-visible,
 .app__item:focus-visible,
 .app__back:focus-visible,
-.app__field input:focus-visible {
+.app__field input:focus-visible,
+.app__field select:focus-visible,
+.app__card-item:focus-visible,
+.app__letter:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus-ring);
 }
 
@@ -128,6 +132,70 @@ body {
 .app__item:disabled {
   cursor: default;
   color: var(--color-text-secondary);
+}
+
+/* The account bar: who's watching, Switch profile and Sign out. */
+.app__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-space-sm);
+  align-items: center;
+  justify-content: end;
+  inline-size: min(100%, 60rem);
+}
+
+/* Who's watching (WEB-036, GP-3): one row of profiles, centred. */
+.app__profiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-space-md);
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app__profile {
+  display: grid;
+  gap: var(--size-space-xs);
+  justify-items: center;
+  min-inline-size: calc(var(--size-hit-min) * 3);
+  padding: var(--size-space-sm);
+  border: 1px solid transparent;
+  border-radius: var(--size-radius-md);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-letter-spacing);
+  cursor: pointer;
+}
+
+.app__profile:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+}
+
+.app__profile[aria-disabled='true'] {
+  cursor: default;
+}
+
+.app__avatar {
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--size-hit-min) * 2);
+  block-size: calc(var(--size-hit-min) * 2);
+  border-radius: 50%;
+  background: var(--color-surface-overlay);
+  font: var(--type-headline);
+  letter-spacing: var(--type-headline-letter-spacing);
+}
+
+.app__tag {
+  padding-inline: var(--size-space-xs);
+  border-radius: var(--size-radius-sm);
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-letter-spacing);
 }
 
 .app__facts {
@@ -150,4 +218,108 @@ body {
   aspect-ratio: 16 / 9;
   border-radius: var(--size-radius-md);
   background: var(--color-scrim);
+}
+
+/* Home, library and details (WEB-032, WEB-033, WEB-034). Cards are plain until DS-005 sets the look. */
+.app__section {
+  display: grid;
+  gap: var(--size-space-sm);
+}
+
+.app__heading {
+  margin: 0;
+  padding: 0;
+  font: var(--type-headline);
+  letter-spacing: var(--type-headline-letter-spacing);
+}
+
+/* A rail: one row that scrolls sideways, as on TV. */
+.app__rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(calc(var(--size-hit-min) * 4), max-content);
+  gap: var(--poster-card-gap);
+  margin: 0;
+  padding: var(--size-space-xs);
+  overflow-x: auto;
+  list-style: none;
+}
+
+/* A grid that wraps; the arrow keys read how many fit across from the layout. */
+.app__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--size-hit-min) * 4), 1fr));
+  gap: var(--poster-card-gap);
+  margin: 0;
+  padding: var(--size-space-xs);
+  list-style: none;
+}
+
+.app__card-item {
+  display: grid;
+  gap: var(--size-space-xs);
+  align-content: start;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: calc(var(--size-hit-min) * 2);
+  padding: var(--size-space-sm);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--poster-card-radius);
+  background: var(--color-surface-overlay);
+  color: var(--color-text-primary);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-letter-spacing);
+  text-align: start;
+  cursor: pointer;
+}
+
+.app__card-note {
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-letter-spacing);
+}
+
+.app__search {
+  display: grid;
+}
+
+.app__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-space-md);
+}
+
+/* The A-Z jump. */
+.app__jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-space-xs);
+}
+
+.app__letter {
+  min-inline-size: var(--size-hit-min);
+  min-block-size: var(--size-hit-min);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--size-radius-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-letter-spacing);
+  cursor: pointer;
+}
+
+.app__versions {
+  display: grid;
+  gap: var(--size-space-md);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.app__version {
+  display: grid;
+  gap: var(--size-space-xs);
+  padding: var(--size-space-sm);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--size-radius-md);
 }

@@ -43,21 +43,22 @@ api_enum! {
 
 api_names! {
     /// What a player reports with `Action::Player`.
+    #[repr(u8)]
     pub enum PlayerEvent {
         /// Playback began. This position counts as saved already.
-        Started,
+        Started = 1,
         /// A regular update while playing.
-        Tick,
+        Tick = 2,
         /// The person jumped. The next save sends the new position.
-        Seeked,
-        Paused,
-        Resumed,
+        Seeked = 3,
+        Paused = 4,
+        Resumed = 5,
         /// Playback ended, or the person left the player.
-        Stopped,
+        Stopped = 6,
         /// The player stopped to buffer.
-        Stalled,
+        Stalled = 7,
         /// Buffering ended.
-        StallEnded,
+        StallEnded = 8,
     }
 }
 
@@ -125,10 +126,11 @@ api_enum! {
 }
 
 api_names! {
+    #[repr(u8)]
     pub enum PlanStatusView {
-        Ready,
+        Ready = 1,
         /// A reason with `presented` set says why.
-        Unplayable,
+        Unplayable = 2,
     }
 }
 
@@ -164,19 +166,21 @@ api_record! {
 }
 
 api_names! {
+    #[repr(u8)]
     pub enum SubtitleServiceKindView {
         /// Existing subtitles, such as OpenSubtitles.
-        Library,
+        Library = 1,
         /// New subtitles written from the film's sound.
-        AiGenerator,
+        AiGenerator = 2,
     }
 }
 
 api_names! {
+    #[repr(u8)]
     pub enum SubtitleServiceAbilityView {
-        Search,
-        GenerateNow,
-        AddToQueue,
+        Search = 1,
+        GenerateNow = 2,
+        AddToQueue = 3,
     }
 }
 
@@ -273,12 +277,17 @@ api_record! {
 macro_rules! binding_error_codes {
     ($(
         $(#[$meta:meta])*
-        $name:ident = $id:literal, $source:ident, $severity:ident, $retryable:literal, $fix:ident, $audience:ident;
+        // `tt`, not `literal`: UniFFI only reads a bare literal, and a `literal` fragment
+        // reaches it wrapped in an invisible group.
+        $name:ident = $num:tt, $id:literal, $source:ident, $severity:ident, $retryable:literal, $fix:ident, $audience:ident;
     )*) => {
         api_names! {
             /// Every error code, from the shared catalogue in `core_errors` (CORE-080). The
             /// stable string form, such as `AUTH.TOKEN_REVOKED`, comes from `describeError`.
-            pub enum ErrorCode { $($(#[$meta])* $name,)* }
+            /// In Swift and Kotlin the raw value is the code's fixed number, and new codes only
+            /// ever go at the end. TypeScript has the camelCase name.
+            #[repr(u16)]
+            pub enum ErrorCode { $($(#[$meta])* $name = $num,)* }
         }
 
         impl From<core_errors::ErrorCode> for ErrorCode {
@@ -298,10 +307,11 @@ macro_rules! binding_error_codes {
 core_errors::error_catalogue!(binding_error_codes);
 
 api_names! {
+    #[repr(u8)]
     pub enum Severity {
-        Info,
-        Warn,
-        Blocking,
+        Info = 1,
+        Warn = 2,
+        Blocking = 3,
     }
 }
 
@@ -317,10 +327,13 @@ impl From<core_errors::Severity> for Severity {
 
 /// Declares the boundary's `FixAction` from the shared catalogue.
 macro_rules! binding_fix_actions {
-    ($($(#[$meta:meta])* $name:ident,)*) => {
+    // `tt` for the same reason as `binding_error_codes`.
+    ($($(#[$meta:meta])* $name:ident = $num:tt,)*) => {
         api_names! {
-            /// The one next step for an error (core/01 section 8.1), from `core_errors`.
-            pub enum FixAction { $($(#[$meta])* $name,)* }
+            /// The one next step for an error (core/01 section 8.1), from `core_errors`. In
+            /// Swift and Kotlin the raw value is the action's fixed number.
+            #[repr(u8)]
+            pub enum FixAction { $($(#[$meta])* $name = $num,)* }
         }
 
         impl From<core_errors::FixAction> for FixAction {
@@ -408,3 +421,64 @@ impl fmt::Display for CoreError {
 }
 
 impl std::error::Error for CoreError {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_boundary_carries_the_catalogues_numbers() {
+        // Swift's raw value and Kotlin's `value` come from these discriminants, so they must
+        // be the catalogue's fixed numbers (core/01 section 8.2).
+        for entry in core_errors::CATALOGUE {
+            assert_eq!(
+                ErrorCode::from(entry.code) as u16,
+                entry.code as u16,
+                "{}",
+                entry.id
+            );
+        }
+        for fix in core_errors::FixAction::ALL {
+            assert_eq!(FixAction::from(*fix) as u8, *fix as u8, "{fix:?}");
+        }
+    }
+
+    #[test]
+    fn plain_name_enums_are_numbered_from_one_in_order() {
+        // The append-only rule: a case's number is its place, which is what UniFFI sends.
+        let lists: [&[u8]; 5] = [
+            &[
+                Severity::Info as u8,
+                Severity::Warn as u8,
+                Severity::Blocking as u8,
+            ],
+            &[
+                PlanStatusView::Ready as u8,
+                PlanStatusView::Unplayable as u8,
+            ],
+            &[
+                SubtitleServiceKindView::Library as u8,
+                SubtitleServiceKindView::AiGenerator as u8,
+            ],
+            &[
+                SubtitleServiceAbilityView::Search as u8,
+                SubtitleServiceAbilityView::GenerateNow as u8,
+                SubtitleServiceAbilityView::AddToQueue as u8,
+            ],
+            &[
+                PlayerEvent::Started as u8,
+                PlayerEvent::Tick as u8,
+                PlayerEvent::Seeked as u8,
+                PlayerEvent::Paused as u8,
+                PlayerEvent::Resumed as u8,
+                PlayerEvent::Stopped as u8,
+                PlayerEvent::Stalled as u8,
+                PlayerEvent::StallEnded as u8,
+            ],
+        ];
+        for list in lists {
+            let expected: Vec<u8> = (1..=list.len() as u8).collect();
+            assert_eq!(list, expected.as_slice());
+        }
+    }
+}

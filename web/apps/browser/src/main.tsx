@@ -18,12 +18,23 @@ function sessionStorageOrNothing(): Storage | undefined {
   }
 }
 
+/** The same for localStorage, where only the last profile chosen is kept (WEB-036). */
+function localStorageOrNothing(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 const deps: AppDeps = {
   origin: window.location.origin,
   // Opened at once, so it's ready by the time sign-in finishes.
   cache: openCache(),
   // Only so a refresh token the old stopgap saved here is deleted. The sign-in is an HttpOnly cookie now.
   storage: sessionStorageOrNothing(),
+  // The last profile chosen here: IDs and the sign-in name, never a token or a password.
+  memory: localStorageOrNothing(),
   locks: 'locks' in navigator ? navigator.locks : undefined,
   // Loaded on the first Play, not in the first download (WEB-007). HlsAdapter loads it the same way.
   probe: async () => {

@@ -224,7 +224,7 @@ fn kind_view(stored: &str) -> ItemKindView {
     }
 }
 
-fn item_view(row: ItemRow) -> Item {
+pub(crate) fn item_view(row: ItemRow) -> Item {
     Item {
         kind: kind_view(&row.kind),
         match_source: FieldSource::from_stored(&row.match_source).into(),

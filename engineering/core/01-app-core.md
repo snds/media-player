@@ -270,6 +270,16 @@ pub struct CoreError {
 
 **CI gate (CORE-101):** `cargo-semver-checks` on `bindings/api`, plus a diff of generated Swift/Kotlin/TS signatures. A breaking diff without a MAJOR bump fails the build.
 
+**Enum numbers are append-only.** UniFFI (0.32) sends an enum case to Swift and Kotlin as its place in the Rust declaration, counting from 1. It ignores the Rust discriminant on the wire. So adding a case anywhere but the end shifts every case after it, which is a breaking change. The rules:
+- A new case goes at the end of its enum. That's MINOR.
+- Moving, renumbering or removing a case is MAJOR.
+- Every enum of plain names states its numbers, from 1 in the order written (`#[repr(u8)]` or `#[repr(u16)]`, `Case = N`). Swift shows the number as the raw value and Kotlin as `value`, so an app can log or store it. It must equal the case's place, so it's the same number that crosses the boundary.
+- Enums whose cases carry fields can't have raw values in Swift. For them only the order counts.
+- The error catalogue (`error_catalogue!` in `core/crates/errors`) follows the same rule. A new code goes at the end of the list, with a comment naming its area. Its string form, such as `AUTH.TOKEN_REVOKED`, never changes either.
+- TypeScript and WebAssembly carry the camelCase name, never a number.
+
+`core/scripts/abi-check.py` enforces this. It fails when a number doesn't match its place, and when, against the base branch, a case moved or went without a MAJOR bump. `core/scripts/test_abi_check.py` tests it. `core-abi` 2.0 brought this in, before any app shipped: 1.5 had shifted existing `ErrorCode` numbers by adding codes in the middle.
+
 ## 9. Size and memory budgets per surface
 
 These replace the single "≤ 6 MB per CPU type" goal (plans/02 §2 goal 3). All are **proposals** to be confirmed by CORE-099 measurements. Sizes are for the core alone, release build, stripped.

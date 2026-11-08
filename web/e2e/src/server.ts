@@ -37,16 +37,16 @@ export const OWNER = { username: 'owner', password: 'e2e owner passphrase' };
 export const SECRET_TITLE = 'E2ESECRETTITLE';
 
 /**
- * Six seconds of a moving test pattern and a 440 Hz tone, drawn by FFmpeg's own filters: H.264 from
+ * Six seconds (or `seconds`) of a moving test pattern and a 440 Hz tone, drawn by FFmpeg's own filters: H.264 from
  * OpenH264 and AAC, in Matroska. Stereo, at 48 kHz. A browser can't read Matroska, so the server has to repackage it as
  * HLS, and the picture is copied, not converted.
  */
-export function makeClip(ffmpeg: string, out: string): void {
+export function makeClip(ffmpeg: string, out: string, seconds = 6): void {
   const run = spawnSync(
     ffmpeg,
     [
       '-hide_banner', '-nostdin', '-v', 'error', '-y',
-      '-filter_complex', 'testsrc2=s=320x180:r=24:d=6,format=yuv420p[v];sine=frequency=440:duration=6[a]',
+      '-filter_complex', `testsrc2=s=320x180:r=24:d=${seconds},format=yuv420p[v];sine=frequency=440:duration=${seconds}[a]`,
       '-map', '[v]', '-map', '[a]',
       '-c:v', 'libopenh264', '-b:v', '400k', '-g', '24',
       '-c:a', 'aac', '-b:a', '64k', '-ac', '2', '-ar', '48000',

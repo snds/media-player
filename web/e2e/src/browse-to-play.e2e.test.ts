@@ -8,14 +8,14 @@
 //   pnpm --filter @web/e2e exec playwright-core install chromium-headless-shell
 //   pnpm --filter @web/e2e run test:e2e
 // MP_SERVER_BIN and MP_TEST_FFMPEG name other builds.
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApiClient, speaksOurDocument, type ApiClient, type Library, type PlaybackAnswer } from '@web/api';
+import { createApiClient, speaksOurDocument, type ApiClient, type components, type Library, type PlaybackAnswer } from '@web/api';
 import type { DeviceCaps } from '@web/capabilities';
 import { connect, listFiles, listLibraries, signIn, start, stopSession } from '../../apps/browser/src/server';
 import { startFront, type Front, type Seen } from './front';
@@ -52,10 +52,12 @@ let browser: Browser;
 let appDir: string;
 let library: Library;
 let ownerClient: ApiClient;
+let ffmpegPath: string;
 
 beforeAll(async () => {
   const bin = serverBinary();
   const { ffmpeg, ffprobe } = ffmpegTools();
+  ffmpegPath = ffmpeg;
   server = await startServer(bin, ffprobe);
   try {
     ownerClient = (await claim(server)).client;
@@ -239,7 +241,11 @@ describe("WEB-051: HlsAdapter plays the server's HLS in headless Chromium", () =
 });
 
 describe('Browse to play in the app', () => {
-  it('signs in, lists the library, opens the file, plays it, explains the stream, and stops', async () => {
+  it('signs in, opens the library, opens the film, plays it, explains the stream, and stops', async () => {
+    // The film's title as the scan matched it, read the way the app reads it: through the items route.
+    const listed = await ownerClient.GET('/api/v1/libraries/{library_id}/items', { params: { path: { library_id: library.id } } });
+    expect(listed.data?.items).toHaveLength(1);
+    const title = listed.data!.items[0]!.title;
     const page = await browser.newPage();
     const from = front.seen.length;
     await page.goto(`${front.origin}/`);
@@ -247,9 +253,11 @@ describe('Browse to play in the app', () => {
     await page.getByLabel('Password').fill(OWNER.password);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.getByRole('heading', { name: 'Libraries' }).waitFor();
-    await page.getByRole('button', { name: 'Films' }).click();
-    await page.getByRole('button', { name: 'clip.mkv' }).click();
-    await page.getByRole('heading', { name: 'clip.mkv' }).waitFor();
+    await page.getByRole('list', { name: 'Libraries' }).getByRole('button', { name: 'Films' }).click();
+    await page.getByRole('list', { name: 'Films' }).getByRole('button', { name: `${title}, film` }).click();
+    await page.getByRole('heading', { name: title, exact: true }).waitFor();
+    // An admin's version names its file, which tells copies apart; the picture is known before Play.
+    expect(await page.getByRole('group', { name: 'Version' }).innerText()).toContain('clip.mkv');
     expect(await page.locator('.app__facts').innerText()).toContain('h264, 320 × 180');
     await page.getByRole('button', { name: 'Play' }).click();
 
@@ -292,7 +300,7 @@ describe('Browse to play in the app', () => {
     // Stopping ends the session on the server.
     const before = front.seen.length;
     await page.getByRole('button', { name: 'Stop and go back' }).click();
-    await page.getByRole('heading', { name: 'clip.mkv' }).waitFor();
+    await page.getByRole('heading', { name: title, exact: true }).waitFor();
     await expect
       .poll(() => front.seen.slice(before).find((s) => s.method === 'DELETE')?.status, { timeout: 10_000 })
       .toBe(204);
@@ -444,3 +452,233 @@ describe('Browse to play in the app', () => {
   });
 });
 
+describe("WEB-036: who's watching, against the real server", () => {
+  /** Synthetic member account. Not a real account anywhere. */
+  const SAM = { username: 'sam', password: 'e2e member passphrase' };
+  let family: Library;
+  let samProfile: components['schemas']['Profile'];
+  let miaProfile: components['schemas']['Profile'];
+
+  // A second library with two rated films: a 4-second one rated US:G, and a 3-second one rated US:R, each
+  // with its own NFO. Sam is a member with all libraries; Mia is Sam's child profile, ceiling 10, given
+  // only this library. The owner sets it up, through the API, as a person would.
+  beforeAll(async () => {
+    const folder = path.join(path.dirname(server.mediaDir), 'family');
+    mkdirSync(folder, { recursive: true });
+    makeClip(ffmpegPath, path.join(folder, 'kids.mkv'), 4);
+    writeFileSync(path.join(folder, 'kids.nfo'), '<movie><title>E2E kids film</title><mpaa>US:G</mpaa></movie>');
+    makeClip(ffmpegPath, path.join(folder, 'grown.mkv'), 3);
+    writeFileSync(path.join(folder, 'grown.nfo'), '<movie><title>E2E grown-up film</title><mpaa>US:R</mpaa></movie>');
+    family = await addLibrary(ownerClient, 'Family', folder);
+    const user = await ownerClient.POST('/api/v1/users', { body: { ...SAM, display_name: 'Sam', role: 'member' } });
+    if (!user.data) throw new Error(`Could not create Sam: ${JSON.stringify(user.error)}`);
+    const userId = user.data.id;
+    const child = await ownerClient.POST('/api/v1/users/{user_id}/profiles', {
+      params: { path: { user_id: userId } },
+      body: { name: 'Mia', is_child: true, rating_ceiling_age: 10 },
+    });
+    if (!child.data) throw new Error(`Could not create Mia: ${JSON.stringify(child.error)}`);
+    miaProfile = child.data;
+    const access = await ownerClient.PUT('/api/v1/profiles/{profile_id}/library-access', {
+      params: { path: { profile_id: miaProfile.id } },
+      body: { all_libraries: false, library_ids: [family.id] },
+    });
+    if (access.response.status >= 300) throw new Error(`Could not give Mia the library: ${JSON.stringify(access.error)}`);
+    const listed = await ownerClient.GET('/api/v1/users/{user_id}/profiles', { params: { path: { user_id: userId } } });
+    samProfile = listed.data!.items.find((p) => p.is_primary)!;
+  });
+
+  const focused = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+  const libraryButtons = (page: Page) => page.getByRole('list', { name: 'Libraries' }).getByRole('button').allInnerTexts();
+
+  /** The titles in Family for a sign-in made the way the picker makes it: Sam's password, naming a profile. */
+  async function familyTitlesAs(profileId: string | undefined): Promise<string[]> {
+    const conn = connect(server.origin);
+    const tokens = await signIn(conn.client, SAM.username, SAM.password, {}, profileId);
+    expect(tokens.profile_id).toBe(profileId ?? samProfile.id);
+    conn.setToken(tokens.access_token);
+    const items = await conn.client.GET('/api/v1/libraries/{library_id}/items', { params: { path: { library_id: family.id } } });
+    await conn.client.POST('/api/v1/auth/sign-out');
+    return (items.data?.items ?? []).map((i) => i.title).sort();
+  }
+
+  it("J10: a sign-in that names the kids profile reaches only the film under its ceiling; the main profile reaches both", async () => {
+    expect(await familyTitlesAs(miaProfile.id)).toEqual(['E2E kids film']);
+    expect(await familyTitlesAs(undefined)).toEqual(['E2E grown-up film', 'E2E kids film']);
+  });
+
+  it('asks who is watching, picks the kids profile by keyboard, keeps it after a reload, and switches back only with the password', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const from = front.seen.length;
+    await page.goto(`${front.origin}/`);
+    await page.getByLabel('Username').fill(SAM.username);
+    await page.getByLabel('Password').fill(SAM.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+
+    // One row, focus on the first, arrows move along it, Enter picks.
+    await page.getByRole('heading', { name: "Who's watching?" }).waitFor();
+    expect(samProfile.name).toBe('Sam');
+    expect(await focused(page)).toBe('Sam, profile, 1 of 2');
+    await page.keyboard.press('ArrowRight');
+    expect(await focused(page)).toBe('Mia, kids profile, 2 of 2');
+    await page.keyboard.press('Enter');
+    await page.getByText('Watching as Mia').waitFor();
+
+    // The server bound Mia at the second sign-in, and the first device was signed out with its own token.
+    const signIns = front.seen.slice(from).filter((s) => s.url === '/api/v1/auth/password');
+    expect(signIns.map((s) => s.status)).toEqual([200, 200]);
+    expect(signIns.map((s) => (JSON.parse(s.body!) as { profile_id?: string }).profile_id ?? null)).toEqual([null, miaProfile.id]);
+    const outs = front.seen.slice(from).filter((s) => s.url === '/api/v1/auth/sign-out');
+    expect(outs).toHaveLength(1);
+    expect(outs[0]).toMatchObject({ status: 204 });
+    expect(outs[0]!.headers.authorization).toMatch(/^Bearer /);
+    expect(outs[0]!.headers['x-token-transport']).toBeUndefined();
+
+    // J10: in the app, Mia reaches only the library she was given. Her films are checked in the next test.
+    await page.getByRole('status').waitFor({ state: 'detached' });
+    expect(await libraryButtons(page)).toEqual(['Family']);
+
+    // Remembered here: IDs and the name only. A reload stays on Mia, with no picker and no password.
+    const memory = await page.evaluate(() => localStorage.getItem('mp-last-profile'));
+    expect(JSON.parse(memory!)).toEqual({ username: 'sam', userId: samProfile.user_id, profileId: miaProfile.id });
+    const beforeReload = front.seen.length;
+    await page.reload();
+    await page.getByText('Watching as Mia').waitFor();
+    expect(await page.getByRole('heading', { name: "Who's watching?" }).count()).toBe(0);
+    expect(front.seen.slice(beforeReload).some((s) => s.url === '/api/v1/auth/password')).toBe(false);
+    await page.getByRole('status').waitFor({ state: 'detached' });
+
+    // Switching from a kids profile asks for the password first, and names no other profile.
+    await page.getByRole('button', { name: 'Switch profile' }).click();
+    await page.getByRole('heading', { name: 'Switch profile' }).waitFor();
+    expect(await page.locator('main').innerText()).not.toContain('Sam');
+    await page.getByLabel('Password').fill('a wrong passphrase');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    expect(await page.getByRole('alert').innerText()).toBeTruthy();
+    expect(await page.getByRole('heading', { name: "Who's watching?" }).count()).toBe(0);
+    await page.getByLabel('Password').fill(SAM.password);
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('heading', { name: "Who's watching?" }).waitFor();
+    expect(await focused(page)).toBe('Mia, kids profile, 2 of 2, used last time');
+    await page.getByRole('button', { name: /^Sam/ }).click();
+    await page.getByText('Watching as Sam').waitFor();
+    await page.getByRole('status').waitFor({ state: 'detached' });
+
+    // Sam sees both libraries. Mia's saved answers are gone from the browser.
+    expect((await libraryButtons(page)).sort()).toEqual(['Family', 'Films']);
+    const entries = await page.evaluate(
+      () =>
+        new Promise<{ scope: string }[]>((resolve, reject) => {
+          const open = indexedDB.open('mp-cache');
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const all = open.result.transaction('entries').objectStore('entries').getAll();
+            all.onsuccess = () => resolve(all.result as { scope: string }[]);
+          };
+        }),
+    );
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) expect(entry.scope).not.toContain(miaProfile.id);
+    expect(entries.some((e) => e.scope.includes(samProfile.id))).toBe(true);
+    // No token anywhere script can read, after all that.
+    const storage = await page.evaluate(() => JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]));
+    expect(JSON.stringify(entries) + storage).not.toMatch(/mp[ar]_/);
+
+    // Signing out forgets the remembered profile too.
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.getByRole('heading', { name: 'Sign in' }).waitFor();
+    expect(await page.evaluate(() => localStorage.length)).toBe(0);
+    await context.close();
+  });
+
+  it('J10, WEB-032, WEB-033, WEB-034: the kids profile browses and plays the G film, and never sees the R film: not on Home, in search, in the library, nor in any answer', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    // Every answer from the server's API this page receives, to check none mentions the R film.
+    const bodies: Promise<string>[] = [];
+    page.on('response', (response) => {
+      if (new URL(response.url()).pathname.startsWith('/api/')) bodies.push(response.text().catch(() => ''));
+    });
+    const R = 'E2E grown-up film';
+    const G = 'E2E kids film';
+    await page.goto(`${front.origin}/`);
+    await page.getByLabel('Username').fill(SAM.username);
+    await page.getByLabel('Password').fill(SAM.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: /^Mia, kids profile/ }).click();
+    await page.getByText('Watching as Mia').waitFor();
+
+    // Home: her one library, and the G film in Recently added; the R film nowhere.
+    const recent = page.getByRole('list', { name: 'Recently added' });
+    await recent.getByRole('button', { name: `${G}, film` }).waitFor();
+    await page.getByRole('status').waitFor({ state: 'detached' });
+    expect(await libraryButtons(page)).toEqual(['Family']);
+    expect(await recent.getByRole('button').count()).toBe(1);
+    expect(await page.locator('main').innerText()).not.toContain(R);
+
+    // Search for what both titles share: only the G film comes back.
+    const fromSearch = front.seen.length;
+    await page.getByRole('searchbox').fill('E2E');
+    await page.getByRole('searchbox').press('Enter');
+    const films = page.getByRole('region', { name: 'Films, 1 result' });
+    await films.waitFor();
+    expect(await films.getByRole('button').allInnerTexts()).toEqual([expect.stringContaining(G)]);
+    expect(await page.locator('main').innerText()).not.toContain(R);
+    expect(front.seen.slice(fromSearch).some((s) => s.url.startsWith('/api/v1/search?q=E2E'))).toBe(true);
+    await page.getByRole('searchbox').fill('');
+    await recent.waitFor();
+
+    // The library: one card, the G film. Arrow keys and Enter open it, as a TV remote would.
+    await page.getByRole('list', { name: 'Libraries' }).getByRole('button', { name: 'Family' }).click();
+    const grid = page.getByRole('list', { name: 'Family' });
+    await grid.waitFor();
+    expect(await grid.getByRole('button').count()).toBe(1);
+    expect(await page.locator('main').innerText()).not.toContain(R);
+    await grid.getByRole('button').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+
+    // Details: the version's picture and sound before Play, then real pictures from her own sign-in.
+    await page.getByRole('heading', { name: G, exact: true }).waitFor();
+    const version = await page.getByRole('group', { name: 'Version' }).innerText();
+    expect(version).toContain('h264, 320 × 180');
+    expect(version).toContain('aac, stereo');
+    // No path for someone who isn't an admin.
+    expect(version).not.toContain('.mkv');
+    const fromPlay = front.seen.length;
+    await page.getByRole('button', { name: 'Play' }).click();
+    await page.waitForFunction(
+      () => {
+        const v = document.querySelector('video');
+        return !!v && v.currentTime > 1.5 && v.getVideoPlaybackQuality().totalVideoFrames > 24 && !v.paused;
+      },
+      undefined,
+      { timeout: 90_000 },
+    );
+    const started = front.seen.slice(fromPlay).filter((s) => s.method === 'POST' && s.url === '/api/v1/playback/sessions');
+    expect(started.map((s) => s.status)).toEqual([201]);
+    await page.getByRole('button', { name: 'Stop and go back' }).click();
+    await page.getByRole('heading', { name: G, exact: true }).waitFor();
+
+    // Asked directly for the R film's page, as a deep link would, Mia's sign-in gets "no such item".
+    const conn = connect(server.origin);
+    const owner = await signIn(conn.client, OWNER.username, OWNER.password);
+    conn.setToken(owner.access_token);
+    const all = await conn.client.GET('/api/v1/libraries/{library_id}/items', { params: { path: { library_id: family.id } } });
+    const rFilm = all.data!.items.find((i) => i.title === R)!;
+    expect(rFilm).toBeTruthy();
+    const kid = connect(server.origin);
+    kid.setToken((await signIn(kid.client, SAM.username, SAM.password, {}, miaProfile.id)).access_token);
+    const deep = await kid.client.GET('/api/v1/items/{item_id}', { params: { path: { item_id: rFilm.id } } });
+    expect(deep.response.status).toBe(404);
+    await kid.client.POST('/api/v1/auth/sign-out');
+    await conn.client.POST('/api/v1/auth/sign-out');
+
+    // Not one answer the app was given mentions the R film.
+    const texts = await Promise.all(bodies);
+    expect(texts.length).toBeGreaterThan(5);
+    for (const text of texts) expect(text).not.toContain(R);
+    await context.close();
+  });
+});

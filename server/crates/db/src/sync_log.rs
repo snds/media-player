@@ -3,7 +3,7 @@
 
 use sqlx::{Any, Transaction};
 
-use crate::{Db, DbError};
+use crate::{Db, DbError, WatchState};
 
 /// One stored event.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -112,7 +112,8 @@ impl SyncWrite<'_> {
         .await?)
     }
 
-    /// Appends an event at the next arrival number, and records its ID as known.
+    /// Appends an event at the next arrival number, and records its ID as known. `item_id` is the
+    /// item the event is about, or `""` for a playlist event.
     pub async fn append(
         &mut self,
         device: i64,
@@ -120,6 +121,7 @@ impl SyncWrite<'_> {
         stored: (i64, i64),
         arrived_at_ms: i64,
         event_json: &str,
+        item_id: &str,
     ) -> Result<(), DbError> {
         sqlx::query(
             "INSERT INTO sync_known (profile_sync_id, device_sync_id, event_seq, wall_ms, counter)
@@ -133,13 +135,14 @@ impl SyncWrite<'_> {
         .execute(&mut *self.tx)
         .await?;
         sqlx::query(
-            "INSERT INTO sync_log (profile_sync_id, seq, arrived_at_ms, event_json)
-             VALUES ($1, $2, $3, $4)",
+            "INSERT INTO sync_log (profile_sync_id, seq, arrived_at_ms, event_json, item_id)
+             VALUES ($1, $2, $3, $4, $5)",
         )
         .bind(self.profile)
         .bind(self.head.next_seq)
         .bind(arrived_at_ms)
         .bind(event_json)
+        .bind(item_id)
         .execute(&mut *self.tx)
         .await?;
         self.head.next_seq += 1;
@@ -156,6 +159,79 @@ impl SyncWrite<'_> {
         .bind(self.profile)
         .fetch_all(&mut *self.tx)
         .await?)
+    }
+
+    /// One item's stored rows, in arrival order, to work out its watch state again.
+    pub async fn item_rows(&mut self, item_id: &str) -> Result<Vec<SyncLogRow>, DbError> {
+        Ok(sqlx::query_as::<_, SyncLogRow>(
+            "SELECT seq, arrived_at_ms, event_json FROM sync_log
+             WHERE profile_sync_id = $1 AND item_id = $2 ORDER BY seq ASC",
+        )
+        .bind(self.profile)
+        .bind(item_id)
+        .fetch_all(&mut *self.tx)
+        .await?)
+    }
+
+    /// Whether any row was stored before rows named their item, so the profile's watch states
+    /// must be worked out again from the whole log.
+    pub async fn has_rows_without_item(&mut self) -> Result<bool, DbError> {
+        let found: Option<i64> = sqlx::query_scalar(
+            "SELECT seq FROM sync_log WHERE profile_sync_id = $1 AND item_id IS NULL LIMIT 1",
+        )
+        .bind(self.profile)
+        .fetch_optional(&mut *self.tx)
+        .await?;
+        Ok(found.is_some())
+    }
+
+    /// Records which item a stored row is about, or `""` for a playlist.
+    pub async fn set_row_item(&mut self, seq: i64, item_id: &str) -> Result<(), DbError> {
+        sqlx::query("UPDATE sync_log SET item_id = $1 WHERE profile_sync_id = $2 AND seq = $3")
+            .bind(item_id)
+            .bind(self.profile)
+            .bind(seq)
+            .execute(&mut *self.tx)
+            .await?;
+        Ok(())
+    }
+
+    /// Stores one item's watch state for this profile, replacing what was there.
+    pub async fn put_watch_state(
+        &mut self,
+        item_id: &str,
+        state: &WatchState,
+    ) -> Result<(), DbError> {
+        sqlx::query(
+            "INSERT INTO watch_states (profile_sync_id, item_id, position_secs, is_watched,
+                 in_continue, plays, last_progress_ms, last_activity_ms)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+             ON CONFLICT (profile_sync_id, item_id) DO UPDATE SET
+                 position_secs = excluded.position_secs, is_watched = excluded.is_watched,
+                 in_continue = excluded.in_continue, plays = excluded.plays,
+                 last_progress_ms = excluded.last_progress_ms,
+                 last_activity_ms = excluded.last_activity_ms",
+        )
+        .bind(self.profile)
+        .bind(item_id)
+        .bind(state.position_secs)
+        .bind(state.is_watched)
+        .bind(state.in_continue)
+        .bind(state.plays)
+        .bind(state.last_progress_ms)
+        .bind(state.last_activity_ms)
+        .execute(&mut *self.tx)
+        .await?;
+        Ok(())
+    }
+
+    /// Forgets every watch state of this profile, before they're all worked out again.
+    pub async fn clear_watch_states(&mut self) -> Result<(), DbError> {
+        sqlx::query("DELETE FROM watch_states WHERE profile_sync_id = $1")
+            .bind(self.profile)
+            .execute(&mut *self.tx)
+            .await?;
+        Ok(())
     }
 
     /// Removes one row from the log. The idempotency table keeps its ID.

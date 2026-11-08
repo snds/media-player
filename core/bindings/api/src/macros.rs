@@ -1,5 +1,16 @@
 //! One annotation set: writing a type through these macros gives it serde, UniFFI and
 //! TypeScript at once, so the three can never list different fields.
+//!
+//! **Enum cases are append-only (core/01 section 8.2).** UniFFI sends an enum case to Swift
+//! and Kotlin as its place in the declaration, counting from 1, not as its Rust
+//! discriminant. So a new case goes at the end of its enum, and an existing case is never
+//! moved or removed without a MAJOR `CORE_ABI` bump. An enum of plain names (`api_names!`)
+//! also states its numbers, with `#[repr(u8)]` or `#[repr(u16)]` and `Case = N` from 1 up,
+//! so Swift's raw value and Kotlin's `value` show the same number that crosses the boundary.
+//! Enums with fields (`api_enum!`, `api_error!`) can't have raw values in Swift, so for them
+//! only the order counts. TypeScript and WebAssembly carry the camelCase name, never a
+//! number. `core/scripts/abi-check.py` fails CI when a number doesn't match its place, or
+//! when a case moves or goes without a MAJOR bump.
 
 macro_rules! api_record {
     ($(#[$meta:meta])* pub struct $name:ident { $($body:tt)* }) => {

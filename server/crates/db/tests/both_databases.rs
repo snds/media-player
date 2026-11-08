@@ -3,8 +3,9 @@
 //! refuses any database whose name doesn't contain `test`.
 
 use mp_db::{
-    ContentRating, Db, DbError, FieldSource, FileMatch, FileRating, ItemEdit, ItemFacts, ItemField,
-    MatchTarget, NewFolder, NewJob, NewLibrary, NewStream, ProbedFile, Sourced, now_ms,
+    ContentFilter, ContentRating, Db, DbError, FieldSource, FileMatch, FileRating, ItemEdit,
+    ItemFacts, ItemField, LibraryFilter, MatchTarget, NewFolder, NewJob, NewLibrary, NewStream,
+    ProbedFile, SearchKind, SearchQuery, Sourced, WatchState, now_ms,
 };
 
 async fn exercise(db: &Db) {
@@ -300,6 +301,7 @@ async fn exercise(db: &Db) {
     );
 
     items(db, &lib.id, &folders[0].id, &a, &b).await;
+    search_and_rails(db).await;
 }
 
 fn facts(title: &str, source: FieldSource, keys: &[&str]) -> ItemFacts {
@@ -540,6 +542,298 @@ async fn items(db: &Db, library_id: &str, folder_id: &str, a: &str, b: &str) {
     db.set_match_signature(b, "m1;x").await.unwrap();
     let b_state = db.file_state(folder_id, "b.mkv").await.unwrap().unwrap();
     assert_eq!(b_state.match_signature.as_deref(), Some("m1;x"));
+}
+
+fn rated(age: i64) -> Option<Sourced<ContentRating>> {
+    Some(Sourced::new(
+        ContentRating {
+            text: format!("age {age}"),
+            min_age: Some(age),
+        },
+        FieldSource::Nfo,
+    ))
+}
+
+const PROFILE: i64 = 77;
+
+fn watch(position_secs: i64, is_watched: bool, in_continue: bool, at: i64) -> WatchState {
+    WatchState {
+        position_secs,
+        is_watched: i64::from(is_watched),
+        in_continue: i64::from(in_continue),
+        plays: 0,
+        last_progress_ms: Some(at),
+        last_activity_ms: at,
+    }
+}
+
+async fn set_watch(db: &Db, item_id: &str, state: WatchState) {
+    let mut write = db.sync_write(PROFILE).await.unwrap();
+    write.put_watch_state(item_id, &state).await.unwrap();
+    write.commit().await.unwrap();
+}
+
+fn titles(rows: &[mp_db::ItemRow]) -> Vec<&str> {
+    rows.iter().map(|r| r.title.as_str()).collect()
+}
+
+fn film(title: &str, age: Option<i64>) -> MatchTarget {
+    let mut f = facts(title, FieldSource::Nfo, &[&format!("t:{title}")]);
+    f.content_rating = age.and_then(rated);
+    MatchTarget::Movie(f)
+}
+
+/// An episode of Lantern Bay, a show rated 12.
+fn episode(season: i64, number: i64, title: &str, age: Option<i64>) -> MatchTarget {
+    let mut show = facts("Lantern Bay", FieldSource::Nfo, &["t:lantern bay"]);
+    show.content_rating = rated(12);
+    let season_title = format!("Season {season}");
+    let mut s = facts(&season_title, FieldSource::Nfo, &[&format!("s{season}")]);
+    s.season_number = Some(season);
+    let mut e = facts(title, FieldSource::Nfo, &[&format!("e{season}x{number}")]);
+    e.season_number = Some(season);
+    e.episode_number = Some(number);
+    e.content_rating = age.and_then(rated);
+    MatchTarget::Episode {
+        show,
+        season: s,
+        episode: e,
+    }
+}
+
+/// Stores a 100-minute file in the library and matches it. Returns its item.
+async fn add(
+    db: &Db,
+    library_id: &str,
+    folder_id: &str,
+    path: &str,
+    target: MatchTarget,
+) -> String {
+    let file = db
+        .upsert_probed_file(ProbedFile {
+            library_id: library_id.into(),
+            folder_id: folder_id.into(),
+            relative_path: path.into(),
+            size_bytes: 9,
+            modified_at_ms: 1,
+            scan_id: "r1".into(),
+            probed_at_ms: 1,
+            probe_error_code: None,
+            fingerprint: None,
+            embedded_tags_json: None,
+            container: None,
+            duration_ms: Some(6_000_000),
+            bit_rate_kbps: None,
+            streams: Vec::new(),
+        })
+        .await
+        .unwrap();
+    db.apply_file_match(&file_match(&file, library_id, target))
+        .await
+        .unwrap()
+}
+
+async fn search(db: &Db, text: &str, kind: SearchKind, filter: ContentFilter<'_>) -> Vec<String> {
+    db.search_items(&SearchQuery::parse(text).unwrap(), kind, filter)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|r| r.title)
+        .collect()
+}
+
+/// Search (SRV-046) and home rails (SRV-047), with and without a rating ceiling.
+async fn search_and_rails(db: &Db) {
+    use SearchKind::{Episode, Movie, Show};
+    let lib = db
+        .create_library(NewLibrary {
+            name: "Rails".into(),
+            content_type: "movies".into(),
+            folders: vec![NewFolder {
+                path: "/rails".into(),
+                detected_content_type: "movies".into(),
+                detected_confidence_pct: 90,
+                is_mixed: false,
+            }],
+        })
+        .await
+        .unwrap();
+    let folder = db.library_folders(&lib.id).await.unwrap()[0].id.clone();
+    let (l, f) = (lib.id.as_str(), folder.as_str());
+    let hill = add(db, l, f, "f1.mkv", film("The Quiet Hill", Some(7))).await;
+    let harbour = add(db, l, f, "f2.mkv", film("Quiet Harbour", Some(18))).await;
+    let owl = add(db, l, f, "f3.mkv", film("Owl Night", None)).await;
+    let done = add(db, l, f, "f4.mkv", film("Finished Film", Some(0))).await;
+    let removed = add(db, l, f, "f5.mkv", film("Removed Film", Some(0))).await;
+    let special = add(db, l, f, "e0.mkv", episode(0, 1, "Behind the Bay", None)).await;
+    add(db, l, f, "e00.mkv", episode(0, 2, "Making the Bay", None)).await;
+    let e1 = add(db, l, f, "e1.mkv", episode(1, 1, "Arrival", None)).await;
+    let e2 = add(db, l, f, "e2.mkv", episode(1, 2, "Departure", None)).await;
+    let e3 = add(db, l, f, "e3.mkv", episode(1, 3, "Storm", Some(16))).await;
+    let show_id = {
+        let season = db.item(&e1).await.unwrap().unwrap().parent_id.unwrap();
+        db.item(&season).await.unwrap().unwrap().parent_id.unwrap()
+    };
+    let all = ContentFilter::from(LibraryFilter::All);
+    let ceiling = |age| ContentFilter {
+        libraries: LibraryFilter::All,
+        max_age: Some(age),
+    };
+    let nobody = ContentFilter::from(LibraryFilter::GrantedTo("prof_nobody"));
+    let nothing = ContentFilter::from(LibraryFilter::Nothing);
+
+    // Search: whole words, a typo, a prefix while typing, kinds kept apart, ceilings in the SQL.
+    let quiet = search(db, "quiet", Movie, all).await;
+    assert_eq!(quiet.len(), 2, "{quiet:?}");
+    assert_eq!(
+        search(db, "quiet", Movie, ceiling(10)).await,
+        ["The Quiet Hill"]
+    );
+    assert_eq!(
+        search(db, "qiuet hill", Movie, all).await,
+        ["The Quiet Hill"]
+    );
+    // A typo in the only word: a swapped pair, a missing letter, an extra one.
+    for typo in ["qiuet", "quet", "quiett"] {
+        assert_eq!(search(db, typo, Movie, all).await.len(), 2, "{typo}");
+    }
+    assert_eq!(
+        search(db, "quiet harb", Movie, all).await[0],
+        "Quiet Harbour"
+    );
+    assert_eq!(search(db, "lant", Show, all).await, ["Lantern Bay"]);
+    assert!(search(db, "lant", Movie, all).await.is_empty());
+    assert_eq!(search(db, "storm", Episode, ceiling(18)).await, ["Storm"]);
+    // The episode's own 16 is over 13, though its show's 12 isn't.
+    assert!(search(db, "storm", Episode, ceiling(13)).await.is_empty());
+    assert_eq!(
+        search(db, "departure", Episode, ceiling(13)).await,
+        ["Departure"]
+    );
+    // An unknown rating never gets past a ceiling, and a library nobody granted shows nothing.
+    assert!(search(db, "owl", Movie, ceiling(21)).await.is_empty());
+    assert_eq!(search(db, "owl", Movie, all).await.len(), 1);
+    assert!(search(db, "owl", Movie, nobody).await.is_empty());
+    assert!(search(db, "owl", Movie, nothing).await.is_empty());
+    // Seasons have no document.
+    assert!(search(db, "season", Show, all).await.is_empty());
+
+    // The index follows edits, and catches up on items that have no document.
+    db.lock_item_field(&owl, &ItemEdit::Title("Owl Morning".into()))
+        .await
+        .unwrap();
+    assert_eq!(search(db, "morning", Movie, all).await.len(), 1);
+    assert!(search(db, "night", Movie, all).await.is_empty());
+    sqlx::query("DELETE FROM item_search WHERE item_id = $1")
+        .bind(hill.as_str())
+        .execute(db.pool())
+        .await
+        .unwrap();
+    assert!(search(db, "hill", Movie, all).await.is_empty());
+    db.migrate().await.unwrap();
+    assert_eq!(search(db, "hill", Movie, all).await.len(), 1);
+    assert_eq!(db.index_unsearchable_items().await.unwrap(), 0);
+
+    // Continue watching: started, not finished, not removed, newest first, under the ceiling.
+    set_watch(db, &hill, watch(600, false, true, 5_000)).await;
+    set_watch(db, &harbour, watch(600, false, true, 6_000)).await;
+    set_watch(db, &owl, watch(30, false, true, 7_000)).await;
+    set_watch(db, &done, watch(5_500, false, true, 8_000)).await;
+    set_watch(db, &removed, watch(900, false, false, 9_000)).await;
+    let rail = db.continue_watching(PROFILE, all, 20).await.unwrap();
+    let names: Vec<&str> = rail.iter().map(|r| r.item.title.as_str()).collect();
+    assert_eq!(names, ["Quiet Harbour", "The Quiet Hill"]);
+    assert_eq!(rail[1].position_secs, 600);
+    assert_eq!(rail[1].duration_ms, Some(6_000_000));
+    let rail = db
+        .continue_watching(PROFILE, ceiling(10), 20)
+        .await
+        .unwrap();
+    assert_eq!(rail.len(), 1);
+    assert_eq!(rail[0].item.id, hill);
+    assert_eq!(
+        db.continue_watching(PROFILE, all, 1).await.unwrap().len(),
+        1
+    );
+    assert!(
+        db.continue_watching(PROFILE + 1, all, 20)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        db.continue_watching(PROFILE, nothing, 20)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    // Next up: the episode after the last one finished, skipping specials, under the ceiling.
+    assert!(db.next_up(PROFILE, all, 20).await.unwrap().is_empty());
+    // After a special, it's the first real episode, not the next special.
+    set_watch(db, &special, watch(0, true, false, 9_500)).await;
+    assert_eq!(
+        titles(&db.next_up(PROFILE, all, 20).await.unwrap()),
+        ["Arrival"]
+    );
+    set_watch(db, &e1, watch(0, true, false, 10_000)).await;
+    assert_eq!(
+        titles(&db.next_up(PROFILE, all, 20).await.unwrap()),
+        ["Departure"]
+    );
+    assert_eq!(
+        titles(&db.next_up(PROFILE, ceiling(12), 20).await.unwrap()),
+        ["Departure"]
+    );
+    assert!(
+        db.next_up(PROFILE, ceiling(10), 20)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(db.next_up(PROFILE, nobody, 20).await.unwrap().is_empty());
+    // In progress, it's in continue watching instead.
+    set_watch(db, &e2, watch(120, false, true, 11_000)).await;
+    assert!(db.next_up(PROFILE, all, 20).await.unwrap().is_empty());
+    let rail = db.continue_watching(PROFILE, all, 20).await.unwrap();
+    assert_eq!(rail[0].item.id, e2);
+    // Finished by position, the next is the one rated over 13.
+    set_watch(db, &e2, watch(5_900, false, true, 12_000)).await;
+    assert_eq!(
+        titles(&db.next_up(PROFILE, all, 20).await.unwrap()),
+        ["Storm"]
+    );
+    assert!(
+        db.next_up(PROFILE, ceiling(13), 20)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    set_watch(db, &e3, watch(0, true, false, 13_000)).await;
+    assert!(db.next_up(PROFILE, all, 20).await.unwrap().is_empty());
+    let state = db.watch_state(PROFILE, &e3).await.unwrap().unwrap();
+    assert_eq!(state.is_watched, 1);
+
+    // Recently added: films and shows, and a new episode brings its show back to the front.
+    sqlx::query("UPDATE items SET added_at_ms = 1000 WHERE library_id = $1")
+        .bind(l)
+        .execute(db.pool())
+        .await
+        .unwrap();
+    add(db, l, f, "e4.mkv", episode(1, 4, "Calm", None)).await;
+    let recent = db.recently_added(all, 50).await.unwrap();
+    assert_eq!(recent[0].id, show_id);
+    assert!(recent.iter().all(|r| r.parent_id.is_none()));
+    assert!(recent.iter().any(|r| r.id == harbour));
+    let recent = db.recently_added(ceiling(10), 50).await.unwrap();
+    assert!(
+        recent
+            .iter()
+            .all(|r| r.id != harbour && r.id != owl && r.id != show_id)
+    );
+    assert!(recent.iter().any(|r| r.id == hill));
+    assert_eq!(db.recently_added(all, 2).await.unwrap().len(), 2);
+    assert!(db.recently_added(nothing, 50).await.unwrap().is_empty());
 }
 
 #[tokio::test]

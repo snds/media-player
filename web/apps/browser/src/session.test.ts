@@ -389,3 +389,45 @@ describe('signing out', () => {
     expect(k.signedIn).toBe(false);
   });
 });
+
+describe('switching profile is a new sign-in (WEB-036)', () => {
+  it('names the profile, then signs the old device out with its own bearer token, leaving the new cookie alone', async () => {
+    const server = cookieServer();
+    const { k, ended } = keeper(server, { setTimer: () => () => {} });
+    await k.signIn('owner', 'a passphrase');
+    await k.signIn('owner', 'a passphrase', false, 'prf_kids');
+    const [first, second, out] = server.calls;
+    expect(first!.body).not.toHaveProperty('profile_id');
+    expect(second).toMatchObject({ path: '/api/v1/auth/password', transport: 'cookie', body: expect.objectContaining({ profile_id: 'prf_kids' }) });
+    // The old device's token, and no transport header: the server signs that device out and leaves the
+    // cookie, which now holds the new device's refresh token.
+    expect(out).toMatchObject({ path: '/api/v1/auth/sign-out', authorization: 'Bearer tok-1', transport: null });
+    expect(server.calls).toHaveLength(3);
+    expect(server.jar.value).toBe('mpr_2');
+    expect(k.token()).toBe('tok-2');
+    expect(ended).toEqual([]);
+  });
+
+  it('a first sign-in signs nobody out, and a failed switch keeps the old sign-in', async () => {
+    let refuse = false;
+    const server = cookieServer({
+      'POST /api/v1/auth/password': () => (refuse ? problem(401, 'AUTH.BAD_CREDENTIALS', 'Wrong username or password') : json(200, accessOnly(1))),
+    });
+    const { k } = keeper(server, { setTimer: () => () => {} });
+    await k.signIn('owner', 'a passphrase');
+    expect(server.calls.some((c) => c.path === '/api/v1/auth/sign-out')).toBe(false);
+    refuse = true;
+    await expect(k.signIn('owner', 'wrong', false, 'prf_kids')).rejects.toThrow();
+    expect(server.calls.some((c) => c.path === '/api/v1/auth/sign-out')).toBe(false);
+    expect(k.token()).toBe('tok-1');
+  });
+
+  it('remembers how the cookie is kept, for the next switch in this tab', async () => {
+    const { k } = keeper(cookieServer(), { setTimer: () => () => {} });
+    expect(k.keep).toBeUndefined();
+    await k.signIn('owner', 'a passphrase', true);
+    expect(k.keep).toBe('session-cookie');
+    await k.refresh();
+    expect(k.keep).toBe('session-cookie');
+  });
+});

@@ -1,11 +1,28 @@
-import { createSignal, For, Match, onCleanup, onMount, Show, Switch, untrack, type JSX } from 'solid-js';
-import type { Library, MediaFile, StartPlaybackResult } from '@web/api';
+import { createSignal, Match, onCleanup, onMount, Show, Switch, untrack, type JSX } from 'solid-js';
+import { ApiProblem, type Library, type MediaFile, type StartPlaybackResult } from '@web/api';
 import type { DeviceCaps } from '@web/capabilities';
 import { CachedReads, noCache, type CacheStore, type From } from '@web/data';
 import type { PlayerAdapter } from '@web/player';
 import { StreamDetails, type DSMode } from '@web/ui';
 import type { CacheScope } from '@web/data';
-import { fileName, listFiles, listLibraries, mediaRefFor, readScope, sayError, start, stopSession } from './server';
+import { DetailsScreen, HomeScreen, LibraryScreen } from './ItemScreens';
+import { itemName, type HomeRails, type Item, type ItemDetail } from './items';
+import { ProfilePicker } from './ProfilePicker';
+import { focusFirst, ProfileMemory, shouldAsk } from './profiles';
+import {
+  getHome,
+  getItem,
+  listItems,
+  listLibraries,
+  listProfiles,
+  mediaRefFor,
+  sayError,
+  searchItems,
+  start,
+  stopSession,
+  whoAmI,
+  type Profile,
+} from './server';
 import { SessionKeeper, type EndReason, type LocksLike, type StorageLike } from './session';
 
 /** What the app needs from the outside, so tests can stand in for the browser and the player. */
@@ -25,6 +42,11 @@ export interface AppDeps {
    * be deleted. Nothing about the sign-in is kept in it now.
    */
   storage?: StorageLike | undefined;
+  /**
+   * localStorage, for the last profile chosen here (WEB-036): IDs and the sign-in name only. Without it,
+   * the picker shows at every sign-in to an account with more than one profile.
+   */
+  memory?: StorageLike | undefined;
   /** navigator.locks, so two tabs never swap the shared sign-in cookie at the same moment. */
   locks?: LocksLike | undefined;
   now?: () => number;
@@ -41,27 +63,45 @@ export function endedMessage(reason: EndReason): string {
 type Screen =
   | { name: 'sign-in' }
   | { name: 'restoring' }
-  | { name: 'libraries'; libraries: Library[] }
-  | { name: 'files'; library: Library; files: MediaFile[] }
-  | { name: 'details'; library: Library; file: MediaFile }
-  | { name: 'player'; library: Library; file: MediaFile };
+  | { name: 'profiles'; profiles: Profile[]; boundId: string; focusId: string | undefined; lastId: string | undefined }
+  | { name: 'confirm'; username: string; child: boolean }
+  | { name: 'home'; libraries: Library[] }
+  | { name: 'library'; library: Library; items: Item[] }
+  | { name: 'item'; detail: ItemDetail; childItems: Item[]; back: Back }
+  | { name: 'player'; detail: ItemDetail; childItems: Item[]; back: Back; file: MediaFile };
 
-function minutes(ms: number | null | undefined): string {
-  if (ms == null) return 'Not known';
-  const s = Math.round(ms / 1000);
-  return `${Math.floor(s / 60)} min ${s % 60} s`;
+/** Where a screen's Back button goes: the screen it was opened from, read again. */
+interface Back {
+  label: string;
+  go: () => void;
 }
 
-function streamLine(file: MediaFile, kind: 'video' | 'audio'): string {
-  const s = file.streams.find((x) => x.kind === kind);
-  if (!s) return kind === 'video' ? 'No picture' : 'No sound';
-  const codec = s.codec ?? 'unknown codec';
-  if (kind === 'video') return s.width && s.height ? `${codec}, ${s.width} × ${s.height}` : codec;
-  return s.channels ? `${codec}, ${s.channels} channels` : codec;
+/** One item's page as saved: the item with its versions, and a show's seasons or a season's episodes. */
+interface ItemPage {
+  detail: ItemDetail;
+  childItems: Item[];
 }
 
 /**
- * WEB alpha: sign in, then library list, then a file's details, then play. Plain layouts on the existing
+ * A sign-in under way, from the form or from Switch profile, until a profile is chosen. The password is
+ * held only for that: the server binds a profile at sign-in, so a pick other than the one it bound needs
+ * one more sign-in. It's dropped as soon as a profile is chosen, or at sign-out.
+ */
+interface Entry {
+  username: string;
+  password: string;
+  shared: boolean;
+  /** From Switch profile: always ask, and never go straight to a remembered profile. */
+  switching: boolean;
+  /** The profile to focus in the picker: when switching, the one being left. */
+  focusId?: string | undefined;
+}
+
+/** The server's answer when a sign-in names a profile it no longer has, or one of another account. */
+const isNotFound = (error: unknown) => error instanceof ApiProblem && error.status === 404;
+
+/**
+ * WEB alpha: sign in, then Home (libraries, search and rails), then a library, an item's details, and play. Plain layouts on the existing
  * tokens: the real screens' look waits for the visual direction (DS-005).
  */
 export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
@@ -83,6 +123,14 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   const cache = untrack(() => props.deps.cache) ?? Promise.resolve(noCache);
   // Cache-first reads for whoever is signed in. Replaced at each sign-in, and forgotten at sign-out.
   let reads: CachedReads | undefined;
+  // The last profile chosen in this browser (WEB-036).
+  const memory = new ProfileMemory(deps.memory);
+  // The profile this device is bound to, for "Watching as" and the switch form.
+  const [profile, setProfile] = createSignal<Profile>();
+  // Home's rails for that profile (WEB-032). Cleared at the next sign-in or profile change (startReads).
+  const [rails, setRails] = createSignal<HomeRails>();
+  // A sign-in waiting for a profile to be picked. Holds the password; see Entry.
+  let entry: Entry | undefined;
   // Counts moves between screens, so a late answer for a screen already left doesn't pull the user back.
   let moves = 0;
   const go = (next: Screen) => {
@@ -137,6 +185,8 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   const ended = (reason: EndReason, scope: CacheScope | undefined) => {
     const leaving = reads;
     reads = undefined;
+    entry = undefined;
+    setProfile(undefined);
     go({ name: 'sign-in' });
     endedNow = true;
     setError(endedMessage(reason));
@@ -144,25 +194,120 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   };
 
   /**
-   * Cache-first reads for this sign-in. The scope saved with the sign-in is kept when the server's answer
-   * names the same profile, so a reload or a refresh reads the same cache without asking again.
+   * Cache-first reads for the profile this device is bound to now. Saved answers are kept apart by
+   * server, account and profile, and those of a profile being left are deleted (WEB-036), so a profile
+   * never reads another's, not even a child switched to from a grown-up.
    */
-  const startReads = async (profileId: string) => {
-    const saved = server.scope;
-    const scope = saved && saved.profileId === profileId ? saved : await readScope(server.client);
-    server.setScope(scope);
-    reads = new CachedReads(await cache, scope);
+  const startReads = async () => {
+    const who = await whoAmI(server.client);
+    server.setScope(who.scope);
+    const leaving = reads;
+    const next = new CachedReads(await cache, who.scope);
+    reads = next;
+    setProfile(who.profile);
+    // A new profile, or the first sign-in since one ended: no rails of anyone else's stay on screen.
+    if (!leaving || leaving.scope !== next.scope) setRails(undefined);
+    if (leaving && leaving.scope !== next.scope) await leaving.forget();
+    return who;
+  };
+
+  /**
+   * Signs in, then asks who's watching when GP-3 says to. Straight to the profile remembered for this
+   * name, unless switching or on a shared computer. A remembered profile the server no longer has is
+   * forgotten, and the sign-in tried once more without it.
+   */
+  const enter = async (next: Entry): Promise<void> => {
+    const remembered = next.switching || next.shared ? undefined : memory.recall(next.username);
+    let tokens;
+    try {
+      tokens = await server.signIn(next.username, next.password, next.shared, remembered);
+    } catch (error) {
+      if (!remembered || !isNotFound(error)) throw error;
+      memory.forget();
+      return enter(next);
+    }
+    const who = await startReads();
+    const profiles = await listProfiles(server.client, who.scope.userId);
+    if (shouldAsk(profiles.length, { switching: next.switching, shared: next.shared, remembered: remembered !== undefined })) {
+      entry = next;
+      const last = next.shared ? undefined : memory.recallFor(who.scope.userId)?.profileId;
+      go({
+        name: 'profiles',
+        profiles,
+        boundId: tokens.profile_id,
+        focusId: focusFirst(profiles, [next.focusId, last, tokens.profile_id]),
+        lastId: next.focusId ?? last,
+      });
+      return;
+    }
+    await chosen(next, who.scope);
+  };
+
+  /** The picker's choice. A profile other than the one the server bound needs one more sign-in. */
+  const pick = (chosenProfile: Profile, boundId: string) =>
+    void run('Switching profile…', async () => {
+      const current = entry;
+      if (!current) {
+        go({ name: 'sign-in' });
+        return;
+      }
+      if (chosenProfile.id !== boundId) {
+        await server.signIn(current.username, current.password, current.shared, chosenProfile.id);
+      }
+      const who = await startReads();
+      await chosen(current, who.scope);
+    });
+
+  /** A profile is chosen: drop the password, remember the choice (not on a shared computer), show Home. */
+  const chosen = async (done: Entry, scope: CacheScope) => {
+    entry = undefined;
+    if (done.shared) memory.forget();
+    else memory.remember({ username: done.username, userId: scope.userId, profileId: scope.profileId });
+    await showHome();
   };
 
   const onSignIn = (event: SubmitEvent) => {
     event.preventDefault();
     endedNow = false;
     const form = new FormData(event.currentTarget as HTMLFormElement);
-    void run('Signing in…', async () => {
-      const tokens = await server.signIn(String(form.get('username') ?? ''), String(form.get('password') ?? ''), form.get('shared') === 'on');
-      await startReads(tokens.profile_id);
-      await showLibraries();
-    });
+    void run('Signing in…', () =>
+      enter({
+        username: String(form.get('username') ?? ''),
+        password: String(form.get('password') ?? ''),
+        shared: form.get('shared') === 'on',
+        switching: false,
+      }),
+    );
+  };
+
+  /**
+   * Switch profile: the account's password first, then the picker. The server binds a profile only at
+   * sign-in, so this is a new sign-in. It's also what keeps a child in a kids profile: a child doesn't
+   * know the password, and the server shows a child no other profile (GP-3: "the picker is not reachable
+   * without the PIN"; the server has no PINs yet).
+   */
+  const onSwitch = () => {
+    const scope = server.scope;
+    const known = scope ? memory.recallFor(scope.userId)?.username : undefined;
+    go({ name: 'confirm', username: known ?? '', child: profile()?.is_child ?? false });
+  };
+
+  const onConfirm = (event: SubmitEvent) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget as HTMLFormElement);
+    const scope = server.scope;
+    // Kept as it was chosen at sign-in. After a reload this tab doesn't know; a remembered profile (only
+    // kept when it wasn't a shared computer) decides, and with none the safer choice is made.
+    const shared = server.keep ? server.keep === 'session-cookie' : !(scope && memory.recallFor(scope.userId));
+    void run('Checking…', () =>
+      enter({
+        username: String(form.get('username') ?? ''),
+        password: String(form.get('password') ?? ''),
+        shared,
+        switching: true,
+        focusId: scope?.profileId,
+      }),
+    );
   };
 
   /** At start, and after a reload: picks up this browser's sign-in from its cookie, or shows the form. */
@@ -177,28 +322,64 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
         ended(outcome.reason, undefined);
         return;
       }
-      await startReads(outcome.tokens.profile_id);
-      await showLibraries();
+      await startReads();
+      await showHome();
     });
 
   onMount(() => {
     if (untrack(screen).name === 'restoring') restore();
   });
 
-  const showLibraries = () =>
-    cacheFirst('libraries', () => listLibraries(server.client), (libraries): Screen => ({ name: 'libraries', libraries }));
+  /**
+   * Home: the libraries and the rails, each cache-first. Rails asked for by a profile since left never
+   * land here: its reads were forgotten when it was left, and forgotten reads show nothing.
+   */
+  const showHome = async () => {
+    const railsRead = reads ? reads.read('home', () => getHome(server.client), (value) => setRails(value)) : Promise.resolve(undefined);
+    // Handled by Promise.all below; this stops it counting as unhandled while the libraries load.
+    railsRead.catch(() => {});
+    await Promise.all([cacheFirst('libraries', () => listLibraries(server.client), (libraries): Screen => ({ name: 'home', libraries })), railsRead]);
+  };
 
+  const backHome = () => void run('Loading…', showHome);
+
+  /** A library's films and shows, through the items route that every profile may read (WEB-033). */
   const openLibrary = (library: Library) =>
-    void run('Loading files…', () =>
-      cacheFirst(`files:${library.id}`, () => listFiles(server.client, library.id), (files): Screen => ({ name: 'files', library, files })),
+    void run('Loading…', () =>
+      cacheFirst(`items:${library.id}`, () => listItems(server.client, library.id), (items): Screen => ({ name: 'library', library, items })),
     );
 
-  const backToLibraries = () => void run('Loading libraries…', showLibraries);
+  /** An item's page, with a show's seasons or a season's episodes (WEB-034). */
+  const openItem = (item: Pick<Item, 'id'>, back: Back) =>
+    void run('Loading…', () =>
+      cacheFirst(
+        `item:${item.id}`,
+        async (): Promise<ItemPage> => {
+          const detail = await getItem(server.client, item.id);
+          const childItems = detail.kind === 'show' || detail.kind === 'season' ? await listItems(server.client, detail.library_id, detail.id) : [];
+          return { detail, childItems };
+        },
+        (page): Screen => ({ name: 'item', ...page, back }),
+      ),
+    );
+
+  /** How to come back to a screen, for the next screen's Back button. */
+  const backFrom = (s: Screen): Back => {
+    if (s.name === 'library') return { label: `Back to ${s.library.name}`, go: () => openLibrary(s.library) };
+    if (s.name === 'item') return { label: `Back to ${itemName(s.detail)}`, go: () => openItem(s.detail, s.back) };
+    return { label: 'Back to Home', go: backHome };
+  };
+
+  const onItem = (item: Item) => openItem(item, backFrom(screen()));
 
   const onSignOut = () =>
     void run('Signing out…', async () => {
       const leaving = reads;
       reads = undefined;
+      entry = undefined;
+      setProfile(undefined);
+      // Nobody is remembered after signing out: the next sign-in asks who's watching.
+      memory.forget();
       go({ name: 'sign-in' });
       // Revokes this device on the server, and forgets the tokens here.
       await server.signOut();
@@ -219,10 +400,23 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
         </p>
       </Show>
       <Show when={screen().name !== 'sign-in' && screen().name !== 'restoring'}>
-        <button class="app__back" type="button" onClick={onSignOut}>
-          Sign out
-        </button>
+        <nav class="app__bar" aria-label="Account">
+          <Show when={profile() && !['profiles', 'confirm', 'player'].includes(screen().name) && profile()}>
+            {(current) => (
+              <>
+                <span class="app__body">Watching as {current().name}</span>
+                <button class="app__back" type="button" onClick={onSwitch}>
+                  Switch profile
+                </button>
+              </>
+            )}
+          </Show>
+          <button class="app__back" type="button" onClick={onSignOut}>
+            Sign out
+          </button>
+        </nav>
       </Show>
+
       <Switch>
         <Match when={screen().name === 'restoring'}>
           <section class="app__card" aria-labelledby="restoring-heading">
@@ -261,88 +455,79 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
             </form>
           </section>
         </Match>
-        <Match when={screen().name === 'libraries' && (screen() as Extract<Screen, { name: 'libraries' }>)}>
+        <Match when={screen().name === 'profiles' && (screen() as Extract<Screen, { name: 'profiles' }>)}>
           {(s) => (
-            <section class="app__card" aria-labelledby="libraries-heading">
-              <h1 class="app__title" id="libraries-heading">
-                Libraries
+            <ProfilePicker
+              profiles={s().profiles}
+              focusId={s().focusId}
+              lastId={s().lastId}
+              disabled={!!busy()}
+              onPick={(chosenProfile) => pick(chosenProfile, s().boundId)}
+            />
+          )}
+        </Match>
+        <Match when={screen().name === 'confirm' && (screen() as Extract<Screen, { name: 'confirm' }>)}>
+          {(s) => (
+            <section class="app__card" aria-labelledby="confirm-heading">
+              <h1 class="app__title" id="confirm-heading">
+                Switch profile
               </h1>
-              <Show when={s().libraries.length > 0} fallback={<p class="app__body">This server has no libraries yet.</p>}>
-                <ul class="app__list">
-                  <For each={s().libraries}>
-                    {(library) => (
-                      <li>
-                        <button class="app__item" type="button" onClick={() => openLibrary(library)}>
-                          {library.name}
-                        </button>
-                      </li>
-                    )}
-                  </For>
-                </ul>
-              </Show>
+              <p class="app__body">
+                {s().child ? 'Leaving a kids profile needs the account password. Ask a grown-up.' : 'Enter the account password to switch profiles.'}
+              </p>
+              <form class="app__form" onSubmit={onConfirm}>
+                <label class="app__field">
+                  <span>Username</span>
+                  <input name="username" autocomplete="username" value={s().username} required />
+                </label>
+                <label class="app__field">
+                  <span>Password</span>
+                  <input name="password" type="password" autocomplete="current-password" required />
+                </label>
+                <button class="app__button" type="submit" disabled={!!busy()}>
+                  Continue
+                </button>
+              </form>
+              <button class="app__back" type="button" onClick={backHome}>
+                Cancel
+              </button>
             </section>
           )}
         </Match>
-        <Match when={screen().name === 'files' && (screen() as Extract<Screen, { name: 'files' }>)}>
+        <Match when={screen().name === 'home' && (screen() as Extract<Screen, { name: 'home' }>)}>
           {(s) => (
-            <section class="app__card" aria-labelledby="files-heading">
-              <button class="app__back" type="button" onClick={backToLibraries}>
-                Back to libraries
-              </button>
-              <h1 class="app__title" id="files-heading">
-                {s().library.name}
-              </h1>
-              <Show when={s().files.length > 0} fallback={<p class="app__body">No files found here yet.</p>}>
-                <ul class="app__list">
-                  <For each={s().files}>
-                    {(file) => (
-                      <li>
-                        <button
-                          class="app__item"
-                          type="button"
-                          disabled={file.is_missing || file.probe_status !== 'ok'}
-                          onClick={() => go({ name: 'details', library: s().library, file })}
-                        >
-                          {fileName(file)}
-                        </button>
-                      </li>
-                    )}
-                  </For>
-                </ul>
-              </Show>
-            </section>
+            <HomeScreen
+              libraries={s().libraries}
+              rails={rails()}
+              search={(q) => searchItems(server.client, q)}
+              onLibrary={openLibrary}
+              onItem={onItem}
+            />
           )}
         </Match>
-        <Match when={screen().name === 'details' && (screen() as Extract<Screen, { name: 'details' }>)}>
+        <Match when={screen().name === 'library' && (screen() as Extract<Screen, { name: 'library' }>)}>
+          {(s) => <LibraryScreen library={s().library} items={s().items} onBack={backHome} onItem={onItem} />}
+        </Match>
+        <Match when={screen().name === 'item' && (screen() as Extract<Screen, { name: 'item' }>)}>
           {(s) => (
-            <section class="app__card" aria-labelledby="details-heading">
-              <button class="app__back" type="button" onClick={() => openLibrary(s().library)}>
-                Back to {s().library.name}
-              </button>
-              <h1 class="app__title" id="details-heading">
-                {fileName(s().file)}
-              </h1>
-              <dl class="app__facts">
-                <dt>Length</dt>
-                <dd>{minutes(s().file.duration_ms)}</dd>
-                <dt>Picture</dt>
-                <dd>{streamLine(s().file, 'video')}</dd>
-                <dt>Sound</dt>
-                <dd>{streamLine(s().file, 'audio')}</dd>
-              </dl>
-              <button class="app__button" type="button" onClick={() => go({ name: 'player', library: s().library, file: s().file })}>
-                Play
-              </button>
-            </section>
+            <DetailsScreen
+              detail={s().detail}
+              childItems={s().childItems}
+              backLabel={s().back.label}
+              onBack={() => s().back.go()}
+              onItem={onItem}
+              onPlay={(file) => go({ name: 'player', detail: s().detail, childItems: s().childItems, back: s().back, file })}
+            />
           )}
         </Match>
         <Match when={screen().name === 'player' && (screen() as Extract<Screen, { name: 'player' }>)}>
           {(s) => (
             <Player
               file={s().file}
+              title={itemName(s().detail)}
               deps={props.deps}
               server={server}
-              onBack={() => go({ name: 'details', library: s().library, file: s().file })}
+              onBack={() => go({ name: 'item', detail: s().detail, childItems: s().childItems, back: s().back })}
             />
           )}
         </Match>
@@ -353,6 +538,8 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
 
 function Player(props: {
   file: MediaFile;
+  /** The item's name, for the heading and the video's label. */
+  title: string;
   deps: AppDeps;
   server: SessionKeeper;
   onBack: () => void;
@@ -412,9 +599,9 @@ function Player(props: {
         Stop and go back
       </button>
       <h1 class="app__title" id="player-heading">
-        {fileName(props.file)}
+        {props.title}
       </h1>
-      <video class="app__video" ref={(el) => (video = el)} controls playsinline aria-label={`Playing ${fileName(props.file)}`} />
+      <video class="app__video" ref={(el) => (video = el)} controls playsinline aria-label={`Playing ${props.title}`} />
       <Show when={status()}>
         <p class="app__status" role="status">
           {status()}
