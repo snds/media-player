@@ -5,7 +5,7 @@
 //! or MaxCLL can only be found if the stream itself carries them.
 
 use crate::{
-    AudioCodec, AudioTrack, ColourRange, ColourTags, Container, DolbyVision, Hdr, Matrix,
+    AudioCodec, AudioTrack, ColourRange, ColourTags, Container, DolbyVision, DvKind, Hdr, Matrix,
     MediaInfo, Primaries, Rational, SubFormat, SubtitleTrack, Transfer, VideoCodec, VideoTrack,
 };
 use serde_json::{Map, Value};
@@ -127,17 +127,23 @@ fn side_data(stream: &Map<String, Value>) -> impl Iterator<Item = &Map<String, V
         .filter_map(Value::as_object)
 }
 
-fn dolby_vision(stream: &Map<String, Value>) -> Option<DolbyVision> {
+/// A record naming a profile on the wrong codec, such as profile 8 on AV1, is kept as `Other`, so
+/// the decision falls back to the base layer rather than promising a profile the stream can't be.
+fn dolby_vision(stream: &Map<String, Value>, codec: VideoCodec) -> Option<DolbyVision> {
     let record = side_data(stream)
         .find(|s| text(s, "side_data_type").is_some_and(|t| t.contains("DOVI configuration")))?;
     let small = |key| unsigned(record, key).and_then(|n| u8::try_from(n).ok());
-    Some(DolbyVision::from_config(
+    let mut dv = DolbyVision::from_config(
         small("dv_profile")?,
         small("dv_level").unwrap_or(0),
         small("dv_bl_signal_compatibility_id").unwrap_or(0),
         flag(record, "rpu_present_flag"),
         flag(record, "el_present_flag"),
-    ))
+    );
+    if !dv.fits(codec) {
+        dv.kind = DvKind::Other;
+    }
+    Some(dv)
 }
 
 /// HDR10+ shows only in frame side data, if the caller asked for frames at all.
@@ -248,9 +254,10 @@ fn video_codec(name: &str) -> VideoCodec {
 
 fn video_track(stream: &Map<String, Value>, root: &Map<String, Value>, index: u32) -> VideoTrack {
     let (transfer, pq_inferred) = transfer(stream, root);
+    let codec = video_codec(text(stream, "codec_name").unwrap_or(""));
     VideoTrack {
         index,
-        codec: video_codec(text(stream, "codec_name").unwrap_or("")),
+        codec,
         profile: text(stream, "profile").map(str::to_owned),
         level: number(stream, "level")
             .map(|n| n as i32)
@@ -263,7 +270,7 @@ fn video_track(stream: &Map<String, Value>, root: &Map<String, Value>, index: u3
         hdr: Hdr {
             transfer,
             hdr10plus: hdr10plus(root),
-            dolby_vision: dolby_vision(stream),
+            dolby_vision: dolby_vision(stream, codec),
         },
         colour: colour_tags(stream, pq_inferred),
     }

@@ -303,6 +303,27 @@ pub fn dolby_vision_table_section_6() {
         .picture(Picture::Hdr10));
 }
 
+/// CORE-041: each Dolby Vision profile belongs to one codec, and profile 10 is AV1. A profile 10
+/// record on an HEVC stream is broken, so even a device that claims profile 10 gets the HDR10 base
+/// layer, never a Dolby Vision promise the stream can't keep.
+#[test]
+pub fn a_dolby_vision_profile_on_the_wrong_codec_plays_the_base_layer() {
+    let p10 = device_with("shield-p10", |caps| {
+        caps.engines[0]
+            .dv_profiles
+            .push(Fact::new(DvProfileCap::P10, Tri::Yes, Provenance::Probe));
+    });
+    let mut broken = dv_10();
+    broken.codec = VideoCodec::Hevc;
+    broken.profile = Some("Main 10".to_owned());
+    run(
+        &Case::new("p10-on-hevc", "6 P10", mkv(broken, [aac_51()]), p10)
+            .video("copy")
+            .picture(Picture::Hdr10)
+            .has(&[ReasonCode::DvNotSupportedBaseLayer]),
+    );
+}
+
 /// core/02 section 6: decoding to pixels loses Dolby Vision, so the decoder's word isn't enough.
 #[test]
 pub fn an_engine_that_cannot_signal_dv_doesnt_promise_it() {
@@ -2813,6 +2834,10 @@ pub const SECTIONS: &[(&str, fn())] = &[
     (
         "an_engine_that_cannot_signal_dv_doesnt_promise_it",
         an_engine_that_cannot_signal_dv_doesnt_promise_it,
+    ),
+    (
+        "a_dolby_vision_profile_on_the_wrong_codec_plays_the_base_layer",
+        a_dolby_vision_profile_on_the_wrong_codec_plays_the_base_layer,
     ),
     ("the_ladder_section_3_2", the_ladder_section_3_2),
     (

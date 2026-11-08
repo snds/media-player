@@ -268,6 +268,18 @@ impl DolbyVision {
         }
     }
 
+    /// Each Dolby Vision profile is defined on one codec (Dolby's public profile list): 4, 5, 7, 8
+    /// and 20 on HEVC, 9 on H.264, 10 on AV1. A record that names a profile on the wrong codec is
+    /// a broken or hand-edited file, so the parser keeps the record but calls it `Other`.
+    pub fn fits(&self, codec: VideoCodec) -> bool {
+        match self.profile {
+            4 | 5 | 7 | 8 | 20 => codec == VideoCodec::Hevc,
+            9 => codec == VideoCodec::H264,
+            10 => codec == VideoCodec::Av1,
+            _ => false,
+        }
+    }
+
     /// From the compatibility id in the configuration record. 6 is the UHD Blu-ray HDR10 base.
     /// Profile 5 has no usable base layer whatever its record or frame tags say: its frames come
     /// back tagged as ordinary PQ BT.2020, with the wrong colours (colour spike, row O1).

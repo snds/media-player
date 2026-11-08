@@ -40,6 +40,7 @@ const ALL: &[Mutant] = &[
     Mutant::SubtitleFailureStopsFilm,
     Mutant::OfferUnconnectedService,
     Mutant::NoWayToTurnSubtitlesOff,
+    Mutant::BelieveDvProfileOnWrongCodec,
 ];
 
 fn hand_worked_failures(mutant: Mutant) -> Vec<String> {
@@ -89,7 +90,8 @@ fn every_wrong_rule_is_caught() {
         // What the golden table can't show. It sets no policy, reports no failure, no file in the
         // library has two audio tracks that spare a conversion, and every matrix engine with DV
         // can signal it. Its server has every ability, no device there takes HDR10 and not HLG, and
-        // none has a chain known to convert. Nothing there stops a subtitle being shown.
+        // none has a chain known to convert. Nothing there stops a subtitle being shown, and no
+        // library file names a Dolby Vision profile on the wrong codec.
         let hand_only = matches!(
             mutant,
             Mutant::IgnoreRemoteCap
@@ -107,6 +109,7 @@ fn every_wrong_rule_is_caught() {
                 | Mutant::SubtitleFailureStopsFilm
                 | Mutant::OfferUnconnectedService
                 | Mutant::NoWayToTurnSubtitlesOff
+                | Mutant::BelieveDvProfileOnWrongCodec
         );
         let (changed, caught) = golden_changes(*mutant);
         eprintln!(
