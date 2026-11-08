@@ -4,8 +4,8 @@
 #
 # Which jobs run when. Mac minutes cost 10 times Linux minutes on this private repo, and Windows
 # minutes 2 times, so the Mac and Windows jobs run only where they earn it. "Full" means: a push to
-# main, the weekly run, a run by hand, a pull request labelled `full-ci`, or a pull request that
-# touches a platform-sensitive path (the list is in the `gate` job).
+# main that changes server/ or this workflow, the weekly run, a run by hand, a pull request labelled
+# `full-ci`, or a pull request that touches a platform-sensitive path (the list is in the `gate` job).
 #
 #   job                                            | pull request | full
 #   -----------------------------------------------|--------------|------------------------
@@ -79,7 +79,7 @@ jobs:
     steps:
       # Depth 2: a pull request's checkout is a merge commit, and its first parent is the base
       # branch, so the two commits give the files the pull request changes.
-      - if: github.event_name == 'pull_request'
+      - if: github.event_name == 'pull_request' || github.event_name == 'push'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
@@ -88,7 +88,13 @@ jobs:
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BEFORE: ${{ github.event.before }}
           LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+          # A push to main runs the full set when it touches the server itself. A push that touches
+          # only the core crates the server builds in gets the Linux jobs: the weekly run covers
+          # macOS and Windows for those, and core.yml tests those crates on all three.
+          OWN_PATHS: ^(server/|\.github/workflows/server\.yml)
           # Platform-sensitive: a change here can break macOS or Windows while Linux passes.
           # - this workflow, and the toolchain pin every platform builds with
           # - the FFmpeg build and its checks, which build differently on each platform
@@ -98,7 +104,16 @@ jobs:
             ^(\.github/workflows/server\.yml|server/rust-toolchain\.toml|server/scripts/(build-ffmpeg-lgpl\.sh|pkg-config-shim\.py|check-ffmpeg-lgpl\.sh|check-transcode-log\.py)|server/crates/(transcode|scanner)/)
         run: |
           full=false
-          if [[ $EVENT != pull_request ]]; then
+          if [[ $EVENT == push && $REF == refs/heads/main ]]; then
+            # Any doubt (a new branch, a base that can't be fetched) means the full set.
+            if [[ -n $BEFORE && $BEFORE != 0000000000000000000000000000000000000000 ]] && git fetch -q --depth=1 origin "$BEFORE" 2>/dev/null; then
+              hits=$(git diff --name-only FETCH_HEAD HEAD | grep -E "$OWN_PATHS" || true)
+              if [[ -n $hits ]]; then full=true; why="a push to main that changes the server"
+              else why="a push to main that changes only core crates the server builds in"; fi
+            else
+              full=true; why="a push to main whose previous commit can't be fetched"
+            fi
+          elif [[ $EVENT != pull_request ]]; then
             full=true; why="a $EVENT run"
           elif [[ $LABELLED == true ]]; then
             full=true; why="the pull request has the full-ci label"
