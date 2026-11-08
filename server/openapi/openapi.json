@@ -2651,7 +2651,7 @@
             }
           },
           "401": {
-            "description": "Not signed in",
+            "description": "Not signed in, or the link is wrong, has run out, or is for a device that was signed out",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2676,6 +2676,9 @@
         "security": [
           {
             "access_token": []
+          },
+          {
+            "media_link": []
           }
         ]
       }
@@ -2711,7 +2714,7 @@
             }
           },
           "401": {
-            "description": "Not signed in",
+            "description": "Not signed in, or the link is wrong, has run out, or is for a device that was signed out",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2733,6 +2736,9 @@
         "security": [
           {
             "access_token": []
+          },
+          {
+            "media_link": []
           }
         ]
       }
@@ -2768,7 +2774,7 @@
             }
           },
           "401": {
-            "description": "Not signed in",
+            "description": "Not signed in, or the link is wrong, has run out, or is for a device that was signed out",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2790,6 +2796,9 @@
         "security": [
           {
             "access_token": []
+          },
+          {
+            "media_link": []
           }
         ]
       }
@@ -2825,7 +2834,7 @@
             }
           },
           "401": {
-            "description": "Not signed in",
+            "description": "Not signed in, or the link is wrong, has run out, or is for a device that was signed out",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2841,6 +2850,9 @@
         "security": [
           {
             "access_token": []
+          },
+          {
+            "media_link": []
           }
         ]
       }
@@ -2885,7 +2897,7 @@
             }
           },
           "401": {
-            "description": "Not signed in",
+            "description": "Not signed in, or the link is wrong, has run out, or is for a device that was signed out",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2907,6 +2919,9 @@
         "security": [
           {
             "access_token": []
+          },
+          {
+            "media_link": []
           }
         ]
       }
@@ -2962,7 +2977,7 @@
             }
           },
           "401": {
-            "description": "Not signed in",
+            "description": "Not signed in, or the link is wrong, has run out, or is for a device that was signed out",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3000,6 +3015,9 @@
         "security": [
           {
             "access_token": []
+          },
+          {
+            "media_link": []
           }
         ]
       }
@@ -3035,7 +3053,7 @@
             }
           },
           "401": {
-            "description": "Not signed in",
+            "description": "Not signed in, or the link is wrong, has run out, or is for a device that was signed out",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3051,6 +3069,9 @@
         "security": [
           {
             "access_token": []
+          },
+          {
+            "media_link": []
           }
         ]
       }
@@ -4527,10 +4548,12 @@
       },
       "PlaybackUrls": {
         "type": "object",
-        "description": "Where to go next. All relative to the server's own address, and all take the bearer token.",
+        "description": "Where to go next. All relative to the server's own address. `play`, `stop` and `stream_status` take the\nbearer token. `signed_play` and `signed_stream_status` are the same addresses with a signed link in them,\nfor a player that can't send a header, such as an AirPlay or Cast receiver (SRV-223).",
         "required": [
           "kind",
           "play",
+          "signed_play",
+          "signed_until_ms",
           "stop"
         ],
         "properties": {
@@ -4540,11 +4563,27 @@
           },
           "play": {
             "type": "string",
-            "description": "What the player opens."
+            "description": "What the player opens, with the bearer token."
+          },
+          "signed_play": {
+            "type": "string",
+            "description": "`play` with a signed link in its query, which needs no header. It works only for this caller's\ndevice, only until `signed_until_ms`, and only while that device stays signed in. A playlist fetched\nwith it lists every URI with the same link. Treat it like a token: anyone holding it can play."
+          },
+          "signed_stream_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`stream_status` with the same signed link."
+          },
+          "signed_until_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the signed links stop working, in milliseconds since 1970. After that, start again."
           },
           "stop": {
             "type": "string",
-            "description": "`DELETE` this to stop."
+            "description": "`DELETE` this to stop. Only with the bearer token, so a receiver can't stop anything."
           },
           "stream_status": {
             "type": [
@@ -4557,6 +4596,8 @@
         "example": {
           "kind": "hls",
           "play": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/master.m3u8",
+          "signed_play": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/master.m3u8?sig=mps_AAAAAAAA.c2Vzc2lvbg.AAAA",
+          "signed_until_ms": 1800014400000,
           "stop": "/api/v1/playback/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ"
         }
       },
@@ -5689,6 +5730,12 @@
       "access_token": {
         "type": "http",
         "scheme": "bearer"
+      },
+      "media_link": {
+        "type": "apiKey",
+        "in": "query",
+        "name": "sig",
+        "description": "A signed media link (SRV-223), from `signed_play` or `signed_stream_status` in a started session. It opens one session's media routes, or one original file, for the device it was made for, until it runs out or that device is signed out. Only `GET` and `HEAD` under `/media/` read it."
       }
     }
   },

@@ -3,13 +3,14 @@
 //! listening" for that line. `server-bin`'s `tests/end_to_end.rs` checks the real binary's logs too.
 //!
 //! The privacy filter takes route patterns under `/media/` for paths, so they log as `[path]`. That's
-//! less to go on, and nothing private.
+//! less to go on, and nothing private. A signed link (SRV-223) is in the query, which no line holds.
 
 mod common;
 
 use std::sync::{Arc, Mutex};
 
 use common::{App, token};
+use mp_auth::MediaTarget;
 use mp_config::Layers;
 use mp_dovi::Options;
 use mp_dovi::synth::{Layer, p7_clip};
@@ -89,6 +90,26 @@ async fn playback_logs_hold_nothing_private() {
         )
         .await;
     assert_eq!(status, 401);
+
+    // Signed links (SRV-223): one that works, one changed, and one that ran out. None of them, nor any
+    // part of one, may reach the log.
+    let now = mp_db::now_ms();
+    let device = viewer["device_id"].as_str().unwrap();
+    let links = app.auth.media_links();
+    let good = links
+        .sign(MediaTarget::Session, stream.id(), device, now + 60_000, now)
+        .unwrap();
+    let ran_out = links
+        .sign(MediaTarget::Session, stream.id(), device, now - 1, now)
+        .unwrap();
+    let changed = format!("{good}x");
+    let status_path = format!("/media/sessions/{}/stream/status", stream.id());
+    for (link, status) in [(&good, 200), (&changed, 401), (&ran_out, 401)] {
+        let (got, _, _) = app
+            .send("GET", &format!("{status_path}?sig={link}"), None, None)
+            .await;
+        assert_eq!(got, status, "{link}");
+    }
     manager.stop_all().await;
 
     let logs = String::from_utf8(sink.lock().unwrap().clone()).unwrap();
@@ -98,6 +119,13 @@ async fn playback_logs_hold_nothing_private() {
     assert!(!logs.contains(hls.id()), "a session's ID: {logs}");
     assert!(!logs.contains(stream.id()), "a session's ID: {logs}");
     assert!(!logs.contains(bearer), "a token: {logs}");
+    for link in [&good, &ran_out] {
+        assert!(!logs.contains(link.as_str()), "a link: {logs}");
+        for part in link.split('.').skip(1) {
+            assert!(!logs.contains(part), "part of a link: {logs}");
+        }
+    }
+    assert!(!logs.contains("mps_"), "a link's prefix: {logs}");
     assert!(
         !logs.contains(&*folder.path().to_string_lossy()),
         "a local path: {logs}"

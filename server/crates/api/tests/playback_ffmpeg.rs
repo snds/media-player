@@ -143,8 +143,14 @@ async fn open(
     socket.set_recv_buffer_size(32 * 1024).unwrap();
     let mut stream = socket.connect(addr).await.unwrap();
     let body = body.map(Value::to_string).unwrap_or_default();
+    // No token at all, as a receiver sends it, when there's none to send.
+    let authorization = if bearer.is_empty() {
+        String::new()
+    } else {
+        format!("Authorization: Bearer {bearer}\r\n")
+    };
     let request = format!(
-        "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\nAuthorization: Bearer {bearer}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n{authorization}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
     );
     stream.write_all(request.as_bytes()).await.unwrap();
@@ -347,6 +353,91 @@ async fn an_encoded_session_goes_from_post_to_real_bytes_and_stops() {
     assert!(!session_dir.exists(), "stopping left its folder");
     assert_eq!(fetch(served.addr, master_path, bearer).await.0, 404);
     assert_eq!(served.app.playback.session_count(), 0);
+}
+
+/// Where a URI in a playlist leads, from the playlist's own path: the same folder, and its own query.
+fn resolve(playlist: &str, uri: &str) -> String {
+    let path = playlist.split('?').next().unwrap();
+    let folder = &path[..=path.rfind('/').unwrap()];
+    format!("{folder}{uri}")
+}
+
+/// Every URI a playlist lists: its plain lines and each `URI="..."` in a tag.
+fn uris_in(playlist: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in playlist.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        if line.starts_with('#') {
+            for part in line.split("URI=\"").skip(1) {
+                out.push(part.split('"').next().unwrap().to_owned());
+            }
+        } else {
+            out.push(line.to_owned());
+        }
+    }
+    out
+}
+
+/// SRV-223: a receiver given only the signed master playlist's URL, and no header ever, plays the whole
+/// session down to its last segment. Then the device that started it signs out, and the next fetch fails.
+#[tokio::test]
+async fn a_receiver_plays_a_signed_session_with_no_header_until_its_device_signs_out() {
+    let Some(tools) = tools() else { return };
+    let served = serve(&tools).await;
+    let (viewer, _) = served.app.user("viewer", "member").await;
+    let bearer = token(&viewer);
+    let path = folder_of(&served.library).join("film.mkv");
+    clip_needing_an_encode(&tools, &path).await;
+    let file = store_row(&served.app, &served.library, "film.mkv", "matroska,webm").await;
+    let (status, answer) = start(&served, bearer, &start_body(&file, &hls_h264_device())).await;
+    assert_eq!(status, 201, "{answer}");
+    assert_eq!(answer["urls"]["kind"], "hls");
+    let signed = answer["urls"]["signed_play"].as_str().unwrap();
+    let link = signed.split_once("?sig=").unwrap().1;
+
+    let (status, master) = fetch(served.addr, signed, "").await;
+    assert_eq!(status, 200);
+    let master = String::from_utf8(master).unwrap();
+    let media_uris = uris_in(&master);
+    assert_eq!(media_uris, [format!("media.m3u8?sig={link}")], "{master}");
+    let media_path = resolve(signed, &media_uris[0]);
+    let (status, media) = fetch(served.addr, &media_path, "").await;
+    assert_eq!(status, 200);
+    let media = String::from_utf8(media).unwrap();
+    let listed = uris_in(&media);
+    assert!(listed.len() >= 2, "{media}");
+    assert!(
+        listed
+            .iter()
+            .all(|uri| uri.ends_with(&format!("?sig={link}"))),
+        "{media}"
+    );
+    let mut fetched = 0;
+    for uri in &listed {
+        let (status, bytes) = fetch(served.addr, &resolve(&media_path, uri), "").await;
+        assert_eq!(status, 200, "{uri}");
+        let box_name = if uri.starts_with("init.mp4") {
+            "ftyp"
+        } else {
+            "moof"
+        };
+        assert!(contains(&bytes, box_name), "{uri} isn't what it says");
+        fetched += 1;
+    }
+    eprintln!("  fetched {fetched} signed URIs with no header");
+    // The bearer URLs still need the header.
+    let (status, _) = fetch(served.addr, answer["urls"]["play"].as_str().unwrap(), "").await;
+    assert_eq!(status, 401);
+
+    let revoke = format!(
+        "/api/v1/devices/{}/revoke",
+        viewer["device_id"].as_str().unwrap()
+    );
+    let (status, _, _) = served.app.call("POST", &revoke, None, true).await;
+    assert_eq!(status, 204);
+    let last = resolve(&media_path, listed.last().unwrap());
+    assert_eq!(fetch(served.addr, &last, "").await.0, 401);
+    assert_eq!(fetch(served.addr, signed, "").await.0, 401);
+    served.app.playback.stop_all().await;
 }
 
 /// Four seconds of H.264, made by whichever encoder passed, in Matroska, with a sine wave in `sound`, and a

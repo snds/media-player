@@ -233,7 +233,7 @@ These break the JSON rules on purpose, and they follow these rules instead:
 - Use standard HLS and DASH file types.
 - Use signed URLs ([SRV-223](../backlog/server.md)), with CORS for the registered receiver only ([SRV-227](../backlog/server.md)).
 - Errors use plain status codes, because players can't read problem documents. The session timeline records the detail. A refused sign-in is still a problem document, because the app's own network layer needs its `fix`.
-- Until SRV-223 they take the same bearer token as the API, and no token in a URL works ([SRV-273](../backlog/server.md)). Stopping a session is an ordinary API call: `DELETE /api/v1/playback/sessions/{session_id}`.
+- Each `GET` takes the same bearer token as the API, or a signed media link in `?sig=` ([SRV-223](../backlog/server.md)). The link is the only secret allowed in any URL, and only there. A bearer token in a URL never works ([SRV-273](../backlog/server.md)). A playlist fetched with a link lists everything with the same link. Stopping a session is an ordinary API call, and it takes only the bearer token: `DELETE /api/v1/playback/sessions/{session_id}`.
 - The original file is `GET /media/files/{file_id}` ([SRV-076](../backlog/server.md)). Starting a session is an ordinary API call too: `POST /api/v1/playback/sessions` ([SRV-060](../backlog/server.md)). It answers `200` when nothing can play, because that's an answer about the film and not an error, as §6 says of reasons. `201` means a session was set up.
 
 ## 11. OpenAPI rules for generated clients

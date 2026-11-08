@@ -62,6 +62,24 @@ pub struct SessionRow {
     pub all_libraries: i64,
 }
 
+/// [`SessionRow`] without the token's own fields.
+#[derive(sqlx::FromRow)]
+struct DeviceSessionRow {
+    device_id: String,
+    device_scope: String,
+    device_revoked_at_ms: Option<i64>,
+    fresh_auth_at_ms: Option<i64>,
+    last_seen_at_ms: i64,
+    user_id: String,
+    role: String,
+    user_disabled_at_ms: Option<i64>,
+    profile_id: String,
+    profile_sync_id: i64,
+    is_child: i64,
+    rating_ceiling_age: Option<i64>,
+    all_libraries: i64,
+}
+
 const DEVICE_COLUMNS: &str = "SELECT id, user_id, profile_id, name, platform, scope, \
      fresh_auth_at_ms, last_seen_at_ms, revoked_at_ms, created_at_ms FROM devices";
 
@@ -155,6 +173,44 @@ impl Db {
         .bind(hash)
         .fetch_optional(&self.pool)
         .await?)
+    }
+
+    /// What a device resolves to with no token, in the same shape as [`Db::session_for_token`]. The
+    /// token's own fields say nothing here: `kind` is `device`, and it never expires or is used.
+    pub async fn session_for_device(&self, device_id: &str) -> Result<Option<SessionRow>, DbError> {
+        let row = sqlx::query_as::<_, DeviceSessionRow>(
+            "SELECT d.id AS device_id, d.scope AS device_scope,
+                    d.revoked_at_ms AS device_revoked_at_ms, d.fresh_auth_at_ms,
+                    d.last_seen_at_ms,
+                    u.id AS user_id, u.role, u.disabled_at_ms AS user_disabled_at_ms,
+                    p.id AS profile_id, p.sync_id AS profile_sync_id, p.is_child,
+                    p.rating_ceiling_age, p.all_libraries
+             FROM devices d
+             JOIN users u ON u.id = d.user_id
+             JOIN profiles p ON p.id = d.profile_id
+             WHERE d.id = $1",
+        )
+        .bind(device_id)
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(row.map(|row| SessionRow {
+            kind: "device".to_owned(),
+            expires_at_ms: i64::MAX,
+            used_at_ms: None,
+            device_id: row.device_id,
+            device_scope: row.device_scope,
+            device_revoked_at_ms: row.device_revoked_at_ms,
+            fresh_auth_at_ms: row.fresh_auth_at_ms,
+            last_seen_at_ms: row.last_seen_at_ms,
+            user_id: row.user_id,
+            role: row.role,
+            user_disabled_at_ms: row.user_disabled_at_ms,
+            profile_id: row.profile_id,
+            profile_sync_id: row.profile_sync_id,
+            is_child: row.is_child,
+            rating_ceiling_age: row.rating_ceiling_age,
+            all_libraries: row.all_libraries,
+        }))
     }
 
     /// Swaps a refresh token for new tokens, atomically. Returns false, changing nothing, if that

@@ -6,7 +6,9 @@
 //!
 //! An unplayable film is a normal answer, 200 with its reasons and alternatives, and starts nothing. A film
 //! that can play is 201, with the session's ID and relative URLs, and it's reachable by the caller at once
-//! and by nobody else.
+//! and by nobody else. Each URL comes twice: once for the bearer token, and once with a signed link for a
+//! player that can't send a header (SRV-223). Both are given, because the app's own player is better off
+//! with its token, which it can refresh, and a receiver can only take a URL.
 //!
 //! **A new start on a device stops that device's old session** (core/02 section 8.1: only one session per
 //! device). That's also how a player resumes after a long pause, since an idle session goes after
@@ -31,6 +33,7 @@ use core_decision::{
     PlaybackPlan, Policy, Reason, ReasonCode, Request, Route, Severity, UserChoice, Version,
 };
 use mp_auth::policy::{Limits, Principal};
+use mp_auth::{MEDIA_LINK_LIFE_MS, MEDIA_LINK_PARAMETER, MediaTarget};
 use mp_db::PlayableFile;
 use mp_transcode::{ActiveSession, SessionError};
 use serde::{Deserialize, Serialize};
@@ -117,23 +120,36 @@ pub(crate) enum PlaybackUrlKind {
     Matroska,
 }
 
-/// Where to go next. All relative to the server's own address, and all take the bearer token.
+/// Where to go next. All relative to the server's own address. `play`, `stop` and `stream_status` take the
+/// bearer token. `signed_play` and `signed_stream_status` are the same addresses with a signed link in them,
+/// for a player that can't send a header, such as an AirPlay or Cast receiver (SRV-223).
 #[derive(Debug, Serialize, ToSchema)]
 #[schema(example = json!({
     "kind": "hls",
     "play": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/master.m3u8",
+    "signed_play": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/master.m3u8?sig=mps_AAAAAAAA.c2Vzc2lvbg.AAAA",
+    "signed_until_ms": 1800014400000_i64,
     "stop": "/api/v1/playback/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ"
 }))]
 pub(crate) struct PlaybackUrls {
     /// What `play` is.
     pub kind: PlaybackUrlKind,
-    /// What the player opens.
+    /// What the player opens, with the bearer token.
     pub play: String,
-    /// `DELETE` this to stop.
+    /// `play` with a signed link in its query, which needs no header. It works only for this caller's
+    /// device, only until `signed_until_ms`, and only while that device stays signed in. A playlist fetched
+    /// with it lists every URI with the same link. Treat it like a token: anyone holding it can play.
+    pub signed_play: String,
+    /// When the signed links stop working, in milliseconds since 1970. After that, start again.
+    pub signed_until_ms: i64,
+    /// `DELETE` this to stop. Only with the bearer token, so a receiver can't stop anything.
     pub stop: String,
     /// How a Matroska stream is going, which also says which route to report if it failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stream_status: Option<String>,
+    /// `stream_status` with the same signed link.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub signed_stream_status: Option<String>,
 }
 
 /// One thing the decision did or the server had to do.
@@ -592,7 +608,44 @@ async fn start(
     search.tidy(&mut plan, client_asked_to_convert);
     runnable_alternatives(&mut plan, search.request());
     let notes = search.notes();
-    Ok(Started(status, answer(plan, session, &file.id, &notes)))
+    let mut answer = answer(plan, session, &file.id, &notes);
+    if let Some(urls) = answer.urls.as_mut() {
+        sign_urls(
+            &state,
+            &caller,
+            &file.id,
+            answer.session_id.as_deref(),
+            urls,
+        )?;
+    }
+    Ok(Started(status, answer))
+}
+
+/// Fills in the signed links. A session's routes share one link, and the original file has its own,
+/// because a file is reached by library access and not by session. Both name this caller's device.
+fn sign_urls(
+    state: &AppState,
+    caller: &Principal,
+    file_id: &str,
+    session_id: Option<&str>,
+    urls: &mut PlaybackUrls,
+) -> Result<(), ApiError> {
+    let now = mp_db::now_ms();
+    let until = now.saturating_add(MEDIA_LINK_LIFE_MS);
+    let (target, id) = match (urls.kind, session_id) {
+        (PlaybackUrlKind::File, _) => (MediaTarget::File, file_id),
+        (_, Some(session_id)) => (MediaTarget::Session, session_id),
+        (_, None) => return Err(ApiError::internal()),
+    };
+    let link = state
+        .auth
+        .media_links()
+        .sign(target, id, &caller.device_id, until, now)?;
+    let signed = |uri: &str| format!("{uri}?{MEDIA_LINK_PARAMETER}={link}");
+    urls.signed_stream_status = urls.stream_status.as_deref().map(signed);
+    urls.signed_play = signed(&urls.play);
+    urls.signed_until_ms = until;
+    Ok(())
 }
 
 /// A session that was started: its ID, and where to go.
@@ -942,8 +995,12 @@ fn urls_of(running: &Running, file_id: &str) -> PlaybackUrls {
     PlaybackUrls {
         kind: running.kind,
         play,
+        // Filled in by `sign_urls`, which can fail.
+        signed_play: String::new(),
+        signed_until_ms: 0,
         stop: format!("/api/v1/playback/sessions/{id}"),
         stream_status,
+        signed_stream_status: None,
     }
 }
 
