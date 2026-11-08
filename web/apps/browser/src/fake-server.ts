@@ -160,9 +160,16 @@ export function accessOnly(n: number): components['schemas']['TokenSet'] {
  * swaps it for the next one; sign-out with the header and no bearer token clears it. Answers hand out
  * `tok-1`, `tok-2`, …, and a refresh numbers on from the cookie it swaps. `refreshes` lists the cookie each
  * refresh used. Pass `routes` to replace any answer; the jar keeps working for the others. Several "tabs"
- * or "reloads" share one by passing the same jar.
+ * or "reloads" share one by passing the same jar. Like the real server, every cookie answer says
+ * `shared_computer`, read from how the cookie is kept; `{ sharedFlag: false }` plays a server from before
+ * the field.
  */
-export function cookieServer(routes: Record<string, Handler> = {}, jar: { value?: string | undefined; keep?: string | undefined } = {}) {
+export function cookieServer(
+  routes: Record<string, Handler> = {},
+  jar: { value?: string | undefined; keep?: string | undefined } = {},
+  options: { sharedFlag?: boolean } = {},
+) {
+  const flag = () => (options.sharedFlag === false ? {} : { shared_computer: jar.keep === 'session-cookie' });
   let next = 1;
   const refreshes: string[] = [];
   const server = fakeFetch({
@@ -172,7 +179,7 @@ export function cookieServer(routes: Record<string, Handler> = {}, jar: { value?
       if (!keep) return json(200, { ...tokens, access_token: `tok-${n}`, refresh_token: `mpr_${n}` });
       jar.value = `mpr_${n}`;
       jar.keep = keep;
-      return json(200, accessOnly(n));
+      return json(200, { ...accessOnly(n), ...flag() });
     },
     'POST /api/v1/auth/refresh': (request, body) => {
       if (!request.headers.get('x-token-transport') || body !== undefined) return problem(400, 'REQUEST.INVALID', 'Not a cookie refresh');
@@ -181,7 +188,7 @@ export function cookieServer(routes: Record<string, Handler> = {}, jar: { value?
       // Numbered on from the cookie, so a "reload" with a new fake but the same jar carries on counting.
       const n = Number(jar.value.slice('mpr_'.length)) + 1;
       jar.value = `mpr_${n}`;
-      return json(200, accessOnly(n));
+      return json(200, { ...accessOnly(n), ...flag() });
     },
     'POST /api/v1/auth/sign-out': (request) => {
       if (request.headers.get('x-token-transport') && !request.headers.get('authorization')) jar.value = undefined;

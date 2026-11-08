@@ -1,6 +1,6 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
-import { ENTRY_FORMAT, noCache, openCache, UPGRADES, type Upgrade } from './store';
+import { ENTRY_FORMAT, memoryCache, noCache, openCache, UPGRADES, type Upgrade } from './store';
 
 const A = '["srv","usr","prf_a"]';
 const B = '["srv","usr","prf_b"]';
@@ -68,6 +68,23 @@ describe('the cache store', () => {
     store.close();
     expect(await rawEntries(idb)).toEqual([]);
     await expect(noCache.clearAll()).resolves.toBeUndefined();
+  });
+
+  it('the memory store for a shared computer keeps scopes apart, clears them, and says it keeps nothing on disk', async () => {
+    const store = memoryCache();
+    expect(store.persistent).toBe(false);
+    await store.put(A, 'libraries', ['a']);
+    await store.put(B, 'libraries', ['b']);
+    expect(await store.get(A, 'libraries')).toEqual(['a']);
+    expect(await store.get(B, 'other')).toBeUndefined();
+    await store.clearScope(A);
+    expect(await store.get(A, 'libraries')).toBeUndefined();
+    expect(await store.get(B, 'libraries')).toEqual(['b']);
+    await store.clearAll();
+    expect(await store.get(B, 'libraries')).toBeUndefined();
+    // A second one shares nothing with the first, as a reload shares nothing with the tab before it.
+    await store.put(A, 'libraries', ['a']);
+    expect(await memoryCache().get(A, 'libraries')).toBeUndefined();
   });
 
   it('survives closing and opening again, as across a reload', async () => {

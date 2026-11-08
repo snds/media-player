@@ -50,23 +50,53 @@ die() { echo "build-ffmpeg-lgpl: $*" >&2; exit 1; }
 sha256() { if command -v shasum >/dev/null; then shasum -a 256 "$1"; else sha256sum "$1"; fi | cut -d' ' -f1; }
 
 # Each download gets its own new folder, and nothing runs until its checksum matches.
-fetch() { # name url checksum
-  dir=$work/dl/$1
-  file=$dir/$(basename "$2")
+#   fetch name checksum url [url ...]
+# Every url after the first is another copy of the very same file, tried when the ones before it fail.
+# The pinned checksum is the same for all of them, so it doesn't matter which one served the file.
+#
+# How a download is tried:
+# - curl retries each source 4 times, waiting 1, 2, 4 and 8 seconds (its own backoff). --retry alone
+#   leaves out a connection reset, which ffmpeg.org gave GitHub's machine on the first CI run, so every
+#   error is retried. That's safe because the checksum catches anything wrong.
+# - Then the next source. When every source has failed, wait (60 s, then 120 s) and go round again,
+#   3 rounds in all. Then stop.
+# - A file that arrives but has the wrong checksum stops the build at once. It is never a network
+#   fault, so the next source is not tried and nothing falls through to a build.
+# Saved under another name first, so a download that dies leaves nothing a later run would take for
+# the whole file.
+fetch() {
+  f_name=$1
+  f_sum=$2
+  shift 2
+  dir=$work/dl/$f_name
+  file=$dir/$(basename "$1")
   mkdir -p "$dir"
-  # --retry alone leaves out a connection reset, which ffmpeg.org gave GitHub's machine on the first CI
-  # run. The checksum below catches anything wrong, so retrying every error is safe. Saved under another
-  # name first, so a download that dies leaves nothing a later run would take for the whole file.
-  if [ ! -f "$file" ]; then
-    echo "Downloading $2"
-    curl -sSLf --retry 6 --retry-all-errors --retry-delay 20 --connect-timeout 30 -o "$file.part" "$2"
-    mv "$file.part" "$file"
-  fi
+  f_round=0
+  until [ -f "$file" ]; do
+    f_round=$((f_round + 1))
+    for f_url in "$@"; do
+      echo "Downloading $f_url"
+      rm -f "$file.part"
+      if curl -sSLf --retry 4 --retry-all-errors --connect-timeout 30 --max-time 1200 -o "$file.part" "$f_url"; then
+        got=$(sha256 "$file.part")
+        [ "$got" = "$f_sum" ] || die "checksum mismatch for $f_url: got $got, pinned $f_sum. Stopping: a wrong file is never retried from another source"
+        mv "$file.part" "$file"
+        break
+      fi
+      echo "build-ffmpeg-lgpl: $f_url failed" >&2
+    done
+    if [ ! -f "$file" ]; then
+      [ "$f_round" -lt 3 ] || die "every source for $f_name failed, 3 rounds"
+      echo "build-ffmpeg-lgpl: every source for $f_name failed; trying again in $((f_round * 60)) s" >&2
+      sleep $((f_round * 60))
+    fi
+  done
+  # Checked again here, for a file a previous run left in the folder.
   got=$(sha256 "$file")
-  [ "$got" = "$3" ] || die "checksum mismatch for $file: got $got, pinned $3"
-  rm -rf "$work/src/$1"
-  mkdir -p "$work/src/$1"
-  tar -xf "$file" -C "$work/src/$1" --strip-components=1
+  [ "$got" = "$f_sum" ] || die "checksum mismatch for $file: got $got, pinned $f_sum"
+  rm -rf "$work/src/$f_name"
+  mkdir -p "$work/src/$f_name"
+  tar -xf "$file" -C "$work/src/$f_name" --strip-components=1
 }
 
 case "$work:$out" in /*:/*) ;; *) die "FFMPEG_LGPL_WORK and FFMPEG_LGPL_OUT must be absolute paths" ;; esac
@@ -75,7 +105,7 @@ case "$uname_m" in x86_64|amd64|i?86) command -v nasm >/dev/null || die "FFmpeg 
 mkdir -p "$work/logs" "$prefix"
 rm -rf "$out"
 
-fetch zlib "$ZLIB_URL" "$ZLIB_SHA256"
+fetch zlib "$ZLIB_SHA256" "$ZLIB_URL"
 case "$uname_s" in
   MINGW*|MSYS*)
     # zlib's configure is for Unix. Its MinGW makefile builds the same static library, and FFmpeg
@@ -96,7 +126,7 @@ extra="--enable-zlib"
 encoders="aac,ac3,eac3,flac,pcm_s16le,pcm_s24le,mov_text,webvtt,ffv1,rawvideo,wrapped_avframe"
 
 if [ "${SKIP_OPENH264:-0}" != 1 ]; then
-  fetch openh264 "https://github.com/cisco/openh264/archive/refs/tags/v$OPENH264_VERSION.tar.gz" "$OPENH264_SHA256"
+  fetch openh264 "$OPENH264_SHA256" "https://github.com/cisco/openh264/archive/refs/tags/v$OPENH264_VERSION.tar.gz"
   case "$uname_s" in Darwin) o_os=darwin; cxx=-lc++ ;; MINGW*|MSYS*) o_os=mingw_nt; cxx=-lstdc++ ;; *) o_os=linux; cxx=-lstdc++ ;; esac
   case "$uname_m" in arm64|aarch64) o_arch=arm64 ;; *) o_arch=$uname_m ;; esac
   (cd "$work/src/openh264" && make -j"$jobs" OS=$o_os ARCH=$o_arch PREFIX="$prefix" BUILDTYPE=Release install-static) > "$work/logs/openh264.log" 2>&1 || die "OpenH264 build failed: see $work/logs/openh264.log"
@@ -144,7 +174,17 @@ case "$uname_s" in
     ;;
 esac
 
-fetch ffmpeg "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz" "$FFMPEG_SHA256"
+# ffmpeg.org first. It answered HTTP 504 for hours on 2026-11-08, so two mirrors keep copies of the
+# same release file: Buildroot's source mirror (a plain folder) and Gentoo's (a folder named by the
+# first byte of the BLAKE2b hash of the file name). Both were checked against FFMPEG_SHA256 on
+# 2026-11-08. They're only places to fetch from: the checksum decides what gets built, and BUILD-INFO
+# names ffmpeg.org as the source. If python3 is missing, the Gentoo copy is left out.
+ffmpeg_file=ffmpeg-$FFMPEG_VERSION.tar.xz
+gentoo_dir=$(python3 -I -c 'import hashlib, sys; print(hashlib.blake2b(sys.argv[1].encode()).hexdigest()[:2])' "$ffmpeg_file" 2>/dev/null || true)
+fetch ffmpeg "$FFMPEG_SHA256" \
+  "https://ffmpeg.org/releases/$ffmpeg_file" \
+  "https://sources.buildroot.net/ffmpeg/$ffmpeg_file" \
+  ${gentoo_dir:+"https://distfiles.gentoo.org/distfiles/$gentoo_dir/$ffmpeg_file"}
 
 # shellcheck disable=SC2086
 (
