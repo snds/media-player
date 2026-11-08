@@ -69,6 +69,16 @@ pub(crate) fn encode(text: &str) -> String {
     out
 }
 
+/// Overwrites a secret's bytes with zeros, then frees it, so the freed memory no longer holds
+/// it. Copies made elsewhere, such as a request's header while it was being sent, are freed
+/// without this.
+pub fn wipe_secret(secret: String) {
+    let mut bytes = secret.into_bytes();
+    bytes.fill(0);
+    // Keeps the writes from being dropped as unused before the memory is freed.
+    std::hint::black_box(&bytes);
+}
+
 impl<T: Transport> ApiClient<T> {
     /// `base_url` is the server's address, such as `http://192.168.1.20:8096`.
     pub fn new(base_url: &str, transport: T) -> ApiClient<T> {
@@ -103,9 +113,16 @@ impl<T: Transport> ApiClient<T> {
         &self.policy
     }
 
-    /// Uses a token the app kept from an earlier sign-in, or forgets it with `None`.
+    /// Uses a token the app kept from an earlier sign-in, or forgets it with `None`. The token
+    /// it replaces is overwritten with zeros before its memory is freed.
     pub fn set_access_token(&self, token: Option<String>) {
-        *self.access_token.lock().unwrap_or_else(|e| e.into_inner()) = token;
+        let old = std::mem::replace(
+            &mut *self.access_token.lock().unwrap_or_else(|e| e.into_inner()),
+            token,
+        );
+        if let Some(old) = old {
+            wipe_secret(old);
+        }
     }
 
     pub fn access_token(&self) -> Option<String> {

@@ -16,8 +16,8 @@ pub mod decode;
 pub mod socket;
 
 pub use channel::{
-    ChannelAuth, ChannelSettings, ChannelState, EventChannel, EventSink, PullOnWatchState,
-    StopReason, Timing, close_code,
+    ChannelAuth, ChannelSettings, ChannelState, ChannelStop, EventChannel, EventSink,
+    PullOnWatchState, StopReason, Timing, close_code,
 };
 pub use decode::{
     DecodeError, LiveEvent, MAX_EVENT_BYTES, READS_VERSION, ReceivedEvent, decode_event,

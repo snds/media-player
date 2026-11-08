@@ -23,7 +23,7 @@ pub mod retry;
 pub mod sync;
 pub mod transport;
 
-pub use client::{ApiClient, PlaybackStart, StartedPlayback};
+pub use client::{ApiClient, PlaybackStart, StartedPlayback, wipe_secret};
 pub use error::ApiError;
 pub use retry::RetryPolicy;
 pub use transport::{HttpRequest, HttpResponse, PlainHttp, Transport, TransportError};

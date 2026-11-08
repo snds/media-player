@@ -21,6 +21,8 @@
 //!   it.
 //! - **Playback never waits on it.** Reports go from their own thread, and nothing about them
 //!   shows on a screen. The WebAssembly build has no threads, so it sends none yet.
+//! - **Sign-out drops everything** (CORE-169): reports waiting or waiting to retry are
+//!   forgotten, with the server's client, and a request already on its way is not retried.
 
 use core_api_client::generated::{PlaybackProgress, ReportedPlayState};
 use core_api_client::{ApiClient, ApiError, PlainHttp};
@@ -232,6 +234,8 @@ struct State {
     client: Option<Arc<ApiClient<PlainHttp>>>,
     started: bool,
     closed: bool,
+    /// Goes up at each sign-out. A request sent before it doesn't count afterwards.
+    generation: u64,
 }
 
 /// Sends reports from its own thread, one at a time.
@@ -254,6 +258,7 @@ impl Reporter {
                 client: None,
                 started: false,
                 closed: false,
+                generation: 0,
             }),
             wake: Condvar::new(),
         })
@@ -303,6 +308,24 @@ impl Reporter {
         self.wake.notify_all();
     }
 
+    /// Forgets every report and the server's client, for a sign-out (CORE-169). The thread
+    /// stays, idle, for the next server. A request already on its way finishes, and is never
+    /// tried again.
+    pub fn forget(&self) {
+        let mut state = self.lock();
+        state.plan = Plan::default();
+        state.client = None;
+        state.generation = state.generation.wrapping_add(1);
+        drop(state);
+        self.wake.notify_all();
+    }
+
+    /// Whether anything is waiting to be sent. For tests.
+    #[cfg(test)]
+    pub fn has_pending(&self) -> bool {
+        self.lock().plan.pending.is_some()
+    }
+
     /// Stops the sending thread. A request on its way finishes first.
     pub fn close(&self) {
         self.lock().closed = true;
@@ -318,10 +341,14 @@ impl Reporter {
             match state.plan.next(clock.now_ms()) {
                 Next::Send(update) => {
                     let client = state.client.clone();
+                    let generation = state.generation;
                     drop(state);
                     let outcome = client.map_or(Outcome::Failed, |c| send(&c, &update));
                     state = self.lock();
-                    state.plan.done(update, outcome, clock.now_ms());
+                    // After a sign-out the plan is fresh: this answer belongs to none of it.
+                    if state.generation == generation {
+                        state.plan.done(update, outcome, clock.now_ms());
+                    }
                 }
                 Next::Idle => {
                     state = self.wake.wait(state).unwrap_or_else(|e| e.into_inner());

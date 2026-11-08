@@ -72,6 +72,24 @@ api_enum! {
         /// ends. Nothing is sent without a server (`UseServer`), and resume points never come
         /// from it: they are the watch history `SyncNow` keeps. Native builds only for now.
         ServerSession { item: String, session_id: String },
+        /// Sign this device out of the server `UseServer` named, and forget it (CORE-169,
+        /// `core/docs/sync-rules.md` section 14). In order: the core's event channel and live
+        /// progress reports stop, and a running playback session ends. If changes haven't
+        /// reached the server, one last `SyncNow` sends them; if some still haven't, sign-out
+        /// is refused and `SyncStatus` shows `CORE.UNSENT_CHANGES` ("2 changes haven't reached
+        /// the server yet"), and nothing is forgotten. Offer trying again, or signing out anyway
+        /// with `forget_unsent: true`, which skips the last sync and loses them. Then the server
+        /// is asked to sign this device out, so its tokens stop working; that is tried once,
+        /// for at most 5 s, and a failure never stops the sign-out. Last, the core forgets the
+        /// token, the server, the device number, the pull cursor and all watch history on this
+        /// device, on disk too, so the next sign-in, to any server, starts fresh. Watch history
+        /// that reached the server stays there. It waits on the network, so call it off the
+        /// main thread. The app removes its own copy of the refresh token.
+        SignOut { forget_unsent: bool },
+        /// Forget the server for good, when it is gone and won't come back: as `SignOut` with
+        /// `forget_unsent: true`, but nothing goes over the network. Changes it never got are
+        /// lost.
+        ForgetServer,
     }
 }
 

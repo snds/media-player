@@ -15,6 +15,8 @@
 //!   memory and says so.
 //! - **A file bound to a server but with no clock state** counts as unreadable. Its device
 //!   number is gone, and making one up would reuse a number.
+//! - **A sign-out erases it all** (CORE-169): the file is wiped in place so no old bytes stay,
+//!   and any copy set aside as unreadable is deleted, since it holds the same account.
 
 use core_sync::{
     ClockState, Cursor, DeviceId, EngineConfig, Event, EventId, Hlc, MemoryStore, ProfileId,
@@ -75,6 +77,26 @@ impl LocalStore {
             #[cfg(not(target_arch = "wasm32"))]
             LocalStore::Disk(store) => {
                 store.bind_to_server(events, clock, &binding.server_url, binding.profile)
+            }
+        }
+    }
+
+    /// Forgets everything, for a sign-out (CORE-169): on disk the file is wiped so no old
+    /// bytes stay in it, and any earlier file set aside as unreadable is deleted too, since it
+    /// holds the same account's history.
+    pub fn erase(&mut self) -> Result<(), StoreError> {
+        match self {
+            LocalStore::Memory(store) => {
+                *store = MemoryStore::new();
+                Ok(())
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            LocalStore::Disk(store) => {
+                store.erase_everything()?;
+                match store.path() {
+                    Some(path) => disk::delete_set_aside(path),
+                    None => Ok(()),
+                }
             }
         }
     }
@@ -196,6 +218,26 @@ mod disk {
                 Ok(()) => {}
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
                 Err(e) => return Err(io(e)),
+            }
+        }
+        Ok(())
+    }
+
+    /// Deletes every file [`move_aside`] made next to `path`, with its side files.
+    pub(crate) fn delete_set_aside(path: &Path) -> Result<(), StoreError> {
+        let (Some(dir), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str()))
+        else {
+            return Ok(());
+        };
+        let prefix = format!("{name}.unreadable-");
+        for entry in std::fs::read_dir(dir).map_err(io)? {
+            let entry = entry.map_err(io)?;
+            if entry.file_name().to_string_lossy().starts_with(&prefix) {
+                match std::fs::remove_file(entry.path()) {
+                    Ok(()) => {}
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(e) => return Err(io(e)),
+                }
             }
         }
         Ok(())

@@ -233,6 +233,33 @@ impl SqliteStore {
         tx.commit().map_err(failed)
     }
 
+    /// Forgets everything: the queue, the log, the cursor, the clock state and the server
+    /// binding, as one step (a sign-out, CORE-169). Freed space is overwritten with zeros,
+    /// the file is rebuilt so no old page is left in it, and the write-ahead log is emptied,
+    /// so nothing of what it held can be read from the files afterwards. The schema stays.
+    pub fn erase_everything(&mut self) -> Result<(), StoreError> {
+        self.conn
+            .execute_batch(
+                "PRAGMA secure_delete = ON;
+                 BEGIN;
+                 DELETE FROM event_queue; DELETE FROM event_log; DELETE FROM sync_cursor;
+                 DELETE FROM clock_state; DELETE FROM server_binding;
+                 COMMIT;
+                 VACUUM;",
+            )
+            .map_err(failed)?;
+        // Answers with a row, so not through execute_batch. Empties the -wal file, which still
+        // held the old pages until now.
+        self.conn
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+            .map_err(failed)
+    }
+
+    /// The file this store is in, or `None` in memory.
+    pub fn path(&self) -> Option<&Path> {
+        self.path.as_deref()
+    }
+
     /// The raw connection, for tests of migrations and failures.
     pub fn connection(&mut self) -> &mut Connection {
         &mut self.conn
