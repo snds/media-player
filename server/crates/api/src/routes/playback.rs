@@ -308,6 +308,8 @@ pub(crate) struct PlaybackAlternative {
     "urls": {
         "kind": "file",
         "play": "/media/files/file_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+        "signed_play": "/media/files/file_01J9ZZZZZZZZZZZZZZZZZZZZZZ?sig=mps_AAAAAAAA.ZmlsZQ.AAAA",
+        "signed_until_ms": 1800014400000_i64,
         "stop": "/api/v1/playback/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ"
     },
     "plan": {
