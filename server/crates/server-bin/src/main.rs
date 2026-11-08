@@ -16,7 +16,7 @@ use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use mp_api::{AppState, Playback, SetupGate};
+use mp_api::{AppState, EventSettings, Events, Playback, SetupGate};
 use mp_auth::{Auth, CLEANUP_JOB_KIND, CleanupJobHandler};
 use mp_config::{ConfigHandle, ENV_CONFIG_FILE, Layers};
 use mp_db::Db;
@@ -167,12 +167,15 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
     if probe.is_none() {
         tracing::warn!("scan.ffprobe_path isn't set, so library scans will fail until it is");
     }
+    // The event channel (SRV-022). Scans report to its bus.
+    let events = Arc::new(Events::new(EventSettings::default()));
     let scan_handler = ScanJobHandler::new(
         db.clone(),
         config_handle.clone(),
         probe,
         PlaybackGate::default(),
-    );
+    )
+    .with_events(events.bus.clone());
     let shutdown = CancellationToken::new();
     let auth = Auth::new(db.clone());
     let sync = SyncLog::new(db.clone());
@@ -225,6 +228,7 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
         config_write: Default::default(),
         openapi_json: Arc::new(mp_api::openapi_json()),
         playback: playback.clone(),
+        events: events.clone(),
     };
     let listener = tokio::net::TcpListener::bind(config.bind)
         .await
@@ -237,6 +241,7 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
 
     let stop = shutdown.clone();
     let stopping_sessions = playback.clone();
+    let stopping_events = events.clone();
     // The peer address is what sign-in limits count against. Forwarded headers are never read. A cut
     // response closes its connection through the listener (SRV-287).
     let app =
@@ -245,6 +250,10 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
     let served = axum::serve(listener, app).with_graceful_shutdown(async move {
         wait_for_signal().await;
         stop.cancel();
+        // An event channel stays open for as long as its app runs, so each is told and closed.
+        stopping_events
+            .bus
+            .close_all(mp_events::CloseReason::ServerStopping);
         // Shutting down waits for running requests, and a stream can run for hours.
         stopping_sessions.stop_all().await;
     });

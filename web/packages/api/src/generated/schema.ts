@@ -380,6 +380,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open the event channel, a WebSocket.
+         * @description Sign in with a ticket from `POST /api/v1/events/tickets` in `?ticket=`, or the bearer token in the
+         *     upgrade's `Authorization` header. A ticket wins when both are there. Each text message is then one
+         *     `ServerEvent`, starting with `connection.ready`. The server pings every `heartbeat_secs` and closes
+         *     a connection that sends nothing back for `idle_timeout_secs`. It sends `connection.closing` before
+         *     closing one itself. A device has one connection: opening another closes the first. Signing the
+         *     device out closes it. Messages from the client other than pings, pongs and close are ignored, and
+         *     one over 4 KiB closes the connection.
+         */
+        get: operations["open_event_channel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a ticket to open the event channel.
+         * @description A browser can't set headers on a WebSocket, so it opens the channel with this ticket in the URL
+         *     instead of its access token. The ticket works once, for this device, for 30 seconds, and a token
+         *     never goes in a URL. Native apps may do the same, or send their bearer token on the upgrade.
+         */
+        post: operations["create_event_ticket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/home": {
         parameters: {
             query?: never;
@@ -1072,6 +1120,31 @@ export interface components {
             new_password: string;
         };
         /**
+         * @description One item that changed.
+         * @example {
+         *       "change": "updated",
+         *       "id": "itm_01J9",
+         *       "kind": "movie",
+         *       "parent_id": null
+         *     }
+         */
+        ChangedItem: {
+            /** @description New, or brought up to date. */
+            change: components["schemas"]["ItemChangeView"];
+            /** @description The item. */
+            id: string;
+            /** @description What it is. */
+            kind: components["schemas"]["ItemKindView"];
+            /** @description Its show or season, if it has one. */
+            parent_id?: string | null;
+        };
+        /**
+         * @description Why the server closed a connection. The close frame carries the same as its code: 4001 to 4004 in
+         *     this order, and 1001 for `server_stopping`.
+         * @enum {string}
+         */
+        CloseReasonView: "signed_out" | "replaced" | "too_slow" | "idle" | "server_stopping";
+        /**
          * @description A request holding the caller's password.
          * @example {
          *       "password": "a long passphrase here"
@@ -1080,6 +1153,38 @@ export interface components {
         ConfirmPasswordRequest: {
             /** @description The caller's current password. */
             password: string;
+        };
+        /**
+         * @description The last message before the server closes the connection.
+         * @example {
+         *       "reason": "signed_out"
+         *     }
+         */
+        ConnectionClosing: {
+            /** @description Why. */
+            reason: components["schemas"]["CloseReasonView"];
+        };
+        /**
+         * @description The first message on a connection: it's open, and how it's kept alive.
+         * @example {
+         *       "device_id": "dev_01J9",
+         *       "heartbeat_secs": 30,
+         *       "idle_timeout_secs": 75
+         *     }
+         */
+        ConnectionReady: {
+            /** @description The device this connection is for. A device has one: opening another closes this one. */
+            device_id: string;
+            /**
+             * Format: int64
+             * @description How often the server sends a WebSocket ping.
+             */
+            heartbeat_secs: number;
+            /**
+             * Format: int64
+             * @description A connection that sends nothing for this long, not even a pong, is closed.
+             */
+            idle_timeout_secs: number;
         };
         /**
          * @description An item to carry on with, and where.
@@ -1277,6 +1382,41 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
+         * @description What an event is about. Exactly one member is set.
+         * @example {
+         *       "watch_state": {
+         *         "by_device_id": "dev_01J9",
+         *         "profile_id": "prf_01J9"
+         *       }
+         *     }
+         */
+        EventData: {
+            closing?: components["schemas"]["ConnectionClosing"] | null;
+            items?: components["schemas"]["LibraryItemsChanged"] | null;
+            ready?: components["schemas"]["ConnectionReady"] | null;
+            scan?: components["schemas"]["LibraryScanProgress"] | null;
+            watch_state?: components["schemas"]["WatchStateChanged"] | null;
+        };
+        /**
+         * @description A one-time ticket that opens the event channel.
+         * @example {
+         *       "expires_at_ms": 1800000030000,
+         *       "ticket": "mpe_3q2-7wYc0b8VQd1oXbK6mWcZpR4sT9uYvA2nE5fGhJk",
+         *       "url": "/api/v1/events?ticket=mpe_3q2-7wYc0b8VQd1oXbK6mWcZpR4sT9uYvA2nE5fGhJk"
+         *     }
+         */
+        EventTicket: {
+            /**
+             * Format: int64
+             * @description When it stops working, in milliseconds since 1970.
+             */
+            expires_at_ms: number;
+            /** @description Opens the channel once, for this device, until `expires_at_ms`. */
+            ticket: string;
+            /** @description The channel's path with the ticket in it, to open as a WebSocket on this server. */
+            url: string;
+        };
+        /**
          * @description An ID in another catalogue. The server only reads these from local files.
          * @example {
          *       "provider": "tmdb",
@@ -1395,6 +1535,11 @@ export interface components {
              */
             year?: number | null;
         };
+        /**
+         * @description How an item changed.
+         * @enum {string}
+         */
+        ItemChangeView: "added" | "updated";
         /**
          * @description An item, where its fields came from, and the files that hold it. The same fields as [`Item`],
          *     and three more.
@@ -1638,6 +1783,27 @@ export interface components {
             path: string;
         };
         /**
+         * @description Items a scan added or brought up to date, in one library. Only items this profile may reach are
+         *     listed, by library and rating ceiling, so an event with none isn't sent.
+         * @example {
+         *       "items": [
+         *         {
+         *           "change": "added",
+         *           "id": "itm_01J9",
+         *           "kind": "episode",
+         *           "parent_id": "itm_01J8"
+         *         }
+         *       ],
+         *       "library_id": "lib_01J9"
+         *     }
+         */
+        LibraryItemsChanged: {
+            /** @description The items. Fetch each with `GET /api/v1/items/{item_id}`. */
+            items: components["schemas"]["ChangedItem"][];
+            /** @description The library. */
+            library_id: string;
+        };
+        /**
          * @description One page of libraries.
          * @example {
          *       "items": [],
@@ -1649,6 +1815,35 @@ export interface components {
             items: components["schemas"]["Library"][];
             /** @description Pass this as `cursor` for the next page. Left out on the last page. */
             next_cursor?: string | null;
+        };
+        /**
+         * @description How a library scan is going. Only for accounts that may see background work, on libraries they
+         *     can reach.
+         * @example {
+         *       "files_done": 300,
+         *       "files_seen": 1200,
+         *       "job_id": "job_01J9",
+         *       "library_id": "lib_01J9",
+         *       "state": "running"
+         *     }
+         */
+        LibraryScanProgress: {
+            /**
+             * Format: int64
+             * @description Files finished with so far, whatever the result.
+             */
+            files_done: number;
+            /**
+             * Format: int64
+             * @description Media files found so far.
+             */
+            files_seen: number;
+            /** @description The scan's job, from `GET /api/v1/jobs/{job_id}`. */
+            job_id?: string | null;
+            /** @description The library. */
+            library_id: string;
+            /** @description Where it stands. */
+            state: components["schemas"]["ScanStateView"];
         };
         /**
          * @description A file found by a scan.
@@ -2337,6 +2532,11 @@ export interface components {
             refresh_token: string;
         };
         /**
+         * @description Where a scan stands.
+         * @enum {string}
+         */
+        ScanStateView: "running" | "finished" | "ended";
+        /**
          * @description One kind of result, best first.
          * @example {
          *       "items": [],
@@ -2426,6 +2626,50 @@ export interface components {
              *     list unpatched servers (threat model TOK-14). Admins will see the exact build.
              */
             version: string;
+        };
+        /**
+         * @description One message on the event channel. Events are hints: after connecting again, fetch what you show,
+         *     since the REST API is the truth. Ignore a `type` you don't know.
+         * @example {
+         *       "data": {
+         *         "items": {
+         *           "items": [
+         *             {
+         *               "change": "added",
+         *               "id": "itm_01J9",
+         *               "kind": "movie",
+         *               "parent_id": null
+         *             }
+         *           ],
+         *           "library_id": "lib_01J9"
+         *         }
+         *       },
+         *       "id": "evt_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "occurred_at_ms": 1800000000000,
+         *       "type": "library.items_changed",
+         *       "version": 1
+         *     }
+         */
+        ServerEvent: {
+            /** @description What it's about. Exactly one member is set, the one its `type` names. */
+            data: components["schemas"]["EventData"];
+            /** @description This event's ID. */
+            id: string;
+            /**
+             * Format: int64
+             * @description When the server sent it, in milliseconds since 1970.
+             */
+            occurred_at_ms: number;
+            /**
+             * @description What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,
+             *     `library.items_changed` or `watch_state.changed`. Each fills one member of `data`.
+             */
+            type: string;
+            /**
+             * Format: int32
+             * @description The version of this type's `data`. It changes only when a change would break a reader.
+             */
+            version: number;
         };
         /**
          * @description Who the caller is and what they may do.
@@ -2863,6 +3107,20 @@ export interface components {
          * @enum {string}
          */
         UserRole: "owner" | "admin" | "curator" | "member" | "guest" | "child" | "device" | "automation";
+        /**
+         * @description This profile's watch state changed on another of its devices. Pull sync events, and refresh home.
+         *     It names no items, so it shows nothing a profile couldn't see.
+         * @example {
+         *       "by_device_id": "dev_01J9",
+         *       "profile_id": "prf_01J9"
+         *     }
+         */
+        WatchStateChanged: {
+            /** @description The device that pushed the change. */
+            by_device_id: string;
+            /** @description The profile, which is this connection's. */
+            profile_id: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -3762,6 +4020,91 @@ export interface operations {
             };
             /** @description No such device for this caller */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    open_event_channel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Now a WebSocket. Each text message from the server is one `ServerEvent` */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerEvent"];
+                };
+            };
+            /** @description Not a WebSocket upgrade */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No ticket or token, or one that's used, unknown or out of date */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This device can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_event_ticket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A ticket for one connection */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventTicket"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This device can't do that */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

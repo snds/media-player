@@ -8,8 +8,8 @@ use std::time::Duration;
 use mp_db::{Db, ItemEdit, ItemField, ItemRow, NewFolder, NewLibrary, NewStream};
 use mp_metadata::EmbeddedTags;
 use mp_scanner::{
-    PlaybackGate, Probe, ProbeError, ProbeReport, ScanProgress, ScanSettings, ScanSummary,
-    scan_library,
+    PlaybackGate, Probe, ProbeError, ProbeReport, ScanEvents, ScanProgress, ScanSettings,
+    ScanSummary, scan_library, scan_library_reporting,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -79,23 +79,43 @@ impl Probe for TagProbe {
 }
 
 async fn scan(fx: &Fixture) -> ScanSummary {
+    scan_reporting(fx, None).await
+}
+
+async fn scan_reporting(fx: &Fixture, events: Option<ScanEvents>) -> ScanSummary {
     let settings = ScanSettings {
         probe_workers: 4,
         walk_queue_capacity: 8,
         probe_timeout: Duration::from_secs(10),
         playback_cooldown: Duration::from_millis(1),
     };
-    scan_library(
-        &fx.db,
-        Arc::new(TagProbe),
-        PlaybackGate::default(),
-        &settings,
-        &fx.library_id,
-        &CancellationToken::new(),
-        Arc::new(ScanProgress::default()),
-    )
-    .await
-    .unwrap()
+    let progress = Arc::new(ScanProgress::default());
+    let stop = CancellationToken::new();
+    match events {
+        None => scan_library(
+            &fx.db,
+            Arc::new(TagProbe),
+            PlaybackGate::default(),
+            &settings,
+            &fx.library_id,
+            &stop,
+            progress,
+        )
+        .await
+        .unwrap(),
+        Some(events) => scan_library_reporting(
+            &fx.db,
+            Arc::new(TagProbe),
+            PlaybackGate::default(),
+            &settings,
+            &fx.library_id,
+            &stop,
+            progress,
+            Some(events),
+        )
+        .await
+        .unwrap(),
+    }
 }
 
 fn write(root: &Path, relative: &str, text: &str) {
@@ -395,4 +415,134 @@ async fn a_moved_or_renamed_file_keeps_its_item() {
         .unwrap();
     assert_eq!(after.id, before.id, "same item, so its watch history stays");
     assert_eq!(top_level(&fx).await.len(), 1, "no second item");
+}
+
+/// Everything a subscription holds now, without waiting.
+fn drain(sub: &mut mp_events::Subscription) -> Vec<mp_events::Event> {
+    let mut out = Vec::new();
+    loop {
+        let next = futures_now(sub.next());
+        match next {
+            Some(mp_events::Next::Event(event)) => out.push((*event).clone()),
+            Some(mp_events::Next::Closed(reason)) => panic!("closed: {reason:?}"),
+            None => return out,
+        }
+    }
+}
+
+/// Polls a future once. A subscription with something queued is ready at once.
+fn futures_now<F: std::future::Future>(future: F) -> Option<F::Output> {
+    let mut future = std::pin::pin!(future);
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    match future.as_mut().poll(&mut context) {
+        std::task::Poll::Ready(value) => Some(value),
+        std::task::Poll::Pending => None,
+    }
+}
+
+/// SRV-022, SRV-044: a scan tells the bus of every item it adds while it runs, then that it finished,
+/// and a rescan that changes one item tells of that one alone, as changed.
+#[tokio::test]
+async fn a_reporting_scan_tells_the_bus_of_its_items_and_how_it_went() {
+    let fx = fixture("shows").await;
+    let r = &fx.root;
+    write(
+        r,
+        "Harbour Lights/Season 1/Harbour Lights - S01E01.mkv",
+        "1",
+    );
+    write(
+        r,
+        "Harbour Lights/Season 1/Harbour Lights - S01E02.mkv",
+        "2",
+    );
+    write(
+        r,
+        "Harbour Lights/Season 2/Harbour Lights - S02E01.mkv",
+        "3",
+    );
+    let bus = mp_events::Bus::new(1024);
+    let mut sub = bus.subscribe(mp_events::Listener {
+        user_id: "u".into(),
+        profile_id: "p".into(),
+        device_id: "d".into(),
+    });
+    let events = ScanEvents {
+        bus: bus.clone(),
+        job_id: Some("job_test".into()),
+        every: Duration::from_millis(5),
+    };
+    let summary = scan_reporting(&fx, Some(events.clone())).await;
+    assert_eq!(summary.matched, 3);
+
+    let got = drain(&mut sub);
+    let mut added = std::collections::BTreeSet::new();
+    for event in &got {
+        if let mp_events::Event::ItemsChanged { library_id, items } = event {
+            assert_eq!(library_id, &fx.library_id);
+            for item in items {
+                if item.added {
+                    assert!(added.insert(item.item_id.clone()), "added twice: {item:?}");
+                }
+            }
+        }
+    }
+    // Three episodes, two seasons and a show, each told as added once.
+    let show = &top_level(&fx).await[0];
+    let seasons = fx
+        .db
+        .items_page(&fx.library_id, Some(&show.id), None, 10)
+        .await
+        .unwrap();
+    let mut stored = vec![show.id.clone()];
+    for season in &seasons {
+        stored.push(season.id.clone());
+        for episode in fx
+            .db
+            .items_page(&fx.library_id, Some(&season.id), None, 10)
+            .await
+            .unwrap()
+        {
+            stored.push(episode.id);
+        }
+    }
+    assert_eq!(stored.len(), 6);
+    assert_eq!(added, stored.into_iter().collect());
+    // The last word is that it finished, with every file counted.
+    match got.last() {
+        Some(mp_events::Event::ScanProgressed(progress)) => {
+            assert_eq!(progress.state, mp_events::ScanState::Finished);
+            assert_eq!((progress.files_seen, progress.files_done), (3, 3));
+            assert_eq!(progress.job_id.as_deref(), Some("job_test"));
+            assert_eq!(progress.library_id, fx.library_id);
+        }
+        other => panic!("expected a finished scan last, got {other:?}"),
+    }
+
+    // An NFO beside one episode changes that episode only, and it's not new.
+    write(
+        r,
+        "Harbour Lights/Season 2/Harbour Lights - S02E01.nfo",
+        "<episodedetails><title>Return</title></episodedetails>",
+    );
+    scan_reporting(&fx, Some(events)).await;
+    let changed: Vec<mp_events::ItemChange> = drain(&mut sub)
+        .into_iter()
+        .filter_map(|event| match event {
+            mp_events::Event::ItemsChanged { items, .. } => Some(items),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    let episode = item_of(&fx, "Harbour Lights/Season 2/Harbour Lights - S02E01.mkv")
+        .await
+        .unwrap();
+    assert!(changed.iter().all(|c| !c.added), "{changed:?}");
+    assert!(
+        changed
+            .iter()
+            .any(|c| c.item_id == episode.id && c.kind == "episode")
+    );
+    // Its season and show come along, as the match updates them too, and nothing else.
+    assert_eq!(changed.len(), 3, "{changed:?}");
 }

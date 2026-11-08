@@ -10,7 +10,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode, header};
-use mp_api::{AppState, Playback, SetupGate, router};
+use mp_api::{AppState, EventSettings, Events, Playback, SetupGate, router};
 use mp_auth::Auth;
 use mp_config::{ConfigHandle, Layers};
 use mp_db::Db;
@@ -34,6 +34,8 @@ pub struct App {
     pub auth: Auth,
     /// The same playback state the router uses.
     pub playback: Arc<Playback>,
+    /// The same event channel the router uses.
+    pub events: Arc<Events>,
     /// The owner's tokens, when the app was set up.
     pub owner: Option<Value>,
 }
@@ -45,6 +47,12 @@ pub async fn unclaimed(layers: Layers) -> App {
 
 /// An app with no owner yet, and this playback state.
 pub async fn unclaimed_with(layers: Layers, playback: Playback) -> App {
+    unclaimed_full(layers, playback, EventSettings::default()).await
+}
+
+/// An app with no owner yet, this playback state and these event channel settings.
+pub async fn unclaimed_full(layers: Layers, playback: Playback, settings: EventSettings) -> App {
+    let events = Arc::new(Events::new(settings));
     let dir = tempfile::tempdir().unwrap();
     let url = mp_db::sqlite_url(&dir.path().join("api.db"));
     let db = Db::connect(&url, 4).await.unwrap();
@@ -64,6 +72,7 @@ pub async fn unclaimed_with(layers: Layers, playback: Playback) -> App {
         config_write: Default::default(),
         openapi_json: Arc::new(mp_api::openapi_json()),
         playback: playback.clone(),
+        events: events.clone(),
     };
     let media = dir.path().join("media");
     std::fs::create_dir_all(&media).unwrap();
@@ -74,6 +83,7 @@ pub async fn unclaimed_with(layers: Layers, playback: Playback) -> App {
         db,
         auth,
         playback,
+        events,
         owner: None,
     }
 }
@@ -86,22 +96,36 @@ pub async fn claimed(layers: Layers) -> App {
 /// An app whose owner has just signed in, with this playback state.
 pub async fn claimed_with(layers: Layers, playback: Playback) -> App {
     let mut app = unclaimed_with(layers, playback).await;
-    let (status, _, tokens) = app
-        .send(
-            "POST",
-            "/api/v1/setup/owner",
-            Some(json!({
-                "setup_code": SETUP_CODE,
-                "username": "owner",
-                "password": OWNER_PASSWORD,
-                "device_name": "Laptop",
-                "platform": "macos",
-            })),
-            None,
-        )
-        .await;
-    assert_eq!(status, StatusCode::CREATED, "{tokens}");
-    app.owner = Some(tokens);
+    app.claim().await;
+    app
+}
+
+impl App {
+    /// Sets the owner up, and keeps their tokens.
+    pub async fn claim(&mut self) {
+        let (status, _, tokens) = self
+            .send(
+                "POST",
+                "/api/v1/setup/owner",
+                Some(json!({
+                    "setup_code": SETUP_CODE,
+                    "username": "owner",
+                    "password": OWNER_PASSWORD,
+                    "device_name": "Laptop",
+                    "platform": "macos",
+                })),
+                None,
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{tokens}");
+        self.owner = Some(tokens);
+    }
+}
+
+/// An app whose owner has just signed in, with these event channel settings.
+pub async fn claimed_with_events(layers: Layers, settings: EventSettings) -> App {
+    let mut app = unclaimed_full(layers, Playback::without_ffmpeg(), settings).await;
+    app.claim().await;
     app
 }
 

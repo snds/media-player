@@ -6,7 +6,8 @@
 //! from a URL (`engineering/core/04` section 3.2). The one thing read from a URL is a signed media link,
 //! and only by [`MediaCaller`], which only the `GET` routes under `/media/` take (SRV-223). A browser's
 //! refresh token can come in a cookie, which only refresh and sign-out read, behind their CSRF checks
-//! (`crate::refresh_cookie`, WEB-105). An access token is never read from a cookie. The address used for throttling is the socket's
+//! (`crate::refresh_cookie`, WEB-105). The event channel takes a one-time ticket in its URL, and only
+//! there ([`EventCaller`], SRV-022). An access token is never read from a cookie. The address used for throttling is the socket's
 //! peer: forwarded headers are never read (threat model RA-7).
 
 use std::collections::HashMap;
@@ -221,6 +222,43 @@ where
             principal,
             link: Some(link),
         })
+    }
+}
+
+/// The query parameter that carries an event channel ticket (SRV-022).
+pub(crate) const EVENT_TICKET_PARAMETER: &str = "ticket";
+
+/// Who is opening the event channel: a one-time ticket in `?ticket=`, or a bearer token (SRV-022).
+///
+/// A ticket names a device, which is looked up afresh, as for a media link. When a request has a ticket,
+/// the ticket is all that counts. It's only read on `GET /api/v1/events`. See [`crate::events`].
+pub(crate) struct EventCaller(pub Principal);
+
+impl<S> FromRequestParts<S> for EventCaller
+where
+    AppState: FromRef<S>,
+    S: Send + Sync,
+{
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
+        let mut found = None;
+        for pair in parts.uri.query().unwrap_or("").split('&') {
+            let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+            if name == EVENT_TICKET_PARAMETER {
+                if found.is_some() || value.is_empty() {
+                    return Err(AuthError::TokenInvalid.into());
+                }
+                found = Some(value.to_owned());
+            }
+        }
+        let Some(ticket) = found else {
+            let Signed(principal) = Signed::from_request_parts(parts, state).await?;
+            return Ok(Self(principal));
+        };
+        let app = AppState::from_ref(state);
+        let device_id = app.events.tickets.redeem(&ticket, mp_db::now_ms())?;
+        Ok(Self(app.auth.principal_for_device(&device_id).await?))
     }
 }
 

@@ -202,7 +202,8 @@ TVs update slowly and can be stuck on old apps. **Draft, awaits Sean:** is one p
 
 - **API calls:** `Authorization: Bearer <token>`. **Tokens never go in URLs** ([core/04 §3.2](core/04-identity-pairing-networking.md#32-tokens)).
 - **Web app:** cookies, if the threat model's [proposal](server-threat-model.md#7-tokens-and-sign-in) is accepted. Writes then need CSRF protection.
-- **Signed media URLs:** the only exception, limited to `/media/`.
+- **Signed media URLs:** an exception, limited to `/media/`.
+- **Event channel tickets:** the other exception, limited to `GET /api/v1/events` ([SRV-022](../backlog/server.md)). A browser can't set headers on a WebSocket, so it asks `POST /api/v1/events/tickets` for a one-time ticket and opens the channel with it in `?ticket=`. A ticket works once, for its device, for 30 seconds, and the server keeps only its hash. Native apps may send the bearer token on the upgrade instead.
 - **Every route declares its security** in the spec. A route with no auth has to be listed as public on purpose (see [RA-1](server-threat-model.md#4-remote-access)). A lint rule enforces this.
 
 ## 9. Events over WebSocket
@@ -224,6 +225,7 @@ Events use one envelope:
 - **Unknown types** are ignored by clients.
 - **Schemas** live in the spec, using `components` and an AsyncAPI document or an OpenAPI 3.1 webhook-style entry. The tool choice is open.
 - **Missed events.** After reconnecting, clients refetch state. Events are hints, and the REST API stays the source of truth.
+- **As built ([SRV-022](../backlog/server.md)).** The channel is `GET /api/v1/events`. The envelope is `type`, `version`, `id`, `occurred_at_ms` (milliseconds, as everywhere else in the API) and `data`. `data` is an object with one optional member per type, and only the one its `type` names is set, because generated clients handle that better than a `oneOf`. The schema is `ServerEvent` in the spec, on the route's `101` answer. The first types are `connection.ready`, `connection.closing`, `library.scan_progressed`, `library.items_changed` and `watch_state.changed`.
 
 ## 10. Media routes
 
@@ -233,7 +235,7 @@ These break the JSON rules on purpose, and they follow these rules instead:
 - Use standard HLS and DASH file types.
 - Use signed URLs ([SRV-223](../backlog/server.md)), with CORS for the registered receiver only ([SRV-227](../backlog/server.md)).
 - Errors use plain status codes, because players can't read problem documents. The session timeline records the detail. A refused sign-in is still a problem document, because the app's own network layer needs its `fix`.
-- Each `GET` takes the same bearer token as the API, or a signed media link in `?sig=` ([SRV-223](../backlog/server.md)). The link is the only secret allowed in any URL, and only there. A bearer token in a URL never works ([SRV-273](../backlog/server.md)). A playlist fetched with a link lists everything with the same link. Stopping a session is an ordinary API call, and it takes only the bearer token: `DELETE /api/v1/playback/sessions/{session_id}`.
+- Each `GET` takes the same bearer token as the API, or a signed media link in `?sig=` ([SRV-223](../backlog/server.md)). The link and the event channel's one-time ticket (§8) are the only secrets allowed in any URL, each only on its own routes. A bearer token in a URL never works ([SRV-273](../backlog/server.md)). A playlist fetched with a link lists everything with the same link. Stopping a session is an ordinary API call, and it takes only the bearer token: `DELETE /api/v1/playback/sessions/{session_id}`.
 - Direct play reads the original file through its session: `GET /media/sessions/{session_id}/file` ([SRV-076](../backlog/server.md), [SRV-290](../backlog/server.md)). Downloading it is `GET /media/files/{file_id}`, only for a profile allowed to download, and only with the bearer token. Starting a session is an ordinary API call too: `POST /api/v1/playback/sessions` ([SRV-060](../backlog/server.md)). It answers `200` when nothing can play, because that's an answer about the film and not an error, as §6 says of reasons. `201` means a session was set up.
 
 ## 11. OpenAPI rules for generated clients

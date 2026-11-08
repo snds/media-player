@@ -1,0 +1,273 @@
+//! The event channel's two routes and the messages it sends (SRV-022). How it runs is in
+//! [`crate::events`].
+
+use axum::Json;
+use axum::extract::State;
+use axum::extract::ws::WebSocketUpgrade;
+use axum::extract::ws::rejection::WebSocketUpgradeRejection;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use mp_auth::Permission;
+use serde::Serialize;
+use utoipa::ToSchema;
+
+use crate::AppState;
+use crate::authn::{EventCaller, Signed};
+use crate::problem::{ApiError, Problem};
+use crate::routes::items::ItemKindView;
+
+/// A one-time ticket that opens the event channel.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({
+    "ticket": "mpe_3q2-7wYc0b8VQd1oXbK6mWcZpR4sT9uYvA2nE5fGhJk",
+    "expires_at_ms": 1800000030000u64,
+    "url": "/api/v1/events?ticket=mpe_3q2-7wYc0b8VQd1oXbK6mWcZpR4sT9uYvA2nE5fGhJk"
+}))]
+pub(crate) struct EventTicket {
+    /// Opens the channel once, for this device, until `expires_at_ms`.
+    pub ticket: String,
+    /// When it stops working, in milliseconds since 1970.
+    pub expires_at_ms: i64,
+    /// The channel's path with the ticket in it, to open as a WebSocket on this server.
+    pub url: String,
+}
+
+/// One message on the event channel. Events are hints: after connecting again, fetch what you show,
+/// since the REST API is the truth. Ignore a `type` you don't know.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({
+    "type": "library.items_changed",
+    "version": 1,
+    "id": "evt_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+    "occurred_at_ms": 1800000000000u64,
+    "data": {"items": {"library_id": "lib_01J9", "items": [
+        {"id": "itm_01J9", "kind": "movie", "parent_id": null, "change": "added"}
+    ]}}
+}))]
+pub(crate) struct ServerEvent {
+    /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,
+    /// `library.items_changed` or `watch_state.changed`. Each fills one member of `data`.
+    #[serde(rename = "type")]
+    pub event_type: &'static str,
+    /// The version of this type's `data`. It changes only when a change would break a reader.
+    pub version: u32,
+    /// This event's ID.
+    pub id: String,
+    /// When the server sent it, in milliseconds since 1970.
+    pub occurred_at_ms: i64,
+    /// What it's about. Exactly one member is set, the one its `type` names.
+    pub data: EventData,
+}
+
+/// What an event is about. Exactly one member is set.
+#[derive(Debug, Default, Serialize, ToSchema)]
+#[schema(example = json!({"watch_state": {"profile_id": "prf_01J9", "by_device_id": "dev_01J9"}}))]
+pub(crate) struct EventData {
+    /// For `connection.ready`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ready: Option<ConnectionReady>,
+    /// For `connection.closing`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub closing: Option<ConnectionClosing>,
+    /// For `library.scan_progressed`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scan: Option<LibraryScanProgress>,
+    /// For `library.items_changed`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub items: Option<LibraryItemsChanged>,
+    /// For `watch_state.changed`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub watch_state: Option<WatchStateChanged>,
+}
+
+/// The first message on a connection: it's open, and how it's kept alive.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({"device_id": "dev_01J9", "heartbeat_secs": 30, "idle_timeout_secs": 75}))]
+pub(crate) struct ConnectionReady {
+    /// The device this connection is for. A device has one: opening another closes this one.
+    pub device_id: String,
+    /// How often the server sends a WebSocket ping.
+    pub heartbeat_secs: u64,
+    /// A connection that sends nothing for this long, not even a pong, is closed.
+    pub idle_timeout_secs: u64,
+}
+
+/// The last message before the server closes the connection.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({"reason": "signed_out"}))]
+pub(crate) struct ConnectionClosing {
+    /// Why.
+    pub reason: CloseReasonView,
+}
+
+/// Why the server closed a connection. The close frame carries the same as its code: 4001 to 4004 in
+/// this order, and 1001 for `server_stopping`.
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum CloseReasonView {
+    /// The device was signed out, or its account disabled. Don't reconnect without signing in.
+    SignedOut,
+    /// The same device opened another connection.
+    Replaced,
+    /// Events came faster than this client read them. Reconnect and refetch.
+    TooSlow,
+    /// Nothing was heard from this client for too long.
+    Idle,
+    /// The server is stopping. Reconnect later.
+    ServerStopping,
+}
+
+/// How a library scan is going. Only for accounts that may see background work, on libraries they
+/// can reach.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({
+    "library_id": "lib_01J9", "job_id": "job_01J9", "state": "running",
+    "files_seen": 1200, "files_done": 300
+}))]
+pub(crate) struct LibraryScanProgress {
+    /// The library.
+    pub library_id: String,
+    /// The scan's job, from `GET /api/v1/jobs/{job_id}`.
+    pub job_id: Option<String>,
+    /// Where it stands.
+    pub state: ScanStateView,
+    /// Media files found so far.
+    pub files_seen: u64,
+    /// Files finished with so far, whatever the result.
+    pub files_done: u64,
+}
+
+/// Where a scan stands.
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ScanStateView {
+    /// Still going.
+    Running,
+    /// Done.
+    Finished,
+    /// Ended early: stopped, giving way to other work, or failed. The job says which.
+    Ended,
+}
+
+/// Items a scan added or brought up to date, in one library. Only items this profile may reach are
+/// listed, by library and rating ceiling, so an event with none isn't sent.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({"library_id": "lib_01J9", "items": [
+    {"id": "itm_01J9", "kind": "episode", "parent_id": "itm_01J8", "change": "added"}
+]}))]
+pub(crate) struct LibraryItemsChanged {
+    /// The library.
+    pub library_id: String,
+    /// The items. Fetch each with `GET /api/v1/items/{item_id}`.
+    pub items: Vec<ChangedItem>,
+}
+
+/// One item that changed.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({"id": "itm_01J9", "kind": "movie", "parent_id": null, "change": "updated"}))]
+pub(crate) struct ChangedItem {
+    /// The item.
+    pub id: String,
+    /// What it is.
+    pub kind: ItemKindView,
+    /// Its show or season, if it has one.
+    pub parent_id: Option<String>,
+    /// New, or brought up to date.
+    pub change: ItemChangeView,
+}
+
+/// How an item changed.
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ItemChangeView {
+    /// It's new.
+    Added,
+    /// It was there, and some of its details changed.
+    Updated,
+}
+
+/// This profile's watch state changed on another of its devices. Pull sync events, and refresh home.
+/// It names no items, so it shows nothing a profile couldn't see.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({"profile_id": "prf_01J9", "by_device_id": "dev_01J9"}))]
+pub(crate) struct WatchStateChanged {
+    /// The profile, which is this connection's.
+    pub profile_id: String,
+    /// The device that pushed the change.
+    pub by_device_id: String,
+}
+
+/// Get a ticket to open the event channel.
+///
+/// A browser can't set headers on a WebSocket, so it opens the channel with this ticket in the URL
+/// instead of its access token. The ticket works once, for this device, for 30 seconds, and a token
+/// never goes in a URL. Native apps may do the same, or send their bearer token on the upgrade.
+#[utoipa::path(
+    post,
+    path = "/api/v1/events/tickets",
+    operation_id = "create_event_ticket",
+    tag = "events",
+    security(("access_token" = [])),
+    responses(
+        (status = 201, description = "A ticket for one connection", body = EventTicket),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "This device can't do that", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn create_event_ticket(
+    Signed(principal): Signed,
+    State(state): State<AppState>,
+) -> Result<(StatusCode, Json<EventTicket>), ApiError> {
+    principal.require(Permission::UseOwnSession)?;
+    let (ticket, expires_at_ms) = state.events.tickets.issue(&principal.device_id)?;
+    let url = format!("/api/v1/events?ticket={ticket}");
+    Ok((
+        StatusCode::CREATED,
+        Json(EventTicket {
+            ticket,
+            expires_at_ms,
+            url,
+        }),
+    ))
+}
+
+/// Open the event channel, a WebSocket.
+///
+/// Sign in with a ticket from `POST /api/v1/events/tickets` in `?ticket=`, or the bearer token in the
+/// upgrade's `Authorization` header. A ticket wins when both are there. Each text message is then one
+/// `ServerEvent`, starting with `connection.ready`. The server pings every `heartbeat_secs` and closes
+/// a connection that sends nothing back for `idle_timeout_secs`. It sends `connection.closing` before
+/// closing one itself. A device has one connection: opening another closes the first. Signing the
+/// device out closes it. Messages from the client other than pings, pongs and close are ignored, and
+/// one over 4 KiB closes the connection.
+#[utoipa::path(
+    get,
+    path = "/api/v1/events",
+    operation_id = "open_event_channel",
+    tag = "events",
+    security(("access_token" = []), ("event_ticket" = [])),
+    responses(
+        (status = 101, description = "Now a WebSocket. Each text message from the server is one `ServerEvent`", body = ServerEvent),
+        (status = 400, description = "Not a WebSocket upgrade", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "No ticket or token, or one that's used, unknown or out of date", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "This device can't do that", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn open_event_channel(
+    EventCaller(principal): EventCaller,
+    State(state): State<AppState>,
+    upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
+) -> Response {
+    if let Err(error) = principal.require(Permission::UseOwnSession) {
+        return ApiError::from(error).into_response();
+    }
+    let Ok(upgrade) = upgrade else {
+        return ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "REQUEST.INVALID",
+            "This address only opens a WebSocket.",
+        )
+        .into_response();
+    };
+    crate::events::accept(upgrade, state, principal)
+}

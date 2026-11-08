@@ -369,6 +369,10 @@ pub(crate) async fn sign_out(
             .auth
             .revoke_device(&principal, &principal.device_id)
             .await?;
+        state
+            .events
+            .bus
+            .close_device(&principal.device_id, mp_events::CloseReason::SignedOut);
         return Ok(StatusCode::NO_CONTENT.into_response());
     }
     let outcome = match refresh_cookie::read(&parts.headers) {
@@ -466,5 +470,11 @@ pub(crate) async fn change_password(
             &address,
         )
         .await?;
+    // Every other device of theirs is signed out, so its event channel closes now.
+    state.events.bus.close_user(
+        &principal.user_id,
+        Some(&principal.device_id),
+        mp_events::CloseReason::SignedOut,
+    );
     Ok(StatusCode::NO_CONTENT)
 }

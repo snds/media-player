@@ -16,6 +16,11 @@
 //! so a moved file keeps its item too. Matching runs again when a file is new, changed or moved,
 //! or when its NFO files appear, go or change. Otherwise a rescan skips it.
 //!
+//! A scan given [`ScanEvents`] tells the event bus how it's going (SRV-022, SRV-044): its counts every
+//! so often, and the items it added or changed since the last report, in one batch per library. So an
+//! app sees items appear while a first scan is still running. Who may see each item is the API's
+//! business, not the scanner's.
+//!
 //! File watching comes with SRV-042.
 
 use std::path::{Path, PathBuf};
@@ -208,6 +213,86 @@ struct Counters {
     unmatched: AtomicU64,
 }
 
+/// Where a scan reports how it's going, and how often.
+#[derive(Clone)]
+pub struct ScanEvents {
+    /// The bus.
+    pub bus: mp_events::Bus,
+    /// The scan's job, if it runs as one.
+    pub job_id: Option<String>,
+    /// How often counts and new items go out while the scan runs.
+    pub every: Duration,
+}
+
+/// The most items one event carries. A bigger batch goes out as several.
+const ITEMS_PER_EVENT: usize = 200;
+
+/// Items matched since the last report, each once.
+#[derive(Default)]
+struct PendingItems(std::sync::Mutex<Vec<mp_events::ItemChange>>);
+
+impl PendingItems {
+    fn add(&self, items: Vec<mp_db::MatchedItem>) {
+        let mut pending = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        for item in items {
+            match pending.iter_mut().find(|p| p.item_id == item.id) {
+                Some(seen) => seen.added |= item.created,
+                None => pending.push(mp_events::ItemChange {
+                    item_id: item.id,
+                    kind: item.kind.as_str().to_string(),
+                    parent_id: item.parent_id,
+                    added: item.created,
+                }),
+            }
+        }
+    }
+
+    fn take(&self) -> Vec<mp_events::ItemChange> {
+        std::mem::take(&mut *self.0.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+}
+
+/// Sends what a running scan has to report.
+struct Reporter {
+    events: ScanEvents,
+    library_id: String,
+    progress: Arc<ScanProgress>,
+    pending: Arc<PendingItems>,
+}
+
+impl Reporter {
+    fn report(&self, state: mp_events::ScanState) {
+        // Items first, so the last count comes after the last of them.
+        let items = self.pending.take();
+        for batch in items.chunks(ITEMS_PER_EVENT) {
+            self.events.bus.publish(mp_events::Event::ItemsChanged {
+                library_id: self.library_id.clone(),
+                items: batch.to_vec(),
+            });
+        }
+        self.events
+            .bus
+            .publish(mp_events::Event::ScanProgressed(mp_events::ScanProgress {
+                library_id: self.library_id.clone(),
+                job_id: self.events.job_id.clone(),
+                state,
+                files_seen: self.progress.walked.load(Ordering::Relaxed),
+                files_done: self.progress.finished.load(Ordering::Relaxed),
+            }));
+    }
+
+    async fn run_until(self, done: CancellationToken) -> Self {
+        loop {
+            tokio::select! {
+                () = done.cancelled() => return self,
+                () = tokio::time::sleep(self.events.every) => {
+                    self.report(mp_events::ScanState::Running);
+                }
+            }
+        }
+    }
+}
+
 /// Scans one library until done or until `stop` fires.
 pub async fn scan_library(
     db: &Db,
@@ -217,6 +302,66 @@ pub async fn scan_library(
     library_id: &str,
     stop: &CancellationToken,
     progress: Arc<ScanProgress>,
+) -> Result<ScanSummary, ScanError> {
+    scan_library_reporting(db, probe, gate, settings, library_id, stop, progress, None).await
+}
+
+/// [`scan_library`], telling the event bus how it's going when `events` is given: counts and new items
+/// every so often while it runs, and once more when it ends, however it ends.
+#[allow(clippy::too_many_arguments)]
+pub async fn scan_library_reporting(
+    db: &Db,
+    probe: Arc<dyn Probe>,
+    gate: PlaybackGate,
+    settings: &ScanSettings,
+    library_id: &str,
+    stop: &CancellationToken,
+    progress: Arc<ScanProgress>,
+    events: Option<ScanEvents>,
+) -> Result<ScanSummary, ScanError> {
+    let Some(events) = events else {
+        return scan_inner(db, probe, gate, settings, library_id, stop, progress, None).await;
+    };
+    let pending = Arc::new(PendingItems::default());
+    let reporter = Reporter {
+        events,
+        library_id: library_id.to_string(),
+        progress: progress.clone(),
+        pending: pending.clone(),
+    };
+    let done = CancellationToken::new();
+    let reporting = tokio::spawn(reporter.run_until(done.clone()));
+    let outcome = scan_inner(
+        db,
+        probe,
+        gate,
+        settings,
+        library_id,
+        stop,
+        progress,
+        Some(pending),
+    )
+    .await;
+    done.cancel();
+    if let Ok(reporter) = reporting.await {
+        reporter.report(match outcome {
+            Ok(_) => mp_events::ScanState::Finished,
+            Err(_) => mp_events::ScanState::Ended,
+        });
+    }
+    outcome
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn scan_inner(
+    db: &Db,
+    probe: Arc<dyn Probe>,
+    gate: PlaybackGate,
+    settings: &ScanSettings,
+    library_id: &str,
+    stop: &CancellationToken,
+    progress: Arc<ScanProgress>,
+    pending: Option<Arc<PendingItems>>,
 ) -> Result<ScanSummary, ScanError> {
     let Some(library) = db.library(library_id).await? else {
         return Err(ScanError::LibraryNotFound);
@@ -257,6 +402,7 @@ pub async fn scan_library(
             halt: halt.clone(),
             counters: counters.clone(),
             progress: progress.clone(),
+            pending: pending.clone(),
             probe_timeout: settings.probe_timeout,
             cooldown: settings.playback_cooldown,
         };
@@ -408,6 +554,8 @@ struct WorkerContext {
     halt: CancellationToken,
     counters: Arc<Counters>,
     progress: Arc<ScanProgress>,
+    /// Where matched items wait for the next report, when the scan reports.
+    pending: Option<Arc<PendingItems>>,
     probe_timeout: Duration,
     cooldown: Duration,
 }
@@ -582,9 +730,9 @@ impl WorkerContext {
         };
         match mp_metadata::match_local(&input) {
             Some(found) => {
-                let item_id = self
+                let items = self
                     .db
-                    .apply_file_match(&FileMatch {
+                    .apply_file_match_items(&FileMatch {
                         file_id: file_id.to_string(),
                         library_id: self.library_id.clone(),
                         signature,
@@ -593,7 +741,10 @@ impl WorkerContext {
                     })
                     .await?;
                 self.counters.matched.fetch_add(1, Ordering::Relaxed);
-                tracing::debug!(file_id = %file_id, item_id = %item_id, "matched");
+                tracing::debug!(file_id = %file_id, item_id = %items[0].id, "matched");
+                if let Some(pending) = &self.pending {
+                    pending.add(items);
+                }
             }
             None => {
                 self.db.set_match_signature(file_id, &signature).await?;
@@ -726,7 +877,12 @@ pub struct ScanJobHandler {
     config: mp_config::ConfigHandle,
     probe: Option<Arc<dyn Probe>>,
     gate: PlaybackGate,
+    events: Option<mp_events::Bus>,
 }
+
+/// How often a scan job reports, while it runs. Well inside SRV-022's target of 1 s from a scan
+/// storing an item to an app hearing of it.
+pub const SCAN_REPORT_EVERY: Duration = Duration::from_millis(500);
 
 impl ScanJobHandler {
     /// `probe` is `None` when no probe program is configured, and scans then fail with a code
@@ -742,7 +898,14 @@ impl ScanJobHandler {
             config,
             probe,
             gate,
+            events: None,
         }
+    }
+
+    /// Scans report to this bus: counts and new items every [`SCAN_REPORT_EVERY`], and once at the end.
+    pub fn with_events(mut self, bus: mp_events::Bus) -> Self {
+        self.events = Some(bus);
+        self
     }
 }
 
@@ -761,7 +924,12 @@ impl JobHandler for ScanJobHandler {
             probe_timeout: Duration::from_secs(config.probe_timeout_secs),
             playback_cooldown: Duration::from_millis(250),
         };
-        let summary = scan_library(
+        let events = self.events.clone().map(|bus| ScanEvents {
+            bus,
+            job_id: Some(job.id.clone()),
+            every: SCAN_REPORT_EVERY,
+        });
+        let summary = scan_library_reporting(
             &self.db,
             probe,
             self.gate.clone(),
@@ -769,6 +937,7 @@ impl JobHandler for ScanJobHandler {
             &payload.library_id,
             &ctx.stop_token(),
             Arc::new(ScanProgress::default()),
+            events,
         )
         .await
         .map_err(|error| match error {

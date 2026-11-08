@@ -268,7 +268,40 @@ fn only_media_gets_take_a_signed_link() {
         "a new media route needs this count looked at"
     );
     let schemes = spec["components"]["securitySchemes"].as_object().unwrap();
-    assert_eq!(schemes.len(), 3, "{schemes:?}");
+    assert_eq!(schemes.len(), 4, "{schemes:?}");
+}
+
+/// SRV-022, threat model TOK-1: the event channel's one-time ticket is the only other secret in a URL. It
+/// opens the channel and nothing else, and the ticket route itself takes only the bearer token.
+#[test]
+fn only_the_event_channel_takes_a_ticket() {
+    let spec = spec();
+    let scheme = &spec["components"]["securitySchemes"]["event_ticket"];
+    assert_eq!(scheme["type"], "apiKey");
+    assert_eq!(scheme["in"], "query");
+    assert_eq!(scheme["name"], "ticket");
+    for (path, method, op) in operations(&spec) {
+        let takes_it = op["security"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s.get("event_ticket").is_some());
+        let expected = method == "get" && path == "/api/v1/events";
+        assert_eq!(takes_it, expected, "{method} {path}");
+    }
+    let channel = &spec["paths"]["/api/v1/events"]["get"];
+    assert_eq!(
+        channel["security"],
+        serde_json::json!([{"access_token": []}, {"event_ticket": []}])
+    );
+    assert_eq!(
+        channel["responses"]["101"]["content"]["application/json"]["schema"]["$ref"],
+        "#/components/schemas/ServerEvent"
+    );
+    assert_eq!(
+        spec["paths"]["/api/v1/events/tickets"]["post"]["security"],
+        serde_json::json!([{"access_token": []}])
+    );
 }
 
 /// The browser's refresh cookie (WEB-105) is a scheme of its own, and only refresh and sign-out take it.
