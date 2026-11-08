@@ -20,9 +20,12 @@ export interface AppDeps {
   sleep?: (ms: number) => Promise<void>;
   /** The cache for libraries and files (WEB-011). Without one, every read goes to the network. */
   cache?: Promise<CacheStore>;
-  /** This tab's sessionStorage: it keeps the refresh token, so a reload stays signed in. */
+  /**
+   * This tab's sessionStorage, only so an old copy of a refresh token saved there before the cookie can
+   * be deleted. Nothing about the sign-in is kept in it now.
+   */
   storage?: StorageLike | undefined;
-  /** navigator.locks, so a duplicated tab never reuses this tab's refresh token. */
+  /** navigator.locks, so two tabs never swap the shared sign-in cookie at the same moment. */
   locks?: LocksLike | undefined;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => () => void;
@@ -73,7 +76,8 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     setTimer: deps.setTimer,
     onEnded: (reason, scope) => ended(reason, scope),
   });
-  const [screen, setScreen] = createSignal<Screen>(server.hasSaved() ? { name: 'restoring' } : { name: 'sign-in' });
+  // Whether this browser is signed in lives in a cookie script can't read, so every start asks the server.
+  const [screen, setScreen] = createSignal<Screen>({ name: 'restoring' });
   const [error, setError] = createSignal<string>();
   const [busy, setBusy] = createSignal<string>();
   const cache = untrack(() => props.deps.cache) ?? Promise.resolve(noCache);
@@ -120,9 +124,13 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   // Set while the form shows why a sign-in ended, so that message stays until the next action.
   let endedNow = false;
 
-  /** Deletes a scope's saved answers when no CachedReads holds it, as after a reload. */
+  /**
+   * Deletes a scope's saved answers when no CachedReads holds it. With no scope, as when a reload finds
+   * the sign-in ended and nobody knows whose it was, every saved answer goes.
+   */
   const forgetScope = async (scope: CacheScope | undefined) => {
     if (scope) await new CachedReads(await cache, scope).forget();
+    else await (await cache).clearAll();
   };
 
   /** The device was revoked, or its refresh token stopped working: back to the form, cache deleted. */
@@ -151,22 +159,22 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     endedNow = false;
     const form = new FormData(event.currentTarget as HTMLFormElement);
     void run('Signing in…', async () => {
-      const tokens = await server.signIn(String(form.get('username') ?? ''), String(form.get('password') ?? ''));
+      const tokens = await server.signIn(String(form.get('username') ?? ''), String(form.get('password') ?? ''), form.get('shared') === 'on');
       await startReads(tokens.profile_id);
       await showLibraries();
     });
   };
 
-  /** After a reload: picks up this tab's saved sign-in, or shows the form. */
+  /** At start, and after a reload: picks up this browser's sign-in from its cookie, or shows the form. */
   const restore = () =>
-    void run('Signing in again…', async () => {
+    void run('Checking your sign-in…', async () => {
       const outcome = await server.resume();
       if (outcome.result === 'none') {
         go({ name: 'sign-in' });
         return;
       }
       if (outcome.result === 'ended') {
-        ended(outcome.reason, outcome.scope);
+        ended(outcome.reason, undefined);
         return;
       }
       await startReads(outcome.tokens.profile_id);
@@ -219,7 +227,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
         <Match when={screen().name === 'restoring'}>
           <section class="app__card" aria-labelledby="restoring-heading">
             <h1 class="app__title" id="restoring-heading">
-              Signing in again
+              Checking your sign-in
             </h1>
             <Show when={!busy()}>
               <button class="app__button" type="button" onClick={restore}>
@@ -242,6 +250,11 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
                 <span>Password</span>
                 <input name="password" type="password" autocomplete="current-password" required />
               </label>
+              <label class="app__check">
+                <input name="shared" type="checkbox" />
+                <span>This is a shared computer</span>
+              </label>
+              <p class="app__body">On a shared computer, you're signed out when the browser closes.</p>
               <button class="app__button" type="submit" disabled={!!busy()}>
                 Sign in
               </button>

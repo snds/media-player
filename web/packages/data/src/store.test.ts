@@ -59,6 +59,17 @@ describe('the cache store', () => {
     expect((await rawEntries(idb)).map((e) => e.scope)).toEqual([B]);
   });
 
+  it('clears every scope at once, for a sign-in that ended with nobody known', async () => {
+    const idb = new IDBFactory();
+    const store = await openCache({ indexedDB: idb });
+    await store.put(A, 'libraries', ['a']);
+    await store.put(B, 'libraries', ['b']);
+    await store.clearAll();
+    store.close();
+    expect(await rawEntries(idb)).toEqual([]);
+    await expect(noCache.clearAll()).resolves.toBeUndefined();
+  });
+
   it('survives closing and opening again, as across a reload', async () => {
     const idb = new IDBFactory();
     const first = await openCache({ indexedDB: idb });
