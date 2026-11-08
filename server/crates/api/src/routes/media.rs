@@ -1,14 +1,23 @@
 //! What a player fetches: its own session's output (SRV-273), the original file (SRV-076), and stopping a
 //! session.
 //!
-//! The media routes live at `/media/...`, outside the API's prefix, because signed URLs (SRV-223) will one
-//! day be allowed there and nowhere else (style guide sections 2, 8 and 10). They take the same bearer token
-//! as everything else for now. No token in a URL works here yet.
+//! The media routes live at `/media/...`, outside the API's prefix, because signed links are allowed there
+//! and nowhere else (style guide sections 2, 8 and 10). Each `GET` takes the same bearer token as everything
+//! else, or a signed media link in `?sig=` (SRV-223, `mp_auth::media_links`), for a player that can't send
+//! a header, such as an AirPlay or Cast receiver. A bearer token in a URL never works, here or anywhere.
+//!
+//! **A link names a device, not a permission.** That device is looked up afresh on each request, so a
+//! request with a link gets just what that device's token would: the same owner check, the same library
+//! check, and refused at once once the device is signed out or its account disabled. A running stream is
+//! cut by the same watch as below. A link stops working when it runs out (`MEDIA_LINK_LIFE_MS`, 4 hours),
+//! but that's checked as a request starts, as with a token, so a stream already running isn't cut then.
+//! Rating ceilings aren't checked by either, because items have no ratings yet (SRV-291). A playlist
+//! fetched with a link lists everything with the same link, never a longer one.
 //!
 //! Each handler checks first and only then calls `mp_transcode::http`:
 //!
-//! - **Signing in.** A missing, bad, expired or revoked token gets the normal problem document, because
-//!   the app's own network layer has to read `fix: refresh`.
+//! - **Signing in.** A missing, bad, expired or revoked token or link gets the normal problem document,
+//!   because the app's own network layer has to read `fix: refresh`.
 //! - **Whose it is.** See [`crate::playback`]. Someone else's session answers just as a missing one does.
 //! - **After that, plain status codes.** Players can't read problem documents (style guide section 10).
 //!
@@ -50,7 +59,7 @@ use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Version, header};
 use axum::response::{IntoResponse, Response};
-use mp_auth::Auth;
+use mp_auth::{Auth, MEDIA_LINK_PARAMETER};
 use mp_transcode::{StreamStopper, http};
 use serde::Deserialize;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
@@ -58,7 +67,7 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 use utoipa::ToSchema;
 
 use crate::AppState;
-use crate::authn::Signed;
+use crate::authn::{MediaCaller, Signed};
 use crate::media_files::{DiskProblem, on_disk, reachable_file, scan_stamp};
 use crate::playback::ReadingFile;
 use crate::problem::{ApiError, Problem};
@@ -74,6 +83,72 @@ fn no_such_session() -> Response {
     StatusCode::NOT_FOUND.into_response()
 }
 
+/// The largest playlist that's passed on with a link. A three-hour film in four-second segments is
+/// about 100 KB.
+const MOST_PLAYLIST_BYTES: usize = 8 * 1024 * 1024;
+
+/// A URI from a playlist, with the link added to its query.
+fn with_link(uri: &str, link: &str) -> String {
+    let joiner = if uri.contains('?') { '&' } else { '?' };
+    format!("{uri}{joiner}{MEDIA_LINK_PARAMETER}={link}")
+}
+
+/// A playlist with the link added to every URI in it: each line that isn't a tag or blank, and each
+/// `URI="..."` in a tag. Players resolve them against the playlist's own address, so they stay under the
+/// same session. Its other text is left as it was.
+fn playlist_passing_on(text: &str, link: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 64);
+    for line in text.split_inclusive('\n') {
+        let (content, ending) = match line.strip_suffix('\n') {
+            Some(content) => (content, "\n"),
+            None => (line, ""),
+        };
+        let trimmed = content.trim();
+        if trimmed.is_empty() {
+            out.push_str(content);
+        } else if trimmed.starts_with('#') {
+            let mut rest = content;
+            while let Some(at) = rest.find("URI=\"") {
+                let (before, after) = rest.split_at(at + "URI=\"".len());
+                out.push_str(before);
+                let Some(end) = after.find('"') else {
+                    rest = after;
+                    break;
+                };
+                out.push_str(&with_link(&after[..end], link));
+                rest = &after[end..];
+            }
+            out.push_str(rest);
+        } else {
+            out.push_str(&with_link(trimmed, link));
+        }
+        out.push_str(ending);
+    }
+    out
+}
+
+/// A playlist answered through a link carries the link in every URI it lists, so a receiver given only
+/// the master playlist's address can play the whole film without a header (SRV-223). The link is passed
+/// on as it is, so nothing it lists lasts longer than the link that was used. Only a playlist that was
+/// found is changed.
+async fn passing_on(link: Option<String>, response: Response) -> Response {
+    let Some(link) = link else {
+        return response;
+    };
+    if response.status() != StatusCode::OK {
+        return response;
+    }
+    let (mut parts, body) = response.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, MOST_PLAYLIST_BYTES).await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let Ok(text) = std::str::from_utf8(&bytes) else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    parts.headers.remove(header::CONTENT_LENGTH);
+    Response::from_parts(parts, Body::from(playlist_passing_on(text, &link)))
+}
+
 /// Get a session's master playlist.
 ///
 /// Waits for the first segment, because the playlist's codecs come from what was really written. Its
@@ -83,23 +158,23 @@ fn no_such_session() -> Response {
     path = "/media/sessions/{session_id}/master.m3u8",
     operation_id = "get_media_master_playlist",
     tag = "media",
-    security(("access_token" = [])),
+    security(("access_token" = []), ("media_link" = [])),
     params(("session_id" = String, Path, description = "The session")),
     responses(
         (status = 200, description = "The playlist", body = String, content_type = "application/vnd.apple.mpegurl"),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in, or the link is wrong, has run out, or is for a device that was signed out", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "This profile has no such session. No body"),
         (status = 500, description = "The session failed. No body"),
         (status = 504, description = "The first segment took too long. No body"),
     )
 )]
 pub(crate) async fn get_media_master_playlist(
-    Signed(caller): Signed,
+    caller: MediaCaller,
     State(state): State<AppState>,
     Path(session_id): Path<String>,
 ) -> Response {
-    match state.playback.reachable_by(&session_id, &caller) {
-        Some(manager) => http::master(&manager, &session_id).await,
+    match state.playback.reachable_by(&session_id, &caller.principal) {
+        Some(manager) => passing_on(caller.link, http::master(&manager, &session_id).await).await,
         None => no_such_session(),
     }
 }
@@ -112,21 +187,21 @@ pub(crate) async fn get_media_master_playlist(
     path = "/media/sessions/{session_id}/media.m3u8",
     operation_id = "get_media_playlist",
     tag = "media",
-    security(("access_token" = [])),
+    security(("access_token" = []), ("media_link" = [])),
     params(("session_id" = String, Path, description = "The session")),
     responses(
         (status = 200, description = "The playlist", body = String, content_type = "application/vnd.apple.mpegurl"),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in, or the link is wrong, has run out, or is for a device that was signed out", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "This profile has no such session. No body"),
     )
 )]
 pub(crate) async fn get_media_playlist(
-    Signed(caller): Signed,
+    caller: MediaCaller,
     State(state): State<AppState>,
     Path(session_id): Path<String>,
 ) -> Response {
-    match state.playback.reachable_by(&session_id, &caller) {
-        Some(manager) => http::media(&manager, &session_id),
+    match state.playback.reachable_by(&session_id, &caller.principal) {
+        Some(manager) => passing_on(caller.link, http::media(&manager, &session_id)).await,
         None => no_such_session(),
     }
 }
@@ -139,18 +214,20 @@ pub(crate) async fn get_media_playlist(
     path = "/media/sessions/{session_id}/init.mp4",
     operation_id = "get_media_init_segment",
     tag = "media",
-    security(("access_token" = [])),
+    security(("access_token" = []), ("media_link" = [])),
     params(("session_id" = String, Path, description = "The session")),
     responses(
         (status = 200, description = "The init segment", body = String, content_type = "video/mp4"),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in, or the link is wrong, has run out, or is for a device that was signed out", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "This profile has no such session. No body"),
         (status = 500, description = "The session failed. No body"),
         (status = 504, description = "It took too long. No body"),
     )
 )]
 pub(crate) async fn get_media_init_segment(
-    Signed(caller): Signed,
+    MediaCaller {
+        principal: caller, ..
+    }: MediaCaller,
     State(state): State<AppState>,
     Path(session_id): Path<String>,
 ) -> Response {
@@ -168,21 +245,23 @@ pub(crate) async fn get_media_init_segment(
     path = "/media/sessions/{session_id}/seg/{file}",
     operation_id = "get_media_segment",
     tag = "media",
-    security(("access_token" = [])),
+    security(("access_token" = []), ("media_link" = [])),
     params(
         ("session_id" = String, Path, description = "The session"),
         ("file" = String, Path, description = "The name in the playlist, such as `00012.m4s`"),
     ),
     responses(
         (status = 200, description = "The segment", body = String, content_type = "video/mp4"),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in, or the link is wrong, has run out, or is for a device that was signed out", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "This profile has no such session, or the film has no such segment. No body"),
         (status = 500, description = "The session failed. No body"),
         (status = 504, description = "It took too long. No body"),
     )
 )]
 pub(crate) async fn get_media_segment(
-    Signed(caller): Signed,
+    MediaCaller {
+        principal: caller, ..
+    }: MediaCaller,
     State(state): State<AppState>,
     Path((session_id, file)): Path<(String, String)>,
 ) -> Response {
@@ -209,7 +288,7 @@ pub(crate) struct StreamQuery {
     path = "/media/sessions/{session_id}/stream.mkv",
     operation_id = "get_media_stream",
     tag = "media",
-    security(("access_token" = [])),
+    security(("access_token" = []), ("media_link" = [])),
     params(
         ("session_id" = String, Path, description = "The session"),
         ("start_ms" = Option<u64>, Query, description = "Start at the keyframe at or before this time. With none, the session's own start"),
@@ -217,7 +296,7 @@ pub(crate) struct StreamQuery {
     responses(
         (status = 200, description = "The stream", body = String, content_type = "video/x-matroska",
             headers(("x-stream-start-ms" = i64, description = "When the first picture shows, on the film's own clock"))),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in, or the link is wrong, has run out, or is for a device that was signed out", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "This profile has no such stream. No body"),
         (status = 409, description = "A newer request on this session took over. No body"),
         (status = 416, description = "A `Range` other than the whole stream. It has no stable byte offsets. No body"),
@@ -227,7 +306,9 @@ pub(crate) struct StreamQuery {
     )
 )]
 pub(crate) async fn get_media_stream(
-    Signed(caller): Signed,
+    MediaCaller {
+        principal: caller, ..
+    }: MediaCaller,
     State(state): State<AppState>,
     Path(session_id): Path<String>,
     Query(query): Query<StreamQuery>,
@@ -335,16 +416,18 @@ pub(crate) struct MediaStreamFailure {
     path = "/media/sessions/{session_id}/stream/status",
     operation_id = "get_media_stream_status",
     tag = "media",
-    security(("access_token" = [])),
+    security(("access_token" = []), ("media_link" = [])),
     params(("session_id" = String, Path, description = "The session")),
     responses(
         (status = 200, description = "How it stands", body = MediaStreamStatus),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in, or the link is wrong, has run out, or is for a device that was signed out", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "This profile has no such stream. No body"),
     )
 )]
 pub(crate) async fn get_media_stream_status(
-    Signed(caller): Signed,
+    MediaCaller {
+        principal: caller, ..
+    }: MediaCaller,
     State(state): State<AppState>,
     Path(session_id): Path<String>,
 ) -> Response {
@@ -502,12 +585,12 @@ fn file_body(body: FileBody) -> Body {
     path = "/media/files/{file_id}",
     operation_id = "get_media_file",
     tag = "media",
-    security(("access_token" = [])),
+    security(("access_token" = []), ("media_link" = [])),
     params(("file_id" = String, Path, description = "The file")),
     responses(
         (status = 200, description = "The whole file", body = String, content_type = "application/octet-stream"),
         (status = 206, description = "One range of it", body = String, content_type = "application/octet-stream"),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in, or the link is wrong, has run out, or is for a device that was signed out", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "This caller has no such file, or it isn't on disk. No body"),
         (status = 409, description = "It isn't what the last scan found, or that scan couldn't read it. No body"),
         (status = 416, description = "Several ranges, or one this file can't answer. No body"),
@@ -515,7 +598,9 @@ fn file_body(body: FileBody) -> Body {
     )
 )]
 pub(crate) async fn get_media_file(
-    Signed(caller): Signed,
+    MediaCaller {
+        principal: caller, ..
+    }: MediaCaller,
     State(state): State<AppState>,
     Path(file_id): Path<String>,
     method: Method,
@@ -720,6 +805,25 @@ mod tests {
         for bad in ["bytes=0-", "bytes=0-0", "bytes=-1"] {
             assert_eq!(range(bad, 0), RangeAsked::Refused, "{bad}");
         }
+    }
+
+    #[test]
+    fn a_playlist_passes_its_link_to_everything_it_lists_and_nothing_else() {
+        let master = "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS=\"avc1.640028\"\nmedia.m3u8\n";
+        assert_eq!(
+            playlist_passing_on(master, "mps_K.B.M"),
+            "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS=\"avc1.640028\"\nmedia.m3u8?sig=mps_K.B.M\n"
+        );
+        let media = "#EXTM3U\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:4.000,\nseg/00000.m4s\n\n#EXTINF:2.000,\nseg/00001.m4s?x=1\n#EXT-X-ENDLIST";
+        assert_eq!(
+            playlist_passing_on(media, "L"),
+            "#EXTM3U\n#EXT-X-MAP:URI=\"init.mp4?sig=L\"\n#EXTINF:4.000,\nseg/00000.m4s?sig=L\n\n#EXTINF:2.000,\nseg/00001.m4s?x=1&sig=L\n#EXT-X-ENDLIST"
+        );
+        // Two URIs in one tag, and one with no end, which is left alone.
+        assert_eq!(
+            playlist_passing_on("#EXT-X-MEDIA:URI=\"a\",X=1,URI=\"b\"\n#X:URI=\"c\n", "L"),
+            "#EXT-X-MEDIA:URI=\"a?sig=L\",X=1,URI=\"b?sig=L\"\n#X:URI=\"c\n"
+        );
     }
 
     #[test]

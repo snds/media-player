@@ -19,7 +19,7 @@ use mp_jobs::Queue;
 use mp_sync::SyncLog;
 use tokio::sync::Mutex;
 use utoipa::OpenApi;
-use utoipa::openapi::security::{Http, HttpAuthScheme, SecurityScheme};
+use utoipa::openapi::security::{ApiKey, ApiKeyValue, Http, HttpAuthScheme, SecurityScheme};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
@@ -43,6 +43,8 @@ pub use playback::{
 pub const SPEC_VERSION: &str = "1.0.0-alpha.3";
 /// The name of the security scheme for access tokens.
 const TOKEN_SCHEME: &str = "access_token";
+/// The name of the security scheme for signed media links, which only `GET` under `/media/` takes.
+const MEDIA_LINK_SCHEME: &str = "media_link";
 /// Largest accepted JSON body. SRV-026 will make limits per route.
 const MAX_BODY_BYTES: usize = 1024 * 1024;
 
@@ -104,6 +106,15 @@ impl utoipa::Modify for SecuritySchemes {
         doc.components.get_or_insert_default().add_security_scheme(
             TOKEN_SCHEME,
             SecurityScheme::Http(Http::new(HttpAuthScheme::Bearer)),
+        );
+        doc.components.get_or_insert_default().add_security_scheme(
+            MEDIA_LINK_SCHEME,
+            SecurityScheme::ApiKey(ApiKey::Query(ApiKeyValue::with_description(
+                mp_auth::MEDIA_LINK_PARAMETER,
+                "A signed media link (SRV-223), from `signed_play` or `signed_stream_status` in a started session. \
+                 It opens one session's media routes, or one original file, for the device it was made for, \
+                 until it runs out or that device is signed out. Only `GET` and `HEAD` under `/media/` read it.",
+            ))),
         );
         // The macro fills these from Cargo metadata. The licence is undecided (DR-01).
         doc.info.license = None;

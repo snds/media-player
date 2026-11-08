@@ -22,7 +22,10 @@ use core_capabilities::{Fact, Provenance, Tri, VideoDecodeFact};
 use core_mediainfo::{Container, VideoCodec};
 use mp_api::{KnownAbilities, Playback};
 use mp_config::Layers;
-use mp_dovi::synth::{Layer, p7_clip, p7_clip_repeated, p7_clip_with_sound, truehd_blocks};
+use mp_dovi::synth::{
+    Colour, Layer, p7_clip, p7_clip_repeated, p7_clip_with_sound, plain_hevc_clip_with_sound,
+    truehd_blocks,
+};
 use mp_transcode::session::{SessionConfig, SessionManager};
 use mp_transcode::{EncoderStatus, FfmpegTools, MatroskaConfig, SelfTest};
 use serde_json::Value;
@@ -140,8 +143,14 @@ async fn open(
     socket.set_recv_buffer_size(32 * 1024).unwrap();
     let mut stream = socket.connect(addr).await.unwrap();
     let body = body.map(Value::to_string).unwrap_or_default();
+    // No token at all, as a receiver sends it, when there's none to send.
+    let authorization = if bearer.is_empty() {
+        String::new()
+    } else {
+        format!("Authorization: Bearer {bearer}\r\n")
+    };
     let request = format!(
-        "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\nAuthorization: Bearer {bearer}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n{authorization}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
     );
     stream.write_all(request.as_bytes()).await.unwrap();
@@ -344,6 +353,91 @@ async fn an_encoded_session_goes_from_post_to_real_bytes_and_stops() {
     assert!(!session_dir.exists(), "stopping left its folder");
     assert_eq!(fetch(served.addr, master_path, bearer).await.0, 404);
     assert_eq!(served.app.playback.session_count(), 0);
+}
+
+/// Where a URI in a playlist leads, from the playlist's own path: the same folder, and its own query.
+fn resolve(playlist: &str, uri: &str) -> String {
+    let path = playlist.split('?').next().unwrap();
+    let folder = &path[..=path.rfind('/').unwrap()];
+    format!("{folder}{uri}")
+}
+
+/// Every URI a playlist lists: its plain lines and each `URI="..."` in a tag.
+fn uris_in(playlist: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in playlist.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        if line.starts_with('#') {
+            for part in line.split("URI=\"").skip(1) {
+                out.push(part.split('"').next().unwrap().to_owned());
+            }
+        } else {
+            out.push(line.to_owned());
+        }
+    }
+    out
+}
+
+/// SRV-223: a receiver given only the signed master playlist's URL, and no header ever, plays the whole
+/// session down to its last segment. Then the device that started it signs out, and the next fetch fails.
+#[tokio::test]
+async fn a_receiver_plays_a_signed_session_with_no_header_until_its_device_signs_out() {
+    let Some(tools) = tools() else { return };
+    let served = serve(&tools).await;
+    let (viewer, _) = served.app.user("viewer", "member").await;
+    let bearer = token(&viewer);
+    let path = folder_of(&served.library).join("film.mkv");
+    clip_needing_an_encode(&tools, &path).await;
+    let file = store_row(&served.app, &served.library, "film.mkv", "matroska,webm").await;
+    let (status, answer) = start(&served, bearer, &start_body(&file, &hls_h264_device())).await;
+    assert_eq!(status, 201, "{answer}");
+    assert_eq!(answer["urls"]["kind"], "hls");
+    let signed = answer["urls"]["signed_play"].as_str().unwrap();
+    let link = signed.split_once("?sig=").unwrap().1;
+
+    let (status, master) = fetch(served.addr, signed, "").await;
+    assert_eq!(status, 200);
+    let master = String::from_utf8(master).unwrap();
+    let media_uris = uris_in(&master);
+    assert_eq!(media_uris, [format!("media.m3u8?sig={link}")], "{master}");
+    let media_path = resolve(signed, &media_uris[0]);
+    let (status, media) = fetch(served.addr, &media_path, "").await;
+    assert_eq!(status, 200);
+    let media = String::from_utf8(media).unwrap();
+    let listed = uris_in(&media);
+    assert!(listed.len() >= 2, "{media}");
+    assert!(
+        listed
+            .iter()
+            .all(|uri| uri.ends_with(&format!("?sig={link}"))),
+        "{media}"
+    );
+    let mut fetched = 0;
+    for uri in &listed {
+        let (status, bytes) = fetch(served.addr, &resolve(&media_path, uri), "").await;
+        assert_eq!(status, 200, "{uri}");
+        let box_name = if uri.starts_with("init.mp4") {
+            "ftyp"
+        } else {
+            "moof"
+        };
+        assert!(contains(&bytes, box_name), "{uri} isn't what it says");
+        fetched += 1;
+    }
+    eprintln!("  fetched {fetched} signed URIs with no header");
+    // The bearer URLs still need the header.
+    let (status, _) = fetch(served.addr, answer["urls"]["play"].as_str().unwrap(), "").await;
+    assert_eq!(status, 401);
+
+    let revoke = format!(
+        "/api/v1/devices/{}/revoke",
+        viewer["device_id"].as_str().unwrap()
+    );
+    let (status, _, _) = served.app.call("POST", &revoke, None, true).await;
+    assert_eq!(status, 204);
+    let last = resolve(&media_path, listed.last().unwrap());
+    assert_eq!(fetch(served.addr, &last, "").await.0, 401);
+    assert_eq!(fetch(served.addr, signed, "").await.0, 401);
+    served.app.playback.stop_all().await;
 }
 
 /// Four seconds of H.264, made by whichever encoder passed, in Matroska, with a sine wave in `sound`, and a
@@ -709,6 +803,142 @@ async fn a_matroska_stream_arrives_and_starting_again_stops_it() {
     drop(running);
     assert_eq!(served.app.playback.session_count(), 1);
     served.app.playback.stop_all().await;
+}
+
+/// SRV-283: an HDR10 film with a profile 8 record and TrueHD, in an MP4 the device can't read. It goes as
+/// a plain Matroska stream: POST, then the stream to its end, and every picture packet and every TrueHD
+/// packet is the source's own, byte for byte. Nothing converted it, the answer says nothing of routes
+/// that aren't built, and the source's title reaches neither the answer nor the stream.
+#[tokio::test]
+async fn a_plain_film_with_truehd_streams_as_matroska_with_picture_and_sound_untouched() {
+    let Some(tools) = tools() else { return };
+    let served = serve(&tools).await;
+    let (viewer, _) = served.app.user("viewer", "member").await;
+    let bearer = token(&viewer);
+    let scratch = tempfile::tempdir().unwrap();
+    let sound = truehd_blocks(1, 1);
+    let clip = plain_hevc_clip_with_sound(Some(Colour::hdr10()), true, 1, &sound).unwrap();
+    let mkv = scratch.path().join("film.mkv");
+    std::fs::write(&mkv, &clip).unwrap();
+    let path = folder_of(&served.library).join("SECRETFILE.mp4");
+    let run = mp_transcode::ffmpeg::capture_for(
+        &tools.ffmpeg,
+        [
+            "-hide_banner",
+            "-v",
+            "error",
+            "-y",
+            "-i",
+            mkv.to_str().unwrap(),
+            "-c",
+            "copy",
+            "-strict",
+            "-2",
+            "-tag:v",
+            "hvc1",
+            "-metadata",
+            "title=SECRETTITLE of the film",
+            "-metadata:s:a:0",
+            "title=SECRETTRACK",
+            path.to_str().unwrap(),
+        ],
+        Duration::from_secs(60),
+    )
+    .await
+    .unwrap();
+    assert!(run.success, "{}", run.stderr);
+    let file = store_row(
+        &served.app,
+        &served.library,
+        "SECRETFILE.mp4",
+        "mov,mp4,m4a,3gp,3g2,mj2",
+    )
+    .await;
+    // A receiver that takes TrueHD whole and profile 8.1, and reads Matroska but not MP4.
+    let mut device = passthrough_receiver();
+    device.engines[0]
+        .containers
+        .retain(|c| c.value != Container::Mp4);
+    let (status, answer) = start(&served, bearer, &start_body(&file, &device)).await;
+    assert_eq!(status, 201, "{answer}");
+    assert_eq!(answer["mode"], "direct_stream", "{answer}");
+    assert_eq!(answer["urls"]["kind"], "matroska", "{answer}");
+    assert_eq!(answer["plan"]["video"], "Copy", "{answer}");
+    assert_eq!(
+        answer["plan"]["audio"]["Passthrough"]["bitstream"], "TrueHd",
+        "{answer}"
+    );
+    assert_eq!(answer["plan"]["expected"]["picture"], "dolby_vision");
+    assert_eq!(answer["plan"]["expected"]["has_atmos"], false);
+    let codes = codes(&answer);
+    for code in [
+        "ROUTE.NOT_BUILT",
+        "ROUTE.CONVERTED_INSTEAD",
+        "AUDIO.ATMOS_LOST",
+    ] {
+        assert!(!codes.contains(&code.to_owned()), "{codes:?}");
+    }
+    assert!(!answer.to_string().contains("SECRET"), "{answer}");
+    let id = answer["session_id"].as_str().unwrap();
+    assert!(matches!(
+        served.manager.get(id),
+        Some(mp_transcode::ActiveSession::PlainMatroska(_))
+    ));
+
+    let play = answer["urls"]["play"].as_str().unwrap();
+    assert_eq!(play, format!("/media/sessions/{id}/stream.mkv"));
+    let whole = open(served.addr, "GET", play, bearer, None).await;
+    assert_eq!(whole.status, 200);
+    assert!(whole.chunked());
+    let bytes = whole.bytes().await;
+    for word in ["SECRETTITLE", "SECRETTRACK", "SECRETFILE"] {
+        assert!(!contains(&bytes, word), "the stream holds {word}");
+    }
+    // The picture, by our own reader, against the clip the MP4 was made from: bytes and times.
+    let source = mp_dovi::read_video_packets(&clip).unwrap().packets;
+    let got = mp_dovi::read_video_packets(&bytes).unwrap();
+    let source_times: Vec<i64> = source.iter().map(|f| f.0).collect();
+    let got_times: Vec<i64> = got.packets.iter().map(|f| f.0).collect();
+    assert_eq!(got_times, source_times, "the picture's times changed");
+    assert!(
+        got.packets.iter().zip(&source).all(|(a, b)| a.2 == b.2),
+        "the picture changed"
+    );
+    assert!(got.track_entry.windows(4).any(|w| w == b"dvvC"));
+    // The sound, every packet's bytes, against the clip's.
+    let got_sound = mp_dovi::read_track_blocks(&bytes, 2).unwrap();
+    assert_eq!(got_sound.len(), sound.len());
+    assert!(
+        got_sound.iter().zip(&sound).all(|(a, b)| a.2 == b.2),
+        "the sound changed"
+    );
+    // And by FFmpeg's reading of both files, which shares nothing with ours.
+    let streamed = scratch.path().join("streamed.mkv");
+    std::fs::write(&streamed, &bytes).unwrap();
+    for stream in ["0:v:0", "0:a:0"] {
+        assert_eq!(
+            packet_hashes(&tools, &streamed, stream).await,
+            packet_hashes(&tools, &path, stream).await,
+            "{stream} changed"
+        );
+    }
+    let status_path = answer["urls"]["stream_status"].as_str().unwrap();
+    let (status, report) = fetch(served.addr, status_path, bearer).await;
+    assert_eq!(status, 200);
+    let report: Value = serde_json::from_slice(&report).unwrap();
+    assert_eq!(report["ended_whole"], true, "{report}");
+    assert_eq!(report["failure"], Value::Null, "{report}");
+    let stopped = open(
+        served.addr,
+        "DELETE",
+        answer["urls"]["stop"].as_str().unwrap(),
+        bearer,
+        None,
+    )
+    .await;
+    assert_eq!(stopped.status, 204);
+    assert!(served.manager.get(id).is_none());
+    assert_eq!(served.app.playback.session_count(), 0);
 }
 
 fn process_is_gone(pid: u32) -> bool {

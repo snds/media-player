@@ -466,6 +466,7 @@ fn negative_controls_a_lying_header_is_caught() {
             dolby_record: Some(vec![1, 0, 8 << 1, 0b101, 1 << 4]),
             name_of_mappings: vec![],
             private: vec![],
+            colour: vec![],
         }],
         bytes_before_clusters: Some(100),
         ..Layout::default()
@@ -1414,7 +1415,8 @@ fn report(matroska_stream: Result<(), String>) -> SelfTest {
         can_package: true,
         plain_remux: Ok(()),
         dv_rewrite: Ok(()),
-        matroska_stream,
+        matroska_stream: matroska_stream.clone(),
+        plain_matroska: matroska_stream,
     }
 }
 
@@ -1591,24 +1593,23 @@ async fn plans_this_route_cant_do_are_refused() {
         DvJob::from_matroska_plan(&plan, &wrong_sound, &ok, source),
         Err(PlanError::NotBuilt(_))
     ));
-    // A plain copy into Matroska isn't built, and the route it reports lets the engine look elsewhere.
+    // A plain copy isn't this route's: the rewrite refuses it by name, and the session manager sends it
+    // to the plain copy (SRV-283), which `plain_matroska.rs` checks.
     let mut plain = fake_plan(AudioAction::Copy { track: 1 });
     plain.video = VideoAction::Copy;
     assert_eq!(PlanRoute::of(&plain), PlanRoute::PlainMatroska);
+    assert!(matches!(
+        DvJob::from_matroska_plan(&plain, &media, &ok, source),
+        Err(PlanError::MatroskaWithoutRewrite)
+    ));
     let root = tempfile::tempdir().unwrap();
     let manager = SessionManager::new(tools, root.path().to_owned(), SessionConfig::default());
-    let refused = manager
+    let started = manager
         .start_from_plan(&plain, &media, &ok, source, None, root.path(), 0)
-        .await;
-    let Err(error) = refused else {
-        panic!("a plain Matroska copy isn't built")
-    };
-    assert_eq!(
-        error.failed_route(),
-        Some(FailedRoute::Repackage {
-            container: Container::Matroska
-        })
-    );
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(matches!(started, ActiveSession::PlainMatroska(_)));
+    manager.stop_all().await;
     // Not profile 7.
     let mut not_p7 = media.clone();
     not_p7.video[0].hdr.dolby_vision = None;

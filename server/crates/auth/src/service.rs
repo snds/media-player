@@ -8,6 +8,7 @@ use mp_db::{
 };
 use tokio::sync::{OnceCell, Semaphore};
 
+use crate::media_links::MediaLinkKeys;
 use crate::policy::{DeviceScope, Permission, Principal, Role};
 use crate::secret::{
     ACCESS_PREFIX, REFRESH_PREFIX, hash_password, hash_token, new_token, verify_password,
@@ -78,6 +79,7 @@ pub struct Auth {
     pub(crate) db: Db,
     hash_slots: Arc<Semaphore>,
     decoy_hash: Arc<OnceCell<String>>,
+    media_links: Arc<MediaLinkKeys>,
 }
 
 pub(crate) fn invalid(field: &'static str, code: &'static str, message: String) -> AuthError {
@@ -188,7 +190,13 @@ impl Auth {
             db,
             hash_slots: Arc::new(Semaphore::new(CONCURRENT_HASHES)),
             decoy_hash: Arc::new(OnceCell::new()),
+            media_links: Arc::new(MediaLinkKeys::new()),
         }
+    }
+
+    /// The keys for signed media links (SRV-223). Every clone shares them.
+    pub fn media_links(&self) -> &MediaLinkKeys {
+        &self.media_links
     }
 
     /// The database, for the API's reads that a scope has already limited.
@@ -503,6 +511,21 @@ impl Auth {
         }
         let user = self.db.user(&device.user_id).await?;
         Ok(user.is_some_and(|u| u.disabled_at_ms.is_none()))
+    }
+
+    /// Who a device is, with no token in hand, for a signed media link (SRV-223). It's looked up afresh
+    /// each time, as a token is, so a device signed out, gone, or on a disabled account is
+    /// [`AuthError::TokenRevoked`] on its very next request.
+    pub async fn principal_for_device(&self, device_id: &str) -> Result<Principal, AuthError> {
+        let session = self
+            .db
+            .session_for_device(device_id)
+            .await?
+            .ok_or(AuthError::TokenRevoked)?;
+        if session.device_revoked_at_ms.is_some() || session.user_disabled_at_ms.is_some() {
+            return Err(AuthError::TokenRevoked);
+        }
+        principal_from(session)
     }
 
     /// Swaps a refresh token for a new pair. A token that comes back after being used means two

@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "types": ["node"], "allowJs": true, "checkJs": false },
+  "include": ["src", "browser-test", "vitest.config.ts", "vitest.browser.config.ts"]
+}

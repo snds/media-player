@@ -219,10 +219,68 @@ fn the_routes_only_in_the_api_exist_and_are_signed_in() {
         let op = &spec["paths"][path][method];
         assert_eq!(
             op["security"],
-            serde_json::json!([{"access_token": []}]),
+            security_for(method, path),
             "{method} {path}"
         );
     }
+}
+
+/// What each media or playback route takes: the bearer token, and on a `GET` under `/media/` a signed
+/// media link as the one other way in (SRV-223). Nothing else.
+fn security_for(method: &str, path: &str) -> Value {
+    if method == "get" && path.starts_with("/media/") {
+        serde_json::json!([{"access_token": []}, {"media_link": []}])
+    } else {
+        serde_json::json!([{"access_token": []}])
+    }
+}
+
+/// A signed media link is a secret in a URL, which the style guide allows only for media. So it's only on
+/// `GET` under `/media/`, and it's the one query value anywhere that opens anything.
+#[test]
+fn only_media_gets_take_a_signed_link() {
+    let spec = spec();
+    let scheme = &spec["components"]["securitySchemes"]["media_link"];
+    assert_eq!(scheme["type"], "apiKey");
+    assert_eq!(scheme["in"], "query");
+    assert_eq!(scheme["name"], "sig");
+    let mut seen = 0;
+    for (path, method, op) in operations(&spec) {
+        let takes_a_link = op["security"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s.get("media_link").is_some());
+        let media_get = method == "get" && path.starts_with("/media/");
+        assert_eq!(takes_a_link, media_get, "{method} {path}");
+        seen += usize::from(takes_a_link);
+    }
+    // The router's routes but stopping, which is six, and the original file.
+    assert_eq!(seen, 7);
+    assert_eq!(
+        Route::ALL.len(),
+        7,
+        "a new media route needs this count looked at"
+    );
+    let schemes = spec["components"]["securitySchemes"].as_object().unwrap();
+    assert_eq!(schemes.len(), 2, "{schemes:?}");
+}
+
+/// A started session gives each URL twice, once with a signed link, and says until when it works.
+#[test]
+fn a_started_session_has_signed_urls_beside_the_others() {
+    let spec = spec();
+    let urls = &spec["components"]["schemas"]["PlaybackUrls"];
+    let required: Vec<&str> = urls["required"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    for field in ["play", "signed_play", "signed_until_ms", "stop", "kind"] {
+        assert!(required.contains(&field), "{field}");
+    }
+    assert!(urls["properties"]["signed_stream_status"].is_object());
 }
 
 /// A start's answer is a typed object at the top, and only the parts core owns are free-form.
@@ -265,7 +323,8 @@ fn starting_a_session_has_typed_schemas_at_the_top() {
     );
 }
 
-/// Every media route takes the normal token and says what a refusal looks like. None is public.
+/// Every media route takes the normal token, a `GET` takes a signed link too, and each says what a refusal
+/// looks like. None is public.
 #[test]
 fn media_routes_are_all_signed_in() {
     assert!(
@@ -283,7 +342,7 @@ fn media_routes_are_all_signed_in() {
         seen += 1;
         assert_eq!(
             op["security"],
-            serde_json::json!([{"access_token": []}]),
+            security_for(&method, &path),
             "{method} {path}"
         );
         assert_eq!(

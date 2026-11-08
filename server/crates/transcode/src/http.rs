@@ -7,8 +7,8 @@
 //!   first, then call these functions. A new route goes in [`Route`], and a test in `mp-api` fails until
 //!   it's mounted there too.
 //!
-//! Dolby Vision sessions (SRV-081) come through the same routes as transcode ones, and so does the
-//! Matroska stream (SRV-264).
+//! Dolby Vision sessions (SRV-081) come through the same routes as transcode ones, and so do the
+//! Matroska streams, with the rewrite (SRV-264) and without it (SRV-283).
 //!
 //! **Nothing private goes to a client.** A failure's text can hold FFmpeg's own words, and they can hold
 //! a path or a title, so a failure is a status code with no text. The server's log keeps the reason.
@@ -196,7 +196,7 @@ pub async fn segment(m: &SessionManager, id: &str, file: &str) -> Response {
 
 fn matroska_session(m: &SessionManager, id: &str) -> Option<Arc<DvMatroskaSession>> {
     match m.get(id) {
-        Some(ActiveSession::DolbyVisionMatroska(s)) => Some(s),
+        Some(ActiveSession::DolbyVisionMatroska(s) | ActiveSession::PlainMatroska(s)) => Some(s),
         _ => None,
     }
 }

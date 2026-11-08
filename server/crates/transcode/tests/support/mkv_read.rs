@@ -49,6 +49,8 @@ pub struct Track {
     pub name_of_mappings: Vec<String>,
     /// The codec's own configuration.
     pub private: Vec<u8>,
+    /// The `Colour` element's values and its mastering display's, by element ID, as numbers.
+    pub colour: Vec<(u32, String)>,
 }
 
 /// What a stream's layout says, up to where it's been read.
@@ -329,6 +331,13 @@ fn parse_track(entry: &[u8]) -> Track {
             0x83 => track.kind = big_endian(payload),
             0x86 => track.codec = String::from_utf8_lossy(payload).into_owned(),
             0x63A2 => track.private = payload.to_vec(),
+            0xE0 => {
+                for (inner, colour) in Kids(payload) {
+                    if inner == 0x55B0 {
+                        track.colour = colour_values(colour);
+                    }
+                }
+            }
             0x41E4 => {
                 let mut kind = String::new();
                 let mut data = None;
@@ -354,6 +363,27 @@ fn parse_track(entry: &[u8]) -> Track {
         }
     }
     track
+}
+
+/// A `Colour` element's values: unsigned numbers, and the mastering display's floats to five places.
+fn colour_values(colour: &[u8]) -> Vec<(u32, String)> {
+    let mut out = vec![];
+    for (id, value) in Kids(colour) {
+        if id == 0x55D0 {
+            for (inner, float) in Kids(value) {
+                let f = match float.len() {
+                    4 => f64::from(f32::from_be_bytes(float.try_into().unwrap())),
+                    8 => f64::from_be_bytes(float.try_into().unwrap()),
+                    _ => f64::NAN,
+                };
+                out.push((inner, format!("{f:.5}")));
+            }
+        } else {
+            out.push((id, big_endian(value).to_string()));
+        }
+    }
+    out.sort();
+    out
 }
 
 fn parse_block(bytes: Vec<u8>, cluster_time: i64, simple: bool) -> Result<Block, String> {
@@ -450,6 +480,12 @@ pub struct SourceStream<R> {
     /// Still in the opening frames, where RASL frames go.
     at_opening: bool,
     first_frame_seen: bool,
+    /// A plain copy: frames as they are, with no conversion.
+    copy: bool,
+    /// H.264, where there's no RASL marking: everything after the opening that shows before it goes, and
+    /// only the keyframe flag says where decoding can begin.
+    avc: bool,
+    opening_ms: Option<i64>,
     pub video_frames_read: u64,
     pub rasl_left_out: u64,
     pub video_before_opening: u64,
@@ -491,6 +527,9 @@ impl<R: Read> SourceStream<R> {
             before_key: matches!(opening, Opening::Keyframe { .. }),
             at_opening: true,
             first_frame_seen: false,
+            copy: false,
+            avc: false,
+            opening_ms: None,
             video_frames_read: 0,
             rasl_left_out: 0,
             video_before_opening: 0,
@@ -504,6 +543,23 @@ impl<R: Read> SourceStream<R> {
             watched_sound_number: None,
             sound_written: 0,
             frames_written: 0,
+        }
+    }
+
+    /// As [`SourceStream::new`], for a plain copy (SRV-283): every frame as the source has it. `avc` for
+    /// H.264, whose opening rule goes by time.
+    pub fn copying(
+        reader: MkvReader<R>,
+        video_track: u64,
+        sound_track: Option<u64>,
+        length_width: usize,
+        opening: Opening,
+        avc: bool,
+    ) -> SourceStream<R> {
+        SourceStream {
+            copy: true,
+            avc,
+            ..SourceStream::new(reader, video_track, sound_track, length_width, opening)
         }
     }
 
@@ -525,19 +581,37 @@ impl<R: Read> SourceStream<R> {
 
     fn take_video(&mut self, block: Block) -> Result<bool, String> {
         self.video_frames_read += 1;
-        let kind = first_slice_kind(&block.data, self.length_width);
+        let kind = if self.avc {
+            None
+        } else {
+            first_slice_kind(&block.data, self.length_width)
+        };
+        let random_access = if self.avc {
+            block.key
+        } else {
+            kind.is_some_and(|k| (16..=23).contains(&k))
+        };
         if let Opening::Keyframe { key_ms, .. } = self.opening
             && self.before_key
         {
-            if block.time_ms != key_ms || !kind.is_some_and(|k| (16..=23).contains(&k)) {
+            if block.time_ms != key_ms || !random_access {
                 self.video_before_opening += 1;
                 return Ok(false);
             }
             self.before_key = false;
         }
         // The first frame is the opening keyframe. RASL frames right after it go, and leading frames
-        // of the other sort stay and don't end the opening.
-        if self.first_frame_seen && self.at_opening {
+        // of the other sort stay and don't end the opening. In H.264, whatever shows before it goes.
+        if self.avc {
+            match self.opening_ms {
+                None => self.opening_ms = Some(block.time_ms),
+                Some(opening) if self.at_opening && block.time_ms < opening => {
+                    self.rasl_left_out += 1;
+                    return Ok(false);
+                }
+                Some(_) => self.at_opening = false,
+            }
+        } else if self.first_frame_seen && self.at_opening {
             if kind.is_some_and(|k| matches!(k, 8 | 9)) {
                 self.rasl_left_out += 1;
                 return Ok(false);
@@ -554,10 +628,14 @@ impl<R: Read> SourceStream<R> {
         self.video.push_back(Wanted {
             time_ms: block.time_ms,
             key: block.key,
-            random_access: kind.is_some_and(|k| (16..=23).contains(&k)),
+            random_access,
             discardable: block.discardable,
             lacing: block.lacing,
-            data: converted_frame(&block.data, self.length_width)?,
+            data: if self.copy {
+                block.data
+            } else {
+                converted_frame(&block.data, self.length_width)?
+            },
         });
         Ok(true)
     }
@@ -705,7 +783,9 @@ pub fn compare_stream<O: Read, S: Read>(
             }
         };
         on_block(&block);
-        let video = out.track_with_codec("V_MPEGH/ISO/HEVC");
+        let video = out
+            .track_with_codec("V_MPEGH/ISO/HEVC")
+            .or_else(|| out.track_with_codec("V_MPEG4/ISO/AVC"));
         let sound = out.track_with_codec("A_TRUEHD");
         if Some(block.track) == video {
             let n = c.video.compared;
@@ -854,40 +934,13 @@ pub fn compare_stream<O: Read, S: Read>(
     c
 }
 
-/// What's wrong with a stream's layout, for a player that has only the stream to go on. Each starts
-/// with `header:`.
+/// What's wrong with a stream's layout, for a player that has only the stream to go on, after a Dolby
+/// Vision rewrite. Each starts with `header:`.
 pub fn layout_faults(layout: &Layout) -> Vec<String> {
-    let mut out = vec![];
+    let mut out = stream_layout_faults(layout);
     let mut fault = |text: &str| out.push(format!("header: {text}"));
-    if layout.segment_size_known {
-        fault("the Segment says how long it is, and that can't be known");
-    }
-    if layout.info_has_duration {
-        fault("the Info has a Duration, and that can't be known");
-    }
-    if layout.tags_say_duration {
-        fault("the Tags have a DURATION, and that can't be known");
-    }
-    if layout.top_level.contains(&CUES) {
-        fault("there's a cue list, with byte positions that can't be known");
-    }
-    if layout.top_level.contains(&SEEK_HEAD) {
-        fault("there's a seek table, with byte positions that can't be known");
-    }
-    if layout.top_level.contains(&CHAPTERS) || layout.top_level.contains(&ATTACHMENTS) {
-        fault("chapters or attachments went along");
-    }
-    if layout.bytes_before_clusters.is_none() {
-        fault("there are no clusters");
-    }
-    if layout.groups_without_a_block > 0 {
-        fault("a BlockGroup has no Block");
-    }
-    if layout.cluster_times_backwards > 0 {
-        fault("a cluster's time goes back");
-    }
     match layout.tracks.iter().find(|t| t.kind == 1) {
-        None => fault("there's no video track"),
+        None => {}
         Some(video) => {
             if video.mappings.iter().any(|m| m == "hvcE") {
                 fault("the enhancement layer's configuration is still there");
@@ -917,6 +970,78 @@ pub fn layout_faults(layout: &Layout) -> Vec<String> {
                 _ => fault("there's no Dolby Vision record"),
             }
         }
+    }
+    out
+}
+
+/// What's wrong with a plain copy's layout (SRV-283): what's wrong with any live stream's, and a video
+/// track that doesn't say what the source's says, in its codec, its configuration, its block mappings
+/// with their Dolby Vision record, and every colour value the source has. Each starts with `header:`.
+pub fn copy_layout_faults(layout: &Layout, source: &Track) -> Vec<String> {
+    let mut out = stream_layout_faults(layout);
+    let mut fault = |text: String| out.push(format!("header: {text}"));
+    let Some(video) = layout.tracks.iter().find(|t| t.kind == 1) else {
+        return out;
+    };
+    if video.codec != source.codec {
+        fault(format!(
+            "the codec is {}, not {}",
+            video.codec, source.codec
+        ));
+    }
+    if video.private != source.private {
+        fault("the codec's configuration changed".into());
+    }
+    if video.mappings != source.mappings {
+        fault(format!(
+            "the block mappings are {:?}, not {:?}",
+            video.mappings, source.mappings
+        ));
+    }
+    if video.dolby_record != source.dolby_record {
+        fault("the Dolby Vision record changed".into());
+    }
+    for value in &source.colour {
+        if !video.colour.contains(value) {
+            fault(format!("colour element {:x} isn't {}", value.0, value.1));
+        }
+    }
+    out
+}
+
+/// What's wrong with any live stream's layout: what it says that it can't know, and what a reader needs.
+fn stream_layout_faults(layout: &Layout) -> Vec<String> {
+    let mut out = vec![];
+    let mut fault = |text: &str| out.push(format!("header: {text}"));
+    if layout.segment_size_known {
+        fault("the Segment says how long it is, and that can't be known");
+    }
+    if layout.info_has_duration {
+        fault("the Info has a Duration, and that can't be known");
+    }
+    if layout.tags_say_duration {
+        fault("the Tags have a DURATION, and that can't be known");
+    }
+    if layout.top_level.contains(&CUES) {
+        fault("there's a cue list, with byte positions that can't be known");
+    }
+    if layout.top_level.contains(&SEEK_HEAD) {
+        fault("there's a seek table, with byte positions that can't be known");
+    }
+    if layout.top_level.contains(&CHAPTERS) || layout.top_level.contains(&ATTACHMENTS) {
+        fault("chapters or attachments went along");
+    }
+    if layout.bytes_before_clusters.is_none() {
+        fault("there are no clusters");
+    }
+    if layout.groups_without_a_block > 0 {
+        fault("a BlockGroup has no Block");
+    }
+    if layout.cluster_times_backwards > 0 {
+        fault("a cluster's time goes back");
+    }
+    if !layout.tracks.iter().any(|t| t.kind == 1) {
+        fault("there's no video track");
     }
     out
 }

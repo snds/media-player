@@ -59,6 +59,23 @@
 //! It's copied, and only a block's framing in the container is checked.
 //!
 //! Not shown by anything here: Dolby Vision on a screen, any real device, or any player but FFmpeg.
+//!
+//! **The plain route (SRV-283)** is this with the rewrite left out: [`MatroskaSession::new_plain`],
+//! with a [`crate::plain_matroska::PlainMatroskaJob`]. Everything above holds for it, because all of it
+//! lives in this session or in `mp_dovi`'s stream handling, which [`mp_dovi::StreamRewriter::copying`]
+//! keeps: the gate, the run-up, the RASL rule, the sound trimmed to the first picture, the header, the
+//! HTTP rules and the failures. What differs:
+//!
+//! - **Nothing is converted.** Every frame, and the track's header with its colour tags, HDR10 metadata
+//!   and any Dolby Vision record, go out as FFmpeg's reader wrote them. So HDR10, HLG, SDR, and Dolby
+//!   Vision of any profile the engine sends with no rewrite, which is profile 8 as a rule.
+//! - **H.264 too.** It has no RASL marking, so at a run's start every frame after the keyframe that
+//!   shows before it goes, and the first picture is the keyframe's. See `mp_dovi`'s copy.
+//! - **Any source FFmpeg reads**, through [`crate::dv_index::load_remux_index`]'s keyframes: the
+//!   Matroska reader for HEVC in Matroska, FFprobe's packet list otherwise. Tested from Matroska and
+//!   MP4. An MPEG-TS source isn't tested, and its frames would change framing on the way, because
+//!   Matroska stores NAL units with lengths and TS with start codes.
+//! - **Every failure names `Repackage { Matroska }`**, because there's no rewrite to blame.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -84,6 +101,7 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 use crate::dv_remux::{CHUNK_BYTES, DvJob};
 use crate::ffmpeg::{BuildInfo, FfmpegTools, capture_for};
 use crate::pipeline::AudioStep;
+use crate::plain_matroska::PlainMatroskaJob;
 use crate::session::SessionError;
 
 /// What the self-test may take: it sends a tiny clip twice and reads it back.
@@ -140,11 +158,12 @@ pub struct StreamStatus {
     pub running: bool,
     /// The latest stream reached the film's end and was all handed over.
     pub ended_whole: bool,
-    /// Frames converted in the latest stream.
+    /// Frames converted, or copied on the plain route, in the latest stream.
     pub frames: u64,
     /// Sound blocks copied in the latest stream.
     pub sound_blocks: u64,
-    /// RASL frames left out at its start, by DR-60's rule.
+    /// RASL frames left out at its start, by DR-60's rule. For H.264, every frame after the opening
+    /// keyframe that shows before it.
     pub rasl_left_out: u64,
     /// The latest show time of any frame it has handed over.
     pub latest_frame_ms: Option<i64>,
@@ -210,11 +229,50 @@ pub fn entry_for(keys: &[Keyframe], start_ms: u64, preroll_ms: u64) -> Option<En
     })
 }
 
+/// What a run does between the reader and the socket.
+#[derive(Clone, PartialEq, Debug)]
+pub enum MatroskaRoute {
+    /// Dolby Vision profile 7 rewritten to 8.1 as it passes (SRV-264).
+    DolbyVision(DvJob),
+    /// The picture as it is (SRV-283).
+    Plain(PlainMatroskaJob),
+}
+
+impl MatroskaRoute {
+    fn reader_args_at(&self, at_ms: Option<u64>) -> Vec<OsString> {
+        match self {
+            MatroskaRoute::DolbyVision(job) => job.reader_args_at(at_ms),
+            MatroskaRoute::Plain(job) => job.reader_args_at(at_ms),
+        }
+    }
+
+    fn source(&self) -> &Path {
+        match self {
+            MatroskaRoute::DolbyVision(job) => &job.source,
+            MatroskaRoute::Plain(job) => &job.source,
+        }
+    }
+
+    fn picture(&self) -> PictureStep {
+        match self {
+            MatroskaRoute::DolbyVision(job) => PictureStep::Rewrite(job.options),
+            MatroskaRoute::Plain(job) => PictureStep::Copy(job.options),
+        }
+    }
+}
+
+/// What happens to the picture in a run. The options only change anything in a test, on purpose.
+#[derive(Clone, Copy, Debug)]
+enum PictureStep {
+    Rewrite(Options),
+    Copy(Options),
+}
+
 /// One viewer's film, sent as Matroska. It starts nothing until a request does.
-pub struct DvMatroskaSession {
+pub struct MatroskaSession {
     id: String,
     tools: FfmpegTools,
-    job: DvJob,
+    route: MatroskaRoute,
     config: MatroskaConfig,
     index: Arc<KeyframeIndex>,
     cached_index: Option<PathBuf>,
@@ -225,9 +283,12 @@ pub struct DvMatroskaSession {
     stopped: AtomicBool,
 }
 
-impl DvMatroskaSession {
-    /// A session for this job. `default_start_ms` is where a request with no `start_ms` starts.
-    /// `cached_index` is where `index` was cached, if it was, so a wrong one can be thrown away.
+/// The name this had when Dolby Vision was its only route.
+pub type DvMatroskaSession = MatroskaSession;
+
+impl MatroskaSession {
+    /// A session for this Dolby Vision job. `default_start_ms` is where a request with no `start_ms`
+    /// starts. `cached_index` is where `index` was cached, if it was, so a wrong one can be thrown away.
     pub fn new(
         tools: FfmpegTools,
         job: DvJob,
@@ -235,11 +296,44 @@ impl DvMatroskaSession {
         index: KeyframeIndex,
         cached_index: Option<PathBuf>,
         default_start_ms: u64,
-    ) -> Arc<DvMatroskaSession> {
-        Arc::new(DvMatroskaSession {
+    ) -> Arc<MatroskaSession> {
+        let route = MatroskaRoute::DolbyVision(job);
+        MatroskaSession::with_route(tools, route, config, index, cached_index, default_start_ms)
+    }
+
+    /// As [`MatroskaSession::new`], for a plain copy: the picture as it is.
+    ///
+    /// For H.264 every frame that shows before a run's opening keyframe goes (see `mp_dovi`'s copy), so
+    /// the first picture is the keyframe's own, and that's what the index is held to here.
+    pub fn new_plain(
+        tools: FfmpegTools,
+        job: PlainMatroskaJob,
+        config: MatroskaConfig,
+        mut index: KeyframeIndex,
+        cached_index: Option<PathBuf>,
+        default_start_ms: u64,
+    ) -> Arc<MatroskaSession> {
+        if job.codec == core_mediainfo::VideoCodec::H264 {
+            for key in &mut index.keyframes {
+                key.earliest_decodable_ms = key.pts_ms;
+            }
+        }
+        let route = MatroskaRoute::Plain(job);
+        MatroskaSession::with_route(tools, route, config, index, cached_index, default_start_ms)
+    }
+
+    fn with_route(
+        tools: FfmpegTools,
+        route: MatroskaRoute,
+        config: MatroskaConfig,
+        index: KeyframeIndex,
+        cached_index: Option<PathBuf>,
+        default_start_ms: u64,
+    ) -> Arc<MatroskaSession> {
+        Arc::new(MatroskaSession {
             id: ulid::Ulid::generate().to_string(),
             tools,
-            job,
+            route,
             config,
             index: Arc::new(index),
             cached_index,
@@ -262,6 +356,11 @@ impl DvMatroskaSession {
     /// This session's name.
     pub fn id(&self) -> &str {
         &self.id
+    }
+
+    /// What its runs do.
+    pub fn route(&self) -> &MatroskaRoute {
+        &self.route
     }
 
     /// Where a request with no `start_ms` starts.
@@ -363,9 +462,9 @@ impl DvMatroskaSession {
             self.shared.active_runs.fetch_add(1, Ordering::SeqCst);
             let task = tokio::spawn(run_task(RunInput {
                 ffmpeg: self.tools.ffmpeg.clone(),
-                reader_args: self.job.reader_args_at(entry.read_from_ms),
-                source: self.job.source.clone(),
-                options: self.job.options,
+                reader_args: self.route.reader_args_at(entry.read_from_ms),
+                source: self.route.source().to_owned(),
+                picture: self.route.picture(),
                 gate: entry.gate,
                 end_ms: self.index.end_ms,
                 frame_ms: self
@@ -500,7 +599,7 @@ struct RunInput {
     ffmpeg: PathBuf,
     reader_args: Vec<OsString>,
     source: PathBuf,
-    options: Options,
+    picture: PictureStep,
     gate: Option<StartGate>,
     end_ms: i64,
     frame_ms: i64,
@@ -523,11 +622,14 @@ fn repackage_failed(why: String) -> StreamFailure {
 }
 
 /// What a rewriter's error says went wrong. A stream that stops partway or holds no frames is the
-/// source or the reader, and anything else is the conversion.
-fn failure_of(e: &ConvertError) -> StreamFailure {
-    match e {
-        ConvertError::Truncated | ConvertError::NoFrames => repackage_failed(e.to_string()),
-        _ => StreamFailure {
+/// source or the reader, and anything else is the conversion. A copy converts nothing, so anything that
+/// stops it is the route itself.
+fn failure_of(e: &ConvertError, picture: PictureStep) -> StreamFailure {
+    match (e, picture) {
+        (_, PictureStep::Copy(_)) | (ConvertError::Truncated | ConvertError::NoFrames, _) => {
+            repackage_failed(e.to_string())
+        }
+        (_, PictureStep::Rewrite(_)) => StreamFailure {
             route: FailedRoute::DvRewrite,
             why: e.to_string(),
         },
@@ -629,9 +731,13 @@ enum PumpEnd {
 
 /// The reader's output through the rewriter and into the buffer, until the reader stops writing.
 async fn pump(input: &mut RunInput, mut stdout: tokio::process::ChildStdout) -> PumpEnd {
-    let mut rewriter = Box::new(match input.gate {
-        Some(gate) => StreamRewriter::from_keyframe(input.options, gate),
-        None => StreamRewriter::new(input.options),
+    let mut rewriter = Box::new(match (input.picture, input.gate) {
+        (PictureStep::Rewrite(options), Some(gate)) => StreamRewriter::from_keyframe(options, gate),
+        (PictureStep::Rewrite(options), None) => StreamRewriter::new(options),
+        (PictureStep::Copy(options), Some(gate)) => {
+            StreamRewriter::copying_from_keyframe(options, gate)
+        }
+        (PictureStep::Copy(options), None) => StreamRewriter::copying(options),
     });
     let mut chunk = vec![0u8; CHUNK_BYTES];
     let mut out = Vec::with_capacity(CHUNK_BYTES);
@@ -694,7 +800,7 @@ async fn pump(input: &mut RunInput, mut stdout: tokio::process::ChildStdout) -> 
             {
                 let _ = std::fs::remove_file(path);
             }
-            return PumpEnd::Failed(failure_of(&e));
+            return PumpEnd::Failed(failure_of(&e, input.picture));
         }
     }
 }
@@ -726,7 +832,9 @@ async fn finish(
             said.trim()
         )));
     }
-    let stats = rewriter.finish().map_err(|e| failure_of(&e))?;
+    let stats = rewriter
+        .finish()
+        .map_err(|e| failure_of(&e, input.picture))?;
     if let Ok(mut shared) = input.shared.stats.lock() {
         *shared = stats;
     }
@@ -772,7 +880,7 @@ pub async fn self_test_with(
     result.map_err(|_| "it took too long".to_owned())?
 }
 
-async fn read_all(stream: Result<LiveStream, SessionError>) -> Result<Vec<u8>, String> {
+pub(crate) async fn read_all(stream: Result<LiveStream, SessionError>) -> Result<Vec<u8>, String> {
     let mut stream = stream.map_err(|e| e.to_string())?;
     let mut all = vec![];
     stream
@@ -832,7 +940,7 @@ async fn self_test_in(tools: &FfmpegTools, dir: &Path, options: Options) -> Resu
 }
 
 /// What a self-test clip's frames must become, from the clip itself and the library's sample answers.
-struct Expected {
+pub(crate) struct Expected {
     /// Show time and bytes, in decode order.
     frames: Vec<(i64, Vec<u8>)>,
     length_size: usize,
@@ -866,9 +974,18 @@ impl Expected {
         })
     }
 
+    /// For a copy: every frame exactly as the clip has it.
+    pub(crate) fn copied(clip: &[u8]) -> Result<Expected, String> {
+        let source = mp_dovi::read_video_packets(clip).map_err(|e| e.to_string())?;
+        Ok(Expected {
+            frames: source.packets.into_iter().map(|(t, _, p)| (t, p)).collect(),
+            length_size: source.length_size,
+        })
+    }
+
     /// Checks one stream's bytes. `key` is the keyframe it should open on, or `None` for the film's
     /// start. Frames the stream may leave out are RASL frames right after that opening.
-    fn check(
+    pub(crate) fn check(
         &self,
         stream: &[u8],
         key: Option<Keyframe>,
@@ -945,7 +1062,7 @@ impl Expected {
 }
 
 /// FFmpeg's own reading of the stream, which shares nothing with the code that wrote it.
-async fn probe_read_back(tools: &FfmpegTools, file: &Path) -> Result<(), String> {
+pub(crate) async fn probe_read_back(tools: &FfmpegTools, file: &Path) -> Result<(), String> {
     let path = file.to_string_lossy().into_owned();
     let probe = capture_for(
         &tools.ffprobe,
@@ -1040,15 +1157,29 @@ mod tests {
 
     #[test]
     fn a_failure_says_which_route_failed() {
+        let rewrite = PictureStep::Rewrite(Options::default());
+        let matroska = FailedRoute::Repackage {
+            container: Container::Matroska,
+        };
         assert_eq!(
-            failure_of(&ConvertError::Truncated).route,
-            FailedRoute::Repackage {
-                container: Container::Matroska
-            }
+            failure_of(&ConvertError::Truncated, rewrite).route,
+            matroska
         );
         assert_eq!(
-            failure_of(&ConvertError::WrongProfile(5)).route,
+            failure_of(&ConvertError::WrongProfile(5), rewrite).route,
             FailedRoute::DvRewrite
         );
+        // A copy has no rewrite to blame, whatever stopped it.
+        let copy = PictureStep::Copy(Options::default());
+        for e in [
+            ConvertError::Truncated,
+            ConvertError::NotCopied("V_VP9".into()),
+            ConvertError::MissedStart {
+                wanted_ms: 1,
+                reached_ms: 2,
+            },
+        ] {
+            assert_eq!(failure_of(&e, copy).route, matroska, "{e}");
+        }
     }
 }
