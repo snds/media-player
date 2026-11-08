@@ -22,6 +22,7 @@ mp-api = { path = "crates/api" }
 mp-auth = { path = "crates/auth" }
 mp-config = { path = "crates/config" }
 mp-db = { path = "crates/db" }
+mp-events = { path = "crates/events" }
 mp-diagnostics = { path = "crates/diagnostics" }
 mp-dovi = { path = "crates/dovi" }
 mp-jobs = { path = "crates/jobs" }
@@ -40,7 +41,7 @@ core-mediainfo = { path = "../core/crates/mediainfo" }
 # Third party, crates.io only. Licences are enforced by deny.toml.
 argon2 = "0.6"
 async-trait = "0.1"
-axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query", "matched-path"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query", "matched-path", "ws"] }
 base64 = "0.23"
 # Pinned exactly, as ADR SRV-005 says: one main author, so an upgrade is a decision, and the
 # known-answer tests in crates/dovi must pass first.
@@ -64,6 +65,8 @@ thiserror = "2"
 time = { version = "0.3", features = ["formatting"] }
 tokio = { version = "1", features = ["macros", "net", "process", "rt-multi-thread", "signal", "sync", "time", "io-util", "fs"] }
 tokio-util = "0.7"
+# Tests only: a WebSocket client for the event channel (SRV-022). axum's `ws` feature brings it in already.
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
 toml = "1"
 tower = { version = "0.5", features = ["util"] }
 tracing = "0.1"

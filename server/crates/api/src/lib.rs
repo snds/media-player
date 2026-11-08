@@ -1,7 +1,7 @@
 //! The HTTP API: an axum server that describes itself with OpenAPI 3.1 (SRV-020, SRV-024).
 //!
-//! The rules are in `engineering/api-style-guide.md`. WebSocket events and general rate limits come
-//! with SRV-022 and SRV-026.
+//! The rules are in `engineering/api-style-guide.md`. Events go out over a WebSocket ([`events`],
+//! SRV-022). General rate limits come with SRV-026.
 //!
 //! Sign-in is real (`mp-auth`), and each route declares what it needs. The config still only allows
 //! binding to this computer, and requests with a foreign `Host` are refused (threat model RA-6).
@@ -25,6 +25,7 @@ use utoipa_axum::routes;
 
 mod authn;
 pub mod connection;
+pub mod events;
 mod extract;
 mod media_files;
 mod middleware;
@@ -36,6 +37,7 @@ mod refresh_cookie;
 mod routes;
 
 pub use authn::SetupGate;
+pub use events::{EventSettings, Events};
 pub use playback::{
     KnownAbilities, MAX_FFMPEG_SESSIONS, MediaFacts, MediaProbe, Playback, ProbeFailure,
     RegisterError,
@@ -47,6 +49,8 @@ pub const SPEC_VERSION: &str = "1.0.0-alpha.3";
 const TOKEN_SCHEME: &str = "access_token";
 /// The name of the security scheme for signed media links, which only `GET` under `/media/` takes.
 const MEDIA_LINK_SCHEME: &str = "media_link";
+/// The name of the security scheme for event channel tickets, which only the channel itself takes.
+const EVENT_TICKET_SCHEME: &str = "event_ticket";
 /// The name of the security scheme for the browser's refresh cookie, which only refresh and sign-out read.
 const REFRESH_COOKIE_SCHEME: &str = "refresh_cookie";
 /// Largest accepted JSON body. SRV-026 will make limits per route.
@@ -77,6 +81,8 @@ pub struct AppState {
     pub openapi_json: Arc<String>,
     /// Playback sessions, and who each one belongs to.
     pub playback: Arc<Playback>,
+    /// The event channel: its bus, tickets and timings.
+    pub events: Arc<Events>,
 }
 
 #[derive(OpenApi)]
@@ -97,6 +103,7 @@ pub struct AppState {
         (name = "libraries", description = "Libraries, folders, scans, scanned files and the items matched from them"),
         (name = "jobs", description = "Background work"),
         (name = "playback", description = "Playback sessions"),
+        (name = "events", description = "The WebSocket event channel and its tickets"),
         (name = "media", description = "What a player fetches: its session's output, or the original file. Errors other than sign-in are plain status codes"),
     ),
     modifiers(&SecuritySchemes)
@@ -118,6 +125,15 @@ impl utoipa::Modify for SecuritySchemes {
                 "A signed media link (SRV-223), from `signed_play` or `signed_stream_status` in a started session. \
                  It opens one session's media routes, or one original file, for the device it was made for, \
                  until it runs out or that device is signed out. Only `GET` and `HEAD` under `/media/` read it.",
+            ))),
+        );
+        doc.components.get_or_insert_default().add_security_scheme(
+            EVENT_TICKET_SCHEME,
+            SecurityScheme::ApiKey(ApiKey::Query(ApiKeyValue::with_description(
+                authn::EVENT_TICKET_PARAMETER,
+                "A one-time ticket from `POST /api/v1/events/tickets` (SRV-022), because a browser can't set \
+                 headers on a WebSocket. It opens the event channel once, for the device that asked, within 30 \
+                 seconds. Only `GET /api/v1/events` reads it, and a token never goes in a URL.",
             ))),
         );
         doc.components.get_or_insert_default().add_security_scheme(
@@ -191,6 +207,8 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(routes::search::search_items))
         .routes(routes!(routes::home::get_home))
         .routes(routes!(routes::jobs::get_job))
+        .routes(routes!(routes::events::create_event_ticket))
+        .routes(routes!(routes::events::open_event_channel))
         .routes(routes!(routes::media::get_media_master_playlist))
         .routes(routes!(routes::media::get_media_playlist))
         .routes(routes!(routes::media::get_media_init_segment))

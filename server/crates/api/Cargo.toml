@@ -22,6 +22,7 @@ sha2.workspace = true
 mp-config.workspace = true
 mp-db.workspace = true
 mp-diagnostics.workspace = true
+mp-events.workspace = true
 mp-jobs.workspace = true
 mp-library.workspace = true
 mp-scanner.workspace = true
@@ -41,4 +42,6 @@ utoipa-axum.workspace = true
 mp-dovi.workspace = true
 sqlx.workspace = true
 tempfile.workspace = true
+tokio-tungstenite.workspace = true
+futures-util = { workspace = true, features = ["sink"] }
 tower.workspace = true

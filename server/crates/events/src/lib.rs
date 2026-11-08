@@ -1,0 +1,424 @@
+//! What happened in the server, handed to whoever is listening: the event bus behind the WebSocket
+//! event channel (SRV-022).
+//!
+//! Anything that changes things the apps show publishes an [`Event`] here: a scan's progress, items it
+//! added or changed, a profile's watch state. Each open connection holds a [`Subscription`], and the API
+//! turns events into messages for it, after checking what its profile may see. This crate knows nothing
+//! of sockets or of who may see what.
+//!
+//! **Memory stays bounded.** Each subscription has a queue of a fixed size. Publishing never waits: an
+//! event that doesn't fit means its reader has fallen behind, and that subscription is closed with
+//! [`CloseReason::TooSlow`] and dropped. Its client reconnects and fetches what it missed, since events
+//! are hints and the REST API is the truth (style guide section 9). A slow client can't hold up the
+//! scanner, and it can't make the server keep a growing backlog for it.
+//!
+//! **One connection per device.** A device that subscribes again replaces its old subscription, which
+//! closes with [`CloseReason::Replaced`].
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+
+use tokio::sync::mpsc;
+use tokio::sync::mpsc::error::TrySendError;
+use tokio_util::sync::CancellationToken;
+
+/// Something that happened, for whoever may see it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Event {
+    /// How a library scan is going. Sent while it runs and once when it ends.
+    ScanProgressed(ScanProgress),
+    /// Items a scan added or brought up to date, in one library.
+    ItemsChanged {
+        /// The library they're in.
+        library_id: String,
+        /// The items, each at most once.
+        items: Vec<ItemChange>,
+    },
+    /// A profile's watch state changed, because one of its devices pushed sync events. Only that
+    /// profile's subscriptions get it.
+    WatchStateChanged {
+        /// The profile.
+        profile_id: String,
+        /// The device that pushed.
+        by_device_id: String,
+    },
+}
+
+/// A scan's counts so far.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScanProgress {
+    /// The library being scanned.
+    pub library_id: String,
+    /// The scan's job, when it runs as one.
+    pub job_id: Option<String>,
+    /// Where it stands.
+    pub state: ScanState,
+    /// Media files found so far.
+    pub files_seen: u64,
+    /// Files finished with so far, whatever the result.
+    pub files_done: u64,
+}
+
+/// Where a scan stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScanState {
+    /// Still going.
+    Running,
+    /// Done.
+    Finished,
+    /// Ended early: stopped, giving way to other work, or failed. A later run picks it up.
+    Ended,
+}
+
+/// One item that was added or brought up to date.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemChange {
+    /// The item.
+    pub item_id: String,
+    /// Its kind as stored: `movie`, `show`, `season` or `episode`.
+    pub kind: String,
+    /// Its show or season, if it has one.
+    pub parent_id: Option<String>,
+    /// It's new, not just changed.
+    pub added: bool,
+}
+
+/// Why a subscription was closed from the server's side.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CloseReason {
+    /// Its device was signed out, or its account disabled.
+    SignedOut,
+    /// The same device opened another connection.
+    Replaced,
+    /// Its queue was full, because its client wasn't reading fast enough.
+    TooSlow,
+    /// Nothing was heard from its client for too long.
+    Idle,
+    /// The server is stopping.
+    ServerStopping,
+}
+
+/// Who a subscription is for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listener {
+    /// The account.
+    pub user_id: String,
+    /// The profile its device is bound to.
+    pub profile_id: String,
+    /// The device.
+    pub device_id: String,
+}
+
+/// Closes a subscription once, with the first reason given.
+#[derive(Debug, Default)]
+struct Closer {
+    token: CancellationToken,
+    reason: OnceLock<CloseReason>,
+}
+
+impl Closer {
+    fn close(&self, reason: CloseReason) {
+        let _ = self.reason.set(reason);
+        self.token.cancel();
+    }
+}
+
+struct Entry {
+    listener: Listener,
+    sender: mpsc::Sender<Arc<Event>>,
+    closer: Arc<Closer>,
+}
+
+struct Inner {
+    capacity: usize,
+    next_id: AtomicU64,
+    entries: Mutex<HashMap<u64, Entry>>,
+}
+
+impl Inner {
+    fn entries(&self) -> std::sync::MutexGuard<'_, HashMap<u64, Entry>> {
+        // A panic while holding the lock leaves the map as it was, so it's still usable.
+        self.entries.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Closes and drops every subscription `which` picks.
+    fn close_where(&self, reason: CloseReason, which: impl Fn(&Listener) -> bool) -> usize {
+        let mut closed = 0;
+        self.entries().retain(|_, entry| {
+            if which(&entry.listener) {
+                entry.closer.close(reason);
+                closed += 1;
+                false
+            } else {
+                true
+            }
+        });
+        closed
+    }
+}
+
+/// The event bus. Clones share it.
+#[derive(Clone)]
+pub struct Bus {
+    inner: Arc<Inner>,
+}
+
+impl Bus {
+    /// A bus whose subscriptions each hold at most `capacity` events not yet read.
+    pub fn new(capacity: usize) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                capacity: capacity.max(1),
+                next_id: AtomicU64::new(1),
+                entries: Mutex::new(HashMap::new()),
+            }),
+        }
+    }
+
+    /// Starts listening for this device. An older subscription of the same device is closed with
+    /// [`CloseReason::Replaced`].
+    pub fn subscribe(&self, listener: Listener) -> Subscription {
+        let (sender, receiver) = mpsc::channel(self.inner.capacity);
+        let closer = Arc::new(Closer::default());
+        let id = self.inner.next_id.fetch_add(1, Ordering::Relaxed);
+        let mut entries = self.inner.entries();
+        entries.retain(|_, entry| {
+            if entry.listener.device_id == listener.device_id {
+                entry.closer.close(CloseReason::Replaced);
+                false
+            } else {
+                true
+            }
+        });
+        entries.insert(
+            id,
+            Entry {
+                listener: listener.clone(),
+                sender,
+                closer: closer.clone(),
+            },
+        );
+        Subscription {
+            id,
+            listener,
+            inner: self.inner.clone(),
+            receiver,
+            closer,
+        }
+    }
+
+    /// Hands an event to every subscription it's for. It never waits. A subscription whose queue is
+    /// full is closed with [`CloseReason::TooSlow`] and dropped.
+    pub fn publish(&self, event: Event) {
+        let event = Arc::new(event);
+        let only_profile = match &*event {
+            Event::WatchStateChanged { profile_id, .. } => Some(profile_id.clone()),
+            _ => None,
+        };
+        self.inner.entries().retain(|_, entry| {
+            if only_profile
+                .as_ref()
+                .is_some_and(|p| *p != entry.listener.profile_id)
+            {
+                return true;
+            }
+            match entry.sender.try_send(event.clone()) {
+                Ok(()) => true,
+                Err(TrySendError::Full(_)) => {
+                    entry.closer.close(CloseReason::TooSlow);
+                    false
+                }
+                Err(TrySendError::Closed(_)) => false,
+            }
+        });
+    }
+
+    /// Closes this device's subscription, if it has one. Returns how many closed.
+    pub fn close_device(&self, device_id: &str, reason: CloseReason) -> usize {
+        self.inner
+            .close_where(reason, |listener| listener.device_id == device_id)
+    }
+
+    /// Closes every subscription of this account's devices, but `except`. Returns how many closed.
+    pub fn close_user(&self, user_id: &str, except: Option<&str>, reason: CloseReason) -> usize {
+        self.inner.close_where(reason, |listener| {
+            listener.user_id == user_id && Some(listener.device_id.as_str()) != except
+        })
+    }
+
+    /// Closes every subscription. Returns how many closed.
+    pub fn close_all(&self, reason: CloseReason) -> usize {
+        self.inner.close_where(reason, |_| true)
+    }
+
+    /// How many subscriptions are open now.
+    pub fn subscriptions(&self) -> usize {
+        self.inner.entries().len()
+    }
+}
+
+/// What [`Subscription::next`] found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Next {
+    /// An event.
+    Event(Arc<Event>),
+    /// The subscription was closed, for this reason.
+    Closed(CloseReason),
+}
+
+/// One device listening. Dropping it stops the listening.
+pub struct Subscription {
+    id: u64,
+    listener: Listener,
+    inner: Arc<Inner>,
+    receiver: mpsc::Receiver<Arc<Event>>,
+    closer: Arc<Closer>,
+}
+
+impl Subscription {
+    /// Who it's for.
+    pub fn listener(&self) -> &Listener {
+        &self.listener
+    }
+
+    /// The next event, or why it was closed. Once it's closed, events still queued aren't handed
+    /// over. Safe to cancel.
+    pub async fn next(&mut self) -> Next {
+        tokio::select! {
+            biased;
+            () = self.closer.token.cancelled() => Next::Closed(self.reason()),
+            event = self.receiver.recv() => match event {
+                Some(event) => Next::Event(event),
+                // The bus only drops a sender after closing it.
+                None => Next::Closed(self.reason()),
+            },
+        }
+    }
+
+    /// Waits until it's closed, and says why.
+    pub async fn closed(&self) -> CloseReason {
+        self.closer.token.cancelled().await;
+        self.reason()
+    }
+
+    /// Whether it's closed.
+    pub fn is_closed(&self) -> bool {
+        self.closer.token.is_cancelled()
+    }
+
+    fn reason(&self) -> CloseReason {
+        self.closer
+            .reason
+            .get()
+            .copied()
+            .unwrap_or(CloseReason::ServerStopping)
+    }
+}
+
+impl Drop for Subscription {
+    fn drop(&mut self) {
+        self.inner.entries().remove(&self.id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn listener(user: &str, profile: &str, device: &str) -> Listener {
+        Listener {
+            user_id: user.into(),
+            profile_id: profile.into(),
+            device_id: device.into(),
+        }
+    }
+
+    fn progress(n: u64) -> Event {
+        Event::ScanProgressed(ScanProgress {
+            library_id: "lib_1".into(),
+            job_id: None,
+            state: ScanState::Running,
+            files_seen: n,
+            files_done: n,
+        })
+    }
+
+    async fn event(sub: &mut Subscription) -> Event {
+        match sub.next().await {
+            Next::Event(event) => (*event).clone(),
+            other => panic!("expected an event, got {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_reader_that_falls_behind_is_dropped_at_the_queue_bound_and_others_are_not() {
+        let bus = Bus::new(4);
+        let mut keeping_up = bus.subscribe(listener("u1", "p1", "d1"));
+        let mut behind = bus.subscribe(listener("u2", "p2", "d2"));
+        for n in 0..4 {
+            bus.publish(progress(n));
+            assert_eq!(event(&mut keeping_up).await, progress(n));
+        }
+        // Four queued for the one not reading: full, but not over.
+        assert!(!behind.is_closed());
+        assert_eq!(bus.subscriptions(), 2);
+        bus.publish(progress(4));
+        assert!(behind.is_closed());
+        assert_eq!(bus.subscriptions(), 1);
+        assert_eq!(behind.next().await, Next::Closed(CloseReason::TooSlow));
+        assert_eq!(event(&mut keeping_up).await, progress(4));
+        // Nothing more reaches the dropped one, however much is published.
+        for n in 5..100 {
+            bus.publish(progress(n));
+            assert_eq!(event(&mut keeping_up).await, progress(n));
+        }
+        assert_eq!(bus.subscriptions(), 1);
+    }
+
+    #[tokio::test]
+    async fn watch_state_goes_only_to_its_own_profile() {
+        let bus = Bus::new(8);
+        let mut mine = bus.subscribe(listener("u1", "p1", "d1"));
+        let mut theirs = bus.subscribe(listener("u1", "p2", "d2"));
+        let changed = Event::WatchStateChanged {
+            profile_id: "p1".into(),
+            by_device_id: "d9".into(),
+        };
+        bus.publish(changed.clone());
+        bus.publish(progress(1));
+        assert_eq!(event(&mut mine).await, changed);
+        assert_eq!(event(&mut theirs).await, progress(1));
+    }
+
+    #[tokio::test]
+    async fn a_device_has_one_subscription_and_closing_finds_the_right_ones() {
+        let bus = Bus::new(8);
+        let mut first = bus.subscribe(listener("u1", "p1", "d1"));
+        let second = bus.subscribe(listener("u1", "p1", "d1"));
+        assert!(first.is_closed(), "the first is replaced at once");
+        assert_eq!(first.next().await, Next::Closed(CloseReason::Replaced));
+        assert_eq!(bus.subscriptions(), 1);
+        let other = bus.subscribe(listener("u1", "p1", "d2"));
+        let stranger = bus.subscribe(listener("u2", "p3", "d3"));
+        assert_eq!(bus.close_user("u1", Some("d2"), CloseReason::SignedOut), 1);
+        assert_eq!(second.closed().await, CloseReason::SignedOut);
+        assert!(!other.is_closed());
+        assert_eq!(bus.close_device("d2", CloseReason::SignedOut), 1);
+        assert!(other.is_closed());
+        assert!(!stranger.is_closed());
+        assert_eq!(bus.close_all(CloseReason::ServerStopping), 1);
+        assert_eq!(stranger.closed().await, CloseReason::ServerStopping);
+        assert_eq!(bus.subscriptions(), 0);
+    }
+
+    #[tokio::test]
+    async fn dropping_a_subscription_stops_it() {
+        let bus = Bus::new(8);
+        let sub = bus.subscribe(listener("u1", "p1", "d1"));
+        assert_eq!(bus.subscriptions(), 1);
+        drop(sub);
+        assert_eq!(bus.subscriptions(), 0);
+        bus.publish(progress(1));
+    }
+}

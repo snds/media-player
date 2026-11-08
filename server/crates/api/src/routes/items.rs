@@ -215,7 +215,7 @@ pub(crate) struct ItemListQuery {
     pub parent_id: Option<String>,
 }
 
-fn kind_view(stored: &str) -> ItemKindView {
+pub(crate) fn kind_view(stored: &str) -> ItemKindView {
     match ItemKind::from_stored(stored) {
         Some(ItemKind::Show) => ItemKindView::Show,
         Some(ItemKind::Season) => ItemKindView::Season,

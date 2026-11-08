@@ -19,6 +19,7 @@ mp-auth.workspace = true
 mp-config.workspace = true
 mp-db.workspace = true
 mp-diagnostics.workspace = true
+mp-events.workspace = true
 mp-jobs.workspace = true
 mp-scanner.workspace = true
 mp-sync.workspace = true

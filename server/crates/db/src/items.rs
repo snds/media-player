@@ -287,6 +287,19 @@ pub struct FileMatch {
     pub target: MatchTarget,
 }
 
+/// One item a stored match touched, for the event channel (SRV-022).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MatchedItem {
+    /// The item.
+    pub id: String,
+    /// What it is.
+    pub kind: ItemKind,
+    /// Its show or season, if it has one.
+    pub parent_id: Option<String>,
+    /// This match made it.
+    pub created: bool,
+}
+
 /// One row of the `items` table.
 #[derive(Debug, Clone, sqlx::FromRow)]
 #[allow(missing_docs)]
@@ -393,6 +406,16 @@ impl Db {
     /// keyed by the item. Its item's fields are brought up to date. A file with no item joins the
     /// first item any of its keys names, or a new one.
     pub async fn apply_file_match(&self, found: &FileMatch) -> Result<String, DbError> {
+        let items = self.apply_file_match_items(found).await?;
+        Ok(items[0].id.clone())
+    }
+
+    /// [`Db::apply_file_match`], returning every item it touched, the file's own first, then its
+    /// season and show. Each says whether this match made it.
+    pub async fn apply_file_match_items(
+        &self,
+        found: &FileMatch,
+    ) -> Result<Vec<MatchedItem>, DbError> {
         let mut tx = self.pool.begin().await?;
         // The first statement writes, so SQLite takes its write lock up front (see files.rs).
         sqlx::query("UPDATE media_files SET match_signature = $1, edition = $2 WHERE id = $3")
@@ -408,21 +431,18 @@ impl Db {
                 .await?
                 .flatten();
         let library = found.library_id.as_str();
-        let chain: Vec<(String, &ItemFacts, ItemKind, Option<String>)> = match &found.target {
+        // Each item with its facts, kind, parent, and whether this match made it.
+        let chain: Vec<(String, &ItemFacts, ItemKind, Option<String>, bool)> = match &found.target {
             MatchTarget::Movie(facts) => {
                 let kept = match current.as_deref() {
                     Some(id) => kept_chain(&mut tx, id, &[ItemKind::Movie]).await?,
                     None => None,
                 };
-                let id = match kept {
-                    Some(mut ids) => ids.remove(0),
-                    None => {
-                        resolve(&mut tx, library, ItemKind::Movie, None, facts)
-                            .await?
-                            .0
-                    }
+                let (id, created) = match kept {
+                    Some(mut ids) => (ids.remove(0), false),
+                    None => resolve(&mut tx, library, ItemKind::Movie, None, facts).await?,
                 };
-                vec![(id, facts, ItemKind::Movie, None)]
+                vec![(id, facts, ItemKind::Movie, None, created)]
             }
             MatchTarget::Episode {
                 show,
@@ -434,16 +454,14 @@ impl Db {
                     Some(id) => kept_chain(&mut tx, id, &kinds).await?,
                     None => None,
                 };
-                let (episode_id, season_id, show_id) = match kept {
-                    Some(ids) => (ids[0].clone(), ids[1].clone(), ids[2].clone()),
+                let (episode_id, season_id, show_id, made) = match kept {
+                    Some(ids) => (ids[0].clone(), ids[1].clone(), ids[2].clone(), [false; 3]),
                     None => {
-                        let show_id = resolve(&mut tx, library, ItemKind::Show, None, show)
-                            .await?
-                            .0;
-                        let season_id =
+                        let (show_id, show_made) =
+                            resolve(&mut tx, library, ItemKind::Show, None, show).await?;
+                        let (season_id, season_made) =
                             resolve(&mut tx, library, ItemKind::Season, Some(&show_id), season)
-                                .await?
-                                .0;
+                                .await?;
                         let (episode_id, created) = resolve(
                             &mut tx,
                             library,
@@ -463,7 +481,12 @@ impl Db {
                             .execute(&mut *tx)
                             .await?;
                         }
-                        (episode_id, season_id, show_id)
+                        (
+                            episode_id,
+                            season_id,
+                            show_id,
+                            [created, season_made, show_made],
+                        )
                     }
                 };
                 vec![
@@ -472,14 +495,21 @@ impl Db {
                         episode,
                         ItemKind::Episode,
                         Some(season_id.clone()),
+                        made[0],
                     ),
-                    (season_id, season, ItemKind::Season, Some(show_id.clone())),
-                    (show_id, show, ItemKind::Show, None),
+                    (
+                        season_id,
+                        season,
+                        ItemKind::Season,
+                        Some(show_id.clone()),
+                        made[1],
+                    ),
+                    (show_id, show, ItemKind::Show, None, made[2]),
                 ]
             }
         };
         let now = now_ms();
-        for (item_id, facts, kind, parent) in &chain {
+        for (item_id, facts, kind, parent, _) in &chain {
             // Every key this file gave now finds the item, so the next version of it joins.
             for key in &facts.keys {
                 sqlx::query(
@@ -502,7 +532,15 @@ impl Db {
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
-        Ok(leaf)
+        Ok(chain
+            .into_iter()
+            .map(|(id, _, kind, parent_id, created)| MatchedItem {
+                id,
+                kind,
+                parent_id,
+                created,
+            })
+            .collect())
     }
 
     /// Records that a file was looked at and belongs to no item, such as a trailer, so a rescan

@@ -5,3 +5,9 @@ rules:
   # No contact details or server list until the product has a name and domain (DR-03).
   info-contact: off
   oas3-api-servers: off
+overrides:
+  # The event channel (SRV-022) succeeds with 101 Switching Protocols, as every WebSocket does. OpenAPI
+  # has no other way to say so, and nothing else may skip this rule.
+  - files: ["openapi.json#/paths/~1api~1v1~1events/get/responses"]
+    rules:
+      operation-success-response: off

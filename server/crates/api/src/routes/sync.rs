@@ -442,6 +442,16 @@ pub(crate) async fn push_sync_events(
         .sync
         .push(&scope, events, mp_db::now_ms() as u64)
         .await?;
+    // The profile's other devices hear of it, so their home rails can refresh (SRV-022).
+    if !request.events.is_empty() {
+        state
+            .events
+            .bus
+            .publish(mp_events::Event::WatchStateChanged {
+                profile_id: principal.profile_id.clone(),
+                by_device_id: principal.device_id.clone(),
+            });
+    }
     Ok(Json(PushReply {
         acknowledged: reply.acknowledged.into_iter().map(Into::into).collect(),
         server_now_ms: reply.server_now_ms,
