@@ -2,24 +2,23 @@
 # Not yet run on GitHub: the repo hasn't been pushed with this file. See web/README.md.
 name: web
 
-# The server's OpenAPI document and the core's capability types are here too: web tests fail when they drift.
+# The server and the core are here too: web tests fail when the server's document or the core's capability
+# types drift, and the browse-to-play test (job e2e) runs the server binary itself.
 on:
   push:
     branches: [main]
     paths:
       - 'web/**'
       - 'tokens/**'
-      - 'server/openapi/**'
-      - 'core/crates/capabilities/**'
-      - 'core/crates/mediainfo/src/lib.rs'
+      - 'server/**'
+      - 'core/crates/**'
       - '.github/workflows/web.yml'
   pull_request:
     paths:
       - 'web/**'
       - 'tokens/**'
-      - 'server/openapi/**'
-      - 'core/crates/capabilities/**'
-      - 'core/crates/mediainfo/src/lib.rs'
+      - 'server/**'
+      - 'core/crates/**'
       - '.github/workflows/web.yml'
 
 permissions:
@@ -61,3 +60,85 @@ jobs:
       - name: HLS player adapter contract in headless Chromium, on the checked-in synthetic clip (WEB-051)
         run: pnpm --filter @web/player run test:browser
       - run: pnpm build
+
+  # The same LGPL FFmpeg build as server.yml's ffmpeg-linux job, with the same cache key, so whichever
+  # workflow runs first builds it and the other gets it from the cache in seconds. The comments there
+  # explain the key, the 45 minutes, and why it's never uploaded as an artifact.
+  ffmpeg-linux:
+    name: Build the LGPL FFmpeg (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: server
+    env:
+      FFMPEG_LGPL_OUT: ${{ github.workspace }}/.ffmpeg-lgpl
+      FFMPEG_LGPL_WORK: ${{ github.workspace }}/.ffmpeg-build
+      SKIP_LINUX_HW: "1"
+      MP_REQUIRE_ENCODERS: libopenh264
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: cached
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.FFMPEG_LGPL_OUT }}
+          key: ffmpeg-lgpl-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('server/scripts/build-ffmpeg-lgpl.sh', 'server/scripts/pkg-config-shim.py') }}
+          lookup-only: true
+      - if: steps.cached.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nasm
+      - if: steps.cached.outputs.cache-hit != 'true'
+        run: scripts/build-ffmpeg-lgpl.sh
+      - if: steps.cached.outputs.cache-hit != 'true'
+        run: scripts/check-ffmpeg-lgpl.sh "$FFMPEG_LGPL_OUT/bin/ffmpeg"
+      - if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.FFMPEG_LGPL_OUT }}
+          key: ffmpeg-lgpl-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('server/scripts/build-ffmpeg-lgpl.sh', 'server/scripts/pkg-config-shim.py') }}
+
+  # Plan item 7: browse to play against the real server binary, on a synthetic library FFmpeg makes, in
+  # headless Chromium. It also holds the typed client to a running server (WEB-010), checks the report the
+  # app sends (WEB-014), and plays the server's own HLS through HlsAdapter (WEB-051). 20 minutes rather
+  # than 15, for a cold build of the server when the Rust cache misses.
+  e2e:
+    name: Browse to play against the real server
+    needs: ffmpeg-linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    env:
+      FFMPEG_LGPL_OUT: ${{ github.workspace }}/.ffmpeg-lgpl
+      MP_TEST_FFMPEG: ${{ github.workspace }}/.ffmpeg-lgpl/bin/ffmpeg
+      MP_SERVER_BIN: ${{ github.workspace }}/server/target/debug/mp-server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: server
+          shared-key: web-e2e
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.FFMPEG_LGPL_OUT }}
+          key: ffmpeg-lgpl-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('server/scripts/build-ffmpeg-lgpl.sh', 'server/scripts/pkg-config-shim.py') }}
+          fail-on-cache-miss: true
+      # Every run, because the build may have come from the cache.
+      - run: scripts/check-ffmpeg-lgpl.sh "$MP_TEST_FFMPEG"
+        working-directory: server
+      - run: cargo build -p mp-server --locked
+        working-directory: server
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 25.6.1
+          cache: pnpm
+          cache-dependency-path: |
+            web/pnpm-lock.yaml
+            tokens/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @web/e2e exec playwright-core install --with-deps chromium-headless-shell
+      - name: Browse to play in headless Chromium, against the server binary
+        run: pnpm --filter @web/e2e run test:e2e

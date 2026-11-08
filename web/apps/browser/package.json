@@ -11,6 +11,9 @@
   },
   "dependencies": {
     "@ds/tokens": "link:../../../tokens",
+    "@web/api": "workspace:*",
+    "@web/capabilities": "workspace:*",
+    "@web/player": "workspace:*",
     "@web/ui": "workspace:*",
     "solid-js": "1.9.18"
   },

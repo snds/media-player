@@ -2,3 +2,143 @@ body {
   margin: 0;
   background: var(--color-surface-base);
 }
+
+/* Plain layouts on the existing tokens. The real look waits for the visual direction (DS-005). */
+.app {
+  display: grid;
+  gap: var(--size-space-md);
+  justify-items: center;
+  align-content: start;
+  box-sizing: border-box;
+  min-block-size: 100vh;
+  padding-block: var(--size-safe-area-block);
+  padding-inline: var(--size-safe-area-inline);
+  color: var(--color-text-primary);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-letter-spacing);
+}
+
+.app__card {
+  display: grid;
+  gap: var(--size-space-md);
+  align-content: start;
+  box-sizing: border-box;
+  inline-size: min(100%, 60rem);
+  padding: var(--size-space-lg);
+  border-radius: var(--size-radius-lg);
+  background: var(--color-surface-raised);
+}
+
+.app__title {
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-title-letter-spacing);
+}
+
+.app__body,
+.app__status {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.app__error {
+  margin: 0;
+  padding: var(--size-space-sm) var(--size-space-md);
+  border-radius: var(--size-radius-md);
+  background: var(--color-surface-overlay);
+}
+
+.app__form {
+  display: grid;
+  gap: var(--size-space-md);
+}
+
+.app__field {
+  display: grid;
+  gap: var(--size-space-xs);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-letter-spacing);
+}
+
+.app__field input {
+  min-block-size: var(--size-hit-min);
+  padding-inline: var(--size-space-sm);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--size-radius-sm);
+  background: var(--color-surface-base);
+  color: var(--color-text-primary);
+  font: var(--type-body);
+}
+
+.app__list {
+  display: grid;
+  gap: var(--size-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app__button,
+.app__item,
+.app__back {
+  min-block-size: var(--size-hit-min);
+  padding-inline: var(--size-space-md);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--size-radius-md);
+  background: var(--color-surface-overlay);
+  color: var(--color-text-primary);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-letter-spacing);
+  text-align: start;
+  cursor: pointer;
+}
+
+.app__button {
+  justify-self: start;
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+}
+
+.app__item {
+  inline-size: 100%;
+}
+
+.app__back {
+  justify-self: start;
+}
+
+.app__button:focus-visible,
+.app__item:focus-visible,
+.app__back:focus-visible,
+.app__field input:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+}
+
+.app__button:disabled,
+.app__item:disabled {
+  cursor: default;
+  color: var(--color-text-secondary);
+}
+
+.app__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--size-space-xs) var(--size-space-md);
+  margin: 0;
+}
+
+.app__facts dt {
+  color: var(--color-text-secondary);
+}
+
+.app__facts dd {
+  margin: 0;
+}
+
+.app__video {
+  inline-size: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--size-radius-md);
+  background: var(--color-scrim);
+}
