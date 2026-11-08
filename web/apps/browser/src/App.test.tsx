@@ -161,6 +161,29 @@ describe('browse to play', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/v1/playback/sessions/ses_1')).toBe(true));
   });
 
+  it('tells the server where the player is (SRV-292), and on leaving sends the last position before ending the session', async () => {
+    const { calls, players } = setup({ 'PUT /api/v1/playback/sessions/ses_1/progress': () => new Response(null, { status: 204 }) });
+    await signInAndOpenClip();
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    await waitFor(() => expect(players[0]?.loaded).toHaveLength(1));
+    const video = document.querySelector('video')!;
+    const progress = () => calls.filter((c) => c.path === '/api/v1/playback/sessions/ses_1/progress');
+    Object.defineProperty(video, 'currentTime', { value: 1.5, configurable: true });
+    video.dispatchEvent(new Event('playing'));
+    await waitFor(() => expect(progress()).toHaveLength(1));
+    expect(progress()[0]).toMatchObject({ method: 'PUT', authorization: 'Bearer tok-1', body: { position_ms: 1500, state: 'playing' } });
+    Object.defineProperty(video, 'currentTime', { value: 2.25, configurable: true });
+    video.dispatchEvent(new Event('pause'));
+    await waitFor(() => expect(progress()).toHaveLength(2));
+    expect(progress()[1]!.body).toEqual({ position_ms: 2250, state: 'paused' });
+    fireEvent.click(screen.getByRole('button', { name: 'Stop and go back' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
+    expect(progress()).toHaveLength(3);
+    expect(progress()[2]!.body).toEqual({ position_ms: 2250, state: 'paused' });
+    // The last report before the session ends, not after.
+    expect(calls.indexOf(progress()[2]!)).toBeLessThan(calls.findIndex((c) => c.method === 'DELETE'));
+  });
+
   it("explains why nothing can play, and loads nothing", async () => {
     const unplayable = answer({ status: 'unplayable', mode: null, reasons: [{ code: 'VIDEO.NO_DECODER', severity: 'blocking', message: 'This browser has no way to show this picture.', params: {} }] });
     delete (unplayable as { urls?: unknown }).urls;
