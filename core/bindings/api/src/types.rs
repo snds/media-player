@@ -63,6 +63,15 @@ api_enum! {
         /// state, and after a reconnect. It waits on the network, so call it off the main
         /// thread.
         SyncNow,
+        /// This item plays in this server playback session: the `session_id` that
+        /// `POST /api/v1/playback/sessions` gave the host. While the core's own session for
+        /// the item runs (`Player`), the core tells the server where the player is, for the
+        /// admins' live list of sessions (SRV-292): a change of state at once, a position at
+        /// most every 10 s, and the last position when the session ends. Send it before or
+        /// after `Player` `started`; a newer one replaces it, and it lasts until that session
+        /// ends. Nothing is sent without a server (`UseServer`), and resume points never come
+        /// from it: they are the watch history `SyncNow` keeps. Native builds only for now.
+        ServerSession { item: String, session_id: String },
     }
 }
 

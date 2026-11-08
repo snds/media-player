@@ -26,6 +26,10 @@
 //!   session starts it is the session's `decision`; while the session runs, a new plan is a
 //!   `switch`. No line names the item, so no title or address reaches the log.
 //!
+//! **Live progress for admins (SRV-292).** `Action::ServerSession` names the server playback
+//! session an item plays in. While the core's session for that item runs, [`crate::report`] tells
+//! the server where the player is, from its own thread. It never touches watch history.
+//!
 //! **Syncing with a server (CORE-159).** `Action::UseServer` names the server and token, and
 //! `Action::SyncNow` pushes and pulls. The rules are in [`crate::remote`]. A round changes the
 //! `SyncStatus` screen, and the `PlayState` screen of every item a pulled event touched.
@@ -33,6 +37,7 @@
 use crate::live::{LiveState, Touched, channel_state};
 use crate::local::{self, Binding, LocalStore, OpenProblem, Opened};
 use crate::remote::{self, ServerLink};
+use crate::report::{Clock, PlayState, Report, Reporter};
 use crate::types::*;
 use core_api_client::events::{ChannelState, DecodeError, EventSink, ReceivedEvent, decode_event};
 use core_api_client::{ApiClient, PlainHttp};
@@ -81,6 +86,10 @@ struct Inner {
     /// The server whose numbers the engine writes under, once a round has bound to one. Kept
     /// in the store with a data folder, so it holds across restarts (CORE-161).
     bound_to: Option<String>,
+    /// A server session named before its item's playback started: `(item, session_id)`.
+    next_server_session: Option<(String, String)>,
+    /// Live progress reports made by this call, for [`Reporter`] once the lock is let go.
+    reports: Vec<Report>,
 }
 
 struct ActiveSession {
@@ -90,12 +99,17 @@ struct ActiveSession {
     tracker: PlaybackSession,
     plan: Option<PlanNote>,
     stalled_since_ms: Option<u64>,
+    /// The server playback session this one reports live progress to (SRV-292), if any.
+    server_session: Option<String>,
+    play_state: PlayState,
 }
 
 pub struct Core {
     inner: Mutex<Inner>,
     log: Mutex<LogRing>,
-    time: Box<dyn TimeSource>,
+    time: Clock,
+    /// Sends live progress for the admin view, from its own thread (SRV-292).
+    reporter: Arc<Reporter>,
     /// Held for a whole sync round, so only one runs at a time. `inner` is never held
     /// across the network.
     sync_round: Mutex<()>,
@@ -226,7 +240,8 @@ fn user_action(action: Action) -> Option<(String, UserAction)> {
         | Action::ServerEvent { .. }
         | Action::EventChannel { .. }
         | Action::UseServer { .. }
-        | Action::SyncNow => return None,
+        | Action::SyncNow
+        | Action::ServerSession { .. } => return None,
     })
 }
 
@@ -286,6 +301,7 @@ impl Inner {
             return;
         };
         let position_secs = session.tracker.position_secs();
+        self.report_end(&session, position_secs);
         log.push(SessionEvent::Stop { position_secs }.entry(now, &session.id));
         if let Some(save) = session
             .tracker
@@ -312,13 +328,23 @@ impl Inner {
             if let Some(plan) = &plan {
                 log.push(SessionEvent::Decision { plan: plan.clone() }.entry(now, &id));
             }
+            // A server session named ahead for this item is this one's; one for another item
+            // is stale.
+            let server_session = self
+                .next_server_session
+                .take()
+                .filter(|(named, _)| *named == item)
+                .map(|(_, session_id)| session_id);
             self.session = Some(ActiveSession {
                 item,
                 id,
                 tracker: PlaybackSession::start(position_secs, now),
                 plan,
                 stalled_since_ms: None,
+                server_session,
+                play_state: PlayState::Playing,
             });
+            self.report_now(position_secs);
             return;
         }
         let Some(session) = self.session.as_mut().filter(|s| s.item == item) else {
@@ -334,10 +360,12 @@ impl Inner {
             }
             PlayerEvent::Paused => {
                 line(SessionEvent::Pause { position_secs });
+                session.play_state = PlayState::Paused;
                 PlayerReport::Paused { position_secs }
             }
             PlayerEvent::Resumed => {
                 line(SessionEvent::Resume { position_secs });
+                session.play_state = PlayState::Playing;
                 PlayerReport::Playing { position_secs }
             }
             PlayerEvent::Stopped => {
@@ -349,6 +377,7 @@ impl Inner {
                     session.stalled_since_ms = Some(now);
                     line(SessionEvent::Stall { position_secs });
                 }
+                session.play_state = PlayState::Buffering;
                 PlayerReport::Tick { position_secs }
             }
             PlayerEvent::StallEnded => {
@@ -360,12 +389,17 @@ impl Inner {
                     position_secs,
                     took_ms,
                 });
+                session.play_state = PlayState::Playing;
                 PlayerReport::Tick { position_secs }
             }
         };
         let save = session.tracker.report(report, now);
         if event == PlayerEvent::Stopped {
-            self.session = None;
+            if let Some(session) = self.session.take() {
+                self.report_end(&session, position_secs);
+            }
+        } else {
+            self.report_now(position_secs);
         }
         if let Some(save) = save {
             self.act(item, save, now, log);
@@ -385,6 +419,9 @@ impl Inner {
             .unwrap_or(core_errors::ErrorCode::ApiUnknownProblem);
         let level = log_level(code.entry().severity.into());
         let session = self.session.take_if(|s| s.item == item);
+        if let Some(session) = &session {
+            self.report_end(session, position_secs);
+        }
         log.push(SessionEvent::error_entry(
             now,
             session.as_ref().map(|s| s.id.as_str()),
@@ -398,6 +435,64 @@ impl Inner {
                 .report(PlayerReport::Stopped { position_secs }, now)
         {
             self.act(item, save, now, log);
+        }
+    }
+
+    /// Where the running session's player is now, for its server session, if it has one. The
+    /// reporter decides whether it is due.
+    fn report_now(&mut self, position_secs: u32) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        if let Some(session_id) = &session.server_session {
+            self.reports.push(Report::At {
+                session_id: session_id.clone(),
+                position_ms: u64::from(position_secs) * 1000,
+                state: session.play_state,
+                last: false,
+            });
+        }
+    }
+
+    /// The last report for a session that is ending. The server has no stopped state, so it
+    /// goes as paused; ending the server session is the host's.
+    fn report_end(&mut self, session: &ActiveSession, position_secs: u32) {
+        if let Some(session_id) = &session.server_session {
+            self.reports.push(Report::At {
+                session_id: session_id.clone(),
+                position_ms: u64::from(position_secs) * 1000,
+                state: PlayState::Paused,
+                last: true,
+            });
+        }
+    }
+
+    /// `Action::ServerSession`: the running session for this item reports to it from now on,
+    /// or the next one to start for it does. An empty id forgets the item's server session.
+    fn server_session(&mut self, item: String, session_id: String) {
+        let session_id = Some(session_id).filter(|id| !id.trim().is_empty());
+        match (&mut self.session, session_id) {
+            (Some(session), Some(session_id)) if session.item == item => {
+                self.reports.push(Report::Attach {
+                    session_id: session_id.clone(),
+                });
+                session.server_session = Some(session_id);
+                let position_secs = session.tracker.position_secs();
+                self.report_now(position_secs);
+            }
+            (Some(session), None) if session.item == item => session.server_session = None,
+            (_, Some(session_id)) => {
+                self.reports.push(Report::Attach {
+                    session_id: session_id.clone(),
+                });
+                self.next_server_session = Some((item, session_id));
+            }
+            (_, None) => {
+                self.next_server_session = self
+                    .next_server_session
+                    .take()
+                    .filter(|(named, _)| *named != item);
+            }
         }
     }
 
@@ -478,9 +573,12 @@ impl Core {
                 profile,
                 link: None,
                 bound_to,
+                next_server_session: None,
+                reports: Vec::new(),
             }),
             log: Mutex::new(log),
-            time,
+            time: Arc::from(time),
+            reporter: Reporter::new(),
             sync_round: Mutex::new(()),
             secrets: Mutex::new(Vec::new()),
         }
@@ -530,20 +628,11 @@ impl Core {
         let mut inner = self.lock();
         let url = server_url.trim().trim_end_matches('/').to_owned();
         match (&inner.link, &inner.bound_to) {
-            (Some(link), _) if link.url == url => {
-                link.client.set_access_token(Some(access_token));
-            }
+            (Some(link), _) if link.url == url => link.set_access_token(access_token),
             (_, Some(bound)) if *bound != url => {
                 inner.problem = Some(remote::other_server());
             }
-            _ => {
-                let client = ApiClient::new(&url, PlainHttp::default());
-                client.set_access_token(Some(access_token));
-                inner.link = Some(ServerLink {
-                    url,
-                    client: Arc::new(client),
-                });
-            }
+            _ => inner.link = Some(ServerLink::new(url, access_token)),
         }
         inner.touch(ScreenId::SyncStatus);
     }
@@ -746,13 +835,19 @@ impl Core {
                 let touched = inner.live.channel(state);
                 inner.touch_live(touched);
             }
+            Action::ServerSession { item, session_id } => inner.server_session(item, session_id),
             other => {
                 if let Some((item, action)) = user_action(other) {
                     inner.act(item, action, now, &mut lines);
                 }
             }
         }
+        let reports = std::mem::take(&mut inner.reports);
+        let client = inner.link.as_ref().map(|l| Arc::clone(&l.report));
         drop(inner);
+        if !reports.is_empty() {
+            self.reporter.take(client, reports, &self.time);
+        }
         self.write_log(lines);
     }
 
@@ -811,6 +906,13 @@ impl Core {
     /// Screens changed since the last call. Each transport delivers these in its own way.
     pub fn take_changes(&self) -> Vec<ScreenChange> {
         std::mem::take(&mut self.lock().pending)
+    }
+}
+
+/// Stops the live progress thread with the core.
+impl Drop for Core {
+    fn drop(&mut self) {
+        self.reporter.close();
     }
 }
 

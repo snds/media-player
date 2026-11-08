@@ -24,7 +24,7 @@ use crate::local::{Binding, LocalStore};
 use crate::types::*;
 use core_api_client::events::{ChannelSettings, EventChannel, EventSink};
 use core_api_client::sync::SyncCallError;
-use core_api_client::{ApiClient, ApiError, PlainHttp};
+use core_api_client::{ApiClient, ApiError, PlainHttp, RetryPolicy};
 use core_sync::{
     Change, ClockState, DeviceId, EngineConfig, Event, Payload, ProfileId, SyncEngine, SyncStore,
 };
@@ -35,6 +35,32 @@ use std::sync::Arc;
 pub(crate) struct ServerLink {
     pub url: String,
     pub client: Arc<ApiClient<PlainHttp>>,
+    /// The same server and token, for live progress reports (`crate::report`). It tries each
+    /// request once, with a short timeout: the reporter waits between failures itself.
+    pub report: Arc<ApiClient<PlainHttp>>,
+}
+
+impl ServerLink {
+    pub fn new(url: String, access_token: String) -> ServerLink {
+        let client = ApiClient::new(&url, PlainHttp::default());
+        client.set_access_token(Some(access_token.clone()));
+        let report = ApiClient::new(&url, PlainHttp::default()).with_policy(RetryPolicy {
+            max_attempts: 1,
+            request_timeout: std::time::Duration::from_secs(5),
+            ..RetryPolicy::default()
+        });
+        report.set_access_token(Some(access_token));
+        ServerLink {
+            url,
+            client: Arc::new(client),
+            report: Arc::new(report),
+        }
+    }
+
+    pub fn set_access_token(&self, access_token: String) {
+        self.client.set_access_token(Some(access_token.clone()));
+        self.report.set_access_token(Some(access_token));
+    }
 }
 
 /// The problem a failed call shows on `SyncStatus`, with the catalogue code of what went wrong.
