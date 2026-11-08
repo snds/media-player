@@ -863,8 +863,48 @@ fn bytes_on_disk(root: &Path) -> u64 {
         .sum()
 }
 
+/// Bytes in every session folder under `root`, as one moment had them, if a look can tell.
+///
+/// Reading several folders file by file takes a while, and the cache deletes and writes meanwhile. So
+/// one pass can add up a file deleted after it was read and a file written after the deletion, which
+/// were never on disk together, and come out over the limit when the disk never was. So after the pass,
+/// each file it counted is looked for again. If every one is still there (a `.part` file may have been
+/// renamed to its segment by then, the same bytes), they were all on disk together at that moment, and
+/// the total is a true reading. If one is gone, the pass straddled a change, and it says `None`. Returns
+/// the pass's total either way, for the log.
+fn bytes_at_one_moment(root: &Path) -> (u64, Option<u64>) {
+    let mut counted = vec![];
+    if let Ok(sessions) = std::fs::read_dir(root) {
+        for session in sessions.filter_map(Result::ok) {
+            if session.file_name() == "keyframes" {
+                continue;
+            }
+            let Ok(files) = std::fs::read_dir(session.path()) else {
+                continue;
+            };
+            for file in files.filter_map(Result::ok) {
+                if let Ok(meta) = file.metadata()
+                    && meta.is_file()
+                {
+                    counted.push((file.path(), meta.len()));
+                }
+            }
+        }
+    }
+    let total = counted.iter().map(|(_, bytes)| bytes).sum();
+    let all_still_there = counted.iter().all(|(path, _)| {
+        path.exists()
+            || path
+                .to_str()
+                .and_then(|p| p.strip_suffix(".part"))
+                .is_some_and(|done| Path::new(done).exists())
+    });
+    (total, all_still_there.then_some(total))
+}
+
 /// SRV-078: three sessions playing at once keep to one limit between them, measured on disk about every
-/// half millisecond by this test, not by the cache. What the cache deleted is made again when asked for,
+/// half millisecond by this test, not by the cache, counting only readings of one moment
+/// ([`bytes_at_one_moment`]). What the cache deleted is made again when asked for,
 /// byte for byte, and every segment each player gets is the one a session alone made.
 #[tokio::test]
 async fn several_sessions_keep_to_one_limit_and_what_went_comes_back_the_same() {
@@ -919,11 +959,22 @@ async fn several_sessions_keep_to_one_limit_and_what_went_comes_back_the_same() 
     );
     let done = Arc::new(AtomicBool::new(false));
     let peak = Arc::new(AtomicU64::new(0));
+    // Readings that straddled a change are left out, and counted, so the log shows how many were kept.
+    let (kept, straddled) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
     let sampler = {
         let (done, peak, root) = (done.clone(), peak.clone(), root.clone());
+        let (kept, straddled) = (kept.clone(), straddled.clone());
         std::thread::spawn(move || {
             while !done.load(Ordering::SeqCst) {
-                peak.fetch_max(bytes_on_disk(&root), Ordering::SeqCst);
+                match bytes_at_one_moment(&root).1 {
+                    Some(bytes) => {
+                        peak.fetch_max(bytes, Ordering::SeqCst);
+                        kept.fetch_add(1, Ordering::SeqCst);
+                    }
+                    None => {
+                        straddled.fetch_add(1, Ordering::SeqCst);
+                    }
+                }
                 std::thread::sleep(Duration::from_micros(500));
             }
         })
@@ -966,9 +1017,17 @@ async fn several_sessions_keep_to_one_limit_and_what_went_comes_back_the_same() 
     done.store(true, Ordering::SeqCst);
     sampler.join().unwrap();
     let peak = peak.load(Ordering::SeqCst);
+    let (kept, straddled) = (
+        kept.load(Ordering::SeqCst),
+        straddled.load(Ordering::SeqCst),
+    );
     eprintln!(
-        "{total} segments a session, the biggest {biggest} bytes, the limit {limit}, the most on disk {peak}, {} deleted",
+        "{total} segments a session, the biggest {biggest} bytes, the limit {limit}, the most on disk {peak}, {} deleted, {kept} readings kept and {straddled} left out",
         usage.evicted_segments
+    );
+    assert!(
+        kept >= 20 && kept > straddled,
+        "too few readings were of one moment to say anything: {kept} kept, {straddled} left out"
     );
     assert!(
         peak <= limit,

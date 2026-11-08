@@ -257,6 +257,14 @@ impl SegmentCache {
     /// One look. `incoming` is a write about to happen, whose room is added to what's held once found.
     fn trim(&self, incoming: u64) {
         let Ok(_pass) = self.pass.lock() else { return };
+        // Room held is read before the folders, never after. A remux writes `segN.m4s.part`, renames
+        // it, and only then lets its room go. Read after the folders, a rename in the middle of the
+        // look could hide that segment twice over: the folder listing has `.part`, which is gone by
+        // the time its size is read, and the room is let go by the time it's read. The look would
+        // then count one segment too few and let the next write past the limit. Read first, any room
+        // let go after this is still counted, and any let go before it was renamed before the look
+        // began, so the look sees the finished file. New room is only taken under `pass`.
+        let held = self.pending.load(Ordering::SeqCst);
         let members = self.live_members();
         let now_mono = Instant::now();
         let now = SystemTime::now();
@@ -319,7 +327,6 @@ impl SegmentCache {
                 writers += 1;
             }
         }
-        let held = self.pending.load(Ordering::SeqCst);
         let kept_back = writers * 2 * self.biggest.load(Ordering::SeqCst);
         let limit = self.limits.max_bytes;
         let mut evicted = 0u64;
@@ -400,6 +407,9 @@ mod tests {
         dir: PathBuf,
         view: Mutex<MemberView>,
         uses: SegmentUse,
+        /// Runs once, the next time the cache looks at this session: something else happening
+        /// in the middle of a look.
+        meanwhile: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     }
 
     impl CacheMember for Fake {
@@ -407,6 +417,9 @@ mod tests {
             &self.dir
         }
         fn cache_view(&self) -> MemberView {
+            if let Some(then) = self.meanwhile.lock().unwrap().take() {
+                then();
+            }
             *self.view.lock().unwrap()
         }
         fn segment_use(&self) -> &SegmentUse {
@@ -427,6 +440,7 @@ mod tests {
                 asks_first: true,
             }),
             uses: SegmentUse::default(),
+            meanwhile: Mutex::new(None),
         })
     }
 
@@ -599,6 +613,38 @@ mod tests {
             assert_eq!(present(&a), vec![3]);
         }
         assert_eq!(cache.pending.load(Ordering::SeqCst), 0);
+    }
+
+    /// A remux finishes a segment, renames it into a folder the look has already read, and lets its
+    /// room go, all while the look is reading another folder. The segment must still count: as room
+    /// held, since the folder listing missed it. If the look read the room held only after the
+    /// folders, it would count the segment nowhere and let the next write go past the limit.
+    #[test]
+    fn a_segment_finished_in_the_middle_of_a_look_still_counts() {
+        let root = tempfile::tempdir().unwrap();
+        let writer = fake(root.path(), "writer", 50, Duration::ZERO);
+        let other = fake(root.path(), "other", 50, Duration::ZERO);
+        write(&other, &[0, 1], long_ago());
+        let cache = cache(300);
+        join(&cache, &writer);
+        join(&cache, &other);
+        // The writer holds room for its segment, as `make_room` left it.
+        cache.pending.fetch_add(100, Ordering::SeqCst);
+        let (held_by, dir) = (cache.clone(), writer.dir.clone());
+        *other.meanwhile.lock().unwrap() = Some(Box::new(move || {
+            // The writer's folder was read already: the segment lands there, and the room goes.
+            std::fs::write(segment_path(&dir, 7), [0u8; 100]).unwrap();
+            held_by.pending.fetch_sub(100, Ordering::SeqCst);
+        }));
+        // Another 100 bytes are coming. With the writer's 100 and the other's 200, one of the other's
+        // two must go to stay at 300.
+        let _room = cache.make_room(100);
+        assert_eq!(
+            present(&other),
+            vec![1],
+            "nothing went, so the disk ends at 400"
+        );
+        assert_eq!(present(&writer), vec![7]);
     }
 
     /// FFmpeg writes on its own, so room for two of the biggest segment is kept back for each session

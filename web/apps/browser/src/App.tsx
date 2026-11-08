@@ -34,6 +34,10 @@ import { SessionKeeper, type EndReason, type LocksLike, type StorageLike } from 
 const Overview = lazy(() => import('./OverviewScreen').then((m) => ({ default: m.OverviewScreen })));
 /** The permission that opens the overview. Kept here as well as in admin.ts so this file doesn't pull that module into the first download. */
 const MANAGE_PLAYBACK = 'manage_playback';
+// The queue of devices asking to join from the local network (WEB-039, SRV-039), also fetched only when opened.
+const Pairing = lazy(() => import('./PairingScreen').then((m) => ({ default: m.PairingScreen })));
+/** The permission that opens the queue. Kept here as well as in pairing.ts for the same reason. */
+const MANAGE_DEVICES = 'manage_devices';
 
 /** What the app needs from the outside, so tests can stand in for the browser and the player. */
 export interface AppDeps {
@@ -103,7 +107,8 @@ type Screen =
   | { name: 'library'; library: Library; items: Item[]; loading: boolean }
   | { name: 'item'; detail: ItemDetail; childItems: Item[]; back: Back }
   | { name: 'player'; detail: ItemDetail; childItems: Item[]; back: Back; file: MediaFile }
-  | { name: 'overview' };
+  | { name: 'overview' }
+  | { name: 'pairing' };
 
 /** Where a screen's Back button goes: the screen it was opened from, read again. */
 interface Back {
@@ -170,6 +175,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   // What the server says this sign-in may do here, read with the profile. Only hides what it would refuse.
   const [permissions, setPermissions] = createSignal<readonly string[]>([]);
   const mayOverview = () => permissions().includes(MANAGE_PLAYBACK);
+  const mayPairing = () => permissions().includes(MANAGE_DEVICES);
   // Home's rails for that profile (WEB-032). Cleared at the next sign-in or profile change (startReads).
   const [rails, setRails] = createSignal<HomeRails>();
   // A sign-in waiting for a profile to be picked. Holds the password; see Entry.
@@ -480,6 +486,12 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     go({ name: 'overview' });
   };
 
+  /** The devices asking to join (WEB-039). It reads its own list, again at each change the channel reports. */
+  const openPairing = () => {
+    setError(undefined);
+    go({ name: 'pairing' });
+  };
+
   const onSignOut = () =>
     void run('Signing out…', async () => {
       stopLive();
@@ -515,6 +527,8 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   const scanTimers = new Map<string, () => void>();
   // Counts reconnections of the event channel, so the overview reads its list at once after a gap.
   const [resyncs, setResyncs] = createSignal(0);
+  // Counts `pairing.queue_changed` events, so the open queue reads its list again.
+  const [pairingChanges, setPairingChanges] = createSignal(0);
 
   /** Starts this tab's part in the event connection for the device signed in now, once per device. */
   function startLive() {
@@ -617,6 +631,10 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
         }
         return;
       }
+      case 'pairing.queue_changed':
+        // Only accounts that manage devices get it; only the open queue acts on it.
+        setPairingChanges((n) => n + 1);
+        return;
       default:
         return;
     }
@@ -701,6 +719,11 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
           <Show when={mayOverview() && !['profiles', 'confirm', 'player', 'overview'].includes(screen().name)}>
             <button class="app__back" type="button" onClick={openOverview}>
               Server overview
+            </button>
+          </Show>
+          <Show when={mayPairing() && !['profiles', 'confirm', 'player', 'pairing'].includes(screen().name)}>
+            <button class="app__back" type="button" onClick={openPairing}>
+              Devices asking to join
             </button>
           </Show>
           <Show when={profile() && !['profiles', 'confirm', 'player'].includes(screen().name) && profile()}>
@@ -826,6 +849,20 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
           <Show when={mayOverview()} fallback={<NotAllowed onBack={backHome} />}>
             <Suspense fallback={<p class="app__status">Loading the overview…</p>}>
               <Overview client={server.client} setTimer={timer} now={deps.now ?? Date.now} resync={resyncs} onBack={backHome} />
+            </Suspense>
+          </Show>
+        </Match>
+        <Match when={screen().name === 'pairing'}>
+          <Show when={mayPairing()} fallback={<NotAllowed onBack={backHome} />}>
+            <Suspense fallback={<p class="app__status">Loading the list…</p>}>
+              <Pairing
+                client={server.client}
+                setTimer={timer}
+                now={deps.now ?? Date.now}
+                resync={resyncs}
+                changes={pairingChanges}
+                onBack={backHome}
+              />
             </Suspense>
           </Show>
         </Match>

@@ -56,7 +56,8 @@ enum DefaultValue {
 /// Every setting the server knows. Not editable through the API, on purpose:
 /// `scan.ffprobe_path` (the server runs that file, so an API write would be code execution);
 /// `database.url` and `server.data_dir` (needed before the database opens);
-/// `server.bind`, `jobs.workers` and `playback.segment_cache_max_mb` (read once at startup);
+/// `server.bind`, `jobs.workers`, `playback.segment_cache_max_mb`, `scan.watch` and
+/// `scan.reconcile_interval_mins` (read once at startup);
 /// `server.trusted_proxies` (it decides whose address a request is counted against, so it comes
 /// only from the file or the environment, SRV-026); `limits.tracked_keys` (it sizes the rate
 /// limiter's memory once, at startup).
@@ -275,6 +276,24 @@ pub const SETTINGS: &[Setting] = &[
         is_editable: false,
         is_secret: false,
     },
+    // Watch library folders on local disks for changes (SRV-042). Folders on a network share are
+    // never watched, as their events can't be trusted; reconcile finds their changes.
+    Setting {
+        key: "scan.watch",
+        kind: Kind::Flag,
+        default: DefaultValue::Flag(true),
+        is_editable: false,
+        is_secret: false,
+    },
+    // How often every library is walked in full, to find what watching missed, and every change on
+    // a network share (SRV-042). A day at most.
+    Setting {
+        key: "scan.reconcile_interval_mins",
+        kind: Kind::Int { min: 1, max: 1440 },
+        default: DefaultValue::Int(15),
+        is_editable: false,
+        is_secret: false,
+    },
     // Off until an owner turns it on: no ticket says it starts on, and the name may be personal.
     // It also needs a non-loopback `server.bind`, which this version refuses (SRV-024).
     Setting {
@@ -358,6 +377,10 @@ pub struct Config {
     /// Whether the server announces itself on the local network with mDNS (SRV-024).
     pub discovery_advertise: bool,
     pub segment_cache_max_mb: u64,
+    /// Whether library folders on local disks are watched for changes (SRV-042).
+    pub watch_folders: bool,
+    /// Minutes between full walks of every library (SRV-042).
+    pub reconcile_interval_mins: u64,
 }
 
 /// How many requests each kind of caller may make in one window (SRV-026). Each limit counts on its
@@ -592,6 +615,8 @@ impl Layers {
             },
             discovery_advertise: values["discovery.advertise"].0.as_bool() == Some(true),
             segment_cache_max_mb: int("playback.segment_cache_max_mb") as u64,
+            watch_folders: values["scan.watch"].0.as_bool() != Some(false),
+            reconcile_interval_mins: int("scan.reconcile_interval_mins") as u64,
         };
         Ok(Resolved {
             config: Arc::new(config),
@@ -1281,6 +1306,19 @@ mod tests {
                 .unwrap_err();
             assert_eq!(only_issue(err).code, "CONFIG.NOT_EDITABLE", "{fixed}");
         }
+    }
+
+    #[test]
+    fn watching_is_on_unless_turned_off_and_reconcile_runs_every_quarter_hour() {
+        let config = resolve("", &[]).unwrap().config();
+        assert!(config.watch_folders);
+        assert_eq!(config.reconcile_interval_mins, 15);
+        let set = "[scan]\nwatch = false\nreconcile_interval_mins = 60\n";
+        let config = resolve(set, &[]).unwrap().config();
+        assert!(!config.watch_folders);
+        assert_eq!(config.reconcile_interval_mins, 60);
+        let issue = only_issue(resolve("[scan]\nreconcile_interval_mins = 0\n", &[]).unwrap_err());
+        assert_eq!(issue.setting, "scan.reconcile_interval_mins");
     }
 
     #[test]
