@@ -90,7 +90,7 @@ pub struct AppState {
         (name = "users", description = "Accounts, profiles and what they can reach"),
         (name = "sync", description = "Watch-state events between devices"),
         (name = "admin", description = "Server settings and the audit log"),
-        (name = "libraries", description = "Libraries, folders, scans and scanned files"),
+        (name = "libraries", description = "Libraries, folders, scans, scanned files and the items matched from them"),
         (name = "jobs", description = "Background work"),
         (name = "playback", description = "Playback sessions"),
         (name = "media", description = "What a player fetches: its session's output, or the original file. Errors other than sign-in are plain status codes"),
@@ -169,6 +169,8 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(routes::libraries::get_library))
         .routes(routes!(routes::libraries::start_library_scan))
         .routes(routes!(routes::libraries::list_library_files))
+        .routes(routes!(routes::items::list_library_items))
+        .routes(routes!(routes::items::get_item))
         .routes(routes!(routes::jobs::get_job))
         .routes(routes!(routes::media::get_media_master_playlist))
         .routes(routes!(routes::media::get_media_playlist))

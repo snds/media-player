@@ -12,6 +12,12 @@ pub struct FileState {
     pub probe_error_code: Option<String>,
     /// Empty for a file scanned before fingerprints existed, or one that couldn't be read.
     pub fingerprint: Option<String>,
+    /// The item this file belongs to, once matched.
+    pub item_id: Option<String>,
+    /// What the last match read. See [`crate::FileMatch::signature`].
+    pub match_signature: Option<String>,
+    /// The tags matching reads, as the last probe found them.
+    pub embedded_tags_json: Option<String>,
 }
 
 /// A stored file with the same fingerprint as one a scan just found at a new path. If the old
@@ -53,6 +59,8 @@ pub struct ProbedFile {
     pub probe_error_code: Option<String>,
     /// The file's content fingerprint, if it could be read.
     pub fingerprint: Option<String>,
+    /// The few embedded tags matching reads, as JSON, so a rescan can match without probing.
+    pub embedded_tags_json: Option<String>,
     pub container: Option<String>,
     pub duration_ms: Option<i64>,
     pub bit_rate_kbps: Option<i64>,
@@ -97,7 +105,14 @@ pub struct FileRow {
     pub duration_ms: Option<i64>,
     pub bit_rate_kbps: Option<i64>,
     pub missing_since_ms: Option<i64>,
+    pub item_id: Option<String>,
+    pub edition: Option<String>,
 }
+
+/// The columns of [`FileRow`], for queries on `media_files` with no alias.
+pub(crate) const FILE_ROW_COLUMNS: &str = "id, folder_id, relative_path, size_bytes, \
+     modified_at_ms, probe_status, probe_error_code, container, duration_ms, bit_rate_kbps, \
+     missing_since_ms, item_id, edition";
 
 /// One row of the `media_streams` table.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -181,7 +196,8 @@ impl Db {
         relative_path: &str,
     ) -> Result<Option<FileState>, DbError> {
         Ok(sqlx::query_as::<_, FileState>(
-            "SELECT id, size_bytes, modified_at_ms, probe_status, probe_error_code, fingerprint
+            "SELECT id, size_bytes, modified_at_ms, probe_status, probe_error_code, fingerprint,
+                    item_id, match_signature, embedded_tags_json
              FROM media_files WHERE folder_id = $1 AND relative_path = $2",
         )
         .bind(folder_id)
@@ -216,8 +232,9 @@ impl Db {
         let id: String = sqlx::query_scalar(
             "INSERT INTO media_files (id, library_id, folder_id, relative_path, size_bytes,
                  modified_at_ms, probe_status, probe_error_code, container, duration_ms,
-                 bit_rate_kbps, last_seen_scan, missing_since_ms, probed_at_ms, fingerprint)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULL, $13, $14)
+                 bit_rate_kbps, last_seen_scan, missing_since_ms, probed_at_ms, fingerprint,
+                 embedded_tags_json)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULL, $13, $14, $15)
              ON CONFLICT (folder_id, relative_path) DO UPDATE SET
                  size_bytes = excluded.size_bytes,
                  modified_at_ms = excluded.modified_at_ms,
@@ -229,7 +246,8 @@ impl Db {
                  last_seen_scan = excluded.last_seen_scan,
                  missing_since_ms = NULL,
                  probed_at_ms = excluded.probed_at_ms,
-                 fingerprint = excluded.fingerprint
+                 fingerprint = excluded.fingerprint,
+                 embedded_tags_json = excluded.embedded_tags_json
              RETURNING id",
         )
         .bind(new_id("file"))
@@ -246,6 +264,7 @@ impl Db {
         .bind(file.scan_id)
         .bind(file.probed_at_ms)
         .bind(file.fingerprint)
+        .bind(file.embedded_tags_json)
         .fetch_one(&mut *tx)
         .await?;
         sqlx::query("DELETE FROM media_streams WHERE file_id = $1")
@@ -378,13 +397,12 @@ impl Db {
         after: Option<&str>,
         limit: i64,
     ) -> Result<Vec<FileRow>, DbError> {
-        Ok(sqlx::query_as::<_, FileRow>(
-            "SELECT id, folder_id, relative_path, size_bytes, modified_at_ms, probe_status,
-                    probe_error_code, container, duration_ms, bit_rate_kbps, missing_since_ms
+        Ok(sqlx::query_as::<_, FileRow>(sqlx::AssertSqlSafe(format!(
+            "SELECT {FILE_ROW_COLUMNS}
              FROM media_files
              WHERE library_id = $1 AND id > $2
-             ORDER BY id ASC LIMIT $3",
-        )
+             ORDER BY id ASC LIMIT $3"
+        )))
         .bind(library_id)
         .bind(after.unwrap_or(""))
         .bind(limit)

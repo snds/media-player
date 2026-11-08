@@ -242,12 +242,18 @@ pub struct MediaFile {
     /// Running time.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_ms: Option<i64>,
+    /// The edition this version is, such as `Director's Cut`, from `{edition-...}` in its name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edition: Option<String>,
     /// The folder it's in.
     pub folder_id: String,
     /// The file's ID. Stays the same when the file's contents change.
     pub id: String,
     /// True when the last full scan didn't find it on disk.
     pub is_missing: bool,
+    /// The item it holds, once matched. Left out for files no item claims, such as trailers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item_id: Option<String>,
     /// Last change on disk.
     pub modified_at: String,
     /// Why it couldn't be read.

@@ -348,6 +348,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one item, with where each field came from and the files that hold it.
+         * @description A film or episode lists its versions, each with its tracks and edition. A show or season holds
+         *     no files: list its children with `parent_id`. A locked field is never changed by a scan.
+         */
+        get: operations["get_item"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -425,6 +446,27 @@ export interface paths {
          * @description Each file comes with its tracks. Files no longer on disk stay listed, with `is_missing` set.
          */
         get: operations["list_library_files"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/libraries/{library_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a library's items, one page at a time.
+         * @description With no `parent_id`, its films and shows. With a show's ID, its seasons, and with a season's,
+         *     its episodes. A scan makes and updates items.
+         */
+        get: operations["list_library_items"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1117,6 +1159,19 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
+         * @description An ID in another catalogue. The server only reads these from local files.
+         * @example {
+         *       "provider": "tmdb",
+         *       "value": "900001"
+         *     }
+         */
+        ExternalId: {
+            /** @description `imdb`, `tmdb` or `tvdb`. Clients must accept others. */
+            provider: string;
+            /** @description The ID. */
+            value: string;
+        };
+        /**
          * @description One rejected field.
          * @example {
          *       "code": "REQUEST.OUT_OF_RANGE",
@@ -1128,6 +1183,205 @@ export interface components {
             code: string;
             /** @description The field or setting at fault. */
             field: string;
+        };
+        /**
+         * @description A film, show, season or episode.
+         * @example {
+         *       "content_rating": "PG-13",
+         *       "created_at": "2026-11-07T12:00:00Z",
+         *       "id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "kind": "movie",
+         *       "library_id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "match_confidence_pct": 95,
+         *       "match_source": "nfo",
+         *       "rating_min_age": 13,
+         *       "sort_title": "quiet hill",
+         *       "title": "The Quiet Hill",
+         *       "updated_at": "2026-11-07T12:00:00Z",
+         *       "year": 1998
+         *     }
+         */
+        Item: {
+            /** @description The content rating as found, such as `PG-13` or `gb:15`. */
+            content_rating?: string | null;
+            /** @description When the item was made. */
+            created_at: string;
+            /**
+             * Format: int64
+             * @description For an episode.
+             */
+            episode_number?: number | null;
+            /** @description The item's ID. Stays the same when its files move or are renamed. */
+            id: string;
+            /** @description What it is. */
+            kind: components["schemas"]["ItemKindView"];
+            /** @description The library it's in. */
+            library_id: string;
+            /**
+             * Format: int64
+             * @description How sure the match is, 0 to 100.
+             */
+            match_confidence_pct: number;
+            /** @description The strongest source that told the server which item this is. */
+            match_source: components["schemas"]["ItemFieldSource"];
+            /** @description The title in its own language. */
+            original_title?: string | null;
+            /** @description The summary. */
+            overview?: string | null;
+            /** @description A season's show, or an episode's season. */
+            parent_id?: string | null;
+            /**
+             * Format: int64
+             * @description The youngest age the rating allows, 0 to 21. Left out when the rating is unknown, which
+             *     doesn't mean suitable for everyone. An episode without one takes its show's.
+             */
+            rating_min_age?: number | null;
+            /**
+             * Format: int64
+             * @description For a season or an episode.
+             */
+            season_number?: number | null;
+            /** @description The title to sort by. */
+            sort_title: string;
+            /** @description The display title. */
+            title: string;
+            /** @description When one of its fields last changed. */
+            updated_at: string;
+            /**
+             * Format: int64
+             * @description The year it came out.
+             */
+            year?: number | null;
+        };
+        /**
+         * @description An item, where its fields came from, and the files that hold it. The same fields as [`Item`],
+         *     and three more.
+         * @example {
+         *       "created_at": "2026-11-07T12:00:00Z",
+         *       "external_ids": [
+         *         {
+         *           "provider": "tmdb",
+         *           "value": "900001"
+         *         }
+         *       ],
+         *       "fields": [
+         *         {
+         *           "field": "title",
+         *           "is_locked": false,
+         *           "source": "nfo"
+         *         }
+         *       ],
+         *       "files": [],
+         *       "id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "kind": "movie",
+         *       "library_id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "match_confidence_pct": 95,
+         *       "match_source": "nfo",
+         *       "sort_title": "quiet hill",
+         *       "title": "The Quiet Hill",
+         *       "updated_at": "2026-11-07T12:00:00Z",
+         *       "year": 1998
+         *     }
+         */
+        ItemDetail: {
+            /** @description The content rating as found, such as `PG-13` or `gb:15`. */
+            content_rating?: string | null;
+            /** @description When the item was made. */
+            created_at: string;
+            /**
+             * Format: int64
+             * @description For an episode.
+             */
+            episode_number?: number | null;
+            /** @description IDs in other catalogues, from NFO files and names. */
+            external_ids: components["schemas"]["ExternalId"][];
+            /** @description Where each field came from. */
+            fields: components["schemas"]["ItemFieldState"][];
+            /** @description Its versions: the files that hold it, at most 100. Shows and seasons hold none. */
+            files: components["schemas"]["MediaFile"][];
+            /** @description The item's ID. Stays the same when its files move or are renamed. */
+            id: string;
+            /** @description What it is. */
+            kind: components["schemas"]["ItemKindView"];
+            /** @description The library it's in. */
+            library_id: string;
+            /**
+             * Format: int64
+             * @description How sure the match is, 0 to 100.
+             */
+            match_confidence_pct: number;
+            /** @description The strongest source that told the server which item this is. */
+            match_source: components["schemas"]["ItemFieldSource"];
+            /** @description The title in its own language. */
+            original_title?: string | null;
+            /** @description The summary. */
+            overview?: string | null;
+            /** @description A season's show, or an episode's season. */
+            parent_id?: string | null;
+            /**
+             * Format: int64
+             * @description The youngest age the rating allows, 0 to 21. Left out when the rating is unknown, which
+             *     doesn't mean suitable for everyone.
+             */
+            rating_min_age?: number | null;
+            /**
+             * Format: int64
+             * @description For a season or an episode.
+             */
+            season_number?: number | null;
+            /** @description The title to sort by. */
+            sort_title: string;
+            /** @description The display title. */
+            title: string;
+            /** @description When one of its fields last changed. */
+            updated_at: string;
+            /**
+             * Format: int64
+             * @description The year it came out.
+             */
+            year?: number | null;
+        };
+        /**
+         * @description Where a value came from, weakest first.
+         * @enum {string}
+         */
+        ItemFieldSource: "filename" | "tags" | "nfo" | "manual";
+        /**
+         * @description Where one field's value came from, and whether it's locked.
+         * @example {
+         *       "field": "title",
+         *       "is_locked": false,
+         *       "source": "nfo"
+         *     }
+         */
+        ItemFieldState: {
+            /**
+             * @description `title`, `sort_title`, `original_title`, `year`, `overview` or `content_rating`. Clients
+             *     must accept others.
+             */
+            field: string;
+            /** @description True when no scan may change it (SRV-054). */
+            is_locked: boolean;
+            /** @description Where its value came from. */
+            source: components["schemas"]["ItemFieldSource"];
+        };
+        /**
+         * @description What an item is.
+         * @enum {string}
+         */
+        ItemKindView: "movie" | "show" | "season" | "episode";
+        /**
+         * @description One page of items.
+         * @example {
+         *       "items": [],
+         *       "next_cursor": "aXRlbXN8aXRtXzAxSg"
+         *     }
+         */
+        ItemList: {
+            /** @description This page. */
+            items: components["schemas"]["Item"][];
+            /** @description Pass this as `cursor` for the next page. Left out on the last page. */
+            next_cursor?: string | null;
         };
         /**
          * @description A background job.
@@ -1282,12 +1536,16 @@ export interface components {
              * @description Running time.
              */
             duration_ms?: number | null;
+            /** @description The edition this version is, such as `Director's Cut`, from `{edition-...}` in its name. */
+            edition?: string | null;
             /** @description The folder it's in. */
             folder_id: string;
             /** @description The file's ID. Stays the same when the file's contents change. */
             id: string;
             /** @description True when the last full scan didn't find it on disk. */
             is_missing: boolean;
+            /** @description The item it holds, once matched. Left out for files no item claims, such as trailers. */
+            item_id?: string | null;
             /** @description Last change on disk. */
             modified_at: string;
             /** @description Why it couldn't be read. */
@@ -3208,6 +3466,56 @@ export interface operations {
             };
         };
     };
+    get_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The item's ID */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_job: {
         parameters: {
             query?: never;
@@ -3452,6 +3760,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MediaFileList"];
+                };
+            };
+            /** @description Bad `limit` or `cursor` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such library */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_library_items: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Items per page. Default 50, maximum 200.
+                 * @example 50
+                 */
+                limit?: number;
+                /** @description `next_cursor` from the previous page. Leave out for the first page. */
+                cursor?: string;
+                /** @description A show's or season's ID, for its seasons or episodes. Leave out for films and shows. */
+                parent_id?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The library's ID */
+                library_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemList"];
                 };
             };
             /** @description Bad `limit` or `cursor` */

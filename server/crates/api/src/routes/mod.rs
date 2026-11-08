@@ -6,6 +6,7 @@ pub(crate) mod config;
 pub(crate) mod device_codes;
 pub(crate) mod devices;
 pub(crate) mod discovery;
+pub(crate) mod items;
 pub(crate) mod jobs;
 pub(crate) mod libraries;
 pub(crate) mod media;

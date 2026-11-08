@@ -17,6 +17,7 @@ mod config_overrides;
 mod device_codes;
 mod files;
 mod identity;
+mod items;
 mod jobs;
 mod libraries;
 mod sync_log;
@@ -28,6 +29,10 @@ pub use audit::{AuditRow, NewAudit};
 pub use device_codes::{DeviceCodeRow, NewDeviceCode};
 pub use files::{
     FileMove, FileRow, FileState, MoveCandidate, NewStream, PlayableFile, ProbedFile, StreamRow,
+};
+pub use items::{
+    ContentRating, ExternalIdRow, FieldSource, FileMatch, FileRating, ItemEdit, ItemFacts,
+    ItemField, ItemFieldRow, ItemKind, ItemRow, MatchTarget, Sourced, sort_title_of,
 };
 pub use jobs::{JobRow, NewJob};
 pub use libraries::{FolderRow, LibraryFilter, LibraryRow, NewFolder, NewLibrary};

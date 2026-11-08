@@ -1,0 +1,938 @@
+//! Items: films, shows, seasons and episodes, and which files hold them (SRV-045, SRV-050).
+//!
+//! Matching itself lives in `mp-metadata`, which reads the files. This module stores what it
+//! found, under two rules. A file keeps the item it has, so a moved or renamed file keeps its item
+//! and everything keyed by the item (SRV-043). And a field only changes when it isn't locked and
+//! the new value comes from a source at least as strong as the one it has (SRV-054).
+
+use std::collections::HashMap;
+
+use sqlx::{Any, Transaction};
+
+use crate::files::{FILE_ROW_COLUMNS, FileRow, StreamRow};
+use crate::{Db, DbError, new_id, now_ms};
+
+/// What an item is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ItemKind {
+    /// A film.
+    Movie,
+    /// A series.
+    Show,
+    /// One season of a series.
+    Season,
+    /// One episode, in a season.
+    Episode,
+}
+
+impl ItemKind {
+    /// The stored form, the same as the API's.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ItemKind::Movie => "movie",
+            ItemKind::Show => "show",
+            ItemKind::Season => "season",
+            ItemKind::Episode => "episode",
+        }
+    }
+
+    /// Reads the stored form.
+    pub fn from_stored(text: &str) -> Option<Self> {
+        Some(match text {
+            "movie" => ItemKind::Movie,
+            "show" => ItemKind::Show,
+            "season" => ItemKind::Season,
+            "episode" => ItemKind::Episode,
+            _ => return None,
+        })
+    }
+}
+
+/// Where a value came from, weakest first. A scan only replaces a value with one from a source at
+/// least as strong (plan 01 section 5.4: locks, then NFO, then tags, then the name).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum FieldSource {
+    /// Read from the file or folder name.
+    Filename,
+    /// Read from tags inside the file.
+    Tags,
+    /// Read from an NFO file beside it.
+    Nfo,
+    /// Set by a person. Always locked.
+    Manual,
+}
+
+impl FieldSource {
+    /// The stored form.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            FieldSource::Filename => "filename",
+            FieldSource::Tags => "tags",
+            FieldSource::Nfo => "nfo",
+            FieldSource::Manual => "manual",
+        }
+    }
+
+    /// Reads the stored form. Anything unknown counts as the weakest, so a newer server's value
+    /// can be replaced rather than stuck.
+    pub fn from_stored(text: &str) -> Self {
+        match text {
+            "tags" => FieldSource::Tags,
+            "nfo" => FieldSource::Nfo,
+            "manual" => FieldSource::Manual,
+            _ => FieldSource::Filename,
+        }
+    }
+}
+
+/// The fields a scan fills and a person can lock.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ItemField {
+    /// The display title.
+    Title,
+    /// The title to sort by.
+    SortTitle,
+    /// The title in its own language.
+    OriginalTitle,
+    /// The year it came out.
+    Year,
+    /// The summary.
+    Overview,
+    /// The content rating and the age it stands for, together.
+    ContentRating,
+}
+
+impl ItemField {
+    /// Every field, in a fixed order.
+    pub const ALL: [ItemField; 6] = [
+        ItemField::Title,
+        ItemField::SortTitle,
+        ItemField::OriginalTitle,
+        ItemField::Year,
+        ItemField::Overview,
+        ItemField::ContentRating,
+    ];
+
+    /// The stored form, the same as the API's.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ItemField::Title => "title",
+            ItemField::SortTitle => "sort_title",
+            ItemField::OriginalTitle => "original_title",
+            ItemField::Year => "year",
+            ItemField::Overview => "overview",
+            ItemField::ContentRating => "content_rating",
+        }
+    }
+
+    /// Reads the stored form.
+    pub fn from_stored(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.as_str() == text)
+    }
+}
+
+/// A value and where it came from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(missing_docs)]
+pub struct Sourced<T> {
+    pub value: T,
+    pub source: FieldSource,
+}
+
+impl<T> Sourced<T> {
+    /// A value from `source`.
+    pub fn new(value: T, source: FieldSource) -> Self {
+        Self { value, source }
+    }
+}
+
+/// A content rating as found, and the youngest age it allows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContentRating {
+    /// As found, tidied, such as `PG-13` or `gb:15`.
+    pub text: String,
+    /// The youngest age it allows, 0 to 21. `None` when the rating isn't one the server knows,
+    /// such as "Not Rated".
+    pub min_age: Option<i64>,
+}
+
+/// What matching found for one item.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemFacts {
+    /// Keys to find the item by, strongest first: IDs, then title and year. For a season or an
+    /// episode they are within its parent, so `s1` is season 1 of whichever show it's in. Never
+    /// empty.
+    pub keys: Vec<String>,
+    /// IDs in other catalogues, as `(provider, value)`, such as `("tmdb", "123")`.
+    pub external_ids: Vec<(String, String)>,
+    /// The display title. Always known, if only from the name.
+    pub title: Sourced<String>,
+    #[allow(missing_docs)]
+    pub sort_title: Option<Sourced<String>>,
+    #[allow(missing_docs)]
+    pub original_title: Option<Sourced<String>>,
+    #[allow(missing_docs)]
+    pub year: Option<Sourced<i64>>,
+    #[allow(missing_docs)]
+    pub overview: Option<Sourced<String>>,
+    #[allow(missing_docs)]
+    pub content_rating: Option<Sourced<ContentRating>>,
+    /// For a season or an episode.
+    pub season_number: Option<i64>,
+    /// For an episode.
+    pub episode_number: Option<i64>,
+    /// The strongest source that told us which item this is.
+    pub match_source: FieldSource,
+    /// How sure matching is, 0 to 100. Low ones are for the review queue (SRV-058).
+    pub confidence_pct: i64,
+}
+
+/// Which items a file belongs to.
+// One is built per file matched and handed straight to the database, so the size of the episode
+// variant costs nothing worth a box.
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MatchTarget {
+    /// A film.
+    Movie(ItemFacts),
+    /// An episode, in a season, in a show.
+    Episode {
+        #[allow(missing_docs)]
+        show: ItemFacts,
+        #[allow(missing_docs)]
+        season: ItemFacts,
+        #[allow(missing_docs)]
+        episode: ItemFacts,
+    },
+}
+
+/// One file's match, ready to store.
+#[derive(Debug, Clone)]
+pub struct FileMatch {
+    #[allow(missing_docs)]
+    pub file_id: String,
+    #[allow(missing_docs)]
+    pub library_id: String,
+    /// What the match read: the sidecar files and their sizes and times. A rescan that finds the
+    /// same signature, on a file that didn't change, doesn't match again.
+    pub signature: String,
+    /// Such as `Director's Cut`.
+    pub edition: Option<String>,
+    #[allow(missing_docs)]
+    pub target: MatchTarget,
+}
+
+/// One row of the `items` table.
+#[derive(Debug, Clone, sqlx::FromRow)]
+#[allow(missing_docs)]
+pub struct ItemRow {
+    pub id: String,
+    pub library_id: String,
+    pub kind: String,
+    pub parent_id: Option<String>,
+    pub title: String,
+    pub sort_title: String,
+    pub original_title: Option<String>,
+    pub year: Option<i64>,
+    pub overview: Option<String>,
+    pub season_number: Option<i64>,
+    pub episode_number: Option<i64>,
+    pub content_rating: Option<String>,
+    /// The youngest age the rating allows. A profile whose `rating_ceiling_age` is at least this
+    /// may see it.
+    pub rating_min_age: Option<i64>,
+    pub match_source: String,
+    pub match_confidence_pct: i64,
+    pub created_at_ms: i64,
+    pub updated_at_ms: i64,
+}
+
+const ITEM_COLUMNS: &str = "id, library_id, kind, parent_id, title, sort_title, original_title, \
+     year, overview, season_number, episode_number, content_rating, rating_min_age, \
+     match_source, match_confidence_pct, created_at_ms, updated_at_ms";
+
+/// Where one field's value came from, and whether it's locked.
+#[derive(Debug, Clone, sqlx::FromRow)]
+#[allow(missing_docs)]
+pub struct ItemFieldRow {
+    pub field: String,
+    pub source: String,
+    pub is_locked: i64,
+}
+
+/// One external ID of an item.
+#[derive(Debug, Clone, sqlx::FromRow)]
+#[allow(missing_docs)]
+pub struct ExternalIdRow {
+    pub provider: String,
+    pub value: String,
+}
+
+/// A person's change to one field. It locks the field, so no scan changes it again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(missing_docs)]
+pub enum ItemEdit {
+    Title(String),
+    SortTitle(String),
+    OriginalTitle(Option<String>),
+    Year(Option<i64>),
+    Overview(Option<String>),
+    ContentRating(Option<ContentRating>),
+}
+
+impl ItemEdit {
+    fn field(&self) -> ItemField {
+        match self {
+            ItemEdit::Title(_) => ItemField::Title,
+            ItemEdit::SortTitle(_) => ItemField::SortTitle,
+            ItemEdit::OriginalTitle(_) => ItemField::OriginalTitle,
+            ItemEdit::Year(_) => ItemField::Year,
+            ItemEdit::Overview(_) => ItemField::Overview,
+            ItemEdit::ContentRating(_) => ItemField::ContentRating,
+        }
+    }
+}
+
+/// The rating that applies to a file: its item's own, or else its season's or show's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileRating {
+    /// The item the file belongs to. `None` for a file not matched to any.
+    pub item_id: Option<String>,
+    /// The youngest age allowed. `None` when no rating is known, which SRV-291 has to treat
+    /// with care: it isn't the same as "suitable for all".
+    pub min_age: Option<i64>,
+}
+
+/// A field's stored state, as the merge rule needs it.
+#[derive(Clone, Copy)]
+struct FieldState {
+    source: FieldSource,
+    is_locked: bool,
+}
+
+/// A value of any field, as one write takes it.
+enum FieldValue<'a> {
+    Text(Option<&'a str>),
+    Number(Option<i64>),
+    Rating(Option<&'a ContentRating>),
+}
+
+fn full_key(kind: ItemKind, parent: Option<&str>, key: &str) -> String {
+    format!("{}|{}|{key}", kind.as_str(), parent.unwrap_or(""))
+}
+
+impl Db {
+    /// Stores one file's match in one transaction, and returns the item the file now belongs to.
+    ///
+    /// A file that already belongs to an item keeps it, so a move or a rename can't lose what's
+    /// keyed by the item. Its item's fields are brought up to date. A file with no item joins the
+    /// first item any of its keys names, or a new one.
+    pub async fn apply_file_match(&self, found: &FileMatch) -> Result<String, DbError> {
+        let mut tx = self.pool.begin().await?;
+        // The first statement writes, so SQLite takes its write lock up front (see files.rs).
+        sqlx::query("UPDATE media_files SET match_signature = $1, edition = $2 WHERE id = $3")
+            .bind(found.signature.as_str())
+            .bind(found.edition.as_deref())
+            .bind(found.file_id.as_str())
+            .execute(&mut *tx)
+            .await?;
+        let current: Option<String> =
+            sqlx::query_scalar("SELECT item_id FROM media_files WHERE id = $1")
+                .bind(found.file_id.as_str())
+                .fetch_optional(&mut *tx)
+                .await?
+                .flatten();
+        let library = found.library_id.as_str();
+        let chain: Vec<(String, &ItemFacts, ItemKind, Option<String>)> = match &found.target {
+            MatchTarget::Movie(facts) => {
+                let kept = match current.as_deref() {
+                    Some(id) => kept_chain(&mut tx, id, &[ItemKind::Movie]).await?,
+                    None => None,
+                };
+                let id = match kept {
+                    Some(mut ids) => ids.remove(0),
+                    None => resolve(&mut tx, library, ItemKind::Movie, None, facts).await?,
+                };
+                vec![(id, facts, ItemKind::Movie, None)]
+            }
+            MatchTarget::Episode {
+                show,
+                season,
+                episode,
+            } => {
+                let kinds = [ItemKind::Episode, ItemKind::Season, ItemKind::Show];
+                let kept = match current.as_deref() {
+                    Some(id) => kept_chain(&mut tx, id, &kinds).await?,
+                    None => None,
+                };
+                let (episode_id, season_id, show_id) = match kept {
+                    Some(ids) => (ids[0].clone(), ids[1].clone(), ids[2].clone()),
+                    None => {
+                        let show_id = resolve(&mut tx, library, ItemKind::Show, None, show).await?;
+                        let season_id =
+                            resolve(&mut tx, library, ItemKind::Season, Some(&show_id), season)
+                                .await?;
+                        let episode_id = resolve(
+                            &mut tx,
+                            library,
+                            ItemKind::Episode,
+                            Some(&season_id),
+                            episode,
+                        )
+                        .await?;
+                        (episode_id, season_id, show_id)
+                    }
+                };
+                vec![
+                    (
+                        episode_id,
+                        episode,
+                        ItemKind::Episode,
+                        Some(season_id.clone()),
+                    ),
+                    (season_id, season, ItemKind::Season, Some(show_id.clone())),
+                    (show_id, show, ItemKind::Show, None),
+                ]
+            }
+        };
+        let now = now_ms();
+        for (item_id, facts, kind, parent) in &chain {
+            // Every key this file gave now finds the item, so the next version of it joins.
+            for key in &facts.keys {
+                sqlx::query(
+                    "INSERT INTO item_keys (library_id, match_key, item_id) VALUES ($1, $2, $3)
+                     ON CONFLICT (library_id, match_key) DO NOTHING",
+                )
+                .bind(library)
+                .bind(full_key(*kind, parent.as_deref(), key))
+                .bind(item_id.as_str())
+                .execute(&mut *tx)
+                .await?;
+            }
+            update_fields(&mut tx, item_id, facts, now).await?;
+        }
+        let leaf = chain[0].0.clone();
+        sqlx::query("UPDATE media_files SET item_id = $1 WHERE id = $2")
+            .bind(leaf.as_str())
+            .bind(found.file_id.as_str())
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        Ok(leaf)
+    }
+
+    /// Records that a file was looked at and belongs to no item, such as a trailer, so a rescan
+    /// doesn't look again until something changes.
+    pub async fn set_match_signature(&self, file_id: &str, signature: &str) -> Result<(), DbError> {
+        sqlx::query("UPDATE media_files SET match_signature = $1 WHERE id = $2")
+            .bind(signature)
+            .bind(file_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// One item by ID.
+    pub async fn item(&self, id: &str) -> Result<Option<ItemRow>, DbError> {
+        Ok(sqlx::query_as::<_, ItemRow>(sqlx::AssertSqlSafe(format!(
+            "SELECT {ITEM_COLUMNS} FROM items WHERE id = $1"
+        )))
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await?)
+    }
+
+    /// One page of a library's items in ID order, starting after `after`. With no parent, the
+    /// top level: films and shows. With a parent, its seasons or episodes.
+    pub async fn items_page(
+        &self,
+        library_id: &str,
+        parent_id: Option<&str>,
+        after: Option<&str>,
+        limit: i64,
+    ) -> Result<Vec<ItemRow>, DbError> {
+        let after = after.unwrap_or("");
+        Ok(match parent_id {
+            None => {
+                sqlx::query_as::<_, ItemRow>(sqlx::AssertSqlSafe(format!(
+                    "SELECT {ITEM_COLUMNS} FROM items
+                     WHERE library_id = $1 AND parent_id IS NULL AND id > $2
+                     ORDER BY id ASC LIMIT $3"
+                )))
+                .bind(library_id)
+                .bind(after)
+                .bind(limit)
+                .fetch_all(&self.pool)
+                .await?
+            }
+            Some(parent) => {
+                sqlx::query_as::<_, ItemRow>(sqlx::AssertSqlSafe(format!(
+                    "SELECT {ITEM_COLUMNS} FROM items
+                     WHERE library_id = $1 AND parent_id = $2 AND id > $3
+                     ORDER BY id ASC LIMIT $4"
+                )))
+                .bind(library_id)
+                .bind(parent)
+                .bind(after)
+                .bind(limit)
+                .fetch_all(&self.pool)
+                .await?
+            }
+        })
+    }
+
+    /// How many items a library has, of every kind.
+    pub async fn library_item_count(&self, library_id: &str) -> Result<i64, DbError> {
+        Ok(
+            sqlx::query_scalar("SELECT COUNT(*) FROM items WHERE library_id = $1")
+                .bind(library_id)
+                .fetch_one(&self.pool)
+                .await?,
+        )
+    }
+
+    /// The files that hold an item, its versions, in ID order. At most `limit`.
+    pub async fn item_files(&self, item_id: &str, limit: i64) -> Result<Vec<FileRow>, DbError> {
+        Ok(sqlx::query_as::<_, FileRow>(sqlx::AssertSqlSafe(format!(
+            "SELECT {FILE_ROW_COLUMNS} FROM media_files WHERE item_id = $1 ORDER BY id ASC LIMIT $2"
+        )))
+        .bind(item_id)
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    /// The tracks of every file an item holds, in one query.
+    pub async fn streams_for_item(&self, item_id: &str) -> Result<Vec<StreamRow>, DbError> {
+        Ok(sqlx::query_as::<_, StreamRow>(
+            "SELECT s.file_id, s.stream_index, s.kind, s.codec, s.profile, s.language, s.title,
+                    s.width, s.height, s.channels, s.sample_rate_hz, s.bit_depth,
+                    s.color_transfer, s.color_primaries, s.dv_profile, s.dv_level,
+                    s.is_default, s.is_forced
+             FROM media_streams s
+             JOIN media_files f ON f.id = s.file_id
+             WHERE f.item_id = $1
+             ORDER BY s.file_id ASC, s.stream_index ASC",
+        )
+        .bind(item_id)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    /// Where each of an item's fields came from, and which are locked.
+    pub async fn item_field_states(&self, item_id: &str) -> Result<Vec<ItemFieldRow>, DbError> {
+        Ok(sqlx::query_as::<_, ItemFieldRow>(
+            "SELECT field, source, is_locked FROM item_fields WHERE item_id = $1 ORDER BY field",
+        )
+        .bind(item_id)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    /// An item's IDs in other catalogues.
+    pub async fn item_external_ids(&self, item_id: &str) -> Result<Vec<ExternalIdRow>, DbError> {
+        Ok(sqlx::query_as::<_, ExternalIdRow>(
+            "SELECT provider, value FROM item_external_ids WHERE item_id = $1 ORDER BY provider",
+        )
+        .bind(item_id)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    /// Sets one field by hand and locks it (SRV-054). Returns whether the item exists. The edit
+    /// API that calls this comes with SRV-055 and SRV-056.
+    pub async fn lock_item_field(&self, item_id: &str, edit: &ItemEdit) -> Result<bool, DbError> {
+        let mut tx = self.pool.begin().await?;
+        let value = match edit {
+            ItemEdit::Title(v) | ItemEdit::SortTitle(v) => FieldValue::Text(Some(v.as_str())),
+            ItemEdit::OriginalTitle(v) | ItemEdit::Overview(v) => FieldValue::Text(v.as_deref()),
+            ItemEdit::Year(v) => FieldValue::Number(*v),
+            ItemEdit::ContentRating(v) => FieldValue::Rating(v.as_ref()),
+        };
+        let now = now_ms();
+        if !write_field(&mut tx, item_id, edit.field(), value, now).await? {
+            return Ok(false);
+        }
+        mark_field(
+            &mut tx,
+            item_id,
+            edit.field(),
+            FieldSource::Manual,
+            true,
+            now,
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(true)
+    }
+
+    /// Unlocks a field, so the next scan that reads it may change it again.
+    pub async fn unlock_item_field(&self, item_id: &str, field: ItemField) -> Result<(), DbError> {
+        // The weakest source, so whatever the next scan reads replaces a person's value.
+        sqlx::query(
+            "UPDATE item_fields SET is_locked = 0, source = $1, updated_at_ms = $2
+             WHERE item_id = $3 AND field = $4",
+        )
+        .bind(FieldSource::Filename.as_str())
+        .bind(now_ms())
+        .bind(item_id)
+        .bind(field.as_str())
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// The rating that applies to a file, for checking a profile's ceiling (SRV-291). An
+    /// episode with no rating of its own takes its season's, then its show's.
+    pub async fn file_rating(&self, file_id: &str) -> Result<Option<FileRating>, DbError> {
+        #[derive(sqlx::FromRow)]
+        struct Row {
+            item_id: Option<String>,
+            own: Option<i64>,
+            parent: Option<i64>,
+            grandparent: Option<i64>,
+        }
+        let row = sqlx::query_as::<_, Row>(
+            "SELECT f.item_id, i.rating_min_age AS own, p.rating_min_age AS parent,
+                    g.rating_min_age AS grandparent
+             FROM media_files f
+             LEFT JOIN items i ON i.id = f.item_id
+             LEFT JOIN items p ON p.id = i.parent_id
+             LEFT JOIN items g ON g.id = p.parent_id
+             WHERE f.id = $1",
+        )
+        .bind(file_id)
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(row.map(|r| FileRating {
+            item_id: r.item_id,
+            min_age: r.own.or(r.parent).or(r.grandparent),
+        }))
+    }
+}
+
+/// The item a file already has, and its parents, if they are the kinds this match expects.
+/// `kinds` runs from the file's own item upwards. A chain that doesn't fit, such as a film where
+/// an episode is expected, gives `None`, and the file is matched afresh.
+async fn kept_chain(
+    tx: &mut Transaction<'static, Any>,
+    item_id: &str,
+    kinds: &[ItemKind],
+) -> Result<Option<Vec<String>>, DbError> {
+    let mut ids = Vec::with_capacity(kinds.len());
+    let mut next = Some(item_id.to_string());
+    for kind in kinds {
+        let Some(id) = next.take() else {
+            return Ok(None);
+        };
+        let row: Option<(String, Option<String>)> =
+            sqlx::query_as("SELECT kind, parent_id FROM items WHERE id = $1")
+                .bind(id.as_str())
+                .fetch_optional(&mut **tx)
+                .await?;
+        match row {
+            Some((stored, parent)) if stored == kind.as_str() => {
+                ids.push(id);
+                next = parent;
+            }
+            _ => return Ok(None),
+        }
+    }
+    Ok(Some(ids))
+}
+
+/// Finds the item one of these keys names, or makes one.
+async fn resolve(
+    tx: &mut Transaction<'static, Any>,
+    library_id: &str,
+    kind: ItemKind,
+    parent: Option<&str>,
+    facts: &ItemFacts,
+) -> Result<String, DbError> {
+    for key in &facts.keys {
+        let found: Option<String> = sqlx::query_scalar(
+            "SELECT item_id FROM item_keys WHERE library_id = $1 AND match_key = $2",
+        )
+        .bind(library_id)
+        .bind(full_key(kind, parent, key))
+        .fetch_optional(&mut **tx)
+        .await?;
+        if let Some(id) = found {
+            return Ok(id);
+        }
+    }
+    let id = new_id("itm");
+    let now = now_ms();
+    let title = facts.title.value.as_str();
+    sqlx::query(
+        "INSERT INTO items (id, library_id, kind, parent_id, title, sort_title, season_number,
+             episode_number, match_source, match_confidence_pct, created_at_ms, updated_at_ms)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+    )
+    .bind(id.as_str())
+    .bind(library_id)
+    .bind(kind.as_str())
+    .bind(parent)
+    .bind(title)
+    .bind(title)
+    .bind(facts.season_number)
+    .bind(facts.episode_number)
+    .bind(facts.match_source.as_str())
+    .bind(facts.confidence_pct)
+    .bind(now)
+    .bind(now)
+    .execute(&mut **tx)
+    .await?;
+    // On Postgres another scan worker may have made the same item a moment ago. The first key
+    // decides, and the loser's empty item goes.
+    let first = full_key(kind, parent, &facts.keys[0]);
+    sqlx::query(
+        "INSERT INTO item_keys (library_id, match_key, item_id) VALUES ($1, $2, $3)
+         ON CONFLICT (library_id, match_key) DO NOTHING",
+    )
+    .bind(library_id)
+    .bind(first.as_str())
+    .bind(id.as_str())
+    .execute(&mut **tx)
+    .await?;
+    let winner: String = sqlx::query_scalar(
+        "SELECT item_id FROM item_keys WHERE library_id = $1 AND match_key = $2",
+    )
+    .bind(library_id)
+    .bind(first.as_str())
+    .fetch_one(&mut **tx)
+    .await?;
+    if winner != id {
+        sqlx::query("DELETE FROM items WHERE id = $1")
+            .bind(id.as_str())
+            .execute(&mut **tx)
+            .await?;
+    }
+    Ok(winner)
+}
+
+/// Brings an item's fields up to date with what one file says, under the lock and source rules.
+async fn update_fields(
+    tx: &mut Transaction<'static, Any>,
+    item_id: &str,
+    facts: &ItemFacts,
+    now: i64,
+) -> Result<(), DbError> {
+    let rows = sqlx::query_as::<_, ItemFieldRow>(
+        "SELECT field, source, is_locked FROM item_fields WHERE item_id = $1",
+    )
+    .bind(item_id)
+    .fetch_all(&mut **tx)
+    .await?;
+    let states: HashMap<ItemField, FieldState> = rows
+        .into_iter()
+        .filter_map(|r| {
+            Some((
+                ItemField::from_stored(&r.field)?,
+                FieldState {
+                    source: FieldSource::from_stored(&r.source),
+                    is_locked: r.is_locked != 0,
+                },
+            ))
+        })
+        .collect();
+    let may_write = |field: ItemField, source: FieldSource| match states.get(&field) {
+        Some(state) => !state.is_locked && source >= state.source,
+        None => true,
+    };
+    fn text(v: &Sourced<String>) -> (FieldValue<'_>, FieldSource) {
+        (FieldValue::Text(Some(v.value.as_str())), v.source)
+    }
+    let mut writes: Vec<(ItemField, FieldValue<'_>, FieldSource)> = Vec::new();
+    let (value, source) = text(&facts.title);
+    writes.push((ItemField::Title, value, source));
+    // A sort title follows the title unless something gave one of its own.
+    let sort = facts
+        .sort_title
+        .clone()
+        .unwrap_or_else(|| Sourced::new(sort_title_of(&facts.title.value), facts.title.source));
+    let sort_text = sort.value;
+    writes.push((
+        ItemField::SortTitle,
+        FieldValue::Text(Some(sort_text.as_str())),
+        sort.source,
+    ));
+    if let Some(v) = &facts.original_title {
+        let (value, source) = text(v);
+        writes.push((ItemField::OriginalTitle, value, source));
+    }
+    if let Some(v) = &facts.year {
+        writes.push((ItemField::Year, FieldValue::Number(Some(v.value)), v.source));
+    }
+    if let Some(v) = &facts.overview {
+        let (value, source) = text(v);
+        writes.push((ItemField::Overview, value, source));
+    }
+    if let Some(v) = &facts.content_rating {
+        writes.push((
+            ItemField::ContentRating,
+            FieldValue::Rating(Some(&v.value)),
+            v.source,
+        ));
+    }
+    let mut title_written = false;
+    for (field, value, source) in writes {
+        if !may_write(field, source) {
+            continue;
+        }
+        write_field(tx, item_id, field, value, now).await?;
+        mark_field(tx, item_id, field, source, false, now).await?;
+        title_written |= field == ItemField::Title;
+    }
+    if title_written {
+        sqlx::query("UPDATE items SET match_source = $1, match_confidence_pct = $2 WHERE id = $3")
+            .bind(facts.match_source.as_str())
+            .bind(facts.confidence_pct)
+            .bind(item_id)
+            .execute(&mut **tx)
+            .await?;
+    }
+    // Numbers place an episode. They aren't lockable fields, so the latest read wins.
+    if facts.season_number.is_some() || facts.episode_number.is_some() {
+        sqlx::query(
+            "UPDATE items SET season_number = COALESCE($1, season_number),
+                 episode_number = COALESCE($2, episode_number)
+             WHERE id = $3",
+        )
+        .bind(facts.season_number)
+        .bind(facts.episode_number)
+        .bind(item_id)
+        .execute(&mut **tx)
+        .await?;
+    }
+    for (provider, value) in &facts.external_ids {
+        sqlx::query(
+            "INSERT INTO item_external_ids (item_id, provider, value) VALUES ($1, $2, $3)
+             ON CONFLICT (item_id, provider) DO UPDATE SET value = excluded.value",
+        )
+        .bind(item_id)
+        .bind(provider.as_str())
+        .bind(value.as_str())
+        .execute(&mut **tx)
+        .await?;
+    }
+    Ok(())
+}
+
+/// Writes one field's value. Returns whether the item exists.
+async fn write_field(
+    tx: &mut Transaction<'static, Any>,
+    item_id: &str,
+    field: ItemField,
+    value: FieldValue<'_>,
+    now: i64,
+) -> Result<bool, DbError> {
+    // Column names come from this fixed list, never from input.
+    let sql = match field {
+        ItemField::Title => "UPDATE items SET title = $1, updated_at_ms = $2 WHERE id = $3",
+        ItemField::SortTitle => {
+            "UPDATE items SET sort_title = $1, updated_at_ms = $2 WHERE id = $3"
+        }
+        ItemField::OriginalTitle => {
+            "UPDATE items SET original_title = $1, updated_at_ms = $2 WHERE id = $3"
+        }
+        ItemField::Year => "UPDATE items SET year = $1, updated_at_ms = $2 WHERE id = $3",
+        ItemField::Overview => "UPDATE items SET overview = $1, updated_at_ms = $2 WHERE id = $3",
+        ItemField::ContentRating => {
+            "UPDATE items SET content_rating = $1, rating_min_age = $2, updated_at_ms = $3
+             WHERE id = $4"
+        }
+    };
+    let query = sqlx::query(sql);
+    let query = match value {
+        FieldValue::Text(v) => query.bind(v.map(str::to_string)),
+        FieldValue::Number(v) => query.bind(v),
+        FieldValue::Rating(v) => query
+            .bind(v.map(|r| r.text.clone()))
+            .bind(v.and_then(|r| r.min_age)),
+    };
+    let done = query.bind(now).bind(item_id).execute(&mut **tx).await?;
+    Ok(done.rows_affected() == 1)
+}
+
+async fn mark_field(
+    tx: &mut Transaction<'static, Any>,
+    item_id: &str,
+    field: ItemField,
+    source: FieldSource,
+    is_locked: bool,
+    now: i64,
+) -> Result<(), DbError> {
+    sqlx::query(
+        "INSERT INTO item_fields (item_id, field, source, is_locked, updated_at_ms)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (item_id, field) DO UPDATE SET
+             source = excluded.source, is_locked = excluded.is_locked,
+             updated_at_ms = excluded.updated_at_ms",
+    )
+    .bind(item_id)
+    .bind(field.as_str())
+    .bind(source.as_str())
+    .bind(i64::from(is_locked))
+    .bind(now)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
+/// A title to sort by: lower case, with a leading English article moved out of the way.
+pub fn sort_title_of(title: &str) -> String {
+    let lower = title.trim().to_lowercase();
+    for article in ["the ", "a ", "an "] {
+        if let Some(rest) = lower.strip_prefix(article)
+            && !rest.trim().is_empty()
+        {
+            return rest.trim().to_string();
+        }
+    }
+    lower
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sources_rank_weakest_first() {
+        assert!(FieldSource::Filename < FieldSource::Tags);
+        assert!(FieldSource::Tags < FieldSource::Nfo);
+        assert!(FieldSource::Nfo < FieldSource::Manual);
+        for s in [
+            FieldSource::Filename,
+            FieldSource::Tags,
+            FieldSource::Nfo,
+            FieldSource::Manual,
+        ] {
+            assert_eq!(FieldSource::from_stored(s.as_str()), s);
+        }
+        assert_eq!(FieldSource::from_stored("future"), FieldSource::Filename);
+    }
+
+    #[test]
+    fn stored_forms_round_trip() {
+        for k in [
+            ItemKind::Movie,
+            ItemKind::Show,
+            ItemKind::Season,
+            ItemKind::Episode,
+        ] {
+            assert_eq!(ItemKind::from_stored(k.as_str()), Some(k));
+        }
+        for f in ItemField::ALL {
+            assert_eq!(ItemField::from_stored(f.as_str()), Some(f));
+        }
+    }
+
+    #[test]
+    fn sort_titles_skip_a_leading_article() {
+        assert_eq!(sort_title_of("The Quiet Hill"), "quiet hill");
+        assert_eq!(sort_title_of("An Owl"), "owl");
+        assert_eq!(sort_title_of("The"), "the");
+        assert_eq!(sort_title_of("Theory"), "theory");
+    }
+}

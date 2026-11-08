@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
 use mp_db::NewStream;
+use mp_metadata::EmbeddedTags;
 use serde::Deserialize;
 use tokio::io::AsyncReadExt;
 use tokio::process::Command;
@@ -97,6 +98,10 @@ struct Format {
     format_name: Option<String>,
     duration: Option<String>,
     bit_rate: Option<String>,
+    /// The container's own tags. Anything but text is ignored, so an odd value can't spoil
+    /// the whole probe.
+    #[serde(default)]
+    tags: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Deserialize, Default)]
@@ -144,7 +149,15 @@ struct SideData {
 fn parse_output(output: &[u8]) -> Result<ProbeReport, ProbeError> {
     let parsed: Output =
         serde_json::from_slice(output).map_err(|_| ProbeError::File(BAD_OUTPUT_CODE))?;
+    let tags = EmbeddedTags::from_pairs(
+        parsed
+            .format
+            .tags
+            .iter()
+            .filter_map(|(name, value)| Some((name.as_str(), value.as_str()?))),
+    );
     Ok(ProbeReport {
+        tags,
         container: parsed.format.format_name,
         duration_ms: parsed
             .format
@@ -234,9 +247,12 @@ mod tests {
             {"index":2,"codec_type":"subtitle","codec_name":"subrip",
              "tags":{"language":"und"},"disposition":{"default":0,"forced":1}}
           ],
-          "format": {"format_name":"matroska,webm","duration":"60.040000","bit_rate":"52000000"}
+          "format": {"format_name":"matroska,webm","duration":"60.040000","bit_rate":"52000000",
+                     "tags":{"TITLE":"Low Tide","LAW_RATING":"TV-14","odd":7,"ENCODER":"x"}}
         }"#;
         let report = parse_output(json).unwrap();
+        assert_eq!(report.tags.title.as_deref(), Some("Low Tide"));
+        assert_eq!(report.tags.rating.as_deref(), Some("TV-14"));
         assert_eq!(report.container.as_deref(), Some("matroska,webm"));
         assert_eq!(report.duration_ms, Some(60_040));
         assert_eq!(report.bit_rate_kbps, Some(52_000));

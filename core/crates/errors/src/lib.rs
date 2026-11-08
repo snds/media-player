@@ -223,6 +223,7 @@ macro_rules! error_catalogue {
             LibraryNotAFolder = "LIBRARY.NOT_A_FOLDER", ServerProblem, Warn, false, FixInput, Admin;
             LibraryFolderNotUnicode = "LIBRARY.FOLDER_NOT_UNICODE", ServerProblem, Warn, false, FixInput, Admin;
             LibraryFolderInUse = "LIBRARY.FOLDER_IN_USE", ServerProblem, Warn, false, FixInput, Admin;
+            ItemNotFound = "ITEM.NOT_FOUND", ServerProblem, Blocking, false, GoBack, Everyone;
             JobNotFound = "JOB.NOT_FOUND", ServerProblem, Blocking, false, GoBack, Admin;
 
             // Playback.

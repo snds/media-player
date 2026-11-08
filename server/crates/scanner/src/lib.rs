@@ -11,15 +11,23 @@
 //! path and keeps its ID, its probe results and its streams, so whatever points at the ID still
 //! works. If the old path is still there, the new file is a copy, and gets a row of its own.
 //!
-//! File watching and matching come with SRV-042 and later tickets.
+//! Each video file in a film or show library is then matched to an item from local sources:
+//! NFO files, its own tags and its name (SRV-050, in `mp-metadata`). A file keeps the item it has,
+//! so a moved file keeps its item too. Matching runs again when a file is new, changed or moved,
+//! or when its NFO files appear, go or change. Otherwise a rescan skips it.
+//!
+//! File watching comes with SRV-042.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use mp_db::{Db, DbError, FileMove, NewStream, ProbedFile, new_id, now_ms};
+use mp_db::{Db, DbError, FileMatch, FileMove, NewStream, ProbedFile, new_id, now_ms};
 use mp_jobs::{JobContext, JobError, JobHandler, Priority, Queue};
+use mp_library::ContentType;
+use mp_metadata::sidecar;
+use mp_metadata::{EmbeddedTags, LocalInput};
 use serde::{Deserialize, Serialize};
 use tokio::sync::{Mutex, mpsc, watch};
 use tokio_util::sync::CancellationToken;
@@ -44,6 +52,8 @@ pub struct ProbeReport {
     pub duration_ms: Option<i64>,
     pub bit_rate_kbps: Option<i64>,
     pub streams: Vec<NewStream>,
+    /// The container tags matching reads.
+    pub tags: EmbeddedTags,
 }
 
 /// Why a probe failed.
@@ -144,6 +154,13 @@ pub struct ScanSummary {
     pub walk_errors: u64,
     /// Library folders that couldn't be reached at all.
     pub folders_unreachable: u64,
+    /// Files matched to an item this scan, new or brought up to date. Files whose match was still
+    /// good aren't counted.
+    #[serde(default)]
+    pub matched: u64,
+    /// Video files that couldn't be placed, such as an episode with no number in its name.
+    #[serde(default)]
+    pub unmatched: u64,
 }
 
 /// How a scan ended, other than finishing.
@@ -165,6 +182,8 @@ pub enum ScanError {
 
 struct Candidate {
     folder_id: String,
+    /// The library folder it was found in.
+    root: Arc<PathBuf>,
     absolute: PathBuf,
     relative: String,
     size_bytes: i64,
@@ -185,6 +204,8 @@ struct Counters {
     unsupported_names: AtomicU64,
     walk_errors: AtomicU64,
     folders_unreachable: AtomicU64,
+    matched: AtomicU64,
+    unmatched: AtomicU64,
 }
 
 /// Scans one library until done or until `stop` fires.
@@ -197,9 +218,10 @@ pub async fn scan_library(
     stop: &CancellationToken,
     progress: Arc<ScanProgress>,
 ) -> Result<ScanSummary, ScanError> {
-    if db.library(library_id).await?.is_none() {
+    let Some(library) = db.library(library_id).await? else {
         return Err(ScanError::LibraryNotFound);
-    }
+    };
+    let content_type = ContentType::from_stored(&library.content_type);
     let folders = db.library_folders(library_id).await?;
     let scan_id = new_id("scan");
     let counters = Arc::new(Counters::default());
@@ -228,6 +250,7 @@ pub async fn scan_library(
             probe: probe.clone(),
             gate: gate.clone(),
             library_id: library_id.to_string(),
+            content_type,
             scan_id: scan_id.clone(),
             receiver: receiver.clone(),
             slow_lane: slow_lane.clone(),
@@ -280,6 +303,8 @@ pub async fn scan_library(
         unsupported_names: counters.unsupported_names.load(Ordering::Relaxed),
         walk_errors: counters.walk_errors.load(Ordering::Relaxed),
         folders_unreachable: counters.folders_unreachable.load(Ordering::Relaxed),
+        matched: counters.matched.load(Ordering::Relaxed),
+        unmatched: counters.unmatched.load(Ordering::Relaxed),
     })
 }
 
@@ -292,6 +317,7 @@ fn walk_folders(
 ) -> Vec<FolderWalk> {
     let mut results = Vec::new();
     for (folder_id, root) in roots {
+        let shared_root = Arc::new(root.clone());
         if !root.is_dir() {
             counters.folders_unreachable.fetch_add(1, Ordering::Relaxed);
             results.push(FolderWalk {
@@ -333,8 +359,7 @@ fn walk_folders(
                 .path()
                 .strip_prefix(&root)
                 .ok()
-                .and_then(Path::to_str)
-                .map(str::to_string)
+                .and_then(stored_relative)
             else {
                 counters.unsupported_names.fetch_add(1, Ordering::Relaxed);
                 continue;
@@ -346,6 +371,7 @@ fn walk_folders(
             };
             let candidate = Candidate {
                 folder_id: folder_id.clone(),
+                root: shared_root.clone(),
                 absolute: entry.path().to_path_buf(),
                 relative,
                 size_bytes: i64::try_from(metadata.len()).unwrap_or(i64::MAX),
@@ -375,6 +401,7 @@ struct WorkerContext {
     probe: Arc<dyn Probe>,
     gate: PlaybackGate,
     library_id: String,
+    content_type: ContentType,
     scan_id: String,
     receiver: Arc<Mutex<mpsc::Receiver<Candidate>>>,
     slow_lane: Arc<Mutex<()>>,
@@ -458,7 +485,16 @@ impl WorkerContext {
                 if !moved {
                     self.counters.unchanged.fetch_add(1, Ordering::Relaxed);
                 }
-                return Ok(());
+                let tags = known
+                    .embedded_tags_json
+                    .as_deref()
+                    .and_then(|json| serde_json::from_str(json).ok())
+                    .unwrap_or_default();
+                // A moved file is matched again, because its name changed. It keeps its item.
+                let last = (!moved)
+                    .then_some(known.match_signature.as_deref())
+                    .flatten();
+                return self.match_file(&candidate, &known.id, &tags, last).await;
             }
             if fingerprint.is_none() {
                 fingerprint = self.fingerprint_of(&candidate.absolute).await;
@@ -476,18 +512,22 @@ impl WorkerContext {
             ),
         };
         let failed = error_code.is_some();
+        let tags_json = (!report.tags.is_empty())
+            .then(|| serde_json::to_string(&report.tags).ok())
+            .flatten();
         let file_id = self
             .db
             .upsert_probed_file(ProbedFile {
                 library_id: self.library_id.clone(),
-                folder_id: candidate.folder_id,
-                relative_path: candidate.relative,
+                folder_id: candidate.folder_id.clone(),
+                relative_path: candidate.relative.clone(),
                 size_bytes: candidate.size_bytes,
                 modified_at_ms: candidate.modified_at_ms,
                 scan_id: self.scan_id.clone(),
                 probed_at_ms: now_ms(),
                 probe_error_code: error_code,
                 fingerprint,
+                embedded_tags_json: tags_json,
                 container: report.container,
                 duration_ms: report.duration_ms,
                 bit_rate_kbps: report.bit_rate_kbps,
@@ -501,7 +541,78 @@ impl WorkerContext {
             self.counters.probed.fetch_add(1, Ordering::Relaxed);
             tracing::debug!(file_id = %file_id, "probed");
         }
+        // New or changed, so always matched again. A file that can't be probed still gets an
+        // item from its name and NFO, so it shows up, and says why it won't play.
+        self.match_file(&candidate, &file_id, &report.tags, None)
+            .await
+    }
+
+    /// Matches one file to an item, unless `last`, the signature of its last match, shows that
+    /// nothing it reads has changed.
+    async fn match_file(
+        &self,
+        candidate: &Candidate,
+        file_id: &str,
+        tags: &EmbeddedTags,
+        last: Option<&str>,
+    ) -> Result<(), ScanError> {
+        let Some(layout) = mp_metadata::layout_for(self.content_type, &candidate.relative) else {
+            return Ok(());
+        };
+        let paths = sidecar::sidecar_paths(&candidate.root, &candidate.relative, layout);
+        // The disk might be slow or gone. Then the match waits for the next scan.
+        let Some((signature, paths)) = self
+            .off_thread(move || (sidecar::signature(&paths), paths))
+            .await
+        else {
+            return Ok(());
+        };
+        if last == Some(signature.as_str()) {
+            return Ok(());
+        }
+        let Some(sidecars) = self.off_thread(move || sidecar::read(&paths)).await else {
+            return Ok(());
+        };
+        let input = LocalInput {
+            layout,
+            relative_path: &candidate.relative,
+            own_nfo: sidecars.own.as_ref(),
+            show_nfo: sidecars.show.as_ref(),
+            tags,
+        };
+        match mp_metadata::match_local(&input) {
+            Some(found) => {
+                let item_id = self
+                    .db
+                    .apply_file_match(&FileMatch {
+                        file_id: file_id.to_string(),
+                        library_id: self.library_id.clone(),
+                        signature,
+                        edition: found.edition,
+                        target: found.target,
+                    })
+                    .await?;
+                self.counters.matched.fetch_add(1, Ordering::Relaxed);
+                tracing::debug!(file_id = %file_id, item_id = %item_id, "matched");
+            }
+            None => {
+                self.db.set_match_signature(file_id, &signature).await?;
+                self.counters.unmatched.fetch_add(1, Ordering::Relaxed);
+                tracing::debug!(file_id = %file_id, "not matched to an item");
+            }
+        }
         Ok(())
+    }
+
+    /// Runs blocking file work with the probe's time limit. `None` if it didn't finish in time.
+    async fn off_thread<T: Send + 'static>(
+        &self,
+        work: impl FnOnce() -> T + Send + 'static,
+    ) -> Option<T> {
+        match tokio::time::timeout(self.probe_timeout, tokio::task::spawn_blocking(work)).await {
+            Ok(Ok(value)) => Some(value),
+            _ => None,
+        }
     }
 
     /// The file's fingerprint, or `None` if it couldn't be read in time. A file without one is
@@ -556,6 +667,24 @@ impl WorkerContext {
         }
         Ok(false)
     }
+}
+
+/// A path inside a library folder in the one form the database stores on every system: its parts
+/// joined with `/`. Windows would otherwise give `sub\file.mkv`, which matches no row written as
+/// `sub/file.mkv`, shows a different path in the API, and doesn't survive moving the database to
+/// another system. Parts are joined, not characters replaced, because on Linux and macOS `\` is an
+/// ordinary character in a name. `None` for a name that isn't valid Unicode, or a path that isn't
+/// plainly inside the folder.
+pub fn stored_relative(relative: &Path) -> Option<String> {
+    let mut parts = Vec::new();
+    for component in relative.components() {
+        match component {
+            std::path::Component::Normal(part) => parts.push(part.to_str()?),
+            std::path::Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    (!parts.is_empty()).then(|| parts.join("/"))
 }
 
 /// True only when the file's folder is there and the file isn't. An unplugged disk or a folder
@@ -659,8 +788,50 @@ impl JobHandler for ScanJobHandler {
             moved = summary.moved,
             probe_failures = summary.probe_failures,
             newly_missing = summary.newly_missing,
+            matched = summary.matched,
+            unmatched = summary.unmatched,
             "scan finished"
         );
         Ok(serde_json::to_string(&summary).ok())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::stored_relative;
+
+    /// Built from parts with `join`, so the path uses whatever separator this system does. The
+    /// stored form must come out the same on every system.
+    #[test]
+    fn paths_are_stored_with_forward_slashes_on_every_system() {
+        let nested = Path::new("Films").join("Quiet Hill (1998)").join("a.mkv");
+        assert_eq!(
+            stored_relative(&nested).as_deref(),
+            Some("Films/Quiet Hill (1998)/a.mkv")
+        );
+        assert_eq!(
+            stored_relative(Path::new("a.mkv")).as_deref(),
+            Some("a.mkv")
+        );
+        assert_eq!(
+            stored_relative(&Path::new(".").join("b").join("a.mkv")).as_deref(),
+            Some("b/a.mkv")
+        );
+        assert_eq!(stored_relative(&Path::new("..").join("a.mkv")), None);
+        assert_eq!(stored_relative(Path::new("")), None);
+    }
+
+    /// On Windows `\` divides parts. Elsewhere it's an ordinary character, and a name holding one
+    /// keeps it, so the fix can't be a plain character swap.
+    #[test]
+    fn a_backslash_is_a_separator_only_where_the_system_says_so() {
+        let stored = stored_relative(Path::new(r"dir\a.mkv")).unwrap();
+        if cfg!(windows) {
+            assert_eq!(stored, "dir/a.mkv");
+        } else {
+            assert_eq!(stored, r"dir\a.mkv");
+        }
     }
 }
