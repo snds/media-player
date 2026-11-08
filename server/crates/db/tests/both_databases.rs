@@ -1313,7 +1313,9 @@ async fn library_management(db: &Db) {
         .unwrap();
     let l = lib.id.as_str();
     let folders = db.library_folders(l).await.unwrap();
-    let (a, b) = (folders[0].id.clone(), folders[1].id.clone());
+    // IDs made in the same millisecond don't sort in the order they were made, so go by path.
+    let by_path = |path: &str| folders.iter().find(|f| f.path == path).unwrap().id.clone();
+    let (a, b) = (by_path("/manage/a"), by_path("/manage/b"));
     let (_, hill) = add_printed(
         db,
         l,

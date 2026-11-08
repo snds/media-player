@@ -10,7 +10,7 @@
 //! of the roots is left out of it. Hidden folders, and the system folders a scan skips, aren't
 //! listed. A listing stops at [`MAX_ENTRIES`].
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use crate::is_ignored_name;
 
@@ -60,14 +60,16 @@ pub struct Listing {
     pub truncated: bool,
 }
 
-/// A root as configured and with its symlinks resolved. A path is checked against both, so that
+/// A root as configured and with its links resolved. A path is checked against both, so that
 /// `/var/media` is inside a root of `/var/media` even where `/var` is a link (macOS).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Root {
     /// As configured.
     pub given: PathBuf,
-    /// With symlinks resolved.
+    /// With links resolved.
     pub real: PathBuf,
+    given_key: Key,
+    real_key: Key,
 }
 
 /// The roots that exist and are folders, from the configured list or else [`default_roots`].
@@ -80,14 +82,22 @@ pub fn usable_roots(configured: &[PathBuf]) -> Vec<Root> {
     };
     let mut roots: Vec<Root> = Vec::new();
     for given in wanted {
-        if !is_plain_absolute(&given) {
+        let Some(given_key) = given.to_str().and_then(|t| path_key(t, WINDOWS)) else {
             continue;
-        }
+        };
         let Ok(real) = given.canonicalize() else {
             continue;
         };
-        if real.is_dir() && real.to_str().is_some() && !roots.iter().any(|r| r.real == real) {
-            roots.push(Root { given, real });
+        let Some(real_key) = real.to_str().and_then(|t| path_key(t, WINDOWS)) else {
+            continue;
+        };
+        if real.is_dir() && !roots.iter().any(|r| r.real_key == real_key) {
+            roots.push(Root {
+                given,
+                real,
+                given_key,
+                real_key,
+            });
         }
     }
     roots
@@ -98,10 +108,10 @@ pub fn usable_roots(configured: &[PathBuf]) -> Vec<Root> {
 /// and keys aren't listed; nor is a whole system disk.
 pub fn default_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+    let home = std::env::var_os(if WINDOWS { "USERPROFILE" } else { "HOME" })
         .map(PathBuf::from)
         .filter(|h| h.is_absolute());
-    if cfg!(windows) {
+    if WINDOWS {
         // Every drive but the system's own.
         let system = std::env::var("SystemDrive")
             .unwrap_or_else(|_| "C:".into())
@@ -127,25 +137,109 @@ pub fn default_roots() -> Vec<PathBuf> {
     roots
 }
 
-/// Absolute, with no `..` or `.` in it.
-fn is_plain_absolute(path: &Path) -> bool {
-    path.is_absolute()
-        && path
-            .components()
-            .all(|c| !matches!(c, Component::ParentDir | Component::CurDir))
+const WINDOWS: bool = cfg!(windows);
+
+/// A full path reduced to what decides where it is: where it starts (`/`, a drive such as `c:`, or
+/// a share such as `\\server\share`) and then its parts, one by one. Two spellings of one place get
+/// the same key. Containment is decided on keys, part by part, never on text, so `/media-other` is
+/// not inside `/media`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Key {
+    start: String,
+    parts: Vec<String>,
 }
 
-fn inside(path: &Path, roots: &[Root], real: bool) -> bool {
-    roots.iter().any(|r| {
-        let root = if real { &r.real } else { &r.given };
-        path.starts_with(root) || (!real && path.starts_with(&r.real))
-    })
+impl Key {
+    fn starts_with(&self, root: &Key) -> bool {
+        self.start == root.start
+            && self.parts.len() >= root.parts.len()
+            && self.parts.iter().zip(&root.parts).all(|(a, b)| a == b)
+    }
 }
 
-fn text(path: &Path) -> Result<String, BrowseError> {
-    path.to_str()
-        .map(str::to_string)
-        .ok_or(BrowseError::NotUnicode)
+/// The key of a full path, written for Windows or for any other system, or `None` for anything
+/// that isn't plainly a full path. Refused: a relative path; a drive with no `\` after it (`C:x`,
+/// which means "the current folder on C:"); a `.` or `..` part, even in a `\\?\` path, where
+/// Windows wouldn't resolve it; a device path (`\\.\`, `\\?\GLOBALROOT`, `\\?\Volume{...}`), and
+/// anything else that doesn't name a drive or a share. On Windows, `/` and `\` both separate parts,
+/// `\\?\C:\x` is `C:\x`, `\\?\UNC\server\share` is `\\server\share`, and letters' case doesn't
+/// count, as Windows' own file systems ignore it.
+fn path_key(text: &str, windows: bool) -> Option<Key> {
+    if text.contains('\0') {
+        return None;
+    }
+    let (start, rest) = if windows {
+        let text = text.replace('/', "\\");
+        let lower = text.to_lowercase();
+        let (start, rest) = if let Some(rest) = lower.strip_prefix(r"\\?\unc\") {
+            share(rest)?
+        } else if let Some(rest) = lower.strip_prefix(r"\\?\") {
+            drive(rest)?
+        } else if lower.starts_with(r"\\.\") || lower.starts_with(r"\??\") {
+            return None;
+        } else if let Some(rest) = lower.strip_prefix(r"\\") {
+            share(rest)?
+        } else {
+            drive(&lower)?
+        };
+        (start, rest.to_owned())
+    } else {
+        let rest = text.strip_prefix('/')?;
+        ("/".to_owned(), rest.to_owned())
+    };
+    let separator = if windows { '\\' } else { '/' };
+    let mut parts = Vec::new();
+    for part in rest.split(separator) {
+        match part {
+            "" => {}
+            "." | ".." => return None,
+            // Windows drops trailing dots and spaces from a name, so `x.` would be `x`: refused,
+            // rather than guessed at.
+            _ if windows && (part.ends_with('.') || part.ends_with(' ')) => return None,
+            _ => parts.push(part.to_owned()),
+        }
+    }
+    Some(Key { start, parts })
+}
+
+/// `c:\rest` as its drive and the rest. The `\` after the colon is required.
+fn drive(text: &str) -> Option<(String, &str)> {
+    let mut chars = text.chars();
+    let letter = chars.next()?;
+    if !letter.is_ascii_alphabetic() || chars.next()? != ':' {
+        return None;
+    }
+    let rest = text.get(2..)?;
+    if !rest.is_empty() && !rest.starts_with('\\') {
+        return None;
+    }
+    Some((format!("{letter}:"), rest))
+}
+
+/// `server\share\rest` as `\\server\share` and the rest.
+fn share(text: &str) -> Option<(String, &str)> {
+    let mut pieces = text.splitn(3, '\\');
+    let server = pieces
+        .next()
+        .filter(|s| !s.is_empty() && *s != "." && *s != "?")?;
+    let name = pieces.next().filter(|s| !s.is_empty())?;
+    let rest = pieces.next().unwrap_or("");
+    Some((format!(r"\\{server}\{name}"), rest))
+}
+
+fn key_of(path: &Path) -> Result<Key, BrowseError> {
+    let text = path.to_str().ok_or(BrowseError::NotUnicode)?;
+    path_key(text, WINDOWS).ok_or(BrowseError::NotAbsolute)
+}
+
+fn inside_as_written(key: &Key, roots: &[Root]) -> bool {
+    roots
+        .iter()
+        .any(|r| key.starts_with(&r.given_key) || key.starts_with(&r.real_key))
+}
+
+fn inside_for_real(key: &Key, roots: &[Root]) -> bool {
+    roots.iter().any(|r| key.starts_with(&r.real_key))
 }
 
 /// Lists the roots, with `None`, or the subfolders of `path`, which must be inside one. Blocks, so
@@ -169,23 +263,32 @@ pub fn browse(roots: &[Root], path: Option<&str>) -> Result<Listing, BrowseError
             truncated: false,
         });
     };
-    let given = Path::new(path);
-    if !is_plain_absolute(given) {
-        return Err(BrowseError::NotAbsolute);
-    }
+    let written = path_key(path, WINDOWS).ok_or(BrowseError::NotAbsolute)?;
     // Before touching the disk: a path outside the roots learns nothing, not even whether it exists.
-    if !inside(given, roots, false) {
+    if !inside_as_written(&written, roots) {
         return Err(BrowseError::OutsideRoots);
     }
-    let real = given.canonicalize().map_err(|_| BrowseError::Unreadable)?;
-    // A symlink inside a root may point anywhere.
-    if !inside(&real, roots, true) {
+    // Every link, junction and short name resolved. What can't be resolved isn't listed.
+    // Windows takes `/` for `\` everywhere but in a `\\?\` path, so it's opened as `\` throughout.
+    let to_open = if WINDOWS {
+        path.replace('/', "\\")
+    } else {
+        path.to_owned()
+    };
+    let real = Path::new(&to_open)
+        .canonicalize()
+        .map_err(|_| BrowseError::Unreadable)?;
+    let real_key = key_of(&real).map_err(|_| BrowseError::OutsideRoots)?;
+    if !inside_for_real(&real_key, roots) {
         return Err(BrowseError::OutsideRoots);
     }
     if !real.is_dir() {
         return Err(BrowseError::NotAFolder);
     }
-    let shown = text(&real)?;
+    let shown = real
+        .to_str()
+        .map(str::to_string)
+        .ok_or(BrowseError::NotUnicode)?;
     let mut folders = Vec::new();
     let mut truncated = false;
     for entry in std::fs::read_dir(&real).map_err(|_| BrowseError::Unreadable)? {
@@ -196,20 +299,14 @@ pub fn browse(roots: &[Root], path: Option<&str>) -> Result<Listing, BrowseError
         if is_ignored_name(&name) {
             continue;
         }
-        let Ok(kind) = entry.file_type() else {
+        // Every entry is resolved, whatever kind it says it is, so a link or junction is listed by
+        // where it leads, and only if that's a folder inside the roots.
+        let Ok(target) = entry.path().canonicalize() else {
             continue;
         };
-        let target = if kind.is_dir() {
-            real.join(&name)
-        } else if kind.is_symlink() {
-            // A link is listed by where it leads, and only if that's a folder inside the roots.
-            match entry.path().canonicalize() {
-                Ok(t) if t.is_dir() && inside(&t, roots, true) => t,
-                _ => continue,
-            }
-        } else {
+        if !target.is_dir() || !key_of(&target).is_ok_and(|k| inside_for_real(&k, roots)) {
             continue;
-        };
+        }
         let Some(target) = target.to_str().map(str::to_string) else {
             continue;
         };
@@ -226,7 +323,7 @@ pub fn browse(roots: &[Root], path: Option<&str>) -> Result<Listing, BrowseError
             .then_with(|| a.name.cmp(&b.name))
     });
     // Up, while that's still inside a root. At a root, up is the list of roots.
-    let parent = if roots.iter().any(|r| r.real == real) {
+    let parent = if roots.iter().any(|r| r.real_key == real_key) {
         None
     } else {
         real.parent().and_then(|p| p.to_str()).map(str::to_string)
@@ -301,7 +398,10 @@ mod tests {
         }
         // A path outside that doesn't exist is refused the same as one that does.
         assert_eq!(
-            browse(&roots, Some("/no/such/place/at/all")),
+            browse(
+                &roots,
+                Some(dir.path().join("no/such/place").to_str().unwrap())
+            ),
             Err(BrowseError::OutsideRoots)
         );
         // A path next to the root that only starts with the same letters isn't inside it.
@@ -375,5 +475,142 @@ mod tests {
         for root in default_roots() {
             assert!(root.is_absolute(), "{}", root.display());
         }
+    }
+
+    fn key(text: &str, windows: bool) -> Option<Key> {
+        path_key(text, windows)
+    }
+
+    fn within(path: &str, root: &str, windows: bool) -> bool {
+        match (key(path, windows), key(root, windows)) {
+            (Some(p), Some(r)) => p.starts_with(&r),
+            _ => false,
+        }
+    }
+
+    /// The path rules for Windows, checked on every system against the pure logic.
+    #[test]
+    fn windows_paths_are_compared_by_part_whatever_the_spelling() {
+        let root = r"C:\Media";
+        for same in [
+            r"C:\Media\Films",
+            r"c:\media\films",
+            "C:/Media/Films",
+            r"C:\Media/Films\",
+            r"\\?\C:\Media\Films",
+            r"\\?\c:\MEDIA\Films",
+            r"C:\Media",
+        ] {
+            assert!(within(same, root, true), "{same}");
+        }
+        for outside in [
+            r"C:\Media-other\Films",
+            r"C:\Medi",
+            r"D:\Media\Films",
+            r"C:\",
+            r"\\server\share\Media",
+        ] {
+            assert!(!within(outside, root, true), "{outside}");
+        }
+        // Shares, plain and long-form, are the same place; a share isn't a drive.
+        let share = r"\\NAS\Media";
+        for same in [
+            r"\\nas\media\Films",
+            r"\\?\UNC\NAS\Media\Films",
+            "//nas/media/Films",
+        ] {
+            assert!(within(same, share, true), "{same}");
+        }
+        assert!(!within(r"\\nas\other\Films", share, true));
+        assert!(!within(r"\\nas2\media", share, true));
+    }
+
+    #[test]
+    fn windows_paths_that_arent_plainly_full_are_refused() {
+        for refused in [
+            r"\Media\Films",
+            "/Media/Films",
+            r"Media\Films",
+            "C:Media",
+            r"C:\Media\..\Secret",
+            r"C:\Media\.\Films",
+            r"\\?\C:\Media\..\Secret",
+            "C:/Media/../Secret",
+            r"\\.\C:\Media",
+            r"\\.\PhysicalDrive0",
+            r"\\?\GLOBALROOT\Device\HarddiskVolume1\Media",
+            r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\Media",
+            r"\??\C:\Media",
+            r"\\server",
+            r"\\\\share",
+            r"C:\Media\Films.",
+            r"C:\Media\Films ",
+            "C:\\Media\\a\u{0}b",
+            "",
+        ] {
+            assert_eq!(key(refused, true), None, "{refused:?}");
+        }
+    }
+
+    #[test]
+    fn other_systems_paths_are_compared_by_part_and_case_counts() {
+        assert!(within("/mnt/media/Films", "/mnt/media", false));
+        assert!(within("/mnt//media/", "/mnt/media", false));
+        assert!(!within("/mnt/media-other", "/mnt/media", false));
+        assert!(
+            !within("/mnt/Media", "/mnt/media", false),
+            "case counts here"
+        );
+        assert!(!within("/mnt", "/mnt/media", false));
+        for refused in [
+            "mnt/media",
+            "/mnt/media/../etc",
+            "/mnt/./media",
+            r"C:\Media",
+            "",
+        ] {
+            assert_eq!(key(refused, false), None, "{refused}");
+        }
+    }
+
+    /// A junction, which needs no special rights to make, leading out of the root. Run on Windows.
+    #[cfg(windows)]
+    #[test]
+    fn a_junction_out_of_the_roots_is_refused_and_left_out() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("media");
+        let outside = dir.path().join("private");
+        std::fs::create_dir_all(root.join("Films")).unwrap();
+        std::fs::create_dir_all(outside.join("keys")).unwrap();
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(root.join("escape"))
+            .arg(&outside)
+            .status()
+            .unwrap();
+        assert!(made.success());
+        let roots = roots_at(&root);
+        let real = root.canonicalize().unwrap();
+        let listing = browse(&roots, Some(real.to_str().unwrap())).unwrap();
+        let names: Vec<_> = listing.folders.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["Films"], "the junction out isn't listed");
+        for path in [
+            real.join("escape"),
+            real.join("escape").join("keys"),
+            root.join("escape"),
+        ] {
+            assert_eq!(
+                browse(&roots, Some(path.to_str().unwrap())),
+                Err(BrowseError::OutsideRoots),
+                "{}",
+                path.display()
+            );
+        }
+        // The root as typed, in another case and with forward slashes.
+        let typed = root.to_str().unwrap().to_uppercase().replace('\\', "/");
+        assert!(browse(&roots, Some(&typed)).is_ok(), "{typed}");
+        // A device path is never a way in.
+        let device = format!(r"\\.\{}", root.to_str().unwrap());
+        assert_eq!(browse(&roots, Some(&device)), Err(BrowseError::NotAbsolute));
     }
 }

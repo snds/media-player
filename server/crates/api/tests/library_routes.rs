@@ -148,8 +148,12 @@ async fn folders_are_added_taken_out_and_brought_back() {
     assert_eq!(headers["location"], format!("/api/v1/libraries/{id}"));
     let folders = body["folders"].as_array().unwrap();
     assert_eq!(folders.len(), 2);
-    assert_eq!(folders[1]["path"], real(&second));
-    let second_id = folders[1]["id"].as_str().unwrap().to_owned();
+    // Folders are listed by ID, which needn't follow the order they were added in.
+    let added = folders
+        .iter()
+        .find(|f| f["path"] == real(&second))
+        .expect("the new folder is listed");
+    let second_id = added["id"].as_str().unwrap().to_owned();
 
     // The same folder again, by any spelling, is in use.
     for path in [
@@ -357,18 +361,31 @@ async fn the_folder_browser_shows_folders_inside_its_roots_and_nothing_else() {
     assert_eq!(inner["folders"][0]["name"], "Classics");
 
     // Refused: outside, as written or by `..`, relative, and not a folder.
-    let refusals = [
+    let in_root = |name: &str| Path::new(&start).join(name).to_str().unwrap().to_owned();
+    // The top of the disk: on Windows `/` alone isn't a full path, so it's refused as such.
+    let (top, top_code) = if cfg!(windows) {
+        (r"C:".to_owned(), "REQUEST.NOT_ALLOWED")
+    } else {
+        ("/".to_owned(), "REQUEST.NOT_ALLOWED")
+    };
+    let mut refusals = vec![
         (real(&secret), "REQUEST.NOT_ALLOWED"),
-        ("/".to_owned(), "REQUEST.NOT_ALLOWED"),
-        (format!("{start}/../secret"), "LIBRARY.FOLDER_NOT_ABSOLUTE"),
+        (top, top_code),
+        (in_root("../secret"), "LIBRARY.FOLDER_NOT_ABSOLUTE"),
         ("media/Films".to_owned(), "LIBRARY.FOLDER_NOT_ABSOLUTE"),
-        (format!("{start}/note.txt"), "LIBRARY.NOT_A_FOLDER"),
-        (format!("{start}/missing"), "LIBRARY.FOLDER_UNREADABLE"),
+        (in_root("note.txt"), "LIBRARY.NOT_A_FOLDER"),
+        (in_root("missing"), "LIBRARY.FOLDER_UNREADABLE"),
         (
             outer.path().join("nowhere").to_str().unwrap().to_owned(),
             "REQUEST.NOT_ALLOWED",
         ),
     ];
+    if cfg!(windows) {
+        // Windows spellings: a device path, a drive with no `\`, and `/` alone.
+        refusals.push((format!(r"\.\{start}"), "LIBRARY.FOLDER_NOT_ABSOLUTE"));
+        refusals.push(("C:Media".to_owned(), "LIBRARY.FOLDER_NOT_ABSOLUTE"));
+        refusals.push(("/".to_owned(), "LIBRARY.FOLDER_NOT_ABSOLUTE"));
+    }
     for (path, code) in refusals {
         let (status, headers, body) = app
             .get(&format!("/api/v1/admin/folders?path={}", encode(&path)))
