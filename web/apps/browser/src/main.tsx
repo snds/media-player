@@ -5,6 +5,7 @@ import { openCache } from '@web/data';
 import { chooseHlsMode, HlsAdapter } from '@web/player';
 import { applyMode, detectMode } from '@web/ui';
 import { App, type AppDeps } from './App';
+import { linkLanding } from './device-code';
 import type { SocketLike } from './live-channel';
 import { BROADCAST_NAME, type BroadcastLike } from './live-tabs';
 
@@ -31,6 +32,9 @@ function localStorageOrNothing(): Storage | undefined {
 
 const deps: AppDeps = {
   origin: window.location.origin,
+  // Opened at the address a TV shows (WEB-039): the pairing page first, with `?code=` in its field.
+  link: linkLanding(window.location.pathname, window.location.search),
+  leftLink: () => window.history.replaceState(null, '', '/'),
   // Opened at once, so it's ready by the time sign-in finishes.
   cache: openCache(),
   // Only so a refresh token the old stopgap saved here is deleted. The sign-in is an HttpOnly cookie now.

@@ -434,6 +434,13 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* The code typed from a TV (WEB-039) is shown in capitals, whatever case was typed. */
+.app__field .app__code-input {
+  font: var(--type-headline);
+  letter-spacing: var(--type-headline-letter-spacing);
+  text-transform: uppercase;
+}
+
 .app__code {
   font: var(--type-headline);
   letter-spacing: var(--type-headline-letter-spacing);
