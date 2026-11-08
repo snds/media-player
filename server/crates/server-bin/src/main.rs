@@ -238,6 +238,14 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
         format!("Setup code file: {}", setup_path.display())
     };
 
+    // The browser app's build, read once (SRV-228). Without one the server still runs.
+    let web = mp_api::WebApp::from_config(&config);
+    match web.missing_reason() {
+        None => tracing::info!(files = web.file_count(), "serving the web app"),
+        Some(reason) => {
+            tracing::warn!(%reason, "the web app isn't installed, so browsers are told so")
+        }
+    }
     let state = AppState {
         db: db.clone(),
         config: config_handle,
@@ -252,6 +260,7 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
         playback: playback.clone(),
         events: events.clone(),
         limiter: Arc::new(mp_api::RateLimiter::new(config.limits.tracked_keys)),
+        web: Arc::new(web),
     };
     let listener = tokio::net::TcpListener::bind(config.bind)
         .await

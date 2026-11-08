@@ -22,9 +22,16 @@ pub const ENV_CONFIG_FILE: &str = "MP_SERVER_CONFIG";
 
 #[derive(Debug, Clone, Copy)]
 enum Kind {
-    Text { max_len: usize },
-    Int { min: i64, max: i64 },
+    Text {
+        max_len: usize,
+    },
+    Int {
+        min: i64,
+        max: i64,
+    },
     Directory,
+    /// A folder that may be empty (meaning a default) and may not exist yet.
+    OptionalFolder,
     OptionalExecutable,
     LoopbackAddress,
     DatabaseUrl,
@@ -57,7 +64,7 @@ enum DefaultValue {
 /// `scan.ffprobe_path` (the server runs that file, so an API write would be code execution);
 /// `database.url` and `server.data_dir` (needed before the database opens);
 /// `server.bind`, `jobs.workers`, `playback.segment_cache_max_mb`, `scan.watch` and
-/// `scan.reconcile_interval_mins` (read once at startup);
+/// `scan.reconcile_interval_mins` and `web.root` (read once at startup);
 /// `server.trusted_proxies` (it decides whose address a request is counted against, so it comes
 /// only from the file or the environment, SRV-026); `limits.tracked_keys` (it sizes the rate
 /// limiter's memory once, at startup).
@@ -315,6 +322,16 @@ pub const SETTINGS: &[Setting] = &[
         is_editable: false,
         is_secret: false,
     },
+    // The folder holding the browser app's build (SRV-228), read once at start. Empty means the
+    // `web` folder beside the server program. Not editable through the API: it decides what code
+    // every browser that opens the server runs.
+    Setting {
+        key: "web.root",
+        kind: Kind::OptionalFolder,
+        default: DefaultValue::Text(""),
+        is_editable: false,
+        is_secret: false,
+    },
 ];
 
 /// Where a setting's value came from.
@@ -381,6 +398,8 @@ pub struct Config {
     pub watch_folders: bool,
     /// Minutes between full walks of every library (SRV-042).
     pub reconcile_interval_mins: u64,
+    /// `web.root`: where the browser app's build is. `None` means the `web` folder beside the program.
+    pub web_root: Option<PathBuf>,
 }
 
 /// How many requests each kind of caller may make in one window (SRV-026). Each limit counts on its
@@ -617,6 +636,9 @@ impl Layers {
             segment_cache_max_mb: int("playback.segment_cache_max_mb") as u64,
             watch_folders: values["scan.watch"].0.as_bool() != Some(false),
             reconcile_interval_mins: int("scan.reconcile_interval_mins") as u64,
+            web_root: Some(text("web.root"))
+                .filter(|root| !root.is_empty())
+                .map(PathBuf::from),
         };
         Ok(Resolved {
             config: Arc::new(config),
@@ -892,6 +914,20 @@ fn check_value(setting: &Setting, raw: &Value) -> Result<Value, ConfigIssue> {
                     "CONFIG.INVALID_VALUE",
                     format!(
                         "Setting `{key}` must name a folder, but {} isn't one.",
+                        shown()
+                    ),
+                ));
+            }
+            Ok(Value::from(text))
+        }
+        // A missing folder isn't an error: the server starts without what it holds, and says so.
+        Kind::OptionalFolder => {
+            let text = as_text()?;
+            if text.len() > 4096 || text.contains('\0') {
+                return Err(issue(
+                    "CONFIG.INVALID_VALUE",
+                    format!(
+                        "Setting `{key}` must be a folder's path, but {} isn't.",
                         shown()
                     ),
                 ));
@@ -1237,6 +1273,25 @@ mod tests {
             handle.get().server_name,
             "Media server",
             "removing an override restores"
+        );
+    }
+
+    #[test]
+    fn web_root_is_empty_by_default_and_need_not_exist() {
+        assert_eq!(resolve("", &[]).unwrap().config().web_root, None);
+        let config = resolve("[web]\nroot = \"/no/such/build\"\n", &[])
+            .unwrap()
+            .config();
+        assert_eq!(config.web_root, Some(PathBuf::from("/no/such/build")));
+        let issue = only_issue(resolve("[web]\nroot = 3\n", &[]).unwrap_err());
+        assert_eq!(issue.setting, "web.root");
+        // Not changeable through the admin API: it decides what code browsers run.
+        assert!(
+            !SETTINGS
+                .iter()
+                .find(|s| s.key == "web.root")
+                .unwrap()
+                .is_editable
         );
     }
 

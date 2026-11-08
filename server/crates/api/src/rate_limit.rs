@@ -336,7 +336,11 @@ pub(crate) async fn guard(
         .map_or_else(|| "unknown".to_owned(), |ip| ip.to_string());
     request.extensions_mut().insert(ClientAddr(address.clone()));
     let path = request.uri().path();
-    if !is_media_read(request.method(), path) {
+    // Neither media reads nor the web app's files are counted: a page load fetches several files,
+    // and a film hundreds of segments (SRV-228).
+    if !is_media_read(request.method(), path)
+        && !crate::web_app::is_app_request(request.method(), path)
+    {
         let anonymous =
             !request.headers().contains_key(header::AUTHORIZATION) || public_paths().contains(path);
         if anonymous && let Err(error) = enforce(&state, &[(Limit::AnonymousPerAddress, &address)])

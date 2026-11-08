@@ -73,3 +73,10 @@ tracked_keys = 10000
 # the network the server's ID, its name, the API version and whether it uses TLS, and nothing else.
 # Off by default. It also waits for a `server.bind` beyond this computer, which this version refuses.
 advertise = false
+
+[web]
+# The folder holding the browser app's build (web/apps/browser after `pnpm build`), served on the same
+# address as the API. Empty means a folder called `web` beside the server program. It's read once at
+# start, so restart after installing a new build. If it's missing, the server still runs, and its
+# front page says the web app isn't installed. Not changeable through the admin API.
+root = ""
