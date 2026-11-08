@@ -15,6 +15,7 @@ import {
 import type { DeviceCaps } from '@web/capabilities';
 import type { CacheScope } from '@web/data';
 import type { MediaRef } from '@web/player';
+import { ChannelRefused } from './live-channel';
 
 type TokenSet = components['schemas']['TokenSet'];
 export type Profile = components['schemas']['Profile'];
@@ -166,6 +167,22 @@ export async function getHome(client: ApiClient): Promise<HomeRails> {
   const { data, error, response } = await client.GET('/api/v1/home', { params: { query: { per_rail: 20 } } });
   if (data) return data;
   return fail(response, error);
+}
+
+/**
+ * A one-time ticket for the event channel (SRV-022, WEB-012), as the ws:// or wss:// URL to open on
+ * `origin`. A 403 means this device may never open it, so ChannelRefused tells the caller to stop trying.
+ * The URL carries the ticket: it is opened, never logged or kept.
+ */
+export async function eventTicketUrl(client: ApiClient, origin: string): Promise<string> {
+  const { data, error, response } = await client.POST('/api/v1/events/tickets');
+  if (!data) {
+    if (response.status === 403) throw new ChannelRefused();
+    return fail(response, error);
+  }
+  const url = new URL(data.url, origin);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  return url.toString();
 }
 
 /** The first page of each group of results: films, shows and episodes this profile may see. */
