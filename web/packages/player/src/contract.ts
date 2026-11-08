@@ -19,6 +19,13 @@ export interface ContractHarness {
   dispose?(): void | Promise<void>;
 }
 
+/** A real engine changes state on the element's own events, so checks after a call wait this long. */
+const SETTLE_MS = 300;
+
+/** The contract's rate limits, written out rather than read from events.ts, so changing one there fails. */
+const MAX_HZ = 4;
+const MIN_GAP_MS = 250;
+
 interface Seen {
   at: number;
   event: PlayerEvent;
@@ -63,9 +70,9 @@ export function adapterContract(name: string, make: () => ContractHarness | Prom
       const positions = of('position', from);
       const seconds = (h.now() - start) / 1000;
       expect(positions.length).toBeGreaterThanOrEqual(Math.floor(seconds));
-      expect(positions.length).toBeLessThanOrEqual(Math.ceil(seconds * 4));
+      expect(positions.length).toBeLessThanOrEqual(Math.ceil(seconds * MAX_HZ));
       for (let i = 1; i < positions.length; i++) {
-        expect(positions[i]!.at - positions[i - 1]!.at).toBeGreaterThanOrEqual(250);
+        expect(positions[i]!.at - positions[i - 1]!.at).toBeGreaterThanOrEqual(MIN_GAP_MS);
         expect(positions[i]!.event.positionMs).toBeGreaterThan(positions[i - 1]!.event.positionMs);
       }
     });
@@ -75,6 +82,7 @@ export function adapterContract(name: string, make: () => ContractHarness | Prom
       await h.adapter.play();
       await h.wait(1000);
       h.adapter.pause();
+      await h.wait(SETTLE_MS);
       expect(states().at(-1)).toBe('paused');
       const from = seen.length;
       await h.wait(1500);
@@ -108,6 +116,7 @@ export function adapterContract(name: string, make: () => ContractHarness | Prom
       await h.adapter.play();
       await h.wait(600);
       h.adapter.stop();
+      await h.wait(SETTLE_MS);
       expect(states().at(-1)).toBe('idle');
       const from = seen.length;
       await h.wait(1500);
@@ -121,6 +130,7 @@ export function adapterContract(name: string, make: () => ContractHarness | Prom
       await h.adapter.play();
       h.adapter.pause();
       h.adapter.pause();
+      await h.wait(SETTLE_MS);
       const list = states();
       for (let i = 1; i < list.length; i++) expect(list[i]).not.toBe(list[i - 1]);
     });

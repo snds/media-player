@@ -2,7 +2,19 @@
 
 One interface for every web player engine (WEB-013). It's the TypeScript form of `PlayerEngine` in [engineering/core/05](../../../engineering/core/05-surface-adapter-contract.md) section 3.1.
 
-Planned adapters, each its own ticket: hls.js over MSE and native HLS ([WEB-051](../../../backlog/web.md)), webOS `<video>` (TVW-030), Tizen AVPlay (TVW-031) and the Tauri mpv bridge. Only the fake adapter exists today.
+Adapters:
+
+- **`HlsAdapter`** ([src/hls.ts](src/hls.ts), [WEB-051](../../../backlog/web.md)): HLS through hls.js over MSE, or native HLS where `chooseHlsMode()` picks it (Safari). A `file` source plays in the element. hls.js is loaded on first use, so it isn't in the app's first download. Its `id` is the capability report's engine name, `mse` or `native-hls`.
+- **`FakeAdapter`**: timers and no media, for tests.
+- Still to come, each its own ticket: webOS `<video>` (TVW-030), Tizen AVPlay (TVW-031) and the Tauri mpv bridge.
+
+What `HlsAdapter` can't do in a browser:
+
+- **Headers on native HLS or a file.** Only hls.js sends `source.headers`. The element can't, so those URLs must work without them, as signed links will (SRV-223).
+- **`setAudioDelay` and `setSubtitleOffset`.** A non-zero value sends a non-fatal `PLAYER.UNSUPPORTED` error. The subtitle offset belongs to WEB-055's renderer.
+- **The decoder in stats.** It's always `null`, because browsers don't say which decoder runs.
+
+Its error codes are `HLS.<TYPE>.<DETAILS>` from hls.js, such as `HLS.NETWORKERROR.MANIFESTLOADERROR`, and `MEDIA.ERROR` from the element.
 
 ## The interface
 
@@ -45,6 +57,6 @@ States: `idle`, `loading`, `ready`, `playing`, `paused`, `buffering`, `ended`, `
    adapterContract('mse', async () => ({ adapter, source, durationMs, wait, now }));
    ```
 
-   The harness gives a clip of at least 6 seconds, and a `wait` that lets playback time pass. The fake adapter runs it on fake timers in [src/fake.test.ts](src/fake.test.ts). A real engine runs it in a browser, in real time.
+   The harness gives a clip of at least 6 seconds, and a `wait` that lets playback time pass. The fake adapter runs it on fake timers in [src/fake.test.ts](src/fake.test.ts). `HlsAdapter` runs it in headless Chromium, in real time, in [browser-test/hls.browser.test.ts](browser-test/hls.browser.test.ts). That test plays a synthetic 8 s clip, checked in under `browser-test/fixtures/clip` and made by `browser-test/make-clip.sh`.
 
 `FakeAdapter` is a timer-driven engine with no media, for testing anything that drives a player.

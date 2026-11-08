@@ -54,8 +54,10 @@ jobs:
       - run: pnpm typecheck
       - name: Tests, including token drift (WEB-006), API client drift (WEB-010) and caps drift (WEB-014)
         run: pnpm test
-      - name: Headless Chromium for the probe test
+      - name: Headless Chromium for the browser tests
         run: pnpm --filter @web/capabilities exec playwright-core install --with-deps chromium-headless-shell
       - name: Capability probe in headless Chromium (WEB-014)
         run: pnpm --filter @web/capabilities run test:browser
+      - name: HLS player adapter contract in headless Chromium, on the checked-in synthetic clip (WEB-051)
+        run: pnpm --filter @web/player run test:browser
       - run: pnpm build
