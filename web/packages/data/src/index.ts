@@ -5,6 +5,7 @@ export {
   DEFAULT_LIMITS,
   ENTRY_FORMAT,
   UPGRADES,
+  memoryCache,
   noCache,
   openCache,
   type CacheLimits,
