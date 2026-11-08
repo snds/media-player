@@ -119,6 +119,9 @@ pub(crate) struct PasskeyList {
 }
 
 /// List the caller's passkeys.
+///
+/// Oldest first, with when each last signed in. `is_available` says whether passkeys can be added
+/// and used on this server now, so a settings screen can hide the button when they can't.
 #[utoipa::path(
     get,
     path = "/api/v1/auth/passkeys",

@@ -206,7 +206,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the caller's passkeys. */
+        /**
+         * List the caller's passkeys.
+         * @description Oldest first, with when each last signed in. `is_available` says whether passkeys can be added
+         *     and used on this server now, so a settings screen can hide the button when they can't.
+         */
         get: operations["list_passkeys"];
         put?: never;
         post?: never;
