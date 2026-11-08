@@ -8429,7 +8429,7 @@
             "items": {
               "$ref": "#/components/schemas/GpuUse"
             },
-            "description": "Graphics devices the server found. Each has `busy_percent` only where the platform gives it:\nmacOS always, Windows from the second reading on, Linux only for AMD cards. Intel graphics on\nLinux (an N100's) and NVIDIA on Linux are listed without it, and other systems list none."
+            "description": "Graphics devices the server found. Each has `busy_percent` only where the platform gives it:\nmacOS and Windows always, Linux only for AMD cards. Intel graphics on\nLinux (an N100's) and NVIDIA on Linux are listed without it, and other systems list none."
           },
           "machine_cpu_percent": {
             "type": [

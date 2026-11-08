@@ -1262,7 +1262,7 @@ pub(crate) struct ServerResources {
     /// How many of those programs are running.
     pub ffmpeg_processes: u32,
     /// Graphics devices the server found. Each has `busy_percent` only where the platform gives it:
-    /// macOS always, Windows from the second reading on, Linux only for AMD cards. Intel graphics on
+    /// macOS and Windows always, Linux only for AMD cards. Intel graphics on
     /// Linux (an N100's) and NVIDIA on Linux are listed without it, and other systems list none.
     pub gpus: Vec<GpuUse>,
     /// When this was read.

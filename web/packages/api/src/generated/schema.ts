@@ -3146,7 +3146,7 @@ export interface components {
             ffmpeg_processes: number;
             /**
              * @description Graphics devices the server found. Each has `busy_percent` only where the platform gives it:
-             *     macOS always, Windows from the second reading on, Linux only for AMD cards. Intel graphics on
+             *     macOS and Windows always, Linux only for AMD cards. Intel graphics on
              *     Linux (an N100's) and NVIDIA on Linux are listed without it, and other systems list none.
              */
             gpus: components["schemas"]["GpuUse"][];

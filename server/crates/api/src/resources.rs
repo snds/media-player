@@ -12,8 +12,9 @@
 //! can't be read is listed with no `busy_percent` rather than a guess:
 //!
 //! - macOS: every graphics device, with its use (IOKit's "Device Utilization %", through `sysinfo`).
-//! - Windows: every adapter, with its use from the second reading on (performance counters, through
-//!   `sysinfo`).
+//! - Windows: every adapter, with its use (performance counters, through `sysinfo`). The use is a
+//!   difference between two looks, and the reader can't be kept between requests, so each reading
+//!   takes two, 200 ms apart.
 //! - Linux: every graphics card in `/sys/class/drm`. Only AMD's driver gives its use there
 //!   (`gpu_busy_percent`). Intel's, which an N100 has, doesn't: reading it needs perf counters and
 //!   root. NVIDIA's needs its own library (NVML), which isn't loaded here. Both are listed with no use.
@@ -68,7 +69,7 @@ pub struct Resources {
 #[derive(Default)]
 struct Sampler {
     system: Option<System>,
-    #[cfg(any(target_os = "macos", windows))]
+    #[cfg(target_os = "macos")]
     gpus: Option<sysinfo::Gpus>,
     last: Option<(Instant, Reading)>,
 }
@@ -125,21 +126,26 @@ impl Sampler {
         reading
     }
 
-    #[cfg(any(target_os = "macos", windows))]
+    #[cfg(target_os = "macos")]
     fn gpus(&mut self) -> Vec<GpuReading> {
         match self.gpus.as_mut() {
             Some(gpus) => gpus.refresh(true),
             None => self.gpus = sysinfo::Gpus::new_with_refreshed_list().ok(),
         }
-        self.gpus
-            .iter()
-            .flat_map(|gpus| gpus.iter())
-            .map(|gpu| GpuReading {
-                vendor: gpu.vendor().map(str::to_owned),
-                model: gpu.model().map(str::to_owned),
-                busy_percent: gpu.usage().filter(|u| u.is_finite()),
-            })
-            .collect()
+        self.gpus.as_ref().map(gpu_readings).unwrap_or_default()
+    }
+
+    /// Windows' reader holds handles that can't move between threads, so it can't be kept in the
+    /// shared sampler. Its use is a difference between two looks, so each reading takes two, 200 ms
+    /// apart, on the blocking thread that asked.
+    #[cfg(windows)]
+    fn gpus(&mut self) -> Vec<GpuReading> {
+        let Ok(mut gpus) = sysinfo::Gpus::new_with_refreshed_list() else {
+            return Vec::new();
+        };
+        std::thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
+        gpus.refresh(true);
+        gpu_readings(&gpus)
     }
 
     #[cfg(target_os = "linux")]
@@ -151,6 +157,17 @@ impl Sampler {
     fn gpus(&mut self) -> Vec<GpuReading> {
         Vec::new()
     }
+}
+
+#[cfg(any(target_os = "macos", windows))]
+fn gpu_readings(gpus: &sysinfo::Gpus) -> Vec<GpuReading> {
+    gpus.iter()
+        .map(|gpu| GpuReading {
+            vendor: gpu.vendor().map(str::to_owned),
+            model: gpu.model().map(str::to_owned),
+            busy_percent: gpu.usage().filter(|u| u.is_finite()),
+        })
+        .collect()
 }
 
 /// Looks at the processors and every process again. Only processor time is read for each process.
