@@ -74,6 +74,7 @@ async fn app(position_every: Duration) -> (App, SocketAddr, String, String) {
                 content_rating: None,
                 season_number: None,
                 episode_number: None,
+                air_date: None,
                 match_source: FieldSource::Nfo,
                 confidence_pct: 95,
             }),

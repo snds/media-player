@@ -302,6 +302,7 @@ async fn exercise(db: &Db) {
 
     items(db, &lib.id, &folders[0].id, &a, &b).await;
     search_and_rails(db).await;
+    dated_episodes_and_shared_files(db).await;
     pairing_queue(db).await;
 
     // A scan of part of a folder flags only what's under it (SRV-042): not a sibling folder whose
@@ -366,6 +367,7 @@ fn facts(title: &str, source: FieldSource, keys: &[&str]) -> ItemFacts {
         content_rating: None,
         season_number: None,
         episode_number: None,
+        air_date: None,
         match_source: source,
         confidence_pct: 80,
     }
@@ -530,6 +532,7 @@ async fn items(db: &Db, library_id: &str, folder_id: &str, a: &str, b: &str) {
         show,
         season,
         episode,
+        also: Vec::new(),
     };
     let episode_id = db
         .apply_file_match(&file_match(&c, library_id, target.clone()))
@@ -648,6 +651,7 @@ fn episode(season: i64, number: i64, title: &str, age: Option<i64>) -> MatchTarg
         show,
         season: s,
         episode: e,
+        also: Vec::new(),
     }
 }
 
@@ -885,6 +889,369 @@ async fn search_and_rails(db: &Db) {
     assert_eq!(db.recently_added(all, 2).await.unwrap().len(), 2);
     assert!(db.recently_added(nothing, 50).await.unwrap().is_empty());
 }
+const DAILY_PROFILE: i64 = 78;
+
+async fn set_daily_watch(db: &Db, item_id: &str, state: WatchState) {
+    let mut write = db.sync_write(DAILY_PROFILE).await.unwrap();
+    write.put_watch_state(item_id, &state).await.unwrap();
+    write.commit().await.unwrap();
+}
+
+/// An episode of The Ledger, a daily show, as match version `m2` stored it: season = year,
+/// episode = month x 100 + day.
+fn ledger_m2(year: i64, month: i64, day: i64) -> MatchTarget {
+    let show = facts("The Ledger", FieldSource::Filename, &["t:the ledger:"]);
+    let mut season = facts(
+        &format!("Season {year}"),
+        FieldSource::Filename,
+        &[&format!("s:{year}")],
+    );
+    season.sort_title = Some(Sourced::new(format!("{year:05}"), FieldSource::Filename));
+    season.season_number = Some(year);
+    let number = month * 100 + day;
+    let date = format!("{year:04}-{month:02}-{day:02}");
+    let mut episode = facts(&date, FieldSource::Filename, &[&format!("e:{number}")]);
+    episode.sort_title = Some(Sourced::new(format!("{number:05}"), FieldSource::Filename));
+    episode.season_number = Some(year);
+    episode.episode_number = Some(number);
+    MatchTarget::Episode {
+        show,
+        season,
+        episode,
+        also: Vec::new(),
+    }
+}
+
+/// The same episode as match version `m3` reads it: an air date, no numbers, a year group.
+fn ledger_m3(date: &str) -> MatchTarget {
+    let show = facts("The Ledger", FieldSource::Filename, &["t:the ledger:"]);
+    let year = &date[..4];
+    let mut season = facts(year, FieldSource::Filename, &[&format!("y:{year}")]);
+    season.sort_title = Some(Sourced::new(year.to_string(), FieldSource::Filename));
+    let mut episode = facts(date, FieldSource::Filename, &[&format!("d:{date}")]);
+    episode.sort_title = Some(Sourced::new(date.to_string(), FieldSource::Filename));
+    episode.air_date = Some(date.to_string());
+    MatchTarget::Episode {
+        show,
+        season,
+        episode,
+        also: Vec::new(),
+    }
+}
+
+/// An episode of Harbour, season 1, and the episodes after it in the same file.
+fn harbour(first: i64, more: &[i64]) -> MatchTarget {
+    let show = facts("Harbour", FieldSource::Filename, &["t:harbour:"]);
+    let mut season = facts("Season 1", FieldSource::Filename, &["s:1"]);
+    season.season_number = Some(1);
+    let episode_of = |n: i64| {
+        let mut e = facts(
+            &format!("Episode {n}"),
+            FieldSource::Filename,
+            &[&format!("e:{n}")],
+        );
+        e.season_number = Some(1);
+        e.episode_number = Some(n);
+        e
+    };
+    MatchTarget::Episode {
+        show,
+        season,
+        episode: episode_of(first),
+        also: more.iter().map(|n| episode_of(*n)).collect(),
+    }
+}
+
+/// Daily shows by air date and files holding several episodes (SRV-050, match version `m3`):
+/// moving `m2`'s made-up numbers over without losing watch history or locks, next up in air date
+/// order, and the watched rule for a shared file.
+async fn dated_episodes_and_shared_files(db: &Db) {
+    let lib = db
+        .create_library(NewLibrary {
+            name: "Daily".into(),
+            content_type: "shows".into(),
+            folders: vec![NewFolder {
+                path: "/daily".into(),
+                detected_content_type: "shows".into(),
+                detected_confidence_pct: 90,
+                is_mixed: false,
+            }],
+        })
+        .await
+        .unwrap();
+    let folder = db.library_folders(&lib.id).await.unwrap()[0].id.clone();
+    let (l, f) = (lib.id.as_str(), folder.as_str());
+    let all = ContentFilter::from(LibraryFilter::All);
+
+    // Two episodes stored the old way, one with a locked title and both with watch history.
+    let first = add(
+        db,
+        l,
+        f,
+        "Ledger/The Ledger 2024-03-15.mkv",
+        ledger_m2(2024, 3, 15),
+    )
+    .await;
+    let second = add(
+        db,
+        l,
+        f,
+        "Ledger/The.Ledger.2024.03.16.mkv",
+        ledger_m2(2024, 3, 16),
+    )
+    .await;
+    let season = db.item(&first).await.unwrap().unwrap().parent_id.unwrap();
+    assert_eq!(
+        db.item(&season).await.unwrap().unwrap().season_number,
+        Some(2024)
+    );
+    assert!(
+        db.lock_item_field(&first, &ItemEdit::Title("Opening night".into()))
+            .await
+            .unwrap()
+    );
+    set_daily_watch(db, &first, watch(0, true, false, 1_000)).await;
+    set_daily_watch(db, &second, watch(700, false, true, 1_100)).await;
+    // A season 2024 an NFO gave, whose name holds no date, isn't a made-up number.
+    let mut real = harbour(316, &[]);
+    if let MatchTarget::Episode {
+        season, episode, ..
+    } = &mut real
+    {
+        season.keys = vec!["s:2024".into()];
+        season.season_number = Some(2024);
+        episode.season_number = Some(2024);
+    }
+    let real = add(db, l, f, "Harbour/Harbour S2024E316.mkv", real).await;
+
+    // The server starts: the old rows move over, and only once.
+    assert_eq!(db.move_dated_episodes_to_air_dates().await.unwrap(), 2);
+    assert_eq!(db.move_dated_episodes_to_air_dates().await.unwrap(), 0);
+    db.migrate().await.unwrap();
+    let moved = db.item(&first).await.unwrap().unwrap();
+    assert_eq!(
+        (
+            moved.season_number,
+            moved.episode_number,
+            moved.air_date.as_deref(),
+            moved.sort_title.as_str(),
+            moved.title.as_str()
+        ),
+        (
+            None,
+            None,
+            Some("2024-03-15"),
+            "2024-03-15",
+            "Opening night"
+        ),
+        "same item, the date in place of the numbers, the lock kept"
+    );
+    let group = db.item(&season).await.unwrap().unwrap();
+    assert_eq!(
+        (
+            group.title.as_str(),
+            group.sort_title.as_str(),
+            group.season_number
+        ),
+        ("2024", "2024", None)
+    );
+    let untouched = db.item(&real).await.unwrap().unwrap();
+    assert_eq!(
+        (
+            untouched.season_number,
+            untouched.episode_number,
+            untouched.air_date
+        ),
+        (Some(2024), Some(316), None)
+    );
+    assert_eq!(
+        db.watch_state(DAILY_PROFILE, &first)
+            .await
+            .unwrap()
+            .unwrap()
+            .is_watched,
+        1,
+        "watch history stays with the item"
+    );
+
+    // The next scan reads them the new way. New files, even ones matched before the old ones are
+    // read again, join the same year group; the old ones keep their items and the lock holds.
+    // Added out of date order, so their IDs don't sort the way their dates do.
+    let later = add(
+        db,
+        l,
+        f,
+        "Ledger/The Ledger 2024-03-20.mkv",
+        ledger_m3("2024-03-20"),
+    )
+    .await;
+    let sooner = add(
+        db,
+        l,
+        f,
+        "Ledger/The Ledger 2024-03-17.mkv",
+        ledger_m3("2024-03-17"),
+    )
+    .await;
+    for id in [&later, &sooner] {
+        assert_eq!(
+            db.item(id).await.unwrap().unwrap().parent_id.unwrap(),
+            season
+        );
+    }
+    let copy = add(
+        db,
+        l,
+        f,
+        "Ledger/HD/The Ledger 2024-03-15.mkv",
+        ledger_m3("2024-03-15"),
+    )
+    .await;
+    assert_eq!(copy, first, "a second version joins the moved episode");
+    let file_of =
+        |item: String| async move { db.item_files(&item, 1).await.unwrap()[0].id.clone() };
+    let first_file = file_of(first.clone()).await;
+    let again = db
+        .apply_file_match(&file_match(&first_file, l, ledger_m3("2024-03-15")))
+        .await
+        .unwrap();
+    assert_eq!(again, first);
+    assert_eq!(
+        db.item(&first).await.unwrap().unwrap().title,
+        "Opening night"
+    );
+    let seasons = db
+        .items_page(l, group.parent_id.as_deref(), None, 10)
+        .await
+        .unwrap();
+    assert_eq!(seasons.len(), 1, "one year group, not a second 2024");
+
+    // Next up goes by air date. The second is in progress, so it's in continue watching instead.
+    assert!(db.next_up(DAILY_PROFILE, all, 20).await.unwrap().is_empty());
+    set_daily_watch(db, &second, watch(0, true, false, 1_200)).await;
+    assert_eq!(
+        titles(&db.next_up(DAILY_PROFILE, all, 20).await.unwrap()),
+        ["2024-03-17"]
+    );
+    set_daily_watch(db, &sooner, watch(0, true, false, 1_300)).await;
+    assert_eq!(
+        titles(&db.next_up(DAILY_PROFILE, all, 20).await.unwrap()),
+        ["2024-03-20"]
+    );
+    // Sorting a year's episodes by sort title sorts them by air date.
+    let mut episodes = db.items_page(l, Some(&season), None, 10).await.unwrap();
+    episodes.sort_by(|a, b| a.sort_title.cmp(&b.sort_title));
+    assert_eq!(
+        episodes
+            .iter()
+            .map(|e| e.air_date.as_deref().unwrap())
+            .collect::<Vec<_>>(),
+        ["2024-03-15", "2024-03-16", "2024-03-17", "2024-03-20"]
+    );
+
+    // A file holding episodes 3 and 4: two items, one file, playback starting at 3.
+    // Match version `m2` stored only the first; read again, the file keeps that item and its
+    // history, and gains the second.
+    add(db, l, f, "Harbour/Harbour S01E02.mkv", harbour(2, &[])).await;
+    let three = add(db, l, f, "Harbour/Harbour S01E03E04.mkv", harbour(3, &[])).await;
+    set_daily_watch(db, &three, watch(300, false, true, 1_500)).await;
+    let shared_file = db.item_files(&three, 1).await.unwrap()[0].id.clone();
+    let touched = db
+        .apply_file_match_items(&file_match(&shared_file, l, harbour(3, &[4])))
+        .await
+        .unwrap();
+    assert_eq!(touched[0].id, three, "the file keeps its item");
+    assert_eq!(
+        touched.iter().filter(|t| t.created).count(),
+        1,
+        "only episode 4 is new: {touched:?}"
+    );
+    assert_eq!(
+        db.watch_state(DAILY_PROFILE, &three)
+            .await
+            .unwrap()
+            .unwrap()
+            .position_secs,
+        300
+    );
+    let five = add(db, l, f, "Harbour/Harbour S01E05.mkv", harbour(5, &[])).await;
+    let harbour_season = db.item(&three).await.unwrap().unwrap().parent_id.unwrap();
+    let in_season = db
+        .items_page(l, Some(&harbour_season), None, 10)
+        .await
+        .unwrap();
+    let four = in_season
+        .iter()
+        .find(|e| e.episode_number == Some(4))
+        .expect("episode 4 has an item")
+        .clone();
+    for e in [db.item(&three).await.unwrap().unwrap(), four.clone()] {
+        assert_eq!(
+            (e.file_episode_first, e.file_episode_last),
+            (Some(3), Some(4)),
+            "episode {:?}",
+            e.episode_number
+        );
+    }
+    let shared = db.item_files(&three, 10).await.unwrap();
+    assert_eq!(
+        db.item_files(&four.id, 10).await.unwrap()[0].id,
+        shared[0].id
+    );
+    assert_eq!(shared[0].item_id.as_deref(), Some(three.as_str()));
+    assert!(
+        db.streams_for_item(&four.id).await.unwrap().is_empty(),
+        "no tracks stored, but the query runs"
+    );
+    let two_id = in_season
+        .iter()
+        .find(|e| e.episode_number == Some(2))
+        .unwrap()
+        .id
+        .clone();
+    assert_eq!(
+        (
+            db.item(&two_id).await.unwrap().unwrap().file_episode_first,
+            db.item(&five).await.unwrap().unwrap().file_episode_first
+        ),
+        (None, None),
+        "a file of its own has no marker"
+    );
+
+    // The watched rule: the file finishing, played as episode 3 to 90% of its length, finishes
+    // episode 4 too. Next up skips to 5, and 4's own progress leaves continue watching.
+    set_daily_watch(db, &two_id, watch(0, true, false, 2_000)).await;
+    set_daily_watch(db, &four.id, watch(900, false, true, 2_100)).await;
+    let continuing = db.continue_watching(DAILY_PROFILE, all, 20).await.unwrap();
+    assert!(continuing.iter().any(|r| r.item.id == four.id));
+    set_daily_watch(db, &three, watch(5_500, false, true, 2_200)).await;
+    let up = db.next_up(DAILY_PROFILE, all, 20).await.unwrap();
+    assert!(up.iter().any(|r| r.id == five), "{:?}", titles(&up));
+    assert!(up.iter().all(|r| r.id != four.id), "{:?}", titles(&up));
+    let continuing = db.continue_watching(DAILY_PROFILE, all, 20).await.unwrap();
+    assert!(
+        continuing
+            .iter()
+            .all(|r| r.item.id != four.id && r.item.id != three),
+        "finished with its file"
+    );
+    // The other way round: episode 2 rewatched since, so next up would go back to 3, but 3 and 4
+    // share a file that's finished, so it's 5 still.
+    set_daily_watch(db, &two_id, watch(0, true, false, 2_300)).await;
+    let up = db.next_up(DAILY_PROFILE, all, 20).await.unwrap();
+    assert!(up.iter().any(|r| r.id == five), "{:?}", titles(&up));
+
+    // Read again as one episode, the file lets go of episode 4 and both markers clear.
+    db.apply_file_match(&file_match(&shared_file, l, harbour(3, &[])))
+        .await
+        .unwrap();
+    assert!(db.item_files(&four.id, 10).await.unwrap().is_empty());
+    for id in [&three, &four.id] {
+        let e = db.item(id).await.unwrap().unwrap();
+        assert_eq!((e.file_episode_first, e.file_episode_last), (None, None));
+    }
+}
+
 /// The admin queue of devices asking to pair from the local network (SRV-039).
 async fn pairing_queue(db: &Db) {
     let now = now_ms();

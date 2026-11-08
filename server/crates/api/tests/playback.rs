@@ -271,6 +271,7 @@ async fn rate_for_all_ages(app: &App, library_id: &str, file_id: &str) {
         )),
         season_number: None,
         episode_number: None,
+        air_date: None,
         match_source: FieldSource::Nfo,
         confidence_pct: 95,
     };

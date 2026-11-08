@@ -8,11 +8,15 @@
 //! The definitions:
 //!
 //! - **Finished:** marked watched, or played to at least [`FINISHED_PCT`]% of its longest version,
-//!   when the length is known.
+//!   when the length is known. A file holding several episodes (`S01E03-E04`) is one play: when
+//!   any of its episodes is finished, every episode in that file counts as finished, so next up
+//!   carries on after the file's last episode. The file's playback starts at its first episode,
+//!   so progress part way through belongs to whichever episode the client played it as.
 //! - **Continue watching:** films and episodes with progress newer than any "remove from continue
 //!   watching", at least [`CONTINUE_MIN_SECS`] seconds in, and not finished. Newest progress first.
 //! - **Next up:** for each show, starting from its most recently finished episode, the next episode
-//!   in season and episode order that isn't finished. Specials (season 0) are skipped. A show whose
+//!   in season and episode order that isn't finished. Specials (season 0) are skipped. A daily
+//!   show's episodes, which have an air date and no number, go in air date order instead. A show whose
 //!   next episode is already in continue watching shows nothing here, since it's in that rail.
 //!   Shows with the newest activity first.
 //! - **Recently added:** films and shows, newest first. A show counts as added again when it gets a
@@ -60,9 +64,26 @@ pub struct ContinueRow {
     pub duration_ms: Option<i64>,
 }
 
-/// The length of item `{item}`'s longest version, 0 when unknown.
+/// The length of item `{item}`'s longest version, 0 when unknown. A file an episode shares with
+/// others counts as one of its versions.
 fn longest(item: &str) -> String {
-    format!("COALESCE((SELECT MAX(f.duration_ms) FROM media_files f WHERE f.item_id = {item}), 0)")
+    format!(
+        "COALESCE((SELECT MAX(f.duration_ms) FROM media_files f WHERE f.item_id = {item}
+             OR f.id IN (SELECT fe.file_id FROM file_episodes fe WHERE fe.item_id = {item})), 0)"
+    )
+}
+
+/// SQL that's true when another episode in a file that item `{item}` shares is finished for
+/// profile `{profile}`. A file holding several episodes is one play, so finishing it finishes
+/// them all.
+fn finished_with_file(profile: &str, item: &str) -> String {
+    format!(
+        "EXISTS (SELECT 1 FROM file_episodes sa
+             JOIN file_episodes sb ON sb.file_id = sa.file_id AND sb.item_id <> sa.item_id
+             JOIN watch_states ws ON ws.profile_sync_id = {profile} AND ws.item_id = sb.item_id
+             WHERE sa.item_id = {item} AND {finished})",
+        finished = finished("ws", "ws.item_id"),
+    )
 }
 
 /// SQL that's true when watch state `{w}` of item `{item}` is finished.
@@ -98,11 +119,13 @@ impl Db {
              FROM watch_states w
              JOIN items i ON i.id = w.item_id{joins}
              WHERE w.profile_sync_id = $1 AND w.in_continue = 1 AND w.position_secs >= $2
-               AND i.kind IN ('movie', 'episode') AND NOT {finished}{clauses}
+               AND i.kind IN ('movie', 'episode') AND NOT {finished}
+               AND NOT {with_file}{clauses}
              ORDER BY w.last_progress_ms DESC, i.id ASC
              LIMIT ${next}",
             length = longest("i.id"),
             finished = finished("w", "i.id"),
+            with_file = finished_with_file("$1", "i.id"),
             joins = scope.joins,
             clauses = scope.clauses,
         );
@@ -137,13 +160,16 @@ impl Db {
         struct Anchor {
             show_id: String,
             season_number: i64,
-            episode_number: i64,
+            episode_number: Option<i64>,
+            air_date: Option<String>,
         }
         // The finished episodes, newest first. Each show's first one is where it carries on from.
+        // The other episodes in its file count as finished too, so they're passed over below.
         let anchors = sqlx::query_as::<_, Anchor>(sqlx::AssertSqlSafe(format!(
             "SELECT se.parent_id AS show_id,
                     COALESCE(e.season_number, se.season_number, 0) AS season_number,
-                    COALESCE(e.episode_number, 0) AS episode_number
+                    e.episode_number,
+                    e.air_date
              FROM watch_states w
              JOIN items e ON e.id = w.item_id
              JOIN items se ON se.id = e.parent_id
@@ -158,15 +184,21 @@ impl Db {
         .fetch_all(&self.pool)
         .await?;
 
+        let columns = prefixed(ITEM_COLUMNS, "i");
+        let not_finished = format!(
+            "(w.item_id IS NULL OR NOT {finished}) AND NOT {with_file}",
+            finished = finished("w", "i.id"),
+            with_file = finished_with_file("$1", "i.id"),
+        );
+        // Numbered episodes: the first after the anchor, in season and episode order, that isn't
+        // finished, and whether it's in progress.
         let mut next = 6;
-        let Some(scope) = FilterSql::new(filter, &mut next) else {
+        let Some(numbered_scope) = FilterSql::new(filter, &mut next) else {
             return Ok(Vec::new());
         };
-        let columns = prefixed(ITEM_COLUMNS, "i");
         let season = "COALESCE(i.season_number, se.season_number, 0)";
         let episode = "COALESCE(i.episode_number, 0)";
-        // The first episode after the anchor that isn't finished, and whether it's in progress.
-        let sql = format!(
+        let numbered_sql = format!(
             "SELECT {columns}, COALESCE(w.in_continue, 0) AS in_continue,
                     COALESCE(w.position_secs, 0) AS position_secs
              FROM items i
@@ -174,12 +206,31 @@ impl Db {
              LEFT JOIN watch_states w ON w.profile_sync_id = $1 AND w.item_id = i.id{joins}
              WHERE se.parent_id = $2 AND i.kind = 'episode' AND {season} >= 1
                AND ({season} > $3 OR ({season} = $4 AND {episode} > $5))
-               AND (w.item_id IS NULL OR NOT {finished}){clauses}
+               AND {not_finished}{clauses}
              ORDER BY {season} ASC, {episode} ASC, i.id ASC
              LIMIT 1",
-            finished = finished("w", "i.id"),
-            joins = scope.joins,
-            clauses = scope.clauses,
+            joins = numbered_scope.joins,
+            clauses = numbered_scope.clauses,
+        );
+        // A daily show's episodes, which have an air date and no number: the first aired after
+        // the anchor that isn't finished.
+        let mut next = 4;
+        let Some(dated_scope) = FilterSql::new(filter, &mut next) else {
+            return Ok(Vec::new());
+        };
+        let dated_sql = format!(
+            "SELECT {columns}, COALESCE(w.in_continue, 0) AS in_continue,
+                    COALESCE(w.position_secs, 0) AS position_secs
+             FROM items i
+             JOIN items se ON se.id = i.parent_id
+             LEFT JOIN watch_states w ON w.profile_sync_id = $1 AND w.item_id = i.id{joins}
+             WHERE se.parent_id = $2 AND i.kind = 'episode' AND i.episode_number IS NULL
+               AND i.air_date > $3
+               AND {not_finished}{clauses}
+             ORDER BY i.air_date ASC, i.id ASC
+             LIMIT 1",
+            joins = dated_scope.joins,
+            clauses = dated_scope.clauses,
         );
         #[derive(sqlx::FromRow)]
         struct Candidate {
@@ -197,17 +248,34 @@ impl Db {
             if !seen.insert(anchor.show_id.clone()) {
                 continue;
             }
-            let found = scope
-                .bind(
-                    sqlx::query_as::<_, Candidate>(sqlx::AssertSqlSafe(sql.as_str()))
-                        .bind(profile_sync_id)
-                        .bind(anchor.show_id.as_str())
-                        .bind(anchor.season_number)
-                        .bind(anchor.season_number)
-                        .bind(anchor.episode_number),
-                )
-                .fetch_optional(&self.pool)
-                .await?;
+            let found = match (anchor.episode_number, anchor.air_date.as_deref()) {
+                (None, Some(aired)) => {
+                    dated_scope
+                        .bind(
+                            sqlx::query_as::<_, Candidate>(sqlx::AssertSqlSafe(dated_sql.as_str()))
+                                .bind(profile_sync_id)
+                                .bind(anchor.show_id.as_str())
+                                .bind(aired),
+                        )
+                        .fetch_optional(&self.pool)
+                        .await?
+                }
+                (number, _) => {
+                    numbered_scope
+                        .bind(
+                            sqlx::query_as::<_, Candidate>(sqlx::AssertSqlSafe(
+                                numbered_sql.as_str(),
+                            ))
+                            .bind(profile_sync_id)
+                            .bind(anchor.show_id.as_str())
+                            .bind(anchor.season_number)
+                            .bind(anchor.season_number)
+                            .bind(number.unwrap_or(0)),
+                        )
+                        .fetch_optional(&self.pool)
+                        .await?
+                }
+            };
             match found {
                 Some(c) if c.in_continue == 1 && c.position_secs >= CONTINUE_MIN_SECS => {}
                 Some(c) => out.push(c.item),

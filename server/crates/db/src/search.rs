@@ -426,6 +426,9 @@ mod tests {
             match_confidence_pct: 90,
             created_at_ms: 0,
             updated_at_ms: 0,
+            air_date: None,
+            file_episode_first: None,
+            file_episode_last: None,
         }
     }
 
