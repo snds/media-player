@@ -213,7 +213,11 @@ describe('WEB-018: Dialog', () => {
     const closed = vi.fn();
     render(() => <Page onClose={closed} />);
     await openIt(user);
-    await user.pointer({ keys: '[MouseLeft]', target: document.body });
+    // Wait until Ark listens for clicks outside: it hides the page behind at the same time.
+    await waitFor(() => expect(screen.queryByRole('heading', { level: 1, name: 'Devices' })).toBeNull());
+    await new Promise((r) => setTimeout(r, 50));
+    // A full click (press, release, click) on a real button behind the dialog.
+    await user.click(screen.getByRole('button', { name: 'Elsewhere', hidden: true }));
     // Ark decides on an outside click in its next frame.
     await new Promise((r) => setTimeout(r, 50));
     expect(closed).not.toHaveBeenCalled();
