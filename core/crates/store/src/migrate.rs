@@ -36,9 +36,10 @@ pub struct Schema {
 
 /// What ships. Numbers are stored as described in `sqlite.rs`.
 pub const SCHEMA: Schema = Schema {
-    migrations: &[Migration {
-        version: 1,
-        up: "
+    migrations: &[
+        Migration {
+            version: 1,
+            up: "
             CREATE TABLE clock_state (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
                 device INTEGER NOT NULL,
@@ -69,13 +70,28 @@ pub const SCHEMA: Schema = Schema {
                 position INTEGER NOT NULL
             );
         ",
-        down: "
+            down: "
             DROP TABLE sync_cursor;
             DROP TABLE event_log;
             DROP TABLE event_queue;
             DROP TABLE clock_state;
         ",
-    }],
+        },
+        // CORE-161: the server whose numbers this store's events carry, and the profile's
+        // number there, so a restart keeps syncing as the same device. Durable: losing it
+        // would mean pushing under a number the server never gave.
+        Migration {
+            version: 2,
+            up: "
+                CREATE TABLE server_binding (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    server_url TEXT NOT NULL,
+                    profile INTEGER NOT NULL
+                );
+            ",
+            down: "DROP TABLE server_binding;",
+        },
+    ],
     // No cache tables yet. CORE-031's metadata cache goes here.
     cache: CacheSchema {
         version: 1,

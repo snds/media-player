@@ -13,6 +13,30 @@ fn bad_request(detail: &str) -> CoreError {
     )
 }
 
+/// Arguments that didn't parse. A parse error can quote what it was given, and that could be a
+/// token in the wrong place, so every string in the arguments is blanked from its text.
+fn bad_args(error: &serde_json::Error, args_json: &str) -> CoreError {
+    fn strings(value: &serde_json::Value, out: &mut Vec<String>) {
+        match value {
+            serde_json::Value::String(s) => out.push(s.clone()),
+            serde_json::Value::Array(items) => items.iter().for_each(|v| strings(v, out)),
+            serde_json::Value::Object(fields) => fields.values().for_each(|v| strings(v, out)),
+            _ => {}
+        }
+    }
+    let mut detail = error.to_string();
+    let mut given = Vec::new();
+    if let Ok(value) = serde_json::from_str::<serde_json::Value>(args_json) {
+        strings(&value, &mut given);
+    }
+    // Longest first, so a string inside a longer one can't leave part of the longer one.
+    given.sort_by_key(|s| std::cmp::Reverse(s.len()));
+    for s in given.iter().filter(|s| s.len() >= 4) {
+        detail = detail.replace(s.as_str(), "[redacted]");
+    }
+    bad_request(&detail)
+}
+
 fn reply_json<T: serde::Serialize>(result: Result<T, CoreError>) -> String {
     let reply = match result {
         Ok(value) => serde_json::json!({ "ok": value }),
@@ -33,14 +57,14 @@ macro_rules! route {
                     let parsed: Result<( $($pt,)* ), _> = serde_json::from_str(args_json);
                     match parsed {
                         Ok(( $($pa,)* )) => reply_json(Ok(core.$p($($pa),*))),
-                        Err(e) => reply_json::<()>(Err(bad_request(&e.to_string()))),
+                        Err(e) => reply_json::<()>(Err(bad_args(&e, args_json))),
                     }
                 })*
                 $(stringify!($a) => {
                     let parsed: Result<( $($at,)* ), _> = serde_json::from_str(args_json);
                     match parsed {
                         Ok(( $($aa,)* )) => reply_json(core.$a($($aa),*).await),
-                        Err(e) => reply_json::<()>(Err(bad_request(&e.to_string()))),
+                        Err(e) => reply_json::<()>(Err(bad_args(&e, args_json))),
                     }
                 })*
                 other => reply_json::<()>(Err(bad_request(&format!("unknown call {other}")))),

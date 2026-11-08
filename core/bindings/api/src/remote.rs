@@ -6,23 +6,27 @@
 //! - **A round is push, then pull until a page comes back empty.** The facade's lock is never
 //!   held across the network, and only one round runs at a time; a round asked for while
 //!   another runs waits for it, then runs, so a change that arrived meanwhile is still pulled.
-//! - **The first round of each start takes a new device number** from the server
-//!   (`POST /api/v1/sync/device-ids`), and the profile's number from the session. The facade's
-//!   store is in memory, so its clock state is lost on every restart, and section 2 of the
-//!   rules says a device that lost its clock state must never reuse its old number.
+//! - **The first round with a server takes a new device number** from it
+//!   (`POST /api/v1/sync/device-ids`), and the profile's number from the session. With a data
+//!   folder (CORE-161) the number, and the server it came from, are saved with the clock state,
+//!   so later starts keep it. Without one the store is in memory, its clock state is lost on
+//!   every restart, and section 2 of the rules says such a device must never reuse its old
+//!   number, so each start's first round takes a new one.
 //! - **Events written before that first round are kept.** Nothing has seen them yet, so they
 //!   are renamed to the new number and profile, in order, with their times. A reset's marks for
-//!   the old number move with them.
+//!   the old number move with them. Renaming and recording the server is one atomic step.
 //! - **A core that has synced with one server won't switch to another.** Its events now carry
-//!   that server's numbers. It asks for a restart instead.
+//!   that server's numbers. With a data folder that holds across restarts too.
+//! - **The access token is a secret.** It is kept in memory only, never saved, and blanked
+//!   from every log line, problem text and `Debug` output the core makes.
 
+use crate::local::{Binding, LocalStore};
 use crate::types::*;
 use core_api_client::events::{ChannelSettings, EventChannel, EventSink};
 use core_api_client::sync::SyncCallError;
 use core_api_client::{ApiClient, ApiError, PlainHttp};
 use core_sync::{
-    Change, ClockState, DeviceId, EngineConfig, Event, MemoryStore, Payload, ProfileId, SyncEngine,
-    SyncStore,
+    Change, ClockState, DeviceId, EngineConfig, Event, Payload, ProfileId, SyncEngine, SyncStore,
 };
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -31,8 +35,6 @@ use std::sync::Arc;
 pub(crate) struct ServerLink {
     pub url: String,
     pub client: Arc<ApiClient<PlainHttp>>,
-    /// The engine now writes under this server's numbers.
-    pub bound: bool,
 }
 
 /// The problem a failed call shows on `SyncStatus`, with the catalogue code of what went wrong.
@@ -61,7 +63,7 @@ pub(crate) fn not_linked() -> CoreError {
 pub(crate) fn other_server() -> CoreError {
     CoreError::from_catalogue(
         core_errors::ErrorCode::BadRequest,
-        "This app already syncs with another server. Restart it to use this one.".to_owned(),
+        "This app already syncs with another server, so it can't sync with this one.".to_owned(),
     )
 }
 
@@ -92,21 +94,37 @@ fn renamed(mut e: Event, from: DeviceId, device: DeviceId, profile: ProfileId) -
     e
 }
 
-/// Moves the engine to the server's device and profile numbers. Allowed only while every event
-/// it holds is its own and unsent, and it has never pulled. Otherwise the engine is left as it
-/// was and the answer is `Ok(false)`.
+/// Moves the engine to the server's device and profile numbers, and records the server, as one
+/// step in the store (CORE-161). Allowed only while every event it holds is its own and unsent,
+/// and it has never pulled. Otherwise, or if saving fails, the engine is left as it was.
 pub(crate) fn rebind(
-    engine: &mut SyncEngine<MemoryStore>,
+    engine: &mut SyncEngine<LocalStore>,
     profile_now: ProfileId,
+    binding: &Binding,
     device: DeviceId,
-    profile: ProfileId,
 ) -> Result<bool, core_sync::StoreError> {
     let from = engine.device();
-    if from == device && profile_now == profile {
-        return Ok(true);
-    }
-    let placeholder = SyncEngine::open(MemoryStore::new(), EngineConfig::new(profile), || device)?;
-    let store = std::mem::replace(engine, placeholder).into_store();
+    let placeholder =
+        SyncEngine::open(LocalStore::memory(), EngineConfig::new(profile_now), || {
+            from
+        })?;
+    let mut store = std::mem::replace(engine, placeholder).into_store();
+    let outcome = bind(&mut store, from, binding, device);
+    let (profile, device) = match outcome {
+        Ok(true) => (binding.profile, device),
+        _ => (profile_now, from),
+    };
+    // Reopened from the store in both cases, so a failed save leaves the engine as it was.
+    *engine = SyncEngine::open(store, EngineConfig::new(profile), || device)?;
+    outcome
+}
+
+fn bind(
+    store: &mut LocalStore,
+    from: DeviceId,
+    binding: &Binding,
+    device: DeviceId,
+) -> Result<bool, core_sync::StoreError> {
     let queue = store.queue()?;
     let log = store.all_events()?;
     let queued: BTreeSet<_> = queue.iter().map(|e| e.id).collect();
@@ -116,23 +134,18 @@ pub(crate) fn rebind(
             .iter()
             .all(|e| e.id.device == from && queued.contains(&e.id));
     let Some(clock) = store.load_clock()?.filter(|_| untouched) else {
-        *engine = SyncEngine::open(store, EngineConfig::new(profile_now), || from)?;
         return Ok(false);
     };
     let events: Vec<Event> = queue
         .into_iter()
-        .map(|e| renamed(e, from, device, profile))
+        .map(|e| renamed(e, from, device, binding.profile))
         .collect();
-    let mut fresh = MemoryStore::new();
-    fresh.commit_local(
-        &events,
-        &ClockState {
-            device,
-            hlc: clock.hlc,
-            next_seq: clock.next_seq,
-        },
-    )?;
-    *engine = SyncEngine::open(fresh, EngineConfig::new(profile), || device)?;
+    let clock = ClockState {
+        device,
+        hlc: clock.hlc,
+        next_seq: clock.next_seq,
+    };
+    store.bind_to_server(&events, &clock, binding)?;
     Ok(true)
 }
 

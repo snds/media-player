@@ -18,8 +18,9 @@ api_record! {
 }
 
 api_enum! {
+    @own_debug
     /// What a surface can ask for. Each one maps to the action table in
-    /// core/docs/sync-rules.md.
+    /// core/docs/sync-rules.md. Its Rust `Debug` blanks every token and password.
     pub enum Action {
         ReportProgress { item: String, position_secs: u32 },
         StartOver { item: String },
@@ -49,8 +50,10 @@ api_enum! {
         /// Sync with this server, signed in with this access token (CORE-159). `server_url`
         /// is the address the app signed in to, such as `http://192.168.1.20:8096`. Send it
         /// again with the new token after a refresh. Nothing goes over the network until
-        /// `SyncNow`. Once the core has synced with one server it won't switch to another
-        /// until it restarts. The token is kept in memory only and is never logged.
+        /// `SyncNow`. Once the core has synced with one server it won't switch to another: with
+        /// a data folder (`startWithDataDir`) that holds across restarts, and without one until
+        /// the next start. The token is kept in memory only, never saved, and blanked from the
+        /// core's logs, its problem texts and this type's Rust `Debug` output.
         UseServer { server_url: String, access_token: String },
         /// Push this device's queued changes, then pull and apply everyone else's, until
         /// caught up (CORE-159, `core/docs/sync-rules.md` section 5). The first time, the core
@@ -60,6 +63,41 @@ api_enum! {
         /// state, and after a reconnect. It waits on the network, so call it off the main
         /// thread.
         SyncNow,
+    }
+}
+
+/// Is a field with this name a secret? By name, so a new token or password field is blanked
+/// without anyone remembering to add it.
+fn is_secret_field(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    ["token", "password", "secret", "passphrase"]
+        .iter()
+        .any(|word| name.contains(word))
+}
+
+/// Blanks, in place, the value of every field whose name says it holds a secret, at any depth.
+pub(crate) fn redact_secrets(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::Object(fields) => {
+            for (name, field) in fields.iter_mut() {
+                if is_secret_field(name) {
+                    *field = serde_json::Value::String("[redacted]".to_owned());
+                } else {
+                    redact_secrets(field);
+                }
+            }
+        }
+        serde_json::Value::Array(items) => items.iter_mut().for_each(redact_secrets),
+        _ => {}
+    }
+}
+
+/// Written as its JSON form, with secrets blanked, so `{:?}` never shows an access token.
+impl fmt::Debug for Action {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut value = serde_json::to_value(self).map_err(|_| fmt::Error)?;
+        redact_secrets(&mut value);
+        write!(f, "Action {value}")
     }
 }
 

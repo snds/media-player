@@ -34,6 +34,15 @@ impl Bridge {
         })
     }
 
+    /// As [`Bridge::start`], with the core's sync state kept in `data_dir` (CORE-161), so
+    /// changes not yet synced, the pull cursor and the sync device number survive a restart.
+    pub fn start_in(config_json: &str, data_dir: &std::path::Path) -> Result<Bridge, CoreError> {
+        let config = router::parse_config(config_json)?;
+        Ok(Bridge {
+            core: Core::start_in(config, Box::new(SystemClock), data_dir)?,
+        })
+    }
+
     /// Returns the reply, and the changes as JSON if any screen changed.
     pub async fn invoke(&self, method: &str, args_json: &str) -> (String, Option<String>) {
         let reply = router::invoke(&self.core, method, args_json).await;
@@ -57,7 +66,13 @@ pub mod host {
         config_json: String,
         app: tauri::AppHandle<R>,
     ) -> Result<(), String> {
-        let bridge = Bridge::start(&config_json).map_err(|e| e.to_string())?;
+        // The core keeps its sync state in the app's own data folder (CORE-161). A system
+        // with no such folder still starts, with the state in memory.
+        let bridge = match app.path().app_data_dir() {
+            Ok(dir) => Bridge::start_in(&config_json, &dir.join("core")),
+            Err(_) => Bridge::start(&config_json),
+        }
+        .map_err(|e| e.to_string())?;
         let state = app.state::<CoreState>();
         state
             .0
@@ -135,5 +150,23 @@ mod tests {
         let bridge = Bridge::start(CONFIG).unwrap();
         let (reply, _) = run(bridge.invoke("abi_version", "null"));
         assert_eq!(reply, format!(r#"{{"ok":"{}"}}"#, core_api::CORE_ABI));
+    }
+
+    #[test]
+    fn with_a_data_folder_a_change_survives_a_restart() {
+        let dir = std::env::temp_dir().join(format!("core-tauri-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let action = r#"[{"type":"reportProgress","item":"film","positionSecs":3000}]"#;
+        let bridge = Bridge::start_in(CONFIG, &dir).unwrap();
+        run(bridge.invoke("dispatch", action));
+        drop(bridge);
+        let bridge = Bridge::start_in(CONFIG, &dir).unwrap();
+        let screen = r#"[{"type":"playState","item":"film"}]"#;
+        let (reply, _) = run(bridge.invoke("snapshot", screen));
+        assert!(reply.contains(r#""positionSecs":3000"#), "{reply}");
+        let (reply, _) = run(bridge.invoke("snapshot", r#"[{"type":"syncStatus"}]"#));
+        assert!(reply.contains(r#""queuedEvents":1"#), "{reply}");
+        drop(bridge);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

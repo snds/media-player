@@ -12,9 +12,19 @@ contract = []
 
 [dependencies]
 core-sync.workspace = true
-# bundled: we compile SQLite ourselves, so every surface runs the same version.
-rusqlite = { version = "0.37", features = ["bundled"] }
 serde_json.workspace = true
+
+# Apple: the system's own SQLite (`-lsqlite3`). Every Apple OS ships it, so bundling a second
+# copy only costs size: about 2 MB in a linked app (CORE-161). The package's module map and
+# Package.swift declare the link, so apps don't. The store needs SQLite 3.14 or newer
+# (rusqlite's floor; WAL needs 3.7, WITHOUT ROWID 3.8.2); the OS 26 floors ship far newer.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+rusqlite = { version = "0.37" }
+
+# Everywhere else: bundled, compiled here. Android's NDK gives apps no system SQLite, and on
+# Windows and Linux this keeps one known version.
+[target.'cfg(not(target_vendor = "apple"))'.dependencies]
+rusqlite = { version = "0.37", features = ["bundled"] }
 
 [dev-dependencies]
 core-store = { path = ".", features = ["contract"] }
