@@ -42,6 +42,7 @@ pub use playback::{
     KnownAbilities, MAX_FFMPEG_SESSIONS, MediaFacts, MediaProbe, Playback, ProbeFailure,
     RegisterError,
 };
+pub use routes::discovery::lan_advert;
 
 /// The exact API spec version. Discovery reports it, and it is `info.version` in the document.
 pub const SPEC_VERSION: &str = "1.0.0-alpha.3";

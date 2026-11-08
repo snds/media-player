@@ -29,3 +29,9 @@ ffprobe_path = ""
 probe_workers = 4
 walk_queue_capacity = 256
 probe_timeout_secs = 30
+
+[discovery]
+# Announce this server on the local network with mDNS, so apps find it without an address. It tells
+# the network the server's ID, its name, the API version and whether it uses TLS, and nothing else.
+# Off by default. It also waits for a `server.bind` beyond this computer, which this version refuses.
+advertise = false

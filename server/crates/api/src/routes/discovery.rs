@@ -2,6 +2,8 @@
 //! `PUBLIC_ROUTES` in `tests/spec.rs`: these two, setup, password sign-in, token refresh, and
 //! starting and polling a device code. Invite redemption joins it with its ticket.
 
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+
 use axum::Json;
 use axum::extract::State;
 use axum::http::header;
@@ -51,7 +53,14 @@ pub(crate) struct ServerDiscovery {
     responses((status = 200, description = "Server identity, version and sign-in methods", body = ServerDiscovery))
 )]
 pub(crate) async fn get_server_discovery(State(state): State<AppState>) -> Json<ServerDiscovery> {
-    Json(ServerDiscovery {
+    Json(server_discovery(&state))
+}
+
+/// The API major version discovery and the local network advert both give.
+const API_VERSION: &str = "v1";
+
+fn server_discovery(state: &AppState) -> ServerDiscovery {
+    ServerDiscovery {
         server_id: state.server_id.clone(),
         name: state.config.get().server_name.clone(),
         version: concat!(
@@ -60,13 +69,44 @@ pub(crate) async fn get_server_discovery(State(state): State<AppState>) -> Json<
             env!("CARGO_PKG_VERSION_MINOR")
         )
         .to_string(),
-        api_versions: vec!["v1".to_string()],
+        api_versions: vec![API_VERSION.to_string()],
         spec_version: crate::SPEC_VERSION.to_string(),
         auth_methods: if state.setup.has_owner() {
             vec!["password".to_string(), "device_code".to_string()]
         } else {
             Vec::new()
         },
+    }
+}
+
+/// What the server should announce on the local network right now (SRV-024), or `None`.
+///
+/// Built from the same facts as `GET /.well-known/server`, so the two can't disagree. `None` while
+/// `discovery.advertise` is off, while `bind` is loopback (an app on another device couldn't connect
+/// anyway), or with no address to give.
+pub fn lan_advert(
+    state: &AppState,
+    bind: SocketAddr,
+    lan_address: Option<Ipv4Addr>,
+) -> Option<mp_net::Advert> {
+    if !state.config.get().discovery_advertise || bind.ip().is_loopback() {
+        return None;
+    }
+    let address = match bind.ip() {
+        IpAddr::V4(ip) if !ip.is_unspecified() => ip,
+        _ => lan_address?,
+    };
+    let discovery = server_discovery(state);
+    Some(mp_net::Advert {
+        facts: mp_net::Facts {
+            server_id: discovery.server_id,
+            name: discovery.name,
+            api_version: API_VERSION.to_string(),
+            // No TLS yet (SRV-180 brings it), so the API is plain HTTP.
+            tls: false,
+            port: bind.port(),
+        },
+        addresses: vec![address],
     })
 }
 

@@ -7,3 +7,9 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+socket2.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
