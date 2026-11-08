@@ -82,6 +82,43 @@ export const clip: MediaFile = {
   ],
 };
 
+type Item = components['schemas']['Item'];
+type ItemDetail = components['schemas']['ItemDetail'];
+
+/** An item as the items route lists it. The clip's film unless told otherwise. */
+export function item(overrides: Partial<Item> = {}): Item {
+  return {
+    id: 'itm_1',
+    kind: 'movie',
+    library_id: 'lib_1',
+    title: 'Clip film',
+    sort_title: 'clip film',
+    year: 2001,
+    content_rating: 'US:G',
+    rating_min_age: 0,
+    match_source: 'nfo',
+    match_confidence_pct: 95,
+    created_at: '2026-11-07T00:00:00Z',
+    updated_at: '2026-11-07T00:00:00Z',
+    ...overrides,
+  };
+}
+
+/** An item's page: the item, with `files` as its versions. A film with the clip unless told otherwise. */
+export function detail(base: Item = item(), files: MediaFile[] = [{ ...clip, item_id: base.id }]): ItemDetail {
+  return { ...base, files, fields: [], external_ids: [] };
+}
+
+/** Home's rails. Empty unless given. */
+export function rails(over: Partial<components['schemas']['Home']> = {}): components['schemas']['Home'] {
+  return { continue_watching: [], next_up: [], recently_added: [], ...over };
+}
+
+/** Search results: films, shows and episodes. */
+export function results(movies: Item[] = [], shows: Item[] = [], episodes: Item[] = []): components['schemas']['SearchResults'] {
+  return { movies: { items: movies }, shows: { items: shows }, episodes: { items: episodes } };
+}
+
 export function answer(overrides: Partial<PlaybackAnswer> = {}): PlaybackAnswer {
   return {
     status: 'ready',

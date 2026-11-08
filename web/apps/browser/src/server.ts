@@ -125,6 +125,51 @@ export async function listFiles(client: ApiClient, libraryId: string): Promise<M
   }
 }
 
+type Item = components['schemas']['Item'];
+type ItemDetail = components['schemas']['ItemDetail'];
+type HomeRails = components['schemas']['Home'];
+type SearchResults = components['schemas']['SearchResults'];
+
+/**
+ * A library's films and shows, or with `parentId` a show's seasons or a season's episodes, page by page.
+ * Open to every signed-in profile: the server leaves out what its libraries and rating ceiling don't
+ * allow, and a library it can't reach is a 404 (SRV-291).
+ */
+export async function listItems(client: ApiClient, libraryId: string, parentId?: string): Promise<Item[]> {
+  const items: Item[] = [];
+  let cursor: string | undefined;
+  for (;;) {
+    const { data, error, response } = await client.GET('/api/v1/libraries/{library_id}/items', {
+      params: { path: { library_id: libraryId }, query: { limit: 200, ...(parentId ? { parent_id: parentId } : {}), ...(cursor ? { cursor } : {}) } },
+    });
+    if (!data) return fail(response, error);
+    items.push(...data.items);
+    if (!data.next_cursor) return items;
+    cursor = data.next_cursor;
+  }
+}
+
+/** One item with its versions (the files that hold it). One the caller can't reach is a 404. */
+export async function getItem(client: ApiClient, itemId: string): Promise<ItemDetail> {
+  const { data, error, response } = await client.GET('/api/v1/items/{item_id}', { params: { path: { item_id: itemId } } });
+  if (data) return data;
+  return fail(response, error);
+}
+
+/** The home rails for this profile: continue watching, next up, recently added. */
+export async function getHome(client: ApiClient): Promise<HomeRails> {
+  const { data, error, response } = await client.GET('/api/v1/home', { params: { query: { per_rail: 20 } } });
+  if (data) return data;
+  return fail(response, error);
+}
+
+/** The first page of each group of results: films, shows and episodes this profile may see. */
+export async function searchItems(client: ApiClient, q: string): Promise<SearchResults> {
+  const { data, error, response } = await client.GET('/api/v1/search', { params: { query: { q, limit: 50 } } });
+  if (data) return data;
+  return fail(response, error);
+}
+
 /** A running time as `h:mm:ss`, or `m:ss` under an hour. */
 function runningTime(ms: number): string {
   const total = Math.max(0, Math.round(ms / 1000));

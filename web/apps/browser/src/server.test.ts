@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ApiProblem } from '@web/api';
 import type { DeviceCaps } from '@web/capabilities';
-import { answer, clip, fakeFetch, json, problem } from './fake-server';
-import { connect, fileName, listFiles, mediaRefFor, sayError, start, STILL_TESTING_TRIES } from './server';
+import { answer, clip, detail, fakeFetch, item, json, problem, rails, results } from './fake-server';
+import { connect, fileName, getHome, getItem, listFiles, listItems, mediaRefFor, sayError, searchItems, start, STILL_TESTING_TRIES } from './server';
 
 const ORIGIN = 'http://127.0.0.1:8096';
 const caps = { schema_version: 1, surface: 'web', engines: [] } as unknown as DeviceCaps;
@@ -92,6 +92,44 @@ describe('listFiles', () => {
     const files = await listFiles(connect(ORIGIN, fetch).client, 'lib_1');
     expect(files.map((f) => f.id)).toEqual(['file_1', 'file_2']);
     expect(calls.map((c) => c.path)).toEqual(['/api/v1/libraries/lib_1/files?limit=200', '/api/v1/libraries/lib_1/files?limit=200&cursor=c2']);
+  });
+});
+
+describe('the items route, open to every profile (WEB-033, WEB-034)', () => {
+  it("lists a library's items, or a parent's children, to the last page", async () => {
+    const { fetch, calls } = fakeFetch({
+      'GET /api/v1/libraries/lib_1/items': (request) =>
+        new URL(request.url).searchParams.get('cursor') === 'c2'
+          ? json(200, { items: [item({ id: 'itm_2' })], next_cursor: null })
+          : json(200, { items: [item()], next_cursor: 'c2' }),
+    });
+    const client = connect(ORIGIN, fetch).client;
+    expect((await listItems(client, 'lib_1')).map((i) => i.id)).toEqual(['itm_1', 'itm_2']);
+    await listItems(client, 'lib_1', 'itm_show');
+    expect(calls.map((c) => c.path)).toEqual([
+      '/api/v1/libraries/lib_1/items?limit=200',
+      '/api/v1/libraries/lib_1/items?limit=200&cursor=c2',
+      '/api/v1/libraries/lib_1/items?limit=200&parent_id=itm_show',
+      '/api/v1/libraries/lib_1/items?limit=200&parent_id=itm_show&cursor=c2',
+    ]);
+  });
+
+  it("an item the profile can't reach is the server's 404, passed on as a problem", async () => {
+    const { fetch } = fakeFetch({});
+    await expect(getItem(connect(ORIGIN, fetch).client, 'itm_r')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('reads the item, Home and search', async () => {
+    const { fetch, calls } = fakeFetch({
+      'GET /api/v1/items/itm_1': () => json(200, detail()),
+      'GET /api/v1/home': () => json(200, rails()),
+      'GET /api/v1/search': () => json(200, results([item()])),
+    });
+    const client = connect(ORIGIN, fetch).client;
+    expect((await getItem(client, 'itm_1')).files.map((f) => f.id)).toEqual(['file_1']);
+    expect(await getHome(client)).toEqual(rails());
+    expect((await searchItems(client, 'quiet hil')).movies.items).toHaveLength(1);
+    expect(calls.map((c) => c.path)).toEqual(['/api/v1/items/itm_1', '/api/v1/home?per_rail=20', '/api/v1/search?q=quiet%20hil&limit=50']);
   });
 });
 

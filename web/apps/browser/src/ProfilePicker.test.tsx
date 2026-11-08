@@ -8,7 +8,7 @@ import type { DeviceCaps } from '@web/capabilities';
 import { openCache, scopeKey, type CacheStore } from '@web/data';
 import { FakeAdapter, type PlayerAdapter } from '@web/player';
 import { App, type AppDeps } from './App';
-import { accessOnly, discovery, fakeFetch, films, json, problem, profile, session } from './fake-server';
+import { accessOnly, discovery, fakeFetch, films, item, json, problem, profile, rails, session } from './fake-server';
 import { memoryStorage } from './fake-session';
 import { LAST_PROFILE_KEY } from './profiles';
 
@@ -21,6 +21,10 @@ const mia = profile('prf_kids', 'Mia', true);
 const scopeOf = (profileId: string) => scopeKey({ serverId: 'srv_1', userId: 'usr_1', profileId });
 
 type Handler = (request: Request, body: unknown) => Response | Promise<Response>;
+
+/** Synthetic films: one under Mia's ceiling, in her library, and one only Sam's sign-in is shown. */
+const kidsFilm = item({ id: 'itm_kids', library_id: 'lib_kids', title: 'Kids film', sort_title: 'kids film' });
+const grownFilm = item({ id: 'itm_grown', title: 'Grown film', sort_title: 'grown film', content_rating: 'US:R', rating_min_age: 17 });
 
 /**
  * One account with two profiles, Sam (main) and Mia (a child). The server binds the profile a sign-in
@@ -59,6 +63,7 @@ function family(routes: Record<string, Handler> = {}, jar: { value?: string | un
     'GET /api/v1/users/usr_1/profiles': (request) => json(200, { items: who(request) === mia.id ? [mia] : [sam, mia], next_cursor: null }),
     'GET /api/v1/libraries': (request) =>
       json(200, { items: [who(request) === mia.id ? { ...films, id: 'lib_kids', name: 'Kids' } : films], next_cursor: null }),
+    'GET /api/v1/home': (request) => json(200, rails({ recently_added: [who(request) === mia.id ? kidsFilm : grownFilm] })),
     ...routes,
   });
   return { ...server, jar };
@@ -319,6 +324,81 @@ describe('switching profile from inside the app', () => {
     expect(screen.queryByRole('button', { name: 'Films' })).toBeNull();
     release();
     await screen.findByRole('button', { name: 'Kids' });
+  });
+
+  it("Home's rails asked for as Sam never land on Mia's Home, even when they answer late (WEB-032)", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    setup({
+      routes: {
+        'GET /api/v1/home': async (request) => {
+          // Sam's first sign-in is tok-1; after signing out, the picker's sign-ins are tok-2 (Sam) and tok-3 (Mia).
+          const kids = request.headers.get('authorization') === 'Bearer tok-3';
+          if (!kids) await gate;
+          return json(200, rails({ recently_added: [kids ? kidsFilm : grownFilm] }));
+        },
+      },
+    });
+    await signIn();
+    fireEvent.click(await screen.findByRole('button', { name: /^Sam/ }));
+    await screen.findByRole('button', { name: 'Films' });
+    // Sam's rails are still on their way when Sam signs out, and the next sign-in picks Mia.
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('heading', { name: 'Sign in' });
+    await idle();
+    await signIn();
+    fireEvent.click(await screen.findByRole('button', { name: /^Mia/ }));
+    await screen.findByRole('button', { name: /^Kids film/ });
+    release();
+    await idle();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.queryByText(/Grown film/)).toBeNull();
+    expect(screen.getByRole('button', { name: /^Kids film/ })).toBeTruthy();
+  });
+
+  it("a profile's rails never show for the next profile while its own are on their way: not after a switch, nor after signing out", async () => {
+    // Each Home answer can be held back by whose it is.
+    const holds = { kids: false, sam: false };
+    const gates: (() => void)[] = [];
+    setup({
+      routes: {
+        'GET /api/v1/home': async (request) => {
+          const token = (request.headers.get('authorization') ?? '').replace('Bearer ', '');
+          const kids = token === 'tok-3';
+          if ((kids && holds.kids) || (!kids && token !== 'tok-1' && holds.sam)) await new Promise<void>((resolve) => gates.push(resolve));
+          return json(200, rails({ recently_added: [kids ? kidsFilm : grownFilm] }));
+        },
+      },
+    });
+    await signIn();
+    fireEvent.click(await screen.findByRole('button', { name: /^Sam/ }));
+    await screen.findByRole('button', { name: /^Grown film/ });
+    await idle();
+
+    // Switch to Mia with her rails held: Sam's are gone at once.
+    holds.kids = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
+    fireEvent.input(await screen.findByLabelText('Password'), { target: { value: PASSWORD } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Mia/ }));
+    await screen.findByRole('button', { name: 'Kids' });
+    expect(screen.queryByText(/Grown film/)).toBeNull();
+    gates.shift()!();
+    await screen.findByRole('button', { name: /^Kids film/ });
+    await idle();
+
+    // Sign out, then Sam signs in with his rails held: Mia's are gone.
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('heading', { name: 'Sign in' });
+    await idle();
+    holds.sam = true;
+    await signIn();
+    fireEvent.click(await screen.findByRole('button', { name: /^Sam/ }));
+    await screen.findByRole('button', { name: 'Films' });
+    expect(screen.queryByText(/Kids film/)).toBeNull();
+    await waitFor(() => expect(gates.length).toBeGreaterThan(0));
+    for (const open of gates) open();
+    await screen.findByRole('button', { name: /^Grown film/ });
   });
 
   it('a reload stays on the kids profile, with no picker', async () => {

@@ -241,7 +241,11 @@ describe("WEB-051: HlsAdapter plays the server's HLS in headless Chromium", () =
 });
 
 describe('Browse to play in the app', () => {
-  it('signs in, lists the library, opens the file, plays it, explains the stream, and stops', async () => {
+  it('signs in, opens the library, opens the film, plays it, explains the stream, and stops', async () => {
+    // The film's title as the scan matched it, read the way the app reads it: through the items route.
+    const listed = await ownerClient.GET('/api/v1/libraries/{library_id}/items', { params: { path: { library_id: library.id } } });
+    expect(listed.data?.items).toHaveLength(1);
+    const title = listed.data!.items[0]!.title;
     const page = await browser.newPage();
     const from = front.seen.length;
     await page.goto(`${front.origin}/`);
@@ -249,9 +253,11 @@ describe('Browse to play in the app', () => {
     await page.getByLabel('Password').fill(OWNER.password);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.getByRole('heading', { name: 'Libraries' }).waitFor();
-    await page.getByRole('button', { name: 'Films' }).click();
-    await page.getByRole('button', { name: 'clip.mkv' }).click();
-    await page.getByRole('heading', { name: 'clip.mkv' }).waitFor();
+    await page.getByRole('list', { name: 'Libraries' }).getByRole('button', { name: 'Films' }).click();
+    await page.getByRole('list', { name: 'Films' }).getByRole('button', { name: `${title}, film` }).click();
+    await page.getByRole('heading', { name: title, exact: true }).waitFor();
+    // An admin's version names its file, which tells copies apart; the picture is known before Play.
+    expect(await page.getByRole('group', { name: 'Version' }).innerText()).toContain('clip.mkv');
     expect(await page.locator('.app__facts').innerText()).toContain('h264, 320 × 180');
     await page.getByRole('button', { name: 'Play' }).click();
 
@@ -294,7 +300,7 @@ describe('Browse to play in the app', () => {
     // Stopping ends the session on the server.
     const before = front.seen.length;
     await page.getByRole('button', { name: 'Stop and go back' }).click();
-    await page.getByRole('heading', { name: 'clip.mkv' }).waitFor();
+    await page.getByRole('heading', { name: title, exact: true }).waitFor();
     await expect
       .poll(() => front.seen.slice(before).find((s) => s.method === 'DELETE')?.status, { timeout: 10_000 })
       .toBe(204);
@@ -483,7 +489,7 @@ describe("WEB-036: who's watching, against the real server", () => {
   });
 
   const focused = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
-  const libraryButtons = (page: Page) => page.locator('.app__list .app__item').allInnerTexts();
+  const libraryButtons = (page: Page) => page.getByRole('list', { name: 'Libraries' }).getByRole('button').allInnerTexts();
 
   /** The titles in Family for a sign-in made the way the picker makes it: Sam's password, naming a profile. */
   async function familyTitlesAs(profileId: string | undefined): Promise<string[]> {
@@ -529,8 +535,7 @@ describe("WEB-036: who's watching, against the real server", () => {
     expect(outs[0]!.headers.authorization).toMatch(/^Bearer /);
     expect(outs[0]!.headers['x-token-transport']).toBeUndefined();
 
-    // J10: in the app, Mia reaches only the library she was given. (The app's file list is an admin route,
-    // so the films themselves are checked through the items route below.)
+    // J10: in the app, Mia reaches only the library she was given. Her films are checked in the next test.
     await page.getByRole('status').waitFor({ state: 'detached' });
     expect(await libraryButtons(page)).toEqual(['Family']);
 
@@ -586,5 +591,94 @@ describe("WEB-036: who's watching, against the real server", () => {
     expect(await page.evaluate(() => localStorage.length)).toBe(0);
     await context.close();
   });
-});
 
+  it('J10, WEB-032, WEB-033, WEB-034: the kids profile browses and plays the G film, and never sees the R film: not on Home, in search, in the library, nor in any answer', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    // Every answer from the server's API this page receives, to check none mentions the R film.
+    const bodies: Promise<string>[] = [];
+    page.on('response', (response) => {
+      if (new URL(response.url()).pathname.startsWith('/api/')) bodies.push(response.text().catch(() => ''));
+    });
+    const R = 'E2E grown-up film';
+    const G = 'E2E kids film';
+    await page.goto(`${front.origin}/`);
+    await page.getByLabel('Username').fill(SAM.username);
+    await page.getByLabel('Password').fill(SAM.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: /^Mia, kids profile/ }).click();
+    await page.getByText('Watching as Mia').waitFor();
+
+    // Home: her one library, and the G film in Recently added; the R film nowhere.
+    const recent = page.getByRole('list', { name: 'Recently added' });
+    await recent.getByRole('button', { name: `${G}, film` }).waitFor();
+    await page.getByRole('status').waitFor({ state: 'detached' });
+    expect(await libraryButtons(page)).toEqual(['Family']);
+    expect(await recent.getByRole('button').count()).toBe(1);
+    expect(await page.locator('main').innerText()).not.toContain(R);
+
+    // Search for what both titles share: only the G film comes back.
+    const fromSearch = front.seen.length;
+    await page.getByRole('searchbox').fill('E2E');
+    await page.getByRole('searchbox').press('Enter');
+    const films = page.getByRole('region', { name: 'Films, 1 result' });
+    await films.waitFor();
+    expect(await films.getByRole('button').allInnerTexts()).toEqual([expect.stringContaining(G)]);
+    expect(await page.locator('main').innerText()).not.toContain(R);
+    expect(front.seen.slice(fromSearch).some((s) => s.url.startsWith('/api/v1/search?q=E2E'))).toBe(true);
+    await page.getByRole('searchbox').fill('');
+    await recent.waitFor();
+
+    // The library: one card, the G film. Arrow keys and Enter open it, as a TV remote would.
+    await page.getByRole('list', { name: 'Libraries' }).getByRole('button', { name: 'Family' }).click();
+    const grid = page.getByRole('list', { name: 'Family' });
+    await grid.waitFor();
+    expect(await grid.getByRole('button').count()).toBe(1);
+    expect(await page.locator('main').innerText()).not.toContain(R);
+    await grid.getByRole('button').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+
+    // Details: the version's picture and sound before Play, then real pictures from her own sign-in.
+    await page.getByRole('heading', { name: G, exact: true }).waitFor();
+    const version = await page.getByRole('group', { name: 'Version' }).innerText();
+    expect(version).toContain('h264, 320 × 180');
+    expect(version).toContain('aac, stereo');
+    // No path for someone who isn't an admin.
+    expect(version).not.toContain('.mkv');
+    const fromPlay = front.seen.length;
+    await page.getByRole('button', { name: 'Play' }).click();
+    await page.waitForFunction(
+      () => {
+        const v = document.querySelector('video');
+        return !!v && v.currentTime > 1.5 && v.getVideoPlaybackQuality().totalVideoFrames > 24 && !v.paused;
+      },
+      undefined,
+      { timeout: 90_000 },
+    );
+    const started = front.seen.slice(fromPlay).filter((s) => s.method === 'POST' && s.url === '/api/v1/playback/sessions');
+    expect(started.map((s) => s.status)).toEqual([201]);
+    await page.getByRole('button', { name: 'Stop and go back' }).click();
+    await page.getByRole('heading', { name: G, exact: true }).waitFor();
+
+    // Asked directly for the R film's page, as a deep link would, Mia's sign-in gets "no such item".
+    const conn = connect(server.origin);
+    const owner = await signIn(conn.client, OWNER.username, OWNER.password);
+    conn.setToken(owner.access_token);
+    const all = await conn.client.GET('/api/v1/libraries/{library_id}/items', { params: { path: { library_id: family.id } } });
+    const rFilm = all.data!.items.find((i) => i.title === R)!;
+    expect(rFilm).toBeTruthy();
+    const kid = connect(server.origin);
+    kid.setToken((await signIn(kid.client, SAM.username, SAM.password, {}, miaProfile.id)).access_token);
+    const deep = await kid.client.GET('/api/v1/items/{item_id}', { params: { path: { item_id: rFilm.id } } });
+    expect(deep.response.status).toBe(404);
+    await kid.client.POST('/api/v1/auth/sign-out');
+    await conn.client.POST('/api/v1/auth/sign-out');
+
+    // Not one answer the app was given mentions the R film.
+    const texts = await Promise.all(bodies);
+    expect(texts.length).toBeGreaterThan(5);
+    for (const text of texts) expect(text).not.toContain(R);
+    await context.close();
+  });
+});

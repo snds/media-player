@@ -1,13 +1,28 @@
-import { createSignal, For, Match, onCleanup, onMount, Show, Switch, untrack, type JSX } from 'solid-js';
+import { createSignal, Match, onCleanup, onMount, Show, Switch, untrack, type JSX } from 'solid-js';
 import { ApiProblem, type Library, type MediaFile, type StartPlaybackResult } from '@web/api';
 import type { DeviceCaps } from '@web/capabilities';
 import { CachedReads, noCache, type CacheStore, type From } from '@web/data';
 import type { PlayerAdapter } from '@web/player';
 import { StreamDetails, type DSMode } from '@web/ui';
 import type { CacheScope } from '@web/data';
+import { DetailsScreen, HomeScreen, LibraryScreen } from './ItemScreens';
+import { itemName, type HomeRails, type Item, type ItemDetail } from './items';
 import { ProfilePicker } from './ProfilePicker';
 import { focusFirst, ProfileMemory, shouldAsk } from './profiles';
-import { fileName, listFiles, listLibraries, listProfiles, mediaRefFor, sayError, start, stopSession, whoAmI, type Profile } from './server';
+import {
+  getHome,
+  getItem,
+  listItems,
+  listLibraries,
+  listProfiles,
+  mediaRefFor,
+  sayError,
+  searchItems,
+  start,
+  stopSession,
+  whoAmI,
+  type Profile,
+} from './server';
 import { SessionKeeper, type EndReason, type LocksLike, type StorageLike } from './session';
 
 /** What the app needs from the outside, so tests can stand in for the browser and the player. */
@@ -50,23 +65,21 @@ type Screen =
   | { name: 'restoring' }
   | { name: 'profiles'; profiles: Profile[]; boundId: string; focusId: string | undefined; lastId: string | undefined }
   | { name: 'confirm'; username: string; child: boolean }
-  | { name: 'libraries'; libraries: Library[] }
-  | { name: 'files'; library: Library; files: MediaFile[] }
-  | { name: 'details'; library: Library; file: MediaFile }
-  | { name: 'player'; library: Library; file: MediaFile };
+  | { name: 'home'; libraries: Library[] }
+  | { name: 'library'; library: Library; items: Item[] }
+  | { name: 'item'; detail: ItemDetail; childItems: Item[]; back: Back }
+  | { name: 'player'; detail: ItemDetail; childItems: Item[]; back: Back; file: MediaFile };
 
-function minutes(ms: number | null | undefined): string {
-  if (ms == null) return 'Not known';
-  const s = Math.round(ms / 1000);
-  return `${Math.floor(s / 60)} min ${s % 60} s`;
+/** Where a screen's Back button goes: the screen it was opened from, read again. */
+interface Back {
+  label: string;
+  go: () => void;
 }
 
-function streamLine(file: MediaFile, kind: 'video' | 'audio'): string {
-  const s = file.streams.find((x) => x.kind === kind);
-  if (!s) return kind === 'video' ? 'No picture' : 'No sound';
-  const codec = s.codec ?? 'unknown codec';
-  if (kind === 'video') return s.width && s.height ? `${codec}, ${s.width} × ${s.height}` : codec;
-  return s.channels ? `${codec}, ${s.channels} channels` : codec;
+/** One item's page as saved: the item with its versions, and a show's seasons or a season's episodes. */
+interface ItemPage {
+  detail: ItemDetail;
+  childItems: Item[];
 }
 
 /**
@@ -88,7 +101,7 @@ interface Entry {
 const isNotFound = (error: unknown) => error instanceof ApiProblem && error.status === 404;
 
 /**
- * WEB alpha: sign in, then library list, then a file's details, then play. Plain layouts on the existing
+ * WEB alpha: sign in, then Home (libraries, search and rails), then a library, an item's details, and play. Plain layouts on the existing
  * tokens: the real screens' look waits for the visual direction (DS-005).
  */
 export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
@@ -114,6 +127,8 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   const memory = new ProfileMemory(deps.memory);
   // The profile this device is bound to, for "Watching as" and the switch form.
   const [profile, setProfile] = createSignal<Profile>();
+  // Home's rails for that profile (WEB-032). Cleared at the next sign-in or profile change (startReads).
+  const [rails, setRails] = createSignal<HomeRails>();
   // A sign-in waiting for a profile to be picked. Holds the password; see Entry.
   let entry: Entry | undefined;
   // Counts moves between screens, so a late answer for a screen already left doesn't pull the user back.
@@ -190,6 +205,8 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     const next = new CachedReads(await cache, who.scope);
     reads = next;
     setProfile(who.profile);
+    // A new profile, or the first sign-in since one ended: no rails of anyone else's stay on screen.
+    if (!leaving || leaving.scope !== next.scope) setRails(undefined);
     if (leaving && leaving.scope !== next.scope) await leaving.forget();
     return who;
   };
@@ -246,7 +263,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     entry = undefined;
     if (done.shared) memory.forget();
     else memory.remember({ username: done.username, userId: scope.userId, profileId: scope.profileId });
-    await showLibraries();
+    await showHome();
   };
 
   const onSignIn = (event: SubmitEvent) => {
@@ -306,22 +323,54 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
         return;
       }
       await startReads();
-      await showLibraries();
+      await showHome();
     });
 
   onMount(() => {
     if (untrack(screen).name === 'restoring') restore();
   });
 
-  const showLibraries = () =>
-    cacheFirst('libraries', () => listLibraries(server.client), (libraries): Screen => ({ name: 'libraries', libraries }));
+  /**
+   * Home: the libraries and the rails, each cache-first. Rails asked for by a profile since left never
+   * land here: its reads were forgotten when it was left, and forgotten reads show nothing.
+   */
+  const showHome = async () => {
+    const railsRead = reads ? reads.read('home', () => getHome(server.client), (value) => setRails(value)) : Promise.resolve(undefined);
+    // Handled by Promise.all below; this stops it counting as unhandled while the libraries load.
+    railsRead.catch(() => {});
+    await Promise.all([cacheFirst('libraries', () => listLibraries(server.client), (libraries): Screen => ({ name: 'home', libraries })), railsRead]);
+  };
 
+  const backHome = () => void run('Loading…', showHome);
+
+  /** A library's films and shows, through the items route that every profile may read (WEB-033). */
   const openLibrary = (library: Library) =>
-    void run('Loading files…', () =>
-      cacheFirst(`files:${library.id}`, () => listFiles(server.client, library.id), (files): Screen => ({ name: 'files', library, files })),
+    void run('Loading…', () =>
+      cacheFirst(`items:${library.id}`, () => listItems(server.client, library.id), (items): Screen => ({ name: 'library', library, items })),
     );
 
-  const backToLibraries = () => void run('Loading libraries…', showLibraries);
+  /** An item's page, with a show's seasons or a season's episodes (WEB-034). */
+  const openItem = (item: Pick<Item, 'id'>, back: Back) =>
+    void run('Loading…', () =>
+      cacheFirst(
+        `item:${item.id}`,
+        async (): Promise<ItemPage> => {
+          const detail = await getItem(server.client, item.id);
+          const childItems = detail.kind === 'show' || detail.kind === 'season' ? await listItems(server.client, detail.library_id, detail.id) : [];
+          return { detail, childItems };
+        },
+        (page): Screen => ({ name: 'item', ...page, back }),
+      ),
+    );
+
+  /** How to come back to a screen, for the next screen's Back button. */
+  const backFrom = (s: Screen): Back => {
+    if (s.name === 'library') return { label: `Back to ${s.library.name}`, go: () => openLibrary(s.library) };
+    if (s.name === 'item') return { label: `Back to ${itemName(s.detail)}`, go: () => openItem(s.detail, s.back) };
+    return { label: 'Back to Home', go: backHome };
+  };
+
+  const onItem = (item: Item) => openItem(item, backFrom(screen()));
 
   const onSignOut = () =>
     void run('Signing out…', async () => {
@@ -439,95 +488,46 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
                   Continue
                 </button>
               </form>
-              <button class="app__back" type="button" onClick={() => void run('Loading libraries…', showLibraries)}>
+              <button class="app__back" type="button" onClick={backHome}>
                 Cancel
               </button>
             </section>
           )}
         </Match>
-        <Match when={screen().name === 'libraries' && (screen() as Extract<Screen, { name: 'libraries' }>)}>
-
+        <Match when={screen().name === 'home' && (screen() as Extract<Screen, { name: 'home' }>)}>
           {(s) => (
-            <section class="app__card" aria-labelledby="libraries-heading">
-              <h1 class="app__title" id="libraries-heading">
-                Libraries
-              </h1>
-              <Show when={s().libraries.length > 0} fallback={<p class="app__body">This server has no libraries yet.</p>}>
-                <ul class="app__list">
-                  <For each={s().libraries}>
-                    {(library) => (
-                      <li>
-                        <button class="app__item" type="button" onClick={() => openLibrary(library)}>
-                          {library.name}
-                        </button>
-                      </li>
-                    )}
-                  </For>
-                </ul>
-              </Show>
-            </section>
+            <HomeScreen
+              libraries={s().libraries}
+              rails={rails()}
+              search={(q) => searchItems(server.client, q)}
+              onLibrary={openLibrary}
+              onItem={onItem}
+            />
           )}
         </Match>
-        <Match when={screen().name === 'files' && (screen() as Extract<Screen, { name: 'files' }>)}>
-          {(s) => (
-            <section class="app__card" aria-labelledby="files-heading">
-              <button class="app__back" type="button" onClick={backToLibraries}>
-                Back to libraries
-              </button>
-              <h1 class="app__title" id="files-heading">
-                {s().library.name}
-              </h1>
-              <Show when={s().files.length > 0} fallback={<p class="app__body">No files found here yet.</p>}>
-                <ul class="app__list">
-                  <For each={s().files}>
-                    {(file) => (
-                      <li>
-                        <button
-                          class="app__item"
-                          type="button"
-                          disabled={file.is_missing || file.probe_status !== 'ok'}
-                          onClick={() => go({ name: 'details', library: s().library, file })}
-                        >
-                          {fileName(file)}
-                        </button>
-                      </li>
-                    )}
-                  </For>
-                </ul>
-              </Show>
-            </section>
-          )}
+        <Match when={screen().name === 'library' && (screen() as Extract<Screen, { name: 'library' }>)}>
+          {(s) => <LibraryScreen library={s().library} items={s().items} onBack={backHome} onItem={onItem} />}
         </Match>
-        <Match when={screen().name === 'details' && (screen() as Extract<Screen, { name: 'details' }>)}>
+        <Match when={screen().name === 'item' && (screen() as Extract<Screen, { name: 'item' }>)}>
           {(s) => (
-            <section class="app__card" aria-labelledby="details-heading">
-              <button class="app__back" type="button" onClick={() => openLibrary(s().library)}>
-                Back to {s().library.name}
-              </button>
-              <h1 class="app__title" id="details-heading">
-                {fileName(s().file)}
-              </h1>
-              <dl class="app__facts">
-                <dt>Length</dt>
-                <dd>{minutes(s().file.duration_ms)}</dd>
-                <dt>Picture</dt>
-                <dd>{streamLine(s().file, 'video')}</dd>
-                <dt>Sound</dt>
-                <dd>{streamLine(s().file, 'audio')}</dd>
-              </dl>
-              <button class="app__button" type="button" onClick={() => go({ name: 'player', library: s().library, file: s().file })}>
-                Play
-              </button>
-            </section>
+            <DetailsScreen
+              detail={s().detail}
+              childItems={s().childItems}
+              backLabel={s().back.label}
+              onBack={() => s().back.go()}
+              onItem={onItem}
+              onPlay={(file) => go({ name: 'player', detail: s().detail, childItems: s().childItems, back: s().back, file })}
+            />
           )}
         </Match>
         <Match when={screen().name === 'player' && (screen() as Extract<Screen, { name: 'player' }>)}>
           {(s) => (
             <Player
               file={s().file}
+              title={itemName(s().detail)}
               deps={props.deps}
               server={server}
-              onBack={() => go({ name: 'details', library: s().library, file: s().file })}
+              onBack={() => go({ name: 'item', detail: s().detail, childItems: s().childItems, back: s().back })}
             />
           )}
         </Match>
@@ -538,6 +538,8 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
 
 function Player(props: {
   file: MediaFile;
+  /** The item's name, for the heading and the video's label. */
+  title: string;
   deps: AppDeps;
   server: SessionKeeper;
   onBack: () => void;
@@ -597,9 +599,9 @@ function Player(props: {
         Stop and go back
       </button>
       <h1 class="app__title" id="player-heading">
-        {fileName(props.file)}
+        {props.title}
       </h1>
-      <video class="app__video" ref={(el) => (video = el)} controls playsinline aria-label={`Playing ${fileName(props.file)}`} />
+      <video class="app__video" ref={(el) => (video = el)} controls playsinline aria-label={`Playing ${props.title}`} />
       <Show when={status()}>
         <p class="app__status" role="status">
           {status()}
