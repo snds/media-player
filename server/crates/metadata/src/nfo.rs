@@ -14,8 +14,8 @@
 
 use std::sync::LazyLock;
 
-use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
+use quick_xml::{Reader, XmlVersion};
 use regex::Regex;
 
 /// The largest NFO file read. Real ones with long cast lists are a few hundred KiB.
@@ -137,19 +137,14 @@ fn parse_xml(text: &str) -> Option<Nfo> {
                 }
             }
             Event::Text(t) if depth == 2 => {
+                // The reader works on text already checked as UTF-8, so these can't fail.
                 if let Some(f) = field.as_mut() {
-                    match t.xml_content() {
-                        Ok(s) => push_text(f, &s),
-                        Err(_) => f.is_spoiled = true,
-                    }
+                    push_text(f, &t.xml10_content());
                 }
             }
             Event::CData(c) if depth == 2 => {
                 if let Some(f) = field.as_mut() {
-                    match c.decode() {
-                        Ok(s) => push_text(f, &s),
-                        Err(_) => f.is_spoiled = true,
-                    }
+                    push_text(f, &c.xml10_content());
                 }
             }
             Event::GeneralRef(r) if depth == 2 => {
@@ -173,22 +168,27 @@ fn parse_xml(text: &str) -> Option<Nfo> {
 }
 
 fn root_kind(start: &BytesStart<'_>) -> NfoKind {
-    match start.local_name().as_ref().to_ascii_lowercase().as_slice() {
-        b"movie" => NfoKind::Movie,
-        b"tvshow" => NfoKind::Show,
-        b"episodedetails" => NfoKind::Episode,
+    match start.local_name().as_ref().to_ascii_lowercase().as_str() {
+        "movie" => NfoKind::Movie,
+        "tvshow" => NfoKind::Show,
+        "episodedetails" => NfoKind::Episode,
         _ => NfoKind::Other,
     }
 }
 
 fn open_field(start: &BytesStart<'_>) -> Field {
-    let name = String::from_utf8_lossy(start.local_name().as_ref()).to_ascii_lowercase();
+    let name = start.local_name().as_ref().to_ascii_lowercase();
     let id_type = if name == "uniqueid" {
+        // Only XML's own five entities resolve here. Any other spoils the attribute.
         start
             .try_get_attribute("type")
             .ok()
             .flatten()
-            .and_then(|a| a.unescape_value().ok().map(|v| v.to_ascii_lowercase()))
+            .and_then(|a| {
+                a.normalized_value(XmlVersion::Implicit1_0)
+                    .ok()
+                    .map(|v| v.to_ascii_lowercase())
+            })
     } else {
         None
     };
@@ -210,7 +210,7 @@ fn entity_text(r: &quick_xml::events::BytesRef<'_>) -> Option<char> {
     if r.is_char_ref() {
         return r.resolve_char_ref().ok().flatten();
     }
-    match r.decode().ok()?.as_ref() {
+    match r.xml10_content().as_ref() {
         "amp" => Some('&'),
         "lt" => Some('<'),
         "gt" => Some('>'),
@@ -450,6 +450,22 @@ mod tests {
             "<a/>".repeat(MAX_EVENTS + 1)
         );
         assert_eq!(parse(wide.as_bytes()), None, "too many events");
+        // RUSTSEC-2026-0194: many attributes on one tag made reading `type` take quadratic time
+        // before quick-xml 0.41. 80,000 fits under the size cap and took seconds then.
+        let attrs: String = (0..80_000).map(|i| format!(" a{i}=\"\"")).collect();
+        let crowded = format!(
+            "<movie><uniqueid{attrs} type=\"tmdb\">900001</uniqueid><title>A</title></movie>"
+        );
+        assert!(crowded.len() < MAX_NFO_BYTES as usize);
+        let started = std::time::Instant::now();
+        let nfo = parse(crowded.as_bytes()).unwrap();
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(2),
+            "{:?}",
+            started.elapsed()
+        );
+        assert_eq!(nfo.ids, [("tmdb".to_string(), "900001".to_string())]);
+
         // A good file, padded one byte past the cap, so only the cap can refuse it.
         let mut big = b"<movie><title>A</title></movie>".to_vec();
         big.resize(MAX_NFO_BYTES as usize + 1, b' ');
