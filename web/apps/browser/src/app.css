@@ -130,6 +130,70 @@ body {
   color: var(--color-text-secondary);
 }
 
+/* The account bar: who's watching, Switch profile and Sign out. */
+.app__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-space-sm);
+  align-items: center;
+  justify-content: end;
+  inline-size: min(100%, 60rem);
+}
+
+/* Who's watching (WEB-036, GP-3): one row of profiles, centred. */
+.app__profiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-space-md);
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app__profile {
+  display: grid;
+  gap: var(--size-space-xs);
+  justify-items: center;
+  min-inline-size: calc(var(--size-hit-min) * 3);
+  padding: var(--size-space-sm);
+  border: 1px solid transparent;
+  border-radius: var(--size-radius-md);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-letter-spacing);
+  cursor: pointer;
+}
+
+.app__profile:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+}
+
+.app__profile[aria-disabled='true'] {
+  cursor: default;
+}
+
+.app__avatar {
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--size-hit-min) * 2);
+  block-size: calc(var(--size-hit-min) * 2);
+  border-radius: 50%;
+  background: var(--color-surface-overlay);
+  font: var(--type-headline);
+  letter-spacing: var(--type-headline-letter-spacing);
+}
+
+.app__tag {
+  padding-inline: var(--size-space-xs);
+  border-radius: var(--size-radius-sm);
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-letter-spacing);
+}
+
 .app__facts {
   display: grid;
   grid-template-columns: max-content 1fr;

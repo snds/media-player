@@ -17,6 +17,7 @@ import type { CacheScope } from '@web/data';
 import type { MediaRef } from '@web/player';
 
 type TokenSet = components['schemas']['TokenSet'];
+export type Profile = components['schemas']['Profile'];
 
 /** How the app names itself in the server's device list. */
 export const DEVICE_NAME = 'Web browser';
@@ -48,10 +49,20 @@ function fail(response: Response, error: unknown): never {
   throw new ApiProblem(response.status, problem);
 }
 
-/** Signs in with a password. `headers` is for the app's `X-Token-Transport` (see session.ts). */
-export async function signIn(client: ApiClient, username: string, password: string, headers: Record<string, string> = {}): Promise<TokenSet> {
+/**
+ * Signs in with a password. `headers` is for the app's `X-Token-Transport` (see session.ts). `profileId`
+ * binds this device to one of the account's profiles; without it the server binds the main one. The
+ * server has no other way to change a device's profile, so switching profile is a new sign-in (WEB-036).
+ */
+export async function signIn(
+  client: ApiClient,
+  username: string,
+  password: string,
+  headers: Record<string, string> = {},
+  profileId?: string,
+): Promise<TokenSet> {
   const { data, error, response } = await client.POST('/api/v1/auth/password', {
-    body: { username, password, device_name: DEVICE_NAME, platform: PLATFORM },
+    body: { username, password, device_name: DEVICE_NAME, platform: PLATFORM, ...(profileId ? { profile_id: profileId } : {}) },
     headers,
   });
   if (data) return data;
@@ -63,10 +74,34 @@ export async function signIn(client: ApiClient, username: string, password: stri
  * answers are kept apart by all three, so profiles never see each other's.
  */
 export async function readScope(client: ApiClient): Promise<CacheScope> {
+  return (await whoAmI(client)).scope;
+}
+
+/** Who this sign-in is: its cache scope (see readScope), and the profile the device is bound to. */
+export async function whoAmI(client: ApiClient): Promise<{ scope: CacheScope; profile: Profile }> {
   const [discovery, session] = await Promise.all([client.GET('/.well-known/server'), client.GET('/api/v1/auth/session')]);
   if (!discovery.data) return fail(discovery.response, discovery.error);
   if (!session.data) return fail(session.response, session.error);
-  return { serverId: discovery.data.server_id, userId: session.data.user_id, profileId: session.data.profile.id };
+  const profile = session.data.profile;
+  return { scope: { serverId: discovery.data.server_id, userId: session.data.user_id, profileId: profile.id }, profile };
+}
+
+/**
+ * The account's profiles this sign-in may see, page by page. The server decides: a child profile, or a
+ * device bound to one profile, sees only its own, so a child never learns the other profiles' names.
+ */
+export async function listProfiles(client: ApiClient, userId: string): Promise<Profile[]> {
+  const profiles: Profile[] = [];
+  let cursor: string | undefined;
+  for (;;) {
+    const { data, error, response } = await client.GET('/api/v1/users/{user_id}/profiles', {
+      params: { path: { user_id: userId }, query: { limit: 200, ...(cursor ? { cursor } : {}) } },
+    });
+    if (!data) return fail(response, error);
+    profiles.push(...data.items);
+    if (!data.next_cursor) return profiles;
+    cursor = data.next_cursor;
+  }
 }
 
 export async function listLibraries(client: ApiClient): Promise<Library[]> {

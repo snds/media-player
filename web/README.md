@@ -4,7 +4,7 @@ SolidJS, TypeScript and Vite, laid out as in [plans/03](../plans/03-web-and-tv-w
 Only what exists is listed. Other apps and packages arrive with their tickets.
 
 ```
-apps/browser/           The browser app: sign in, libraries, a file's details, then play (plain layouts).
+apps/browser/           The browser app: sign in, who's watching, libraries, a file's details, then play (plain layouts).
 packages/api/           Typed API client, generated from the server's OpenAPI document (WEB-010).
 packages/capabilities/  The browser capability probe and the DeviceCaps types (WEB-014).
 packages/data/          The cache-first data layer on IndexedDB (WEB-011).
@@ -42,11 +42,14 @@ Run these from this folder. `pnpm install` also installs `../tokens`.
 - **Download budgets (WEB-007).** `pnpm test` builds the app in memory and fails when the scripts the page loads first pass 180 KB gzipped, when any chunk loaded later passes 200 KB, when hls.js or the capability probe lands in the first download, or when Vite warns that a dynamic import splits nothing. The budgets are in `tooling/test/bundle-budget.test.ts`.
 - **The capability report matches the core (WEB-014).** `packages/capabilities/src/caps.ts` copies `core_capabilities::DeviceCaps` by hand, because the server's document leaves it free-form. `pnpm test` reads the Rust source and fails when a variant, a field or the schema version differs.
 
+- **Who's watching (WEB-036).** After a sign-in to an account with more than one profile, `apps/browser/src/ProfilePicker.tsx` asks who's watching: one row, a "Kids" tag on child profiles, focus on the last profile used, one tab stop, and arrows, Home and End along the row for a keyboard or a TV remote. The rules are in `profiles.ts`. The server binds a profile only at sign-in, so picking another profile is a second sign-in that names it, and the first device is then signed out with its own bearer token, which leaves the new cookie alone. The password is held in memory only until a profile is picked. The choice is remembered in localStorage (`mp-last-profile`: the sign-in name and IDs, never a token), so the next sign-in goes straight to it; a shared computer remembers nothing and asks every time, and sign-out forgets it. **Switch profile** asks for the account password first, which is what keeps a child in a kids profile: the server shows a child only its own profile. The saved answers of a profile being left are deleted.
+
 ## Not done
 
 - **Deploying.** No host is chosen and there are no funds for one, so CI builds and stops there.
 - **Real browsers.** Most tests run in jsdom or Node. Only the capability probe, the HLS adapter and the browse-to-play test run in a real browser, headless Chromium. Nothing has been checked in Chrome, Firefox, Safari or Edge.
 - **WebSocket events in the API client.** The server has no event channel yet (SRV-022), so there's nothing to generate.
+- **Profile PINs.** The server has no PINs and no way to switch a device's profile, so the account password stands in for both (WEB-036).
 - **The sign-in cookie outside Chromium.** The cookie is checked in headless Chromium only. Safari may not keep a `Secure` cookie on plain-HTTP `localhost`, so a Safari developer may need HTTPS until SRV-228.
 - **Shared-computer cache.** A shared-computer sign-in still saves the library list in IndexedDB, deleted at sign-out. Closing the browser without signing out leaves it, for up to 30 days. The app can't tell a shared-computer sign-in after a reload, because the server's answer doesn't say; that needs a field from the server.
 - **TV budgets.** The 220 KB TV budget waits for a TV build (TVW-005).
