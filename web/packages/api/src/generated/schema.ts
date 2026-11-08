@@ -65,6 +65,33 @@ export interface paths {
         patch: operations["update_config"];
         trace?: never;
     };
+    "/api/v1/admin/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Browse the server's folders, to pick one for a library.
+         * @description Lists the subfolders of `path`, or with no `path` the starting places: the `library.browse_roots`
+         *     setting, or if that's empty the system's usual places for media (`/mnt`, `/media` and `/srv` on
+         *     Linux, `/Volumes` on macOS, every drive but the system's on Windows, and the Movies, Videos,
+         *     Music, Pictures and Media folders in the server account's home). Nothing outside them is listed,
+         *     and a path outside them, as written or once its links are resolved, is refused with
+         *     `REQUEST.NOT_ALLOWED` whether or not it exists. Only folders are listed, never files, and hidden
+         *     ones aren't. Each says which library it already belongs to. The setting can only be changed in
+         *     the config file, not through this API. Admins only.
+         */
+        get: operations["browse_server_folders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/playback-sessions": {
         parameters: {
             query?: never;
@@ -563,10 +590,29 @@ export interface paths {
         get: operations["get_library"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a library.
+         * @description Nothing on disk is touched. The library goes, with its folders, the server's record of its files
+         *     and their tracks, its films, shows, seasons and episodes with their details and locks, and every
+         *     profile's access to it. Scans of it still waiting are dropped. **Watch history is kept**: if the
+         *     same files are added again, to a new library or another one, each film and episode whose file is
+         *     recognised by its fingerprint comes back under its old ID, with its watch history and place in
+         *     Continue watching. Files the server never fingerprinted, or that changed since, come back as new.
+         *     Details typed by hand and locks don't come back. Sends `library.changed` with `deleted`.
+         */
+        delete: operations["delete_library"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Rename a library, or change its type.
+         * @description A new name takes effect at once. A new type changes how each file is read, as a film or as an
+         *     episode, so every file in the library is matched again, by a scan queued at once (follow it with
+         *     `last_scan` or `library.scan_progressed`). A film or episode the new type reads the same way keeps
+         *     its ID, its fields and locks, and its watch history. One that now reads as another kind becomes a
+         *     new item, and the old one is deleted once no file holds it; its watch history stays on the server
+         *     but isn't shown with the new item. Sends `library.changed` with `updated`.
+         */
+        patch: operations["update_library"];
         trace?: never;
     };
     "/api/v1/libraries/{library_id}/files": {
@@ -585,6 +631,56 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/libraries/{library_id}/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a folder to a library.
+         * @description Reads a sample of it to detect its type, as creating a library does, then queues a scan, so its
+         *     items start to appear at once. A folder this library had and took out comes back with its files,
+         *     which keep their items and watch history. A folder another library took out is cleared from that
+         *     library first, as if that library had been deleted, so watch history follows its films and
+         *     episodes here when their files are found. Sends `library.changed` with `folders_changed`.
+         */
+        post: operations["add_library_folder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/libraries/{library_id}/folders/{folder_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a folder out of a library.
+         * @description Nothing on disk is touched. The folder's files are treated as if they'd been deleted: they're
+         *     flagged missing (`is_missing`), and their films and episodes stay, with their details, locks and
+         *     watch history, though they can't be played. If those files show up in another folder of this
+         *     library, a scan recognises them by fingerprint and they keep their items. Adding the folder back
+         *     brings its files back. Scans and the folder watcher stop reading it. A library keeps at least one
+         *     folder: to remove the last, delete the library. Sends `library.changed` with `folders_changed`,
+         *     and `library.items_changed` for the items that lost a file.
+         */
+        delete: operations["remove_library_folder"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1169,6 +1265,16 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * @description A folder to add to a library.
+         * @example {
+         *       "path": "/mnt/media/more films"
+         *     }
+         */
+        AddFolderRequest: {
+            /** @description The folder's full path on the server, as `GET /api/v1/admin/folders` shows it. */
+            path: string;
+        };
+        /**
          * @description A decision to approve a pairing.
          * @example {
          *       "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
@@ -1590,6 +1696,7 @@ export interface components {
         EventData: {
             closing?: components["schemas"]["ConnectionClosing"] | null;
             items?: components["schemas"]["LibraryItemsChanged"] | null;
+            library?: components["schemas"]["LibraryChanged"] | null;
             pairing?: components["schemas"]["PairingQueueChanged"] | null;
             playback_session?: components["schemas"]["PlaybackSessionChanged"] | null;
             ready?: components["schemas"]["ConnectionReady"] | null;
@@ -1956,6 +2063,7 @@ export interface components {
          *       "created_at": "2026-11-04T12:00:00Z",
          *       "folders": [],
          *       "id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "item_count": 120,
          *       "name": "Films"
          *     }
          */
@@ -1964,10 +2072,17 @@ export interface components {
             content_type: components["schemas"]["LibraryContentType"];
             /** @description When it was created. */
             created_at: string;
-            /** @description Its folders. */
+            /** @description Its folders. Admins only: empty for anyone else. */
             folders: components["schemas"]["LibraryFolder"][];
             /** @description The library's ID. */
             id: string;
+            /**
+             * Format: int64
+             * @description How many films and shows it holds, the same as its item list with no `parent_id`. Admins
+             *     only: left out for anyone else.
+             */
+            item_count?: number | null;
+            last_scan?: components["schemas"]["Job"] | null;
             /** @description The display name. */
             name: string;
         };
@@ -1985,6 +2100,26 @@ export interface components {
             all_libraries: boolean;
             /** @description Those granted by name. */
             library_ids: string[];
+        };
+        /**
+         * @description What happened to a library.
+         * @enum {string}
+         */
+        LibraryChangeView: "created" | "updated" | "folders_changed" | "deleted";
+        /**
+         * @description A library was made, renamed, given another type, given or relieved of a folder, or deleted. Sent
+         *     to every account that may reach it: for a deleted one, those that could just before. Fetch
+         *     `GET /api/v1/libraries/{library_id}` again for the rest; a deleted one answers 404.
+         * @example {
+         *       "change": "folders_changed",
+         *       "library_id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+         *     }
+         */
+        LibraryChanged: {
+            /** @description What happened to it. */
+            change: components["schemas"]["LibraryChangeView"];
+            /** @description The library. */
+            library_id: string;
         };
         /**
          * @description What a library or folder holds.
@@ -3148,8 +3283,8 @@ export interface components {
             occurred_at_ms: number;
             /**
              * @description What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,
-             *     `library.items_changed`, `watch_state.changed`, `pairing.queue_changed` or
-             *     `playback.session_changed`. Each fills one member of `data`.
+             *     `library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`
+             *     or `playback.session_changed`. Each fills one member of `data`.
              */
             type: string;
             /**
@@ -3157,6 +3292,46 @@ export interface components {
              * @description The version of this type's `data`. It changes only when a change would break a reader.
              */
             version: number;
+        };
+        /**
+         * @description One folder on the server.
+         * @example {
+         *       "library_id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "name": "Films",
+         *       "path": "/mnt/media/Films"
+         *     }
+         */
+        ServerFolder: {
+            /** @description The library it already belongs to, if any. */
+            library_id?: string | null;
+            /** @description Its name, or for a starting place its full path. */
+            name: string;
+            /** @description Its full path, with links resolved. Give it to `path` here to go in, or to a library. */
+            path: string;
+        };
+        /**
+         * @description The folders in one folder on the server.
+         * @example {
+         *       "folders": [
+         *         {
+         *           "name": "Films",
+         *           "path": "/mnt/media/Films"
+         *         }
+         *       ],
+         *       "parent": "/mnt",
+         *       "path": "/mnt/media",
+         *       "truncated": false
+         *     }
+         */
+        ServerFolderList: {
+            /** @description Its subfolders, by name. Files aren't listed. */
+            folders: components["schemas"]["ServerFolder"][];
+            /** @description The folder above, to go up. Left out at a starting place, where up is the starting places. */
+            parent?: string | null;
+            /** @description The folder listed. Left out for the starting places. */
+            path?: string | null;
+            /** @description True when there were more than 2,000 and the rest aren't listed. Type the path instead. */
+            truncated: boolean;
         };
         /**
          * @description What the server's computer is doing (SRV-293), read at most once a second.
@@ -3658,6 +3833,18 @@ export interface components {
             };
         };
         /**
+         * @description Changes to a library. Leave out what stays the same.
+         * @example {
+         *       "content_type": "movies",
+         *       "name": "Films"
+         *     }
+         */
+        UpdateLibraryRequest: {
+            content_type?: components["schemas"]["LibraryContentType"] | null;
+            /** @description A new display name. */
+            name?: string | null;
+        };
+        /**
          * @description A change to an account.
          * @example {
          *       "is_disabled": true
@@ -3952,6 +4139,67 @@ export interface operations {
                 };
             };
             /** @description A setting is unknown, fixed or invalid; the problem names it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    browse_server_folders: {
+        parameters: {
+            query?: {
+                /** @description A folder's full path, as an earlier answer gave it. Leave out for the starting places. */
+                path?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The folders */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerFolderList"];
+                };
+            };
+            /** @description The path is outside the starting places, isn't a full path, or isn't a readable folder; the problem says which */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5374,6 +5622,139 @@ export interface operations {
             };
         };
     };
+    delete_library: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library's ID */
+                library_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such library */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_library: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library's ID */
+                library_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLibraryRequest"];
+            };
+        };
+        responses: {
+            /** @description The library as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Library"];
+                };
+            };
+            /** @description A field is invalid, or there's nothing to change */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such library */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_library_files: {
         parameters: {
             query?: {
@@ -5432,6 +5813,163 @@ export interface operations {
             };
             /** @description No such library */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_library_folder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library's ID */
+                library_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddFolderRequest"];
+            };
+        };
+        responses: {
+            /** @description Added. The library as it is now */
+            201: {
+                headers: {
+                    /** @description Where to read the library */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Library"];
+                };
+            };
+            /** @description The path is invalid; the problem says why */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such library */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The folder already belongs to a library */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_library_folder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library's ID */
+                library_id: string;
+                /** @description The folder's ID */
+                folder_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken out. The library as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Library"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such library, or no such folder in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description It's the library's last folder: `REQUEST.NOT_ALLOWED` */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

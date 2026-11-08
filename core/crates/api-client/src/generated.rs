@@ -293,6 +293,8 @@ pub struct EventData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub items: Option<LibraryItemsChanged>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library: Option<LibraryChanged>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pairing: Option<PairingQueueChanged>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub playback_session: Option<PlaybackSessionChanged>,
@@ -352,6 +354,51 @@ pub enum ItemKindView {
     Other,
 }
 
+/// A background job.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Job {
+    /// How many times a worker has started it.
+    pub attempts: i64,
+    /// When it was queued.
+    pub created_at: String,
+    /// Why the last attempt failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<String>,
+    /// When it ended for good.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<String>,
+    /// The job's ID.
+    pub id: String,
+    /// What sort of work it is.
+    pub kind: String,
+    /// What it produced, as a JSON object specific to its kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub result: Option<serde_json::Value>,
+    /// When a worker last started it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<String>,
+    /// Where it stands.
+    pub state: JobState,
+}
+
+/// Where a job stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum JobState {
+    #[serde(rename = "queued")]
+    Queued,
+    #[serde(rename = "running")]
+    Running,
+    #[serde(rename = "succeeded")]
+    Succeeded,
+    #[serde(rename = "failed")]
+    Failed,
+    #[serde(rename = "unknown")]
+    Unknown,
+    /// A value this client doesn't know yet. The server may add values.
+    #[serde(other)]
+    Other,
+}
+
 /// A library.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Library {
@@ -359,12 +406,42 @@ pub struct Library {
     pub content_type: LibraryContentType,
     /// When it was created.
     pub created_at: String,
-    /// Its folders.
+    /// Its folders. Admins only: empty for anyone else.
     pub folders: Vec<LibraryFolder>,
     /// The library's ID.
     pub id: String,
+    /// How many films and shows it holds, the same as its item list with no `parent_id`. Admins only: left out for anyone else.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item_count: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_scan: Option<Job>,
     /// The display name.
     pub name: String,
+}
+
+/// What happened to a library.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum LibraryChangeView {
+    #[serde(rename = "created")]
+    Created,
+    #[serde(rename = "updated")]
+    Updated,
+    #[serde(rename = "folders_changed")]
+    FoldersChanged,
+    #[serde(rename = "deleted")]
+    Deleted,
+    /// A value this client doesn't know yet. The server may add values.
+    #[serde(other)]
+    Other,
+}
+
+/// A library was made, renamed, given another type, given or relieved of a folder, or deleted. Sent to every account that may reach it: for a deleted one, those that could just before. Fetch `GET /api/v1/libraries/{library_id}` again for the rest; a deleted one answers 404.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LibraryChanged {
+    /// What happened to it.
+    pub change: LibraryChangeView,
+    /// The library.
+    pub library_id: String,
 }
 
 /// What a library or folder holds.
@@ -1013,7 +1090,7 @@ pub struct ServerEvent {
     pub id: String,
     /// When the server sent it, in milliseconds since 1970.
     pub occurred_at_ms: i64,
-    /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`, `library.items_changed`, `watch_state.changed`, `pairing.queue_changed` or `playback.session_changed`. Each fills one member of `data`.
+    /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`, `library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed` or `playback.session_changed`. Each fills one member of `data`.
     pub r#type: String,
     /// The version of this type's `data`. It changes only when a change would break a reader.
     pub version: u32,

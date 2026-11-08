@@ -3,9 +3,10 @@
 //! refuses any database whose name doesn't contain `test`.
 
 use mp_db::{
-    ContentFilter, ContentRating, Db, DbError, FieldSource, FileMatch, FileRating, ItemEdit,
-    ItemFacts, ItemField, LanRequest, LibraryFilter, MatchTarget, NewDeviceCode, NewFolder, NewJob,
-    NewLibrary, NewStream, ProbedFile, SearchKind, SearchQuery, Sourced, WatchState, now_ms,
+    ContentFilter, ContentRating, Db, DbError, FieldSource, FileMatch, FileRating, FolderRemoval,
+    ItemEdit, ItemFacts, ItemField, LanRequest, LibraryFilter, MatchTarget, NewDeviceCode,
+    NewFolder, NewJob, NewLibrary, NewStream, ProbedFile, SearchKind, SearchQuery, Sourced,
+    WatchState, now_ms,
 };
 
 async fn exercise(db: &Db) {
@@ -303,6 +304,7 @@ async fn exercise(db: &Db) {
     items(db, &lib.id, &folders[0].id, &a, &b).await;
     search_and_rails(db).await;
     dated_episodes_and_shared_files(db).await;
+    library_management(db).await;
     pairing_queue(db).await;
 
     // A scan of part of a folder flags only what's under it (SRV-042): not a sibling folder whose
@@ -1250,6 +1252,333 @@ async fn dated_episodes_and_shared_files(db: &Db) {
         let e = db.item(id).await.unwrap().unwrap();
         assert_eq!((e.file_episode_first, e.file_episode_last), (None, None));
     }
+}
+
+fn new_folder(path: &str) -> NewFolder {
+    NewFolder {
+        path: path.into(),
+        detected_content_type: "movies".into(),
+        detected_confidence_pct: 90,
+        is_mixed: false,
+    }
+}
+
+/// Stores a fingerprinted file in a folder and matches it. Returns the file and its item.
+async fn add_printed(
+    db: &Db,
+    library_id: &str,
+    folder_id: &str,
+    path: &str,
+    print: &str,
+    target: MatchTarget,
+) -> (String, String) {
+    let file = db
+        .upsert_probed_file(ProbedFile {
+            library_id: library_id.into(),
+            folder_id: folder_id.into(),
+            relative_path: path.into(),
+            size_bytes: 77,
+            modified_at_ms: 1,
+            scan_id: "m1".into(),
+            probed_at_ms: 1,
+            probe_error_code: None,
+            fingerprint: Some(print.into()),
+            embedded_tags_json: None,
+            container: None,
+            duration_ms: Some(6_000_000),
+            bit_rate_kbps: None,
+            streams: Vec::new(),
+        })
+        .await
+        .unwrap();
+    let item = db
+        .apply_file_match(&file_match(&file, library_id, target))
+        .await
+        .unwrap();
+    (file, item)
+}
+
+const MANAGE_PROFILE: i64 = 79;
+
+/// Managing libraries (SRV-040): rename, a new type, folders added, taken out and brought back,
+/// deleting, and watch history coming back with the same files.
+async fn library_management(db: &Db) {
+    let lib = db
+        .create_library(NewLibrary {
+            name: "Manage".into(),
+            content_type: "unknown".into(),
+            folders: vec![new_folder("/manage/a"), new_folder("/manage/b")],
+        })
+        .await
+        .unwrap();
+    let l = lib.id.as_str();
+    let folders = db.library_folders(l).await.unwrap();
+    // IDs made in the same millisecond don't sort in the order they were made, so go by path.
+    let by_path = |path: &str| folders.iter().find(|f| f.path == path).unwrap().id.clone();
+    let (a, b) = (by_path("/manage/a"), by_path("/manage/b"));
+    let (_, hill) = add_printed(
+        db,
+        l,
+        &a,
+        "Quiet Hill.mkv",
+        "fp1:hill",
+        film("Hill Film", Some(7)),
+    )
+    .await;
+    let (_, other) = add_printed(db, l, &b, "Owl.mkv", "fp1:owl", film("Owl Film", Some(7))).await;
+    let mut write = db.sync_write(MANAGE_PROFILE).await.unwrap();
+    write
+        .put_watch_state(&hill, &watch(900, false, true, 5_000))
+        .await
+        .unwrap();
+    write.commit().await.unwrap();
+
+    // Counts and the last scan.
+    assert_eq!(
+        db.library_item_counts(l, l).await.unwrap(),
+        [(l.to_string(), 2)]
+    );
+    assert!(db.last_scan(l).await.unwrap().is_none());
+    let first = db
+        .insert_job(NewJob {
+            kind: "library.scan".into(),
+            priority: 50,
+            payload_json: "{}".into(),
+            max_attempts: 1,
+            dedup_key: Some(format!("scan:{l}")),
+        })
+        .await
+        .unwrap();
+    assert_eq!(db.last_scan(l).await.unwrap().unwrap().id, first.id);
+
+    // Rename, and a new type marks every file to be matched again.
+    assert!(db.rename_library(l, "Managed").await.unwrap());
+    assert!(!db.rename_library("lib_none", "x").await.unwrap());
+    assert!(db.change_library_type(l, "movies").await.unwrap());
+    let row = db.library(l).await.unwrap().unwrap();
+    assert_eq!(
+        (row.name.as_str(), row.content_type.as_str()),
+        ("Managed", "movies")
+    );
+    let state = db.file_state(&a, "Quiet Hill.mkv").await.unwrap().unwrap();
+    assert_eq!(
+        state.match_signature, None,
+        "matched again by the next scan"
+    );
+
+    // A file the new type reads as another kind leaves its old item, which goes once empty.
+    let owl_file = db.item_files(&other, 1).await.unwrap()[0].id.clone();
+    let as_episode = harbour(9, &[]);
+    let episode = db
+        .apply_file_match(&file_match(&owl_file, l, as_episode))
+        .await
+        .unwrap();
+    assert_ne!(episode, other);
+    assert!(
+        db.item(&other).await.unwrap().is_none(),
+        "the empty hill went"
+    );
+    // And when that episode leaves too, its empty season and show go with it.
+    db.apply_file_match(&file_match(&owl_file, l, film("Owl Film", Some(7))))
+        .await
+        .unwrap();
+    assert!(db.item(&episode).await.unwrap().is_none());
+    assert_eq!(
+        db.library_item_counts(l, l).await.unwrap()[0].1,
+        2,
+        "two films"
+    );
+
+    // Taking a folder out flags its files missing; the items stay.
+    assert_eq!(
+        db.remove_library_folder(l, "fld_none").await.unwrap(),
+        FolderRemoval::NotFound
+    );
+    assert_eq!(
+        db.remove_library_folder(l, &a).await.unwrap(),
+        FolderRemoval::Removed {
+            items: vec![hill.clone()]
+        }
+    );
+    assert_eq!(
+        db.remove_library_folder(l, &a).await.unwrap(),
+        FolderRemoval::NotFound,
+        "already out"
+    );
+    assert_eq!(
+        db.remove_library_folder(l, &b).await.unwrap(),
+        FolderRemoval::LastFolder
+    );
+    assert_eq!(db.library_folders(l).await.unwrap().len(), 1);
+    let gone = &db.item_files(&hill, 1).await.unwrap()[0];
+    assert!(gone.missing_since_ms.is_some());
+    assert!(db.item(&hill).await.unwrap().is_some());
+    assert!(
+        db.folders_in_use()
+            .await
+            .unwrap()
+            .iter()
+            .all(|(path, _)| path != "/manage/a")
+    );
+    // A file found elsewhere with its fingerprint counts as moved, its old folder being out.
+    let moves = db.move_candidates(l, "fp1:hill", 77, 5).await.unwrap();
+    assert_eq!(moves.len(), 1);
+    assert_ne!(moves[0].folder_removed_at_ms, 0);
+
+    // Adding it back brings back the same folder; adding a path in use is refused.
+    let (back, revived) = db
+        .add_library_folder(l, &new_folder("/manage/a"))
+        .await
+        .unwrap();
+    assert!(revived);
+    assert_eq!(back.id, a);
+    assert!(matches!(
+        db.add_library_folder(l, &new_folder("/manage/b")).await,
+        Err(DbError::Conflict)
+    ));
+    let (c, revived) = db
+        .add_library_folder(l, &new_folder("/manage/c"))
+        .await
+        .unwrap();
+    assert!(!revived);
+    assert_eq!(db.library_folders(l).await.unwrap().len(), 3);
+    assert_eq!(c.library_id, l);
+
+    // Another library taking a folder this one took out clears it from here first.
+    assert!(matches!(
+        db.remove_library_folder(l, &a).await.unwrap(),
+        FolderRemoval::Removed { .. }
+    ));
+    let other_lib = db
+        .create_library(NewLibrary {
+            name: "Other".into(),
+            content_type: "movies".into(),
+            folders: vec![new_folder("/manage/other")],
+        })
+        .await
+        .unwrap();
+    let (moved_folder, revived) = db
+        .add_library_folder(&other_lib.id, &new_folder("/manage/a"))
+        .await
+        .unwrap();
+    assert!(!revived);
+    assert_ne!(moved_folder.id, a);
+    assert!(
+        db.item(&hill).await.unwrap().is_none(),
+        "the hill lost its only file"
+    );
+    // Found there again, the hill comes back under its old ID, history and all.
+    let (_, again) = add_printed(
+        db,
+        &other_lib.id,
+        &moved_folder.id,
+        "Quiet Hill.mkv",
+        "fp1:hill",
+        film("Hill Film", Some(7)),
+    )
+    .await;
+    assert_eq!(
+        again, hill,
+        "the old ID, so the watch history is its own again"
+    );
+    let all = ContentFilter::from(LibraryFilter::All);
+    let rail = db.continue_watching(MANAGE_PROFILE, all, 20).await.unwrap();
+    assert_eq!(rail.len(), 1);
+    assert_eq!(rail[0].item.id, hill);
+
+    // Deleting a library: everything of it goes but the history, which comes back with its files.
+    let profile = db
+        .create_user(
+            mp_db::NewUser {
+                username: "manage-viewer".into(),
+                display_name: "Viewer".into(),
+                role: "member".into(),
+                password_hash: None,
+                parent_user_id: None,
+            },
+            mp_db::NewProfile {
+                name: "Viewer".into(),
+                ..Default::default()
+            },
+            None,
+        )
+        .await
+        .unwrap()
+        .profile;
+    db.set_library_access(&profile.id, false, std::slice::from_ref(&other_lib.id))
+        .await
+        .unwrap();
+    db.insert_job(NewJob {
+        kind: "library.scan".into(),
+        priority: 50,
+        payload_json: "{}".into(),
+        max_attempts: 1,
+        dedup_key: Some(format!("scan:{}", other_lib.id)),
+    })
+    .await
+    .unwrap();
+    let deleted = db.delete_library(&other_lib.id).await.unwrap().unwrap();
+    assert_eq!(deleted.granted_profiles, std::slice::from_ref(&profile.id));
+    assert_eq!(deleted.retired_files, 1);
+    assert!(db.delete_library(&other_lib.id).await.unwrap().is_none());
+    assert!(db.library(&other_lib.id).await.unwrap().is_none());
+    assert!(db.item(&hill).await.unwrap().is_none());
+    assert!(
+        db.last_scan(&other_lib.id).await.unwrap().is_none(),
+        "queued scan dropped"
+    );
+    assert!(db.library_access(&profile.id).await.unwrap().is_empty());
+    assert_eq!(
+        db.watch_state(MANAGE_PROFILE, &hill)
+            .await
+            .unwrap()
+            .unwrap()
+            .position_secs,
+        900,
+        "watch history is never deleted with a library"
+    );
+    assert!(
+        db.continue_watching(MANAGE_PROFILE, all, 20)
+            .await
+            .unwrap()
+            .is_empty(),
+        "nothing to show it with meanwhile"
+    );
+    // A new library with the same file: the same ID, and Continue watching has it again. A file
+    // with another fingerprint is new.
+    let (_, back_again) = add_printed(
+        db,
+        l,
+        &c.id,
+        "Quiet Hill (copy).mkv",
+        "fp1:hill",
+        film("Hill Film", Some(7)),
+    )
+    .await;
+    assert_eq!(back_again, hill);
+    assert_eq!(
+        db.continue_watching(MANAGE_PROFILE, all, 20).await.unwrap()[0]
+            .item
+            .id,
+        hill
+    );
+    let (_, fresh) = add_printed(
+        db,
+        l,
+        &c.id,
+        "Another.mkv",
+        "fp1:another",
+        film("Another Film", Some(7)),
+    )
+    .await;
+    assert_ne!(fresh, hill);
+    // An ID comes back once only: a second copy joins by its keys instead.
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM retired_files WHERE item_id = $1")
+        .bind(hill.as_str())
+        .fetch_one(db.pool())
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
 }
 
 /// The admin queue of devices asking to pair from the local network (SRV-039).

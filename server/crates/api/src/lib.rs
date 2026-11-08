@@ -218,7 +218,14 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
             routes::libraries::list_libraries,
             routes::libraries::create_library
         ))
-        .routes(routes!(routes::libraries::get_library))
+        .routes(routes!(
+            routes::libraries::get_library,
+            routes::libraries::update_library,
+            routes::libraries::delete_library
+        ))
+        .routes(routes!(routes::libraries::add_library_folder))
+        .routes(routes!(routes::libraries::remove_library_folder))
+        .routes(routes!(routes::libraries::browse_server_folders))
         .routes(routes!(routes::libraries::start_library_scan))
         .routes(routes!(routes::libraries::list_library_files))
         .routes(routes!(routes::items::list_library_items))

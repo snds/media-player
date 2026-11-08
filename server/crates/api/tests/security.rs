@@ -227,6 +227,8 @@ fn sample_body(method: &str, path: &str) -> Option<Value> {
     }
     Some(match path {
         "/api/v1/libraries" => json!({"name": "x", "folders": ["/x"]}),
+        "/api/v1/libraries/{library_id}" => json!({"name": "x"}),
+        "/api/v1/libraries/{library_id}/folders" => json!({"path": "/x"}),
         "/api/v1/users" => json!({"username": "new", "role": "guest", "password": PASSWORD}),
         "/api/v1/users/{user_id}" => json!({"is_disabled": true}),
         "/api/v1/users/{user_id}/profiles" => json!({"name": "x"}),
@@ -288,6 +290,7 @@ fn operations_on(
                 .replace("{user_id}", owner_id)
                 .replace("{profile_id}", profile_id)
                 .replace("{library_id}", library_id)
+                .replace("{folder_id}", "fld_x")
                 .replace("{job_id}", "job_x")
                 .replace("{device_id}", "dev_x")
                 .replace("{request_id}", "pair_x")

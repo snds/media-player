@@ -937,3 +937,100 @@ async fn a_client_that_stops_reading_is_dropped_at_its_queue_bound_and_a_reader_
     assert_eq!(seen, sent + 1);
     drop(stuck);
 }
+
+fn assert_library(event: &Value, library_id: &Value, change: &str) {
+    assert_eq!(event["type"], "library.changed", "{event}");
+    assert_eq!(
+        event["data"]["library"]["library_id"], *library_id,
+        "{event}"
+    );
+    assert_eq!(event["data"]["library"]["change"], change, "{event}");
+}
+
+async fn grant_only(app: &App, profile: &Value, library: &Value) {
+    let (status, _, _) = app
+        .call(
+            "PUT",
+            &format!(
+                "/api/v1/profiles/{}/library-access",
+                profile["id"].as_str().unwrap()
+            ),
+            Some(json!({"all_libraries": false, "library_ids": [library["id"]]})),
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn library_changes_reach_those_who_may_reach_the_library_even_once_its_deleted() {
+    let (app, address) = app_with(quick()).await;
+    let owner = token(app.owner.as_ref().unwrap()).to_owned();
+    let mut owner_ws = connect(&app, address, &owner).await;
+    let first = library(&app, "first").await;
+    let second = library(&app, "second").await;
+    assert_library(&next_event(&mut owner_ws).await, &first["id"], "created");
+    assert_library(&next_event(&mut owner_ws).await, &second["id"], "created");
+
+    let (guest, guest_profile) = app.user("gail", "guest").await;
+    grant_only(&app, &guest_profile, &first).await;
+    let mut guest_ws = connect(&app, address, token(&guest)).await;
+
+    // A rename of the library the guest can't reach goes to the owner only: the guest's first
+    // event is the second rename.
+    for library in [&second, &first] {
+        let uri = format!("/api/v1/libraries/{}", library["id"].as_str().unwrap());
+        let (status, _, body) = app
+            .call("PATCH", &uri, Some(json!({"name": "Renamed"})), true)
+            .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_library(&next_event(&mut owner_ws).await, &library["id"], "updated");
+    }
+    assert_library(&next_event(&mut guest_ws).await, &first["id"], "updated");
+
+    // A folder added, then the library deleted: the guest hears of the deletion though its grant
+    // went with the library.
+    let more = app.media.join("first-more");
+    std::fs::create_dir_all(&more).unwrap();
+    let uri = format!("/api/v1/libraries/{}", first["id"].as_str().unwrap());
+    let (status, _, body) = app
+        .call(
+            "POST",
+            &format!("{uri}/folders"),
+            Some(json!({"path": more.to_str().unwrap()})),
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let (status, _, _) = app.call("DELETE", &uri, None, true).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    for ws in [&mut owner_ws, &mut guest_ws] {
+        assert_library(&next_event(ws).await, &first["id"], "folders_changed");
+        assert_library(&next_event(ws).await, &first["id"], "deleted");
+    }
+
+    // The second library's deletion doesn't reach the guest: its next event is a later change to a
+    // library it was granted since.
+    let (status, _, _) = app
+        .call(
+            "DELETE",
+            &format!("/api/v1/libraries/{}", second["id"].as_str().unwrap()),
+            None,
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_library(&next_event(&mut owner_ws).await, &second["id"], "deleted");
+    let third = library(&app, "third").await;
+    grant_only(&app, &guest_profile, &third).await;
+    let (status, _, _) = app
+        .call(
+            "PATCH",
+            &format!("/api/v1/libraries/{}", third["id"].as_str().unwrap()),
+            Some(json!({"name": "Third"})),
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_library(&next_event(&mut guest_ws).await, &third["id"], "updated");
+}

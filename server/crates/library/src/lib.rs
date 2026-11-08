@@ -8,6 +8,8 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::LazyLock;
 
 use regex::Regex;
+
+pub mod browse;
 use serde::{Deserialize, Serialize};
 
 /// What a library or folder holds.

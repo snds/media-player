@@ -8,10 +8,14 @@ use axum::extract::{Path, State};
 use axum::http::{StatusCode, header};
 use axum::response::{AppendHeaders, IntoResponse, Response};
 use mp_auth::policy::Permission;
-use mp_db::{DbError, FileRow, FolderRow, LibraryRow, NewFolder, NewLibrary, StreamRow};
+use mp_db::{
+    DbError, FileRow, FolderRemoval, FolderRow, LibraryRow, NewFolder, NewLibrary, StreamRow,
+};
+use mp_events::{Event, ItemChange, LibraryChange};
+use mp_library::browse::{BrowseError, browse, usable_roots};
 use mp_library::{ContentType, DETECTION_SAMPLE, FolderError, inspect_folder, overall_type};
 use serde::{Deserialize, Serialize};
-use utoipa::ToSchema;
+use utoipa::{IntoParams, ToSchema};
 
 use crate::AppState;
 use crate::authn::{ManageLibraries, Need, Signed};
@@ -99,7 +103,7 @@ pub(crate) struct LibraryFolder {
 
 /// A library.
 #[derive(Debug, Serialize, ToSchema)]
-#[schema(example = json!({"id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ", "name": "Films", "content_type": "movies", "created_at": "2026-11-04T12:00:00Z", "folders": []}))]
+#[schema(example = json!({"id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ", "name": "Films", "content_type": "movies", "created_at": "2026-11-04T12:00:00Z", "folders": [], "item_count": 120}))]
 pub(crate) struct Library {
     /// The library's ID.
     pub id: String,
@@ -109,8 +113,17 @@ pub(crate) struct Library {
     pub content_type: LibraryContentType,
     /// When it was created.
     pub created_at: String,
-    /// Its folders.
+    /// Its folders. Admins only: empty for anyone else.
     pub folders: Vec<LibraryFolder>,
+    /// How many films and shows it holds, the same as its item list with no `parent_id`. Admins
+    /// only: left out for anyone else.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item_count: Option<i64>,
+    /// Its newest scan, whatever its state: queued, running or ended. Left out for a library that
+    /// has never been scanned, and for anyone but admins. Follow a running one with
+    /// `library.scan_progressed` on the event channel.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_scan: Option<Job>,
 }
 
 /// One page of libraries.
@@ -304,7 +317,25 @@ fn library_view(row: LibraryRow, folders: Vec<FolderRow>) -> Library {
         id: row.id,
         name: row.name,
         folders: folders.into_iter().map(folder_view).collect(),
+        item_count: None,
+        last_scan: None,
     }
+}
+
+/// One library as an admin sees it: its folders, how many items it holds and its newest scan.
+async fn admin_library_view(state: &AppState, row: LibraryRow) -> Result<Library, ApiError> {
+    let folders = state.db.library_folders(&row.id).await?;
+    let count = state
+        .db
+        .library_item_counts(&row.id, &row.id)
+        .await?
+        .first()
+        .map_or(0, |(_, n)| *n);
+    let last_scan = state.db.last_scan(&row.id).await?.map(Job::from);
+    let mut view = library_view(row, folders);
+    view.item_count = Some(count);
+    view.last_scan = last_scan;
+    Ok(view)
 }
 
 fn not_found() -> ApiError {
@@ -345,12 +376,10 @@ pub(crate) async fn list_libraries(
         .libraries_page(scope.filter(), after.as_deref(), limit)
         .await?;
     let mut folders: HashMap<String, Vec<FolderRow>> = HashMap::new();
-    // File paths reach admins only (style guide section 3).
-    if let (Some(first), Some(last), true) = (
-        rows.first(),
-        rows.last(),
-        principal.allows(Permission::ManageLibraries),
-    ) {
+    let mut counts: HashMap<String, i64> = HashMap::new();
+    let is_admin = principal.allows(Permission::ManageLibraries);
+    // File paths, counts and scans reach admins only (style guide section 3).
+    if let (Some(first), Some(last), true) = (rows.first(), rows.last(), is_admin) {
         for folder in state
             .db
             .folders_for_library_range(&first.id, &last.id)
@@ -361,15 +390,23 @@ pub(crate) async fn list_libraries(
                 .or_default()
                 .push(folder);
         }
+        counts.extend(state.db.library_item_counts(&first.id, &last.id).await?);
     }
     let next_cursor = next_cursor(SCOPE, rows.last().map(|r| r.id.as_str()), rows.len(), limit);
-    let items = rows
-        .into_iter()
-        .map(|row| {
-            let own = folders.remove(&row.id).unwrap_or_default();
-            library_view(row, own)
-        })
-        .collect();
+    let mut items = Vec::with_capacity(rows.len());
+    for row in rows {
+        let own = folders.remove(&row.id).unwrap_or_default();
+        let last_scan = if is_admin {
+            state.db.last_scan(&row.id).await?.map(Job::from)
+        } else {
+            None
+        };
+        let count = is_admin.then(|| counts.get(&row.id).copied().unwrap_or(0));
+        let mut view = library_view(row, own);
+        view.item_count = count;
+        view.last_scan = last_scan;
+        items.push(view);
+    }
     Ok(Json(LibraryList { items, next_cursor }))
 }
 
@@ -474,9 +511,9 @@ pub(crate) async fn create_library(
     // Its items are stored and announced as it goes, so the first ones show within seconds.
     let scan = mp_scanner::enqueue_scan(&state.queue, &row.id).await?;
     tracing::info!(library_id = %row.id, job_id = %scan.id, "library created, first scan queued");
-    let folders = state.db.library_folders(&row.id).await?;
+    publish(&state, &row.id, LibraryChange::Created, Vec::new());
     let location = format!("/api/v1/libraries/{}", row.id);
-    let body = library_view(row, folders);
+    let body = admin_library_view(&state, row).await?;
     Ok((
         StatusCode::CREATED,
         AppendHeaders([(header::LOCATION, location)]),
@@ -514,12 +551,10 @@ pub(crate) async fn get_library(
         .library_filtered(&library_id, scope.filter())
         .await?
         .ok_or_else(not_found)?;
-    let folders = if principal.allows(Permission::ManageLibraries) {
-        state.db.library_folders(&row.id).await?
-    } else {
-        Vec::new()
-    };
-    Ok(Json(library_view(row, folders)))
+    if principal.allows(Permission::ManageLibraries) {
+        return Ok(Json(admin_library_view(&state, row).await?));
+    }
+    Ok(Json(library_view(row, Vec::new())))
 }
 
 /// Start scanning a library.
@@ -621,4 +656,422 @@ pub(crate) async fn list_library_files(
         })
         .collect();
     Ok(Json(MediaFileList { items, next_cursor }))
+}
+
+/// Tells the event channel a library changed.
+fn publish(state: &AppState, library_id: &str, change: LibraryChange, granted: Vec<String>) {
+    state.events.bus.publish(Event::LibraryChanged {
+        library_id: library_id.to_string(),
+        change,
+        granted_profiles: granted,
+    });
+}
+
+fn path_problem(error: FolderError) -> ApiError {
+    let code = match error {
+        FolderError::NotAbsolute => "LIBRARY.FOLDER_NOT_ABSOLUTE",
+        FolderError::Unreadable => "LIBRARY.FOLDER_UNREADABLE",
+        FolderError::NotAFolder => "LIBRARY.NOT_A_FOLDER",
+        FolderError::NotUnicode => "LIBRARY.FOLDER_NOT_UNICODE",
+    };
+    let mut text = error.to_string();
+    if let Some(first) = text.get_mut(0..1) {
+        first.make_ascii_uppercase();
+    }
+    ApiError::invalid_field("path", code, format!("{text}."))
+}
+
+fn folder_in_use() -> ApiError {
+    ApiError::new(
+        StatusCode::CONFLICT,
+        "LIBRARY.FOLDER_IN_USE",
+        "That folder already belongs to a library.",
+    )
+}
+
+/// Changes to a library. Leave out what stays the same.
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(example = json!({"name": "Films", "content_type": "movies"}))]
+pub(crate) struct UpdateLibraryRequest {
+    /// A new display name.
+    pub name: Option<String>,
+    /// A new type. Every file is matched again under it, by a scan that starts at once.
+    pub content_type: Option<LibraryContentType>,
+}
+
+/// Rename a library, or change its type.
+///
+/// A new name takes effect at once. A new type changes how each file is read, as a film or as an
+/// episode, so every file in the library is matched again, by a scan queued at once (follow it with
+/// `last_scan` or `library.scan_progressed`). A film or episode the new type reads the same way keeps
+/// its ID, its fields and locks, and its watch history. One that now reads as another kind becomes a
+/// new item, and the old one is deleted once no file holds it; its watch history stays on the server
+/// but isn't shown with the new item. Sends `library.changed` with `updated`.
+#[utoipa::path(
+    patch,
+    path = "/api/v1/libraries/{library_id}",
+    operation_id = "update_library",
+    tag = "libraries",
+    security(("access_token" = [])),
+    params(("library_id" = String, Path, description = "The library's ID")),
+    request_body = UpdateLibraryRequest,
+    responses(
+        (status = 200, description = "The library as it is now", body = Library),
+        (status = 400, description = "A field is invalid, or there's nothing to change", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "This account can't do that", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such library", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn update_library(
+    _: Need<ManageLibraries>,
+    State(state): State<AppState>,
+    Path(library_id): Path<String>,
+    ApiJson(request): ApiJson<UpdateLibraryRequest>,
+) -> Result<Json<Library>, ApiError> {
+    let name = match request.name.as_deref().map(str::trim) {
+        Some(name) if name.is_empty() || name.chars().count() > MAX_NAME_CHARS => {
+            return Err(ApiError::invalid_field(
+                "name",
+                "REQUEST.OUT_OF_RANGE",
+                format!("`name` must have between 1 and {MAX_NAME_CHARS} characters."),
+            ));
+        }
+        other => other.map(str::to_string),
+    };
+    if name.is_none() && request.content_type.is_none() {
+        return Err(ApiError::invalid_field(
+            "name",
+            "REQUEST.MISSING",
+            "Give a new `name` or `content_type`.",
+        ));
+    }
+    let row = state.db.library(&library_id).await?.ok_or_else(not_found)?;
+    if let Some(name) = &name {
+        state.db.rename_library(&library_id, name).await?;
+    }
+    if let Some(kind) = request.content_type {
+        let new_type = ContentType::from(kind).as_str();
+        if new_type != row.content_type {
+            state.db.change_library_type(&library_id, new_type).await?;
+            let scan = mp_scanner::enqueue_scan(&state.queue, &library_id).await?;
+            tracing::info!(%library_id, job_id = %scan.id, "library type changed, files to be matched again");
+        }
+    }
+    publish(&state, &library_id, LibraryChange::Updated, Vec::new());
+    let row = state.db.library(&library_id).await?.ok_or_else(not_found)?;
+    Ok(Json(admin_library_view(&state, row).await?))
+}
+
+/// A folder to add to a library.
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(example = json!({"path": "/mnt/media/more films"}))]
+pub(crate) struct AddFolderRequest {
+    /// The folder's full path on the server, as `GET /api/v1/admin/folders` shows it.
+    pub path: String,
+}
+
+/// Add a folder to a library.
+///
+/// Reads a sample of it to detect its type, as creating a library does, then queues a scan, so its
+/// items start to appear at once. A folder this library had and took out comes back with its files,
+/// which keep their items and watch history. A folder another library took out is cleared from that
+/// library first, as if that library had been deleted, so watch history follows its films and
+/// episodes here when their files are found. Sends `library.changed` with `folders_changed`.
+#[utoipa::path(
+    post,
+    path = "/api/v1/libraries/{library_id}/folders",
+    operation_id = "add_library_folder",
+    tag = "libraries",
+    security(("access_token" = [])),
+    params(("library_id" = String, Path, description = "The library's ID")),
+    request_body = AddFolderRequest,
+    responses(
+        (status = 201, description = "Added. The library as it is now", body = Library, headers(("Location" = String, description = "Where to read the library"))),
+        (status = 400, description = "The path is invalid; the problem says why", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "This account can't do that", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such library", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The folder already belongs to a library", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn add_library_folder(
+    _: Need<ManageLibraries>,
+    State(state): State<AppState>,
+    Path(library_id): Path<String>,
+    ApiJson(request): ApiJson<AddFolderRequest>,
+) -> Result<Response, ApiError> {
+    state.db.library(&library_id).await?.ok_or_else(not_found)?;
+    if state.db.library_folders(&library_id).await?.len() >= MAX_FOLDERS {
+        return Err(ApiError::invalid_field(
+            "path",
+            "REQUEST.OUT_OF_RANGE",
+            format!("A library has at most {MAX_FOLDERS} folders."),
+        ));
+    }
+    let path = request.path;
+    let inspected = tokio::task::spawn_blocking(move || inspect_folder(&path, DETECTION_SAMPLE))
+        .await
+        .map_err(|_| ApiError::internal())?
+        .map_err(path_problem)?;
+    let folder = NewFolder {
+        path: inspected.path,
+        detected_content_type: inspected.detection.content_type.as_str().to_string(),
+        detected_confidence_pct: i64::from(inspected.detection.confidence_pct),
+        is_mixed: inspected.detection.is_mixed,
+    };
+    let (added, revived) = state
+        .db
+        .add_library_folder(&library_id, &folder)
+        .await
+        .map_err(|error| match error {
+            DbError::Conflict => folder_in_use(),
+            other => other.into(),
+        })?;
+    let scan = mp_scanner::enqueue_scan(&state.queue, &library_id).await?;
+    tracing::info!(%library_id, folder_id = %added.id, revived, job_id = %scan.id, "folder added, scan queued");
+    publish(
+        &state,
+        &library_id,
+        LibraryChange::FoldersChanged,
+        Vec::new(),
+    );
+    let row = state.db.library(&library_id).await?.ok_or_else(not_found)?;
+    let body = admin_library_view(&state, row).await?;
+    Ok((
+        StatusCode::CREATED,
+        AppendHeaders([(header::LOCATION, format!("/api/v1/libraries/{library_id}"))]),
+        Json(body),
+    )
+        .into_response())
+}
+
+/// Take a folder out of a library.
+///
+/// Nothing on disk is touched. The folder's files are treated as if they'd been deleted: they're
+/// flagged missing (`is_missing`), and their films and episodes stay, with their details, locks and
+/// watch history, though they can't be played. If those files show up in another folder of this
+/// library, a scan recognises them by fingerprint and they keep their items. Adding the folder back
+/// brings its files back. Scans and the folder watcher stop reading it. A library keeps at least one
+/// folder: to remove the last, delete the library. Sends `library.changed` with `folders_changed`,
+/// and `library.items_changed` for the items that lost a file.
+#[utoipa::path(
+    delete,
+    path = "/api/v1/libraries/{library_id}/folders/{folder_id}",
+    operation_id = "remove_library_folder",
+    tag = "libraries",
+    security(("access_token" = [])),
+    params(
+        ("library_id" = String, Path, description = "The library's ID"),
+        ("folder_id" = String, Path, description = "The folder's ID"),
+    ),
+    responses(
+        (status = 200, description = "Taken out. The library as it is now", body = Library),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "This account can't do that", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such library, or no such folder in it", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "It's the library's last folder: `REQUEST.NOT_ALLOWED`", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn remove_library_folder(
+    _: Need<ManageLibraries>,
+    State(state): State<AppState>,
+    Path((library_id, folder_id)): Path<(String, String)>,
+) -> Result<Json<Library>, ApiError> {
+    state.db.library(&library_id).await?.ok_or_else(not_found)?;
+    let items = match state
+        .db
+        .remove_library_folder(&library_id, &folder_id)
+        .await?
+    {
+        FolderRemoval::Removed { items } => items,
+        FolderRemoval::NotFound => {
+            return Err(ApiError::new(
+                StatusCode::NOT_FOUND,
+                "LIBRARY.NOT_FOUND",
+                "That folder isn't in this library.",
+            ));
+        }
+        FolderRemoval::LastFolder => {
+            return Err(ApiError::new(
+                StatusCode::CONFLICT,
+                "REQUEST.NOT_ALLOWED",
+                "A library keeps at least one folder. Delete the library instead.",
+            ));
+        }
+    };
+    tracing::info!(%library_id, %folder_id, items = items.len(), "folder taken out of its library");
+    publish(
+        &state,
+        &library_id,
+        LibraryChange::FoldersChanged,
+        Vec::new(),
+    );
+    let mut changes = Vec::new();
+    for item_id in items {
+        if let Some(item) = state.db.item(&item_id).await? {
+            changes.push(ItemChange {
+                item_id: item.id,
+                kind: item.kind,
+                parent_id: item.parent_id,
+                added: false,
+            });
+        }
+    }
+    if !changes.is_empty() {
+        state.events.bus.publish(Event::ItemsChanged {
+            library_id: library_id.clone(),
+            items: changes,
+        });
+    }
+    let row = state.db.library(&library_id).await?.ok_or_else(not_found)?;
+    Ok(Json(admin_library_view(&state, row).await?))
+}
+
+/// Delete a library.
+///
+/// Nothing on disk is touched. The library goes, with its folders, the server's record of its files
+/// and their tracks, its films, shows, seasons and episodes with their details and locks, and every
+/// profile's access to it. Scans of it still waiting are dropped. **Watch history is kept**: if the
+/// same files are added again, to a new library or another one, each film and episode whose file is
+/// recognised by its fingerprint comes back under its old ID, with its watch history and place in
+/// Continue watching. Files the server never fingerprinted, or that changed since, come back as new.
+/// Details typed by hand and locks don't come back. Sends `library.changed` with `deleted`.
+#[utoipa::path(
+    delete,
+    path = "/api/v1/libraries/{library_id}",
+    operation_id = "delete_library",
+    tag = "libraries",
+    security(("access_token" = [])),
+    params(("library_id" = String, Path, description = "The library's ID")),
+    responses(
+        (status = 204, description = "Deleted"),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "This account can't do that", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such library", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn delete_library(
+    _: Need<ManageLibraries>,
+    State(state): State<AppState>,
+    Path(library_id): Path<String>,
+) -> Result<StatusCode, ApiError> {
+    let deleted = state
+        .db
+        .delete_library(&library_id)
+        .await?
+        .ok_or_else(not_found)?;
+    tracing::info!(%library_id, retired_files = deleted.retired_files, "library deleted");
+    publish(
+        &state,
+        &library_id,
+        LibraryChange::Deleted,
+        deleted.granted_profiles,
+    );
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Which folder to list.
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct BrowseQuery {
+    /// A folder's full path, as an earlier answer gave it. Leave out for the starting places.
+    pub path: Option<String>,
+}
+
+/// One folder on the server.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({"name": "Films", "path": "/mnt/media/Films", "library_id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ"}))]
+pub(crate) struct ServerFolder {
+    /// Its name, or for a starting place its full path.
+    pub name: String,
+    /// Its full path, with links resolved. Give it to `path` here to go in, or to a library.
+    pub path: String,
+    /// The library it already belongs to, if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub library_id: Option<String>,
+}
+
+/// The folders in one folder on the server.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({"path": "/mnt/media", "parent": "/mnt", "folders": [{"name": "Films", "path": "/mnt/media/Films"}], "truncated": false}))]
+pub(crate) struct ServerFolderList {
+    /// The folder listed. Left out for the starting places.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// The folder above, to go up. Left out at a starting place, where up is the starting places.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    /// Its subfolders, by name. Files aren't listed.
+    pub folders: Vec<ServerFolder>,
+    /// True when there were more than 2,000 and the rest aren't listed. Type the path instead.
+    pub truncated: bool,
+}
+
+/// Browse the server's folders, to pick one for a library.
+///
+/// Lists the subfolders of `path`, or with no `path` the starting places: the `library.browse_roots`
+/// setting, or if that's empty the system's usual places for media (`/mnt`, `/media` and `/srv` on
+/// Linux, `/Volumes` on macOS, every drive but the system's on Windows, and the Movies, Videos,
+/// Music, Pictures and Media folders in the server account's home). Nothing outside them is listed,
+/// and a path outside them, as written or once its links are resolved, is refused with
+/// `REQUEST.NOT_ALLOWED` whether or not it exists. Only folders are listed, never files, and hidden
+/// ones aren't. Each says which library it already belongs to. The setting can only be changed in
+/// the config file, not through this API. Admins only.
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/folders",
+    operation_id = "browse_server_folders",
+    tag = "libraries",
+    security(("access_token" = [])),
+    params(BrowseQuery),
+    responses(
+        (status = 200, description = "The folders", body = ServerFolderList),
+        (status = 400, description = "The path is outside the starting places, isn't a full path, or isn't a readable folder; the problem says which", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "This account can't do that", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn browse_server_folders(
+    _: Need<ManageLibraries>,
+    State(state): State<AppState>,
+    ApiQuery(query): ApiQuery<BrowseQuery>,
+) -> Result<Json<ServerFolderList>, ApiError> {
+    let configured = state.config.get().browse_roots.clone();
+    let listing = tokio::task::spawn_blocking(move || {
+        let roots = usable_roots(&configured);
+        browse(&roots, query.path.as_deref())
+    })
+    .await
+    .map_err(|_| ApiError::internal())?
+    .map_err(|error| {
+        let code = match error {
+            BrowseError::NotAbsolute => "LIBRARY.FOLDER_NOT_ABSOLUTE",
+            BrowseError::OutsideRoots => "REQUEST.NOT_ALLOWED",
+            BrowseError::Unreadable => "LIBRARY.FOLDER_UNREADABLE",
+            BrowseError::NotAFolder => "LIBRARY.NOT_A_FOLDER",
+            BrowseError::NotUnicode => "LIBRARY.FOLDER_NOT_UNICODE",
+        };
+        let mut text = error.to_string();
+        if let Some(first) = text.get_mut(0..1) {
+            first.make_ascii_uppercase();
+        }
+        ApiError::invalid_field("path", code, format!("{text}."))
+    })?;
+    let in_use: HashMap<String, String> = state.db.folders_in_use().await?.into_iter().collect();
+    let folders = listing
+        .folders
+        .into_iter()
+        .map(|entry| ServerFolder {
+            library_id: in_use.get(&entry.path).cloned(),
+            name: entry.name,
+            path: entry.path,
+        })
+        .collect();
+    Ok(Json(ServerFolderList {
+        path: listing.path,
+        parent: listing.parent,
+        folders,
+        truncated: listing.truncated,
+    }))
 }

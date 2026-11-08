@@ -49,6 +49,9 @@ pub struct MoveCandidate {
     pub folder_id: String,
     pub folder_path: String,
     pub relative_path: String,
+    /// When its folder was taken out of the library, or 0 if it's still in. A file in a folder
+    /// taken out counts as gone from its old path, whether or not it's still on disk there.
+    pub folder_removed_at_ms: i64,
 }
 
 /// One stored file moving to a new path, as [`Db::relocate_file`] takes it.
@@ -362,7 +365,8 @@ impl Db {
         limit: i64,
     ) -> Result<Vec<MoveCandidate>, DbError> {
         Ok(sqlx::query_as::<_, MoveCandidate>(
-            "SELECT f.id, f.folder_id, d.path AS folder_path, f.relative_path
+            "SELECT f.id, f.folder_id, d.path AS folder_path, f.relative_path,
+                    COALESCE(d.removed_at_ms, 0) AS folder_removed_at_ms
              FROM media_files f
              JOIN library_folders d ON d.id = f.folder_id
              WHERE f.library_id = $1 AND f.fingerprint = $2 AND f.size_bytes = $3

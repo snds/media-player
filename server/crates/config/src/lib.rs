@@ -37,6 +37,9 @@ enum Kind {
     DatabaseUrl,
     LogLevel,
     ProxyList,
+    /// Full folder paths, separated as the system separates `PATH`: `:` on Linux and macOS, `;`
+    /// on Windows. May be empty.
+    FolderList,
     Flag,
 }
 
@@ -332,6 +335,16 @@ pub const SETTINGS: &[Setting] = &[
         is_editable: false,
         is_secret: false,
     },
+    // The folders the admin folder browser may show, and everything inside them (threat model,
+    // section 8, path traversal). Empty means the system's usual places for media. Not editable
+    // through the API: a stolen admin token mustn't be able to widen what it can list.
+    Setting {
+        key: "library.browse_roots",
+        kind: Kind::FolderList,
+        default: DefaultValue::Text(""),
+        is_editable: false,
+        is_secret: false,
+    },
 ];
 
 /// Where a setting's value came from.
@@ -400,6 +413,9 @@ pub struct Config {
     pub reconcile_interval_mins: u64,
     /// `web.root`: where the browser app's build is. `None` means the `web` folder beside the program.
     pub web_root: Option<PathBuf>,
+    /// `library.browse_roots`: the folders the admin folder browser may show. Empty means the
+    /// system's usual places for media, worked out where it's used.
+    pub browse_roots: Vec<PathBuf>,
 }
 
 /// How many requests each kind of caller may make in one window (SRV-026). Each limit counts on its
@@ -473,6 +489,15 @@ impl ProxyRange {
             _ => false,
         }
     }
+}
+
+fn folder_list(text: &str) -> Vec<PathBuf> {
+    if text.trim().is_empty() {
+        return Vec::new();
+    }
+    std::env::split_paths(text)
+        .filter(|p| !p.as_os_str().is_empty())
+        .collect()
 }
 
 fn proxy_list(text: &str) -> Vec<ProxyRange> {
@@ -639,6 +664,7 @@ impl Layers {
             web_root: Some(text("web.root"))
                 .filter(|root| !root.is_empty())
                 .map(PathBuf::from),
+            browse_roots: folder_list(&text("library.browse_roots")),
         };
         Ok(Resolved {
             config: Arc::new(config),
@@ -1007,6 +1033,28 @@ fn check_value(setting: &Setting, raw: &Value) -> Result<Value, ConfigIssue> {
                     "CONFIG.INVALID_VALUE",
                     format!(
                         "Setting `{key}` must be a comma-separated list of addresses or ranges like 10.0.0.0/8, but `{first}` isn't one. Leave it empty if no reverse proxy is in front of the server."
+                    ),
+                ));
+            }
+            Ok(Value::from(text.trim()))
+        }
+        Kind::FolderList => {
+            let text = as_text()?;
+            if text.len() > 16_384 || text.contains('\0') {
+                return Err(issue(
+                    "CONFIG.INVALID_VALUE",
+                    format!("Setting `{key}` must be a list of folder paths."),
+                ));
+            }
+            if let Some(bad) = folder_list(&text).into_iter().find(|p| {
+                !p.is_absolute() || p.components().any(|c| c == std::path::Component::ParentDir)
+            }) {
+                return Err(issue(
+                    "CONFIG.INVALID_VALUE",
+                    format!(
+                        "Setting `{key}` must list full folder paths, separated by {}, but `{}` isn't one.",
+                        if cfg!(windows) { "`;`" } else { "`:`" },
+                        bad.display()
                     ),
                 ));
             }
