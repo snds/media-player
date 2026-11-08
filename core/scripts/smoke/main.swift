@@ -38,6 +38,9 @@ Task {
     } catch let CoreError.Failed(code, _, _, _, fix) {
         print("error code=\(code) fix=\(String(describing: fix!))")
     }
+    if case let .errorEntry(entry) = try await core.call(request: .describeError(code: "AUTH.TOKEN_REVOKED")) {
+        print("catalogue id=\(entry.id) severity=\(entry.severity) fix=\(String(describing: entry.fix!)) adminOnly=\(entry.adminOnly) fromServer=\(entry.fromServer)")
+    }
     let requestJson = try String(contentsOfFile: "scripts/smoke/plan-request.json", encoding: .utf8)
     if case let .playbackPlan(p) = try await core.call(request: .planPlayback(requestJson: requestJson)) {
         print("plan status=\(p.status) delivery=\(p.delivery) video=\(p.video) step=\(p.ladderStep) first=\(p.reasons[0].code) alternatives=\(p.alternatives.count)")

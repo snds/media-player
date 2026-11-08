@@ -427,6 +427,7 @@ name = "core-api"
 version = "0.0.1"
 dependencies = [
  "core-decision",
+ "core-errors",
  "core-sync",
  "serde",
  "serde_json",
@@ -440,6 +441,7 @@ version = "0.0.1"
 dependencies = [
  "core-capabilities",
  "core-decision",
+ "core-errors",
  "core-mediainfo",
  "serde",
  "serde_json",
@@ -464,6 +466,21 @@ dependencies = [
  "csv",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "core-diagnostics"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "core-errors"
+version = "0.0.1"
+dependencies = [
+ "core-decision",
 ]
 
 [[package]]

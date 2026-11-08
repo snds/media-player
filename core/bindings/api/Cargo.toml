@@ -14,6 +14,7 @@ ts = ["dep:ts-rs"]
 [dependencies]
 core-sync.workspace = true
 core-decision.workspace = true
+core-errors.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 uniffi = { workspace = true, optional = true }

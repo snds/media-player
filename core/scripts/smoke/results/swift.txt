@@ -1,4 +1,4 @@
-abi=1.3
+abi=1.4
 progress position=3000 watched=null continueWatching=true
 rewind position=3000 watched=null continueWatching=true
 unwatched position=0 watched=false continueWatching=true
@@ -6,6 +6,7 @@ changes=6
 queued=4 nearlyFull=false
 address host=media.local port=8096
 error code=badServerAddress fix=checkAddress
+catalogue id=AUTH.TOKEN_REVOKED severity=blocking fix=signIn adminOnly=false fromServer=true
 plan status=ready delivery=remux video=copy step=3 first=CONTAINER.UNSUPPORTED alternatives=1
 subtitle error status=ready subtitles=off track=3 why=transcoding-off steps=2 flagged=true
 subtitles off status=ready subtitles=off video=copy audio=none error=false

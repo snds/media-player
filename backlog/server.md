@@ -22,73 +22,73 @@ Goal: a Rust workspace, database and CI that every other epic builds on.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| SRV-010 | Create Rust workspace with crate layout from plan §5.1 | infra | P0 | 1 | S | — | — | Workspace builds on Linux, macOS, Windows in CI. |
-| SRV-011 | Set up CI: build, test, lint, licence scan, SBOM | infra | P0 | 1 | M | SRV-010 | — | PR checks run in < 15 min; licence scanner blocks GPL in app-shared crates. |
-| SRV-012 | Database layer with sqlx; SQLite and Postgres migrations | infra | P0 | 1 | M | SRV-010 | — | Same migration set passes on SQLite and Postgres in CI. |
-| SRV-013 | Config system (file + env + admin API) with validation | feature | P0 | 1 | S | SRV-010 | — | Invalid config gives a plain-language error naming the setting. |
-| SRV-014 | Structured logging with privacy filter | infra | P0 | 1 | S | SRV-010 | D17 | Logs never contain tokens or passwords (tested). |
-| SRV-015 | Durable background job queue with priorities | feature | P0 | 1 | M | SRV-012 | — | Jobs survive restart; playback-related jobs pre-empt scans. |
-| SRV-016 | Service integration: systemd, launchd, Windows service | infra | P0 | 1 | M | SRV-010 | J1 | Server starts on boot on all three OSes. |
+| SRV-010 | Create Rust workspace with crate layout from plan §5.1 | infra | P0 | 1 | S | — | — | Workspace builds on Linux, macOS, Windows in CI. Met on 2026-11-07: the workspace builds and passes its tests on Linux, macOS and Windows in GitHub CI (`Build and test`, server CI run 42423462168). |
+| SRV-011 | Set up CI: build, test, lint, licence scan, SBOM | infra | P0 | 1 | M | SRV-010 | — | PR checks run in < 15 min; licence scanner blocks GPL in app-shared crates. Met on 2026-11-07: CI builds, tests, runs format and clippy, `cargo deny` for licences and advisories, and makes an SBOM. The whole of server CI run 42423462168 took 4 min 42 s, under the 15-minute limit. `core/deny.toml` allows no GPL, AGPL or LGPL, and core CI's `format and licences` job checks it. |
+| SRV-012 | Database layer with sqlx; SQLite and Postgres migrations | infra | P0 | 1 | M | SRV-010 | — | Same migration set passes on SQLite and Postgres in CI. Met on 2026-11-07: `crates/db/tests/both_databases.rs` runs the same migrations and queries on SQLite on this Mac and on Postgres 18 in CI (`Migrations and queries on Postgres`, server CI run 42423462168). |
+| SRV-013 | Config system (file + env + admin API) with validation | feature | P0 | 1 | S | SRV-010 | — | Invalid config gives a plain-language error naming the setting. Met on 2026-11-07: file, environment and admin API layers in `crates/config`. `invalid_config_changes_name_the_setting_in_plain_language_and_change_nothing` (API) and `invalid_config_stops_startup_with_a_plain_message_naming_the_setting` (real binary) pass on this Mac. |
+| SRV-014 | Structured logging with privacy filter | infra | P0 | 1 | S | SRV-010 | D17 | Logs never contain tokens or passwords (tested). Met on 2026-11-07: `crates/diagnostics` filters every log field. `tokens_and_passwords_never_reach_the_output` and the real-binary test `media_paths_and_tokens_never_reach_the_real_logs` pass on this Mac. |
+| SRV-015 | Durable background job queue with priorities | feature | P0 | 1 | M | SRV-012 | — | Jobs survive restart; playback-related jobs pre-empt scans. Met on 2026-11-07: `crates/jobs`. `jobs_survive_a_real_process_crash` kills a child process in the middle of a job and recovers it, and `a_job_left_running_by_a_killed_server_finishes_after_restart` does the same with the real binary. `playback_job_pre_empts_a_running_scan_which_resumes_after` and the scanner's `a_queued_scan_gives_way_to_a_playback_job_and_then_completes` show pre-emption. All pass on this Mac. |
+| SRV-016 | Service integration: systemd, launchd, Windows service | infra | P0 | 1 | M | SRV-010 | J1 | Server starts on boot on all three OSes. Not started: `mp-server` only runs in the foreground (`crates/server-bin/src/main.rs`). |
 
 ### SRV-E03 — API and real-time events
 Goal: one documented API that generates every client.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| SRV-020 | axum API skeleton with OpenAPI 3.1 generation | infra | P0 | 1 | M | SRV-010, SRV-007 | A3 | Spec published at a stable URL and validated in CI. |
-| SRV-021 | Generate Rust, TypeScript, Swift, Kotlin clients in CI | infra | P0 | 1 | M | SRV-020 | A3 | Clients build and pass a smoke test against a test server. |
-| SRV-022 | WebSocket event channel (library, sessions, jobs) | feature | P0 | 1 | M | SRV-020 | J13 | Clients receive library change within 1 s of scan commit. |
-| SRV-023 | Remote-control events (play, pause, seek, handoff) | feature | P1 | 2 | M | SRV-022 | J13 | Phone pauses TV within 300 ms on LAN. |
-| SRV-024 | Server discovery endpoint `/.well-known/server` | feature | P0 | 1 | S | SRV-020 | J3 | Returns identity, version and auth methods without auth. |
-| SRV-025 | API versioning: support current and previous | infra | P1 | 2 | S | SRV-020 | — | Contract tests pass for N and N-1 client versions. |
-| SRV-026 | Rate limiting and request size limits | infra | P0 | 1 | S | SRV-020 | — | Abusive clients get 429; normal use unaffected under load test. |
+| SRV-020 | axum API skeleton with OpenAPI 3.1 generation | infra | P0 | 1 | M | SRV-010, SRV-007 | A3 | Spec published at a stable URL and validated in CI. Met on 2026-11-07: utoipa builds the OpenAPI 3.1 document, served at `/api/v1/openapi.json` with no sign-in (`the_openapi_document_is_served_at_a_stable_public_url`). `tests/spec.rs` checks it against the style guide, and CI's `Validate the OpenAPI document` job passed (server CI run 42423462168). |
+| SRV-021 | Generate Rust, TypeScript, Swift, Kotlin clients in CI | infra | P0 | 1 | M | SRV-020 | A3 | Clients build and pass a smoke test against a test server. Not started: no clients are generated in CI yet. The Rust and TypeScript clients are lane C and D work ([CORE-020](core.md), [WEB-010](web.md)). |
+| SRV-022 | WebSocket event channel (library, sessions, jobs) | feature | P0 | 1 | M | SRV-020 | J13 | Clients receive library change within 1 s of scan commit. Not started: there is no WebSocket route. Job progress is polled (`routes/jobs.rs`). |
+| SRV-023 | Remote-control events (play, pause, seek, handoff) | feature | P1 | 2 | M | SRV-022 | J13 | Phone pauses TV within 300 ms on LAN. Not started. |
+| SRV-024 | Server discovery endpoint `/.well-known/server` | feature | P0 | 1 | S | SRV-020 | J3 | Returns identity, version and auth methods without auth. Met on 2026-11-07: `GET /.well-known/server` gives the ID, name, major.minor version, API versions and sign-in methods with no token. `discovery_needs_no_auth_and_gives_identity_version_and_auth_methods` and the real-binary `discovery_and_openapi_respond_without_a_token_and_admin_routes_do_not` pass on this Mac. |
+| SRV-025 | API versioning: support current and previous | infra | P1 | 2 | S | SRV-020 | — | Contract tests pass for N and N-1 client versions. Not started: only `v1` exists, so there is no previous version to test. |
+| SRV-026 | Rate limiting and request size limits | infra | P0 | 1 | S | SRV-020 | — | Abusive clients get 429; normal use unaffected under load test. Partly met: one 1 MiB body limit covers every route (`oversize_bodies_are_refused`), and password sign-in and device codes answer 429 with lockouts. There's no general per-client rate limit, no per-route size limit, and no load test. |
 
 ### SRV-E04 — Auth, users and permissions
 Goal: secure sign-in that is easy on TVs, with roles R1–R8.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| SRV-030 | Users, profiles and roles R1–R8 data model | feature | P0 | 1 | M | SRV-012 | — | All eight roles creatable; permission matrix unit-tested. |
-| SRV-031 | Passkey (WebAuthn) registration and sign-in | feature | P0 | 1 | M | SRV-030 | A7 | Sign-in works in Safari, Chrome, Firefox with platform passkeys. |
-| SRV-032 | Password fallback with lockout and rate limits (per account and address, TOK-10) | feature | P0 | 1 | S | SRV-030 | A7 | 10 failed attempts lock for 15 min; owner notified. |
-| SRV-033 | Device authorization grant (TV code + QR) | feature | P0 | 1 | M | SRV-030 | J3, A7 | TV paired in < 60 s by approving on phone. |
-| SRV-034 | OIDC sign-in (Authelia, Authentik, Keycloak, Google, Microsoft) | feature | P1 | 2 | M | SRV-030 | A7 | Tested against Authentik and Keycloak in CI. |
-| SRV-035 | Tokens: short-lived access, refresh, per-device revoke | feature | P0 | 1 | M | SRV-030 | — | Revoked device fails next request within 60 s. |
-| SRV-036 | Policy module: limits enforced in every query | feature | P0 | 1 | L | SRV-030 | J10 | Child profile cannot reach above-ceiling items via any endpoint (test suite). |
-| SRV-037 | Profile PINs and child profiles with time windows | feature | P1 | 2 | M | SRV-036 | J10 | Child profile blocked outside its time window; PIN needed to exit. |
-| SRV-038 | Audit log for admin actions | feature | P1 | 2 | S | SRV-030 | — | Every admin change recorded with who, when, what. |
+| SRV-030 | Users, profiles and roles R1–R8 data model | feature | P0 | 1 | M | SRV-012 | — | All eight roles creatable; permission matrix unit-tested. Met on 2026-11-07: `all_eight_roles_can_be_created` and the `permission_matrix` unit test in `crates/auth/src/policy.rs` pass on this Mac. |
+| SRV-031 | Passkey (WebAuthn) registration and sign-in | feature | P0 | 1 | M | SRV-030 | A7 | Sign-in works in Safari, Chrome, Firefox with platform passkeys. Not started: sign-in is password or device code only. |
+| SRV-032 | Password fallback with lockout and rate limits (per account and address, TOK-10) | feature | P0 | 1 | S | SRV-030 | A7 | 10 failed attempts lock for 15 min; owner notified. Partly met: `ten_failures_lock_for_15_minutes_and_the_right_password_is_refused_during_the_lock` and the per-address tests pass on this Mac. The owner isn't notified: the lockout is written to the audit log once (`a_lockout_is_reported_once_in_the_audit_log`), because no push or email exists yet. |
+| SRV-033 | Device authorization grant (TV code + QR) | feature | P0 | 1 | M | SRV-030 | J3, A7 | TV paired in < 60 s by approving on phone. Partly met: the RFC 8628 flow works end to end in tests (`the_device_code_flow_follows_rfc_8628`). A QR code is the verification URL with the code filled in, and no client draws one yet. Not run: a real TV and phone, so the 60 seconds isn't measured. |
+| SRV-034 | OIDC sign-in (Authelia, Authentik, Keycloak, Google, Microsoft) | feature | P1 | 2 | M | SRV-030 | A7 | Tested against Authentik and Keycloak in CI. Not started. |
+| SRV-035 | Tokens: short-lived access, refresh, per-device revoke | feature | P0 | 1 | M | SRV-030 | — | Revoked device fails next request within 60 s. Met on 2026-11-07: short-lived access tokens, one-use refresh tokens and revoking one device. `a_revoked_device_fails_its_very_next_request` passes on this Mac, well inside 60 s. |
+| SRV-036 | Policy module: limits enforced in every query | feature | P0 | 1 | L | SRV-030 | J10 | Child profile cannot reach above-ceiling items via any endpoint (test suite). Partly met: library access is filtered in SQL for every route that reads files, and `no_refused_caller_reaches_any_signed_in_route` and `each_role_reaches_only_what_the_matrix_allows` pass on this Mac. Items have no ratings yet, so rating ceilings can't be checked ([SRV-291](server.md)). |
+| SRV-037 | Profile PINs and child profiles with time windows | feature | P1 | 2 | M | SRV-036 | J10 | Child profile blocked outside its time window; PIN needed to exit. Not started: no PINs or time windows. |
+| SRV-038 | Audit log for admin actions | feature | P1 | 2 | S | SRV-030 | — | Every admin change recorded with who, when, what. Partly met: sign-in, device, user and profile changes are recorded with who, when and what (`routes/audit.rs`). Config changes, new libraries and scan requests aren't recorded yet. |
 | SRV-221 | Scoped tokens for automation, plugins and scripts | feature | P0 | 1 | M | SRV-035 | — | Scripts and plugins get least-privilege revocable tokens; user tokens are never exposed to them (test). |
-| SRV-039 | LAN device discovery via mDNS and approval queue | feature | P0 | 1 | M | SRV-033 | J3 | TV on LAN appears in admin "approve" queue without typing an address. |
+| SRV-039 | LAN device discovery via mDNS and approval queue | feature | P0 | 1 | M | SRV-033 | J3 | TV on LAN appears in admin "approve" queue without typing an address. Not started: `crates/net` is empty. |
 
 ### SRV-E05 — Library and scanner
 Goal: fast scans that never block the UI and survive moves and network shares.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| SRV-040 | Library and folder model with content-type detection | feature | P0 | 1 | M | SRV-012 | J1, D13 | Detects movies/shows/music/photos per folder with ≥ 90% accuracy on fixture set. |
-| SRV-041 | Walker + probe pool with back-pressure | feature | P0 | 1 | M | SRV-040, SRV-015 | D13 | Scan never raises playback start time by more than 10%. |
-| SRV-042 | File watching with `notify` and periodic reconcile | feature | P0 | 1 | M | SRV-041 | — | New file on local disk visible < 10 s; on SMB within one reconcile cycle. |
-| SRV-043 | Fingerprints to detect moves and renames | feature | P0 | 1 | S | SRV-041 | D14 | Renamed file keeps metadata and watch history. |
-| SRV-044 | Items appear live during first scan | feature | P0 | 1 | S | SRV-041, SRV-022 | J1 | First items visible in web app < 30 s after adding a folder. |
-| SRV-045 | Versions and editions (multiple files per item) | feature | P1 | 2 | M | SRV-040 | J5 | 4K and 1080p versions show as one item with a version picker. |
-| SRV-046 | Full-text search index (FTS5 / Postgres FTS) | feature | P0 | 1 | M | SRV-040 | J14 | Typo-tolerant search p95 < 150 ms on 50k items. |
-| SRV-047 | Home rails queries (continue, next up, recently added) | feature | P0 | 1 | M | SRV-040 | J4 | Home rails p95 < 120 ms on 50k items. |
-| SRV-048 | Linux inotify limit check and fix guidance | feature | P1 | 1 | S | SRV-042 | D13 | Overview shows a fix card when the limit is too low. |
+| SRV-040 | Library and folder model with content-type detection | feature | P0 | 1 | M | SRV-012 | J1, D13 | Detects movies/shows/music/photos per folder with ≥ 90% accuracy on fixture set. Met on 2026-11-07: `accuracy_is_at_least_90_percent_overall_and_per_type` passes on the fixture set in `crates/library/tests/fixtures/detection.toml`, on this Mac. |
+| SRV-041 | Walker + probe pool with back-pressure | feature | P0 | 1 | M | SRV-040, SRV-015 | D13 | Scan never raises playback start time by more than 10%. Partly met: the walk queue and probe pool are bounded (`back_pressure_bounds_the_walk_and_the_probe_pool`), and a scan drops to one probe at a time while playback runs (`active_playback_narrows_the_scan_to_one_probe_at_a_time_but_it_still_finishes`). Nothing in the server calls `PlaybackGate::session_started` yet, so real playback doesn't slow a scan. Not run: playback start time measured during a scan, so the 10% limit isn't shown. |
+| SRV-042 | File watching with `notify` and periodic reconcile | feature | P0 | 1 | M | SRV-041 | — | New file on local disk visible < 10 s; on SMB within one reconcile cycle. Not started: no file watching. Changes show up on the next scan. |
+| SRV-043 | Fingerprints to detect moves and renames | feature | P0 | 1 | S | SRV-041 | D14 | Renamed file keeps metadata and watch history. Partly met. Built on 2026-11-07 on this Mac: a scan fingerprints each file, a SHA-256 of its size and its first and last 64 KiB (`crates/scanner/src/fingerprint.rs`, migration `0004_file_fingerprints.sql`). A file at a new path takes over a stored file's row when the fingerprint and size match, the stored file is in the same library, and its old path is gone. It keeps its ID, probe results and streams, with no new probe. A copy, whose old path is still there, gets a row of its own, and so does a changed file. A folder that can't be reached hands nothing over. Files scanned before this get a fingerprint on their next scan. Tests: 7 scans in `crates/scanner/tests/scan.rs`, 5 in `fingerprint.rs`, and the move queries in `both_databases.rs` (SQLite on this Mac, Postgres only in CI). **Left:** items, metadata and watch history don't exist yet, and watch history is keyed by `item_id`. So only the file's own ID and probe are shown to survive. A move to another library counts as a new file. A rename that only changes capitals, on a disk that ignores case (macOS, Windows), still looks like a copy, because the old name still opens. Not run: an SMB or NFS share, or a real film. |
+| SRV-044 | Items appear live during first scan | feature | P0 | 1 | S | SRV-041, SRV-022 | J1 | First items visible in web app < 30 s after adding a folder. Not started: there are no items and no event channel yet. |
+| SRV-045 | Versions and editions (multiple files per item) | feature | P1 | 2 | M | SRV-040 | J5 | 4K and 1080p versions show as one item with a version picker. Not started: there is one row per file and no items. |
+| SRV-046 | Full-text search index (FTS5 / Postgres FTS) | feature | P0 | 1 | M | SRV-040 | J14 | Typo-tolerant search p95 < 150 ms on 50k items. Not started. |
+| SRV-047 | Home rails queries (continue, next up, recently added) | feature | P0 | 1 | M | SRV-040 | J4 | Home rails p95 < 120 ms on 50k items. Not started: the sync log stores watch state, but there are no rails queries. |
+| SRV-048 | Linux inotify limit check and fix guidance | feature | P1 | 1 | S | SRV-042 | D13 | Overview shows a fix card when the limit is too low. Not started. |
 
 ### SRV-E06 — Metadata
 Goal: accurate matches, editable fields that survive rescans, and licensing-safe providers.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| SRV-050 | Matching pipeline (locks → NFO → tags → IDs → filename → search) | feature | P0 | 1 | L | SRV-040 | D14 | ≥ 97% correct auto-match on the QA fixture library. |
-| SRV-051 | TMDB provider (bring-your-own key) | feature | P0 | 1 | M | SRV-050 | D14 | Movies and shows enriched; attribution shown in clients. |
-| SRV-052 | TheTVDB provider and alternate episode orders | feature | P1 | 2 | M | SRV-050 | D14, J2 | Absolute/DVD/aired orders selectable per show. |
-| SRV-053 | MusicBrainz + Cover Art Archive provider | feature | P1 | 2 | M | SRV-050 | J8 | Albums matched by tags and release ID; rate limit respected. |
-| SRV-054 | Field locks that survive rescans | feature | P0 | 1 | S | SRV-050 | J2 | Locked field unchanged after forced full rescan (test). |
-| SRV-055 | "Fix match" search, preview and apply API | feature | P0 | 1 | M | SRV-050 | J2 | Mismatch fixed in 3 actions in the admin console. |
-| SRV-056 | Bulk metadata edit API | feature | P1 | 2 | M | SRV-054 | J2 | Edit 200 items' genre in one request < 2 s. |
-| SRV-057 | Artwork cache with resizing | feature | P0 | 1 | M | SRV-050 | J4 | Resized variants served with caching headers; cache size capped. |
-| SRV-058 | Low-confidence "needs review" queue | feature | P1 | 1 | S | SRV-050 | J2 | Matches below threshold appear in the queue with suggestions. |
+| SRV-050 | Matching pipeline (locks → NFO → tags → IDs → filename → search) | feature | P0 | 1 | L | SRV-040 | D14 | ≥ 97% correct auto-match on the QA fixture library. Not started: `crates/metadata` is empty. |
+| SRV-051 | TMDB provider (bring-your-own key) | feature | P0 | 1 | M | SRV-050 | D14 | Movies and shows enriched; attribution shown in clients. Not started. |
+| SRV-052 | TheTVDB provider and alternate episode orders | feature | P1 | 2 | M | SRV-050 | D14, J2 | Absolute/DVD/aired orders selectable per show. Not started. |
+| SRV-053 | MusicBrainz + Cover Art Archive provider | feature | P1 | 2 | M | SRV-050 | J8 | Albums matched by tags and release ID; rate limit respected. Not started. |
+| SRV-054 | Field locks that survive rescans | feature | P0 | 1 | S | SRV-050 | J2 | Locked field unchanged after forced full rescan (test). Not started. |
+| SRV-055 | "Fix match" search, preview and apply API | feature | P0 | 1 | M | SRV-050 | J2 | Mismatch fixed in 3 actions in the admin console. Not started. |
+| SRV-056 | Bulk metadata edit API | feature | P1 | 2 | M | SRV-054 | J2 | Edit 200 items' genre in one request < 2 s. Not started. |
+| SRV-057 | Artwork cache with resizing | feature | P0 | 1 | M | SRV-050 | J4 | Resized variants served with caching headers; cache size capped. Not started. |
+| SRV-058 | Low-confidence "needs review" queue | feature | P1 | 1 | S | SRV-050 | J2 | Matches below threshold appear in the queue with suggestions. Not started. |
 | SRV-059 | Decide commercial metadata licences (TMDB, TVDB) | decision | P0 | 0 | S | — | D14 | ADR records terms, costs and launch gating. |
 | SRV-216 | Compute artwork colour palettes at ingest; serve with metadata | feature | P0 | 1 | M | SRV-057, DS-052 | A11 | Every artwork has a stored palette (Material Color Utilities port) returned in item metadata; same values on all clients. |
 

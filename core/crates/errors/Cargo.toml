@@ -1,0 +1,15 @@
+[package]
+name = "core-errors"
+description = "The shared error catalogue: every error code, its severity, and what the person can do next."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+core-decision.workspace = true
+
+[lints]
+workspace = true
