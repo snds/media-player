@@ -1101,6 +1101,78 @@
         ]
       }
     },
+    "/api/v1/home": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "The home screen's rails for the caller's profile.",
+        "description": "Continue watching, next up and recently added, each at most `per_rail` long. Built from the\nprofile's watch history as devices sync it, and holding only items the caller may see: its\nlibraries, and its rating ceiling if it has one.",
+        "operationId": "get_home",
+        "parameters": [
+          {
+            "name": "per_rail",
+            "in": "query",
+            "description": "The most items in each rail. Default 20, maximum 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 50,
+              "minimum": 1
+            },
+            "example": 20
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rails",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Home"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad `per_rail`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account has no profile to watch with",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
     "/api/v1/items/{item_id}": {
       "get": {
         "tags": [
@@ -2013,6 +2085,112 @@
           },
           "404": {
             "description": "No such profile for this caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Search films, shows and episodes.",
+        "description": "Matches titles, original titles and years. One typo per word of 4 or more letters still matches,\nand the last word matches the start of a word. Results are grouped by kind, best first, and only\ninclude items the caller may see: its libraries, and its rating ceiling if it has one. Each group\npages on its own: pass its `kind` with its `next_cursor`. People and genres can't be searched yet.",
+        "operationId": "search_items",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "The search, up to 200 characters. Letters and digits count; everything else separates words.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "quiet hil"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "One kind only, for the next page of that group. Leave out for the first page of every group.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Which kind of item to search.",
+              "enum": [
+                "movie",
+                "show",
+                "episode"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Items per page. Default 50, maximum 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1
+            },
+            "example": 50
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the previous page. Leave out for the first page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Results, grouped by kind",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResults"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No search, or a bad `limit`, `kind` or `cursor`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3521,6 +3699,48 @@
           "password": "a long passphrase here"
         }
       },
+      "ContinueEntry": {
+        "type": "object",
+        "description": "An item to carry on with, and where.",
+        "required": [
+          "item",
+          "position_secs"
+        ],
+        "properties": {
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The length of its longest version, when known."
+          },
+          "item": {
+            "$ref": "#/components/schemas/Item",
+            "description": "The film or episode."
+          },
+          "position_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Where to resume, in seconds."
+          }
+        },
+        "example": {
+          "duration_ms": 6000000,
+          "item": {
+            "created_at": "2026-11-07T12:00:00Z",
+            "id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "kind": "movie",
+            "library_id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "match_confidence_pct": 95,
+            "match_source": "nfo",
+            "sort_title": "quiet hill",
+            "title": "The Quiet Hill",
+            "updated_at": "2026-11-07T12:00:00Z"
+          },
+          "position_secs": 1520
+        }
+      },
       "CreateLibraryRequest": {
         "type": "object",
         "description": "A request to create a library.",
@@ -3872,6 +4092,43 @@
         "example": {
           "code": "REQUEST.OUT_OF_RANGE",
           "field": "limit"
+        }
+      },
+      "Home": {
+        "type": "object",
+        "description": "The home screen's rails, each in its order.",
+        "required": [
+          "continue_watching",
+          "next_up",
+          "recently_added"
+        ],
+        "properties": {
+          "continue_watching": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContinueEntry"
+            },
+            "description": "Films and episodes started and not finished, the most recently played first. Started means\nat least 60 seconds in, finished means marked watched or at least 90% played. One removed\nfrom continue watching comes back when it's played again."
+          },
+          "next_up": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "description": "For each show, the episode after the one most recently finished, skipping specials. A show\nwhose next episode is in `continue_watching` isn't repeated here. The most recently watched\nshow first."
+          },
+          "recently_added": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "description": "Films and shows, the newest first. A show counts as new again when it gets an episode."
+          }
+        },
+        "example": {
+          "continue_watching": [],
+          "next_up": [],
+          "recently_added": []
         }
       },
       "Item": {
@@ -5621,6 +5878,67 @@
         },
         "example": {
           "refresh_token": "mpr_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG"
+        }
+      },
+      "SearchGroup": {
+        "type": "object",
+        "description": "One kind of result, best first.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "description": "This page."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass this as `cursor`, with this group's `kind`, for its next page. Left out on the last page."
+          }
+        },
+        "example": {
+          "items": [],
+          "next_cursor": "c2VhcmNofG1vdmllfDUw"
+        }
+      },
+      "SearchResults": {
+        "type": "object",
+        "description": "Search results, grouped by kind. With `kind`, only that group is filled.",
+        "required": [
+          "movies",
+          "shows",
+          "episodes"
+        ],
+        "properties": {
+          "episodes": {
+            "$ref": "#/components/schemas/SearchGroup",
+            "description": "Episodes."
+          },
+          "movies": {
+            "$ref": "#/components/schemas/SearchGroup",
+            "description": "Films."
+          },
+          "shows": {
+            "$ref": "#/components/schemas/SearchGroup",
+            "description": "Series."
+          }
+        },
+        "example": {
+          "episodes": {
+            "items": []
+          },
+          "movies": {
+            "items": []
+          },
+          "shows": {
+            "items": []
+          }
         }
       },
       "SeenMark": {

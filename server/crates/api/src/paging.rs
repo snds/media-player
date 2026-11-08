@@ -44,7 +44,7 @@ impl PageQuery {
     }
 }
 
-fn invalid_cursor() -> ApiError {
+pub(crate) fn invalid_cursor() -> ApiError {
     ApiError::new(
         StatusCode::BAD_REQUEST,
         "PAGE.CURSOR_INVALID",

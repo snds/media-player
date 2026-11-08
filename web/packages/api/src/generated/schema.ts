@@ -358,6 +358,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The home screen's rails for the caller's profile.
+         * @description Continue watching, next up and recently added, each at most `per_rail` long. Built from the
+         *     profile's watch history as devices sync it, and holding only items the caller may see: its
+         *     libraries, and its rating ceiling if it has one.
+         */
+        get: operations["get_home"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/{item_id}": {
         parameters: {
             query?: never;
@@ -586,6 +608,29 @@ export interface paths {
          * @description What is sent replaces the whole list. The reply shows what the profile can reach afterwards.
          */
         put: operations["set_profile_library_access"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search films, shows and episodes.
+         * @description Matches titles, original titles and years. One typo per word of 4 or more letters still matches,
+         *     and the last word matches the start of a word. Results are grouped by kind, best first, and only
+         *     include items the caller may see: its libraries, and its rating ceiling if it has one. Each group
+         *     pages on its own: pass its `kind` with its `next_cursor`. People and genres can't be searched yet.
+         */
+        get: operations["search_items"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1010,6 +1055,38 @@ export interface components {
             password: string;
         };
         /**
+         * @description An item to carry on with, and where.
+         * @example {
+         *       "duration_ms": 6000000,
+         *       "item": {
+         *         "created_at": "2026-11-07T12:00:00Z",
+         *         "id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *         "kind": "movie",
+         *         "library_id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *         "match_confidence_pct": 95,
+         *         "match_source": "nfo",
+         *         "sort_title": "quiet hill",
+         *         "title": "The Quiet Hill",
+         *         "updated_at": "2026-11-07T12:00:00Z"
+         *       },
+         *       "position_secs": 1520
+         *     }
+         */
+        ContinueEntry: {
+            /**
+             * Format: int64
+             * @description The length of its longest version, when known.
+             */
+            duration_ms?: number | null;
+            /** @description The film or episode. */
+            item: components["schemas"]["Item"];
+            /**
+             * Format: int64
+             * @description Where to resume, in seconds.
+             */
+            position_secs: number;
+        };
+        /**
          * @description A request to create a library.
          * @example {
          *       "folders": [
@@ -1197,6 +1274,30 @@ export interface components {
             code: string;
             /** @description The field or setting at fault. */
             field: string;
+        };
+        /**
+         * @description The home screen's rails, each in its order.
+         * @example {
+         *       "continue_watching": [],
+         *       "next_up": [],
+         *       "recently_added": []
+         *     }
+         */
+        Home: {
+            /**
+             * @description Films and episodes started and not finished, the most recently played first. Started means
+             *     at least 60 seconds in, finished means marked watched or at least 90% played. One removed
+             *     from continue watching comes back when it's played again.
+             */
+            continue_watching: components["schemas"]["ContinueEntry"][];
+            /**
+             * @description For each show, the episode after the one most recently finished, skipping specials. A show
+             *     whose next episode is in `continue_watching` isn't repeated here. The most recently watched
+             *     show first.
+             */
+            next_up: components["schemas"]["Item"][];
+            /** @description Films and shows, the newest first. A show counts as new again when it gets an episode. */
+            recently_added: components["schemas"]["Item"][];
         };
         /**
          * @description A film, show, season or episode.
@@ -2166,6 +2267,41 @@ export interface components {
         RefreshRequest: {
             /** @description The current refresh token. */
             refresh_token: string;
+        };
+        /**
+         * @description One kind of result, best first.
+         * @example {
+         *       "items": [],
+         *       "next_cursor": "c2VhcmNofG1vdmllfDUw"
+         *     }
+         */
+        SearchGroup: {
+            /** @description This page. */
+            items: components["schemas"]["Item"][];
+            /** @description Pass this as `cursor`, with this group's `kind`, for its next page. Left out on the last page. */
+            next_cursor?: string | null;
+        };
+        /**
+         * @description Search results, grouped by kind. With `kind`, only that group is filled.
+         * @example {
+         *       "episodes": {
+         *         "items": []
+         *       },
+         *       "movies": {
+         *         "items": []
+         *       },
+         *       "shows": {
+         *         "items": []
+         *       }
+         *     }
+         */
+        SearchResults: {
+            /** @description Episodes. */
+            episodes: components["schemas"]["SearchGroup"];
+            /** @description Films. */
+            movies: components["schemas"]["SearchGroup"];
+            /** @description Series. */
+            shows: components["schemas"]["SearchGroup"];
         };
         /**
          * @description How far a reset reaches for one device.
@@ -3512,6 +3648,59 @@ export interface operations {
             };
         };
     };
+    get_home: {
+        parameters: {
+            query?: {
+                /**
+                 * @description The most items in each rail. Default 20, maximum 50.
+                 * @example 20
+                 */
+                per_rail?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rails */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Home"];
+                };
+            };
+            /** @description Bad `per_rail` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account has no profile to watch with */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_item: {
         parameters: {
             query?: never;
@@ -4169,6 +4358,68 @@ export interface operations {
             };
             /** @description No such profile for this caller */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    search_items: {
+        parameters: {
+            query: {
+                /**
+                 * @description The search, up to 200 characters. Letters and digits count; everything else separates words.
+                 * @example quiet hil
+                 */
+                q: string;
+                /** @description One kind only, for the next page of that group. Leave out for the first page of every group. */
+                kind?: "movie" | "show" | "episode";
+                /**
+                 * @description Items per page. Default 50, maximum 200.
+                 * @example 50
+                 */
+                limit?: number;
+                /** @description `next_cursor` from the previous page. Leave out for the first page. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Results, grouped by kind */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResults"];
+                };
+            };
+            /** @description No search, or a bad `limit`, `kind` or `cursor` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -7,19 +7,75 @@
 
 use std::collections::HashMap;
 
+use sqlx::any::AnyArguments;
+use sqlx::query::QueryAs;
 use sqlx::{Any, Transaction};
 
 use crate::files::{FILE_ROW_COLUMNS, FileRow, StreamRow, prefixed};
 use crate::libraries::{ContentFilter, LibraryFilter};
+use crate::search::refresh_search_doc;
 use crate::{Db, DbError, new_id, now_ms};
 
 /// Joins an item, aliased `i`, to its parent and grandparent, for [`ITEM_RATING_AGE`].
-const ITEM_RATING_JOINS: &str = " LEFT JOIN items rp ON rp.id = i.parent_id
+pub(crate) const ITEM_RATING_JOINS: &str = " LEFT JOIN items rp ON rp.id = i.parent_id
      LEFT JOIN items rg ON rg.id = rp.parent_id";
 
 /// The youngest age an item's rating allows: its own, or else its parent's, or its grandparent's,
 /// the same rule as [`Db::file_rating`]. NULL when none is known, which a ceiling leaves out.
-const ITEM_RATING_AGE: &str = "COALESCE(i.rating_min_age, rp.rating_min_age, rg.rating_min_age)";
+pub(crate) const ITEM_RATING_AGE: &str =
+    "COALESCE(i.rating_min_age, rp.rating_min_age, rg.rating_min_age)";
+
+/// A [`ContentFilter`] as SQL, for a query whose item is aliased `i`: the joins to add after the
+/// `FROM`, the conditions to add to the `WHERE`, and the values to bind, in that order.
+pub(crate) struct FilterSql {
+    pub joins: String,
+    pub clauses: String,
+    profile: Option<String>,
+    age: Option<i64>,
+}
+
+impl FilterSql {
+    /// Builds it, numbering parameters from `next` and moving `next` on. `None` when the filter
+    /// lets nothing through, so the caller can answer with nothing without asking the database.
+    pub fn new(filter: ContentFilter<'_>, next: &mut usize) -> Option<Self> {
+        let profile = match filter.libraries {
+            LibraryFilter::Nothing => return None,
+            LibraryFilter::All => None,
+            LibraryFilter::GrantedTo(profile_id) => Some(profile_id.to_string()),
+        };
+        let (mut joins, mut clauses) = (String::new(), String::new());
+        if profile.is_some() {
+            joins.push_str(" JOIN profile_library_access a ON a.library_id = i.library_id");
+            clauses.push_str(&format!(" AND a.profile_id = ${next}"));
+            *next += 1;
+        }
+        if filter.max_age.is_some() {
+            joins.push_str(ITEM_RATING_JOINS);
+            clauses.push_str(&format!(" AND {ITEM_RATING_AGE} <= ${next}"));
+            *next += 1;
+        }
+        Some(Self {
+            joins,
+            clauses,
+            profile,
+            age: filter.max_age,
+        })
+    }
+
+    /// Binds the values, in the order [`FilterSql::new`] numbered them.
+    pub fn bind<'q, O>(
+        &self,
+        mut query: QueryAs<'q, Any, O, AnyArguments>,
+    ) -> QueryAs<'q, Any, O, AnyArguments> {
+        if let Some(profile) = &self.profile {
+            query = query.bind(profile.clone());
+        }
+        if let Some(age) = self.age {
+            query = query.bind(age);
+        }
+        query
+    }
+}
 
 /// What an item is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -256,7 +312,7 @@ pub struct ItemRow {
     pub updated_at_ms: i64,
 }
 
-const ITEM_COLUMNS: &str = "id, library_id, kind, parent_id, title, sort_title, original_title, \
+pub(crate) const ITEM_COLUMNS: &str = "id, library_id, kind, parent_id, title, sort_title, original_title, \
      year, overview, season_number, episode_number, content_rating, rating_min_age, \
      match_source, match_confidence_pct, created_at_ms, updated_at_ms";
 
@@ -360,7 +416,11 @@ impl Db {
                 };
                 let id = match kept {
                     Some(mut ids) => ids.remove(0),
-                    None => resolve(&mut tx, library, ItemKind::Movie, None, facts).await?,
+                    None => {
+                        resolve(&mut tx, library, ItemKind::Movie, None, facts)
+                            .await?
+                            .0
+                    }
                 };
                 vec![(id, facts, ItemKind::Movie, None)]
             }
@@ -377,11 +437,14 @@ impl Db {
                 let (episode_id, season_id, show_id) = match kept {
                     Some(ids) => (ids[0].clone(), ids[1].clone(), ids[2].clone()),
                     None => {
-                        let show_id = resolve(&mut tx, library, ItemKind::Show, None, show).await?;
+                        let show_id = resolve(&mut tx, library, ItemKind::Show, None, show)
+                            .await?
+                            .0;
                         let season_id =
                             resolve(&mut tx, library, ItemKind::Season, Some(&show_id), season)
-                                .await?;
-                        let episode_id = resolve(
+                                .await?
+                                .0;
+                        let (episode_id, created) = resolve(
                             &mut tx,
                             library,
                             ItemKind::Episode,
@@ -389,6 +452,17 @@ impl Db {
                             episode,
                         )
                         .await?;
+                        // A new episode makes its season and show recently added again.
+                        if created {
+                            sqlx::query(
+                                "UPDATE items SET added_at_ms = $1 WHERE id = $2 OR id = $3",
+                            )
+                            .bind(now_ms())
+                            .bind(season_id.as_str())
+                            .bind(show_id.as_str())
+                            .execute(&mut *tx)
+                            .await?;
+                        }
                         (episode_id, season_id, show_id)
                     }
                 };
@@ -419,6 +493,7 @@ impl Db {
                 .await?;
             }
             update_fields(&mut tx, item_id, facts, now).await?;
+            refresh_search_doc(&mut tx, item_id, self.sqlite).await?;
         }
         let leaf = chain[0].0.clone();
         sqlx::query("UPDATE media_files SET item_id = $1 WHERE id = $2")
@@ -627,6 +702,7 @@ impl Db {
             now,
         )
         .await?;
+        refresh_search_doc(&mut tx, item_id, self.sqlite).await?;
         tx.commit().await?;
         Ok(true)
     }
@@ -706,14 +782,14 @@ async fn kept_chain(
     Ok(Some(ids))
 }
 
-/// Finds the item one of these keys names, or makes one.
+/// Finds the item one of these keys names, or makes one. Returns its ID, and whether it's new.
 async fn resolve(
     tx: &mut Transaction<'static, Any>,
     library_id: &str,
     kind: ItemKind,
     parent: Option<&str>,
     facts: &ItemFacts,
-) -> Result<String, DbError> {
+) -> Result<(String, bool), DbError> {
     for key in &facts.keys {
         let found: Option<String> = sqlx::query_scalar(
             "SELECT item_id FROM item_keys WHERE library_id = $1 AND match_key = $2",
@@ -723,7 +799,7 @@ async fn resolve(
         .fetch_optional(&mut **tx)
         .await?;
         if let Some(id) = found {
-            return Ok(id);
+            return Ok((id, false));
         }
     }
     let id = new_id("itm");
@@ -731,8 +807,9 @@ async fn resolve(
     let title = facts.title.value.as_str();
     sqlx::query(
         "INSERT INTO items (id, library_id, kind, parent_id, title, sort_title, season_number,
-             episode_number, match_source, match_confidence_pct, created_at_ms, updated_at_ms)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+             episode_number, match_source, match_confidence_pct, created_at_ms, updated_at_ms,
+             added_at_ms)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
     )
     .bind(id.as_str())
     .bind(library_id)
@@ -744,6 +821,7 @@ async fn resolve(
     .bind(facts.episode_number)
     .bind(facts.match_source.as_str())
     .bind(facts.confidence_pct)
+    .bind(now)
     .bind(now)
     .bind(now)
     .execute(&mut **tx)
@@ -767,13 +845,14 @@ async fn resolve(
     .bind(first.as_str())
     .fetch_one(&mut **tx)
     .await?;
-    if winner != id {
+    let created = winner == id;
+    if !created {
         sqlx::query("DELETE FROM items WHERE id = $1")
             .bind(id.as_str())
             .execute(&mut **tx)
             .await?;
     }
-    Ok(winner)
+    Ok((winner, created))
 }
 
 /// Brings an item's fields up to date with what one file says, under the lock and source rules.
