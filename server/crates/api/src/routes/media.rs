@@ -33,8 +33,28 @@
 //! it reads again, after what the socket already holds. The socket itself stays open until then, since
 //! nothing here can close it from outside.
 //!
-//! **The original file** (`/media/files/{file_id}`) is checked by library access, not by session, and it
-//! answers ranges itself. What it does with HTTP, and why:
+//! **The original file** comes two ways, and both answer ranges themselves (SRV-290):
+//!
+//! - **Direct play**, `/media/sessions/{session_id}/file`, is a route of a direct-play session like any
+//!   other: only the session's own account and profile reach it, and its signed link is the session's.
+//!   So every read is one the profile's stream count already holds, because a session is only started
+//!   inside that count. Seeking is only more range requests on the same session. Each read hangs off the
+//!   session, so when it ends, because the device started another, it was stopped, or it went idle, a
+//!   read still going is cut. Library access is checked again on every request.
+//! - **Download**, `/media/files/{file_id}`, is for a profile whose limits allow downloads
+//!   (`can_download`). Anyone else who can reach the file gets 403. It takes only the bearer token, since a
+//!   download is the app's, never a receiver's. It isn't counted against the profile's streams, on
+//!   purpose: a person who may save the whole film can play the saved copy uncounted anyway, so counting
+//!   the transfer would hold nothing back. Download jobs and their own limits are SRV-160.
+//!
+//! **What `can_download` can't do.** Direct play hands a player the original bytes, and the server can't
+//! tell a player keeping them from one playing them. So a profile without the right can still direct-play,
+//! and a client written to keep what it reads could keep the film. What the right does hold: no route
+//! sends such a profile the file outside a counted session on one device, and that session's reads end
+//! with it. Taking direct play away from these profiles would mean converting every film for them, which
+//! costs the server far more than it protects. Content protection is out of scope (threat model section 1).
+//!
+//! What both do with HTTP, and why:
 //!
 //! - One range: 206, with `Content-Range`. `bytes=-N` is the last N bytes. A range past the end is cut to
 //!   the end. One that starts past the end is 416.
@@ -59,7 +79,9 @@ use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Version, header};
 use axum::response::{IntoResponse, Response};
+use mp_auth::policy::Principal;
 use mp_auth::{Auth, MEDIA_LINK_PARAMETER};
+use mp_db::PlayableFile;
 use mp_transcode::{StreamStopper, http};
 use serde::Deserialize;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
@@ -69,8 +91,9 @@ use utoipa::ToSchema;
 use crate::AppState;
 use crate::authn::{MediaCaller, Signed};
 use crate::media_files::{DiskProblem, on_disk, reachable_file, scan_stamp};
-use crate::playback::ReadingFile;
+use crate::playback::Reading;
 use crate::problem::{ApiError, Problem};
+use crate::routes::playback::limits_of;
 
 /// Checks that went wrong this many times in a row count as a sign-out, which keeps SRV-035's 60 seconds
 /// true when the database can't answer.
@@ -536,7 +559,8 @@ struct FileBody {
     cut: CancellationToken,
     /// Ends the watch on this device when the body goes, whichever way that happens.
     _ended: DropGuard,
-    _reading: ReadingFile,
+    /// For direct play, keeps its session from going idle while this lasts.
+    _reading: Option<Reading>,
 }
 
 impl FileBody {
@@ -575,22 +599,68 @@ fn file_body(body: FileBody) -> Body {
     ))
 }
 
-/// Get the original file.
+/// Play the original file of a direct-play session.
 ///
-/// For direct play. It takes one `Range` at a time, and a player can seek with it. It's reached by library
-/// access, like starting a session is, and someone who can't reach the file gets what a file that doesn't
-/// exist gets. Its length and `ETag` come from the file itself. A device signed out mid-file is cut off.
+/// For direct play: the start's `play` URL when its `kind` is `file`. It takes one `Range` at a time, and a
+/// player seeks with it. Only the session's own account and profile reach it, as with the session's other
+/// routes, and the file's library is checked again each time. Its length and `ETag` come from the file
+/// itself. A read is cut when the session ends: stopped, gone idle, or replaced by a new start on the same
+/// device. A device signed out mid-file is cut off too.
+#[utoipa::path(
+    get,
+    path = "/media/sessions/{session_id}/file",
+    operation_id = "get_media_session_file",
+    tag = "media",
+    security(("access_token" = []), ("media_link" = [])),
+    params(("session_id" = String, Path, description = "The direct-play session")),
+    responses(
+        (status = 200, description = "The whole file", body = String, content_type = "application/octet-stream"),
+        (status = 206, description = "One range of it", body = String, content_type = "application/octet-stream"),
+        (status = 401, description = "Not signed in, or the link is wrong, has run out, or is for a device that was signed out", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "This profile has no such direct-play session, can't reach its file now, or the file isn't on disk. No body"),
+        (status = 409, description = "It isn't what the last scan found, or that scan couldn't read it. No body"),
+        (status = 416, description = "Several ranges, or one this file can't answer. No body"),
+        (status = 500, description = "It couldn't be read. No body"),
+    )
+)]
+pub(crate) async fn get_media_session_file(
+    MediaCaller {
+        principal: caller, ..
+    }: MediaCaller,
+    State(state): State<AppState>,
+    Path(session_id): Path<String>,
+    method: Method,
+    headers: HeaderMap,
+) -> Response {
+    let Some(read) = Arc::clone(&state.playback).direct_read(&session_id, &caller) else {
+        return no_such_session();
+    };
+    let file = match file_for(&state, &caller, &read.file_id).await {
+        Ok(file) => file,
+        Err(refused) => return refused.into_response(),
+    };
+    let reading = (method != Method::HEAD).then_some(read.reading);
+    send_file(&state, &caller, file, &method, &headers, read.cut, reading).await
+}
+
+/// Download the original file.
+///
+/// For a profile allowed to download (`can_download` in its limits). Anyone else who can reach the file
+/// gets 403, and someone who can't reach it gets what a file that doesn't exist gets. It isn't counted
+/// against the profile's streams. Players use their session's `play` URL instead. It takes one `Range` at
+/// a time, so a download can pick up where it stopped. A device signed out mid-file is cut off.
 #[utoipa::path(
     get,
     path = "/media/files/{file_id}",
     operation_id = "get_media_file",
     tag = "media",
-    security(("access_token" = []), ("media_link" = [])),
+    security(("access_token" = [])),
     params(("file_id" = String, Path, description = "The file")),
     responses(
         (status = 200, description = "The whole file", body = String, content_type = "application/octet-stream"),
         (status = 206, description = "One range of it", body = String, content_type = "application/octet-stream"),
-        (status = 401, description = "Not signed in, or the link is wrong, has run out, or is for a device that was signed out", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "This profile isn't allowed to download", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "This caller has no such file, or it isn't on disk. No body"),
         (status = 409, description = "It isn't what the last scan found, or that scan couldn't read it. No body"),
         (status = 416, description = "Several ranges, or one this file can't answer. No body"),
@@ -598,22 +668,53 @@ fn file_body(body: FileBody) -> Body {
     )
 )]
 pub(crate) async fn get_media_file(
-    MediaCaller {
-        principal: caller, ..
-    }: MediaCaller,
+    Signed(caller): Signed,
     State(state): State<AppState>,
     Path(file_id): Path<String>,
     method: Method,
     headers: HeaderMap,
 ) -> Response {
-    let file = match reachable_file(&state.db, &caller, &file_id).await {
-        Ok(Some(file)) => file,
-        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
+    let file = match file_for(&state, &caller, &file_id).await {
+        Ok(file) => file,
+        Err(refused) => return refused.into_response(),
+    };
+    // After the library check, so a file someone can't reach still looks like no file at all.
+    match limits_of(&state, &caller).await {
+        Ok(limits) if limits.can_download => {}
+        Ok(_) => return ApiError::from(mp_auth::AuthError::Forbidden).into_response(),
+        Err(error) => return error.into_response(),
+    }
+    let cut = CancellationToken::new();
+    send_file(&state, &caller, file, &method, &headers, cut, None).await
+}
+
+/// The file, if this caller can reach it now.
+async fn file_for(
+    state: &AppState,
+    caller: &Principal,
+    file_id: &str,
+) -> Result<PlayableFile, StatusCode> {
+    match reachable_file(&state.db, caller, file_id).await {
+        Ok(Some(file)) => Ok(file),
+        Ok(None) => Err(StatusCode::NOT_FOUND),
         Err(error) => {
             tracing::error!(%error, "couldn't look up a file to send");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            Err(StatusCode::INTERNAL_SERVER_ERROR)
         }
-    };
+    }
+}
+
+/// Sends a file, or one range of it, after checking it's still the one the scan found. Cancelling `cut`
+/// ends the transfer, and so does the device being signed out.
+async fn send_file(
+    state: &AppState,
+    caller: &Principal,
+    file: PlayableFile,
+    method: &Method,
+    headers: &HeaderMap,
+    cut: CancellationToken,
+    reading: Option<Reading>,
+) -> Response {
     if file.missing_since_ms.is_some() {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -681,7 +782,6 @@ pub(crate) async fn get_media_file(
         if opened_stamp.ok() != Some(stamp) {
             return StatusCode::CONFLICT.into_response();
         }
-        let cut = CancellationToken::new();
         tokio::spawn(watch_stream(
             state.auth.clone(),
             caller.device_id.clone(),
@@ -694,7 +794,7 @@ pub(crate) async fn get_media_file(
             stamp,
             _ended: cut.clone().drop_guard(),
             cut,
-            _reading: Arc::clone(&state.playback).reading_file(&caller, &file.id),
+            _reading: reading,
         })
     };
     response
@@ -713,7 +813,7 @@ async fn open_at(path: &std::path::Path, first: u64) -> std::io::Result<tokio::f
 /// Stop a playback session.
 ///
 /// Stops its FFmpeg, deletes what it made, and cuts any stream it's sending. A direct-play session has
-/// nothing running, so stopping it only frees its place in the profile's streams. Only the account and
+/// nothing running, so stopping it frees its place in the profile's streams and cuts any read of its file. Only the account and
 /// profile it belongs to can do this. No role has a permission that covers other people's playback yet.
 #[utoipa::path(
     delete,

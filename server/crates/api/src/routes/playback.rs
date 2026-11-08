@@ -112,7 +112,7 @@ pub(crate) enum PlaybackMode {
 #[derive(Clone, Copy, Debug, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum PlaybackUrlKind {
-    /// The original file, read with `Range`.
+    /// The original file, read with `Range`, through the session (`/media/sessions/{id}/file`).
     File,
     /// An HLS master playlist.
     Hls,
@@ -307,8 +307,8 @@ pub(crate) struct PlaybackAlternative {
     "mode": "direct_play",
     "urls": {
         "kind": "file",
-        "play": "/media/files/file_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
-        "signed_play": "/media/files/file_01J9ZZZZZZZZZZZZZZZZZZZZZZ?sig=mps_AAAAAAAA.ZmlsZQ.AAAA",
+        "play": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/file",
+        "signed_play": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/file?sig=mps_AAAAAAAA.c2Vzc2lvbg.AAAA",
         "signed_until_ms": 1800014400000_i64,
         "stop": "/api/v1/playback/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ"
     },
@@ -448,7 +448,7 @@ fn check_report(body: &StartPlaybackRequest) -> Result<(), ApiError> {
 
 /// The caller's limits. A stored value replaces the role's default, as `routes/users.rs` shows them. The
 /// role is the one that counts on this device, so a kiosk is held to a kiosk's limits.
-async fn limits_of(state: &AppState, caller: &Principal) -> Result<Limits, ApiError> {
+pub(crate) async fn limits_of(state: &AppState, caller: &Principal) -> Result<Limits, ApiError> {
     let defaults = caller.effective_role().default_limits();
     let Some(row) = state.db.profile(&caller.profile_id).await? else {
         return Ok(defaults);
@@ -456,6 +456,7 @@ async fn limits_of(state: &AppState, caller: &Principal) -> Result<Limits, ApiEr
     Ok(Limits {
         max_streams: row.max_streams.or(defaults.max_streams),
         max_bitrate_kbps: row.max_bitrate_kbps.or(defaults.max_bitrate_kbps),
+        can_download: row.can_download.map_or(defaults.can_download, |v| v != 0),
         ..defaults
     })
 }
@@ -610,39 +611,33 @@ async fn start(
     search.tidy(&mut plan, client_asked_to_convert);
     runnable_alternatives(&mut plan, search.request());
     let notes = search.notes();
-    let mut answer = answer(plan, session, &file.id, &notes);
+    let mut answer = answer(plan, session, &notes);
     if let Some(urls) = answer.urls.as_mut() {
-        sign_urls(
-            &state,
-            &caller,
-            &file.id,
-            answer.session_id.as_deref(),
-            urls,
-        )?;
+        sign_urls(&state, &caller, answer.session_id.as_deref(), urls)?;
     }
     Ok(Started(status, answer))
 }
 
-/// Fills in the signed links. A session's routes share one link, and the original file has its own,
-/// because a file is reached by library access and not by session. Both name this caller's device.
+/// Fills in the signed links. Every URL is a route of the session, direct play's file included
+/// (SRV-290), so they share one link, which names this caller's device.
 fn sign_urls(
     state: &AppState,
     caller: &Principal,
-    file_id: &str,
     session_id: Option<&str>,
     urls: &mut PlaybackUrls,
 ) -> Result<(), ApiError> {
     let now = mp_db::now_ms();
     let until = now.saturating_add(MEDIA_LINK_LIFE_MS);
-    let (target, id) = match (urls.kind, session_id) {
-        (PlaybackUrlKind::File, _) => (MediaTarget::File, file_id),
-        (_, Some(session_id)) => (MediaTarget::Session, session_id),
-        (_, None) => return Err(ApiError::internal()),
+    let Some(session_id) = session_id else {
+        return Err(ApiError::internal());
     };
-    let link = state
-        .auth
-        .media_links()
-        .sign(target, id, &caller.device_id, until, now)?;
+    let link = state.auth.media_links().sign(
+        MediaTarget::Session,
+        session_id,
+        &caller.device_id,
+        until,
+        now,
+    )?;
     let signed = |uri: &str| format!("{uri}?{MEDIA_LINK_PARAMETER}={link}");
     urls.signed_stream_status = urls.stream_status.as_deref().map(signed);
     urls.signed_play = signed(&urls.play);
@@ -983,11 +978,11 @@ fn reason_of_note(note: ServerNote) -> PlaybackReason {
     }
 }
 
-fn urls_of(running: &Running, file_id: &str) -> PlaybackUrls {
+fn urls_of(running: &Running) -> PlaybackUrls {
     let id = &running.id;
     let session = format!("/media/sessions/{id}");
     let (play, stream_status) = match running.kind {
-        PlaybackUrlKind::File => (format!("/media/files/{file_id}"), None),
+        PlaybackUrlKind::File => (format!("{session}/file"), None),
         PlaybackUrlKind::Hls => (format!("{session}/master.m3u8"), None),
         PlaybackUrlKind::Matroska => (
             format!("{session}/stream.mkv"),
@@ -1006,13 +1001,8 @@ fn urls_of(running: &Running, file_id: &str) -> PlaybackUrls {
     }
 }
 
-fn answer(
-    plan: PlaybackPlan,
-    running: Option<Running>,
-    file_id: &str,
-    notes: &[ServerNote],
-) -> PlaybackAnswer {
-    let urls = running.as_ref().map(|running| urls_of(running, file_id));
+fn answer(plan: PlaybackPlan, running: Option<Running>, notes: &[ServerNote]) -> PlaybackAnswer {
+    let urls = running.as_ref().map(urls_of);
     let mut reasons: Vec<PlaybackReason> = plan.reasons.iter().map(reason_of).collect();
     reasons.extend(notes.iter().copied().map(reason_of_note));
     PlaybackAnswer {

@@ -1,9 +1,9 @@
 //! Signed media links (SRV-223): a URL that plays with no header, for a player that can't send one, such
 //! as an AirPlay or Cast receiver.
 //!
-//! A link names one thing, either one playback session or one original file, plus the device it was made
-//! for and when it stops working. An HMAC-SHA256 under a key only this server holds covers all of that,
-//! so changing any part of it, or putting it on another session's or file's URL, breaks it. The check
+//! A link names one playback session, plus the device it was made for and when it stops working. Direct
+//! play's original file is a route of its session too, so it takes the session's link (SRV-290). An HMAC-SHA256 under a key only this server holds covers all of that,
+//! so changing any part of it, or putting it on another session's URL, breaks it. The check
 //! compares in constant time.
 //!
 //! **What a link doesn't carry is permission.** It only says which device is asking. Every request with
@@ -45,20 +45,19 @@ const MOST_LINK_BYTES: usize = 1024;
 /// What the MAC covers before the key's ID and the body, so it can't be mistaken for any other MAC.
 const MAC_CONTEXT: &[u8] = b"mp-media-link-v1\n";
 
-/// What a link opens.
+/// What a link opens. It's written into what the MAC covers, so a kind added later can't be mistaken for
+/// this one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MediaTarget {
-    /// Every route of one playback session: playlists, init, segments, the stream and its status.
+    /// Every route of one playback session: playlists, init, segments, the stream, its status, and a
+    /// direct-play session's file.
     Session,
-    /// One original file.
-    File,
 }
 
 impl MediaTarget {
     fn as_str(self) -> &'static str {
         match self {
             MediaTarget::Session => "session",
-            MediaTarget::File => "file",
         }
     }
 }
@@ -251,10 +250,6 @@ mod tests {
             Err(AuthError::TokenInvalid)
         ));
         assert!(matches!(
-            keys.verify(&link, MediaTarget::File, "ses_1", NOW),
-            Err(AuthError::TokenInvalid)
-        ));
-        assert!(matches!(
             keys.verify(&link, MediaTarget::Session, "ses_1", NOW + 60_000),
             Err(AuthError::TokenExpired)
         ));
@@ -264,15 +259,15 @@ mod tests {
     fn a_link_lasts_no_longer_than_the_working_number() {
         let keys = MediaLinkKeys::new();
         let link = keys
-            .sign(MediaTarget::File, "file_1", "dev_1", i64::MAX, NOW)
+            .sign(MediaTarget::Session, "ses_1", "dev_1", i64::MAX, NOW)
             .unwrap();
         let end = NOW + MEDIA_LINK_LIFE_MS;
         assert!(
-            keys.verify(&link, MediaTarget::File, "file_1", end - 1)
+            keys.verify(&link, MediaTarget::Session, "ses_1", end - 1)
                 .is_ok()
         );
         assert!(matches!(
-            keys.verify(&link, MediaTarget::File, "file_1", end),
+            keys.verify(&link, MediaTarget::Session, "ses_1", end),
             Err(AuthError::TokenExpired)
         ));
     }

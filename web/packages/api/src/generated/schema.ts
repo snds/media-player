@@ -509,7 +509,7 @@ export interface paths {
         /**
          * Stop a playback session.
          * @description Stops its FFmpeg, deletes what it made, and cuts any stream it's sending. A direct-play session has
-         *     nothing running, so stopping it only frees its place in the profile's streams. Only the account and
+         *     nothing running, so stopping it frees its place in the profile's streams and cuts any read of its file. Only the account and
          *     profile it belongs to can do this. No role has a permission that covers other people's playback yet.
          */
         delete: operations["stop_playback_session"];
@@ -707,12 +707,37 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get the original file.
-         * @description For direct play. It takes one `Range` at a time, and a player can seek with it. It's reached by library
-         *     access, like starting a session is, and someone who can't reach the file gets what a file that doesn't
-         *     exist gets. Its length and `ETag` come from the file itself. A device signed out mid-file is cut off.
+         * Download the original file.
+         * @description For a profile allowed to download (`can_download` in its limits). Anyone else who can reach the file
+         *     gets 403, and someone who can't reach it gets what a file that doesn't exist gets. It isn't counted
+         *     against the profile's streams. Players use their session's `play` URL instead. It takes one `Range` at
+         *     a time, so a download can pick up where it stopped. A device signed out mid-file is cut off.
          */
         get: operations["get_media_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/media/sessions/{session_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Play the original file of a direct-play session.
+         * @description For direct play: the start's `play` URL when its `kind` is `file`. It takes one `Range` at a time, and a
+         *     player seeks with it. Only the session's own account and profile reach it, as with the session's other
+         *     routes, and the file's library is checked again each time. Its length and `ETag` come from the file
+         *     itself. A read is cut when the session ends: stopped, gone idle, or replaced by a new start on the same
+         *     device. A device signed out mid-file is cut off too.
+         */
+        get: operations["get_media_session_file"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1517,8 +1542,8 @@ export interface components {
          *       "status": "ready",
          *       "urls": {
          *         "kind": "file",
-         *         "play": "/media/files/file_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
-         *         "signed_play": "/media/files/file_01J9ZZZZZZZZZZZZZZZZZZZZZZ?sig=mps_AAAAAAAA.ZmlsZQ.AAAA",
+         *         "play": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/file",
+         *         "signed_play": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/file?sig=mps_AAAAAAAA.c2Vzc2lvbg.AAAA",
          *         "signed_until_ms": 1800014400000,
          *         "stop": "/api/v1/playback/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ"
          *       }
@@ -4337,6 +4362,84 @@ export interface operations {
                     "application/octet-stream": string;
                 };
             };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This profile isn't allowed to download */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This caller has no such file, or it isn't on disk. No body */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It isn't what the last scan found, or that scan couldn't read it. No body */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Several ranges, or one this file can't answer. No body */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It couldn't be read. No body */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_media_session_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The direct-play session */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The whole file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description One range of it */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
             /** @description Not signed in, or the link is wrong, has run out, or is for a device that was signed out */
             401: {
                 headers: {
@@ -4346,7 +4449,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description This caller has no such file, or it isn't on disk. No body */
+            /** @description This profile has no such direct-play session, can't reach its file now, or the file isn't on disk. No body */
             404: {
                 headers: {
                     [name: string]: unknown;
