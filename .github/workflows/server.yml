@@ -215,9 +215,9 @@ jobs:
   # works as the Linux pair does: a build job with a longer limit that finishes in seconds on a cache hit,
   # and a test job that fails on a cache miss.
   #
-  # macOS: GitHub's Apple-silicon machine. The script turns on VideoToolbox there, and the transcode
-  # self-test decides whether this virtual machine can really encode with it. Only OpenH264 is required,
-  # so the job doesn't rest on the machine's graphics; see the SRV-285 row for what the runs found.
+  # macOS: GitHub's Apple-silicon machine. The script turns on VideoToolbox there, and this virtual
+  # machine encodes with it, 10-bit HEVC included, so HDR kept and the VideoToolbox encoders are tested
+  # here and nowhere else in CI.
   ffmpeg-macos:
     name: Build the LGPL FFmpeg (macOS)
     runs-on: macos-15
@@ -225,7 +225,7 @@ jobs:
     env:
       FFMPEG_LGPL_OUT: ${{ github.workspace }}/.ffmpeg-lgpl
       FFMPEG_LGPL_WORK: ${{ github.workspace }}/.ffmpeg-build
-      MP_REQUIRE_ENCODERS: libopenh264
+      MP_REQUIRE_ENCODERS: h264_videotoolbox,hevc_videotoolbox,libopenh264
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: cached
@@ -265,7 +265,10 @@ jobs:
       FFMPEG_LGPL_OUT: ${{ github.workspace }}/.ffmpeg-lgpl
       MP_TEST_FFMPEG: ${{ github.workspace }}/.ffmpeg-lgpl/bin/ffmpeg
       MP_REQUIRE_TRANSCODE: "1"
-      MP_REQUIRE_ENCODERS: libopenh264
+      # The first run found VideoToolbox working on this machine, and HDR kept passing on it. So all
+      # three are named, and losing any of them fails the job, as does an HDR-kept skip (MP_CI_PLATFORM).
+      MP_REQUIRE_ENCODERS: h264_videotoolbox,hevc_videotoolbox,libopenh264
+      MP_CI_PLATFORM: macos
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
