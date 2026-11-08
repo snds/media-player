@@ -7,25 +7,18 @@
 // profile; the one turned away is told so.
 // Its own server, apart from the other e2e files'.
 //
-// The server doesn't serve the web app yet, so the address it gives the TV is on its own port. This test opens
-// the same path and query on the web host instead, which serves the app's page at `/link`, as the server or a
-// proxy in front of it must.
+// The server serves the app itself (SRV-228), so the address it gives the TV opens it as it is:
+// serve-app.e2e.test.ts opens it on the server's own origin. Here the same path and query go through the
+// recording stop in front of the server, so the test can see everything the browser sends.
 //
 // Needs the server binary, the LGPL FFmpeg's ffprobe and Playwright's Chromium, as browse-to-play does:
 //   pnpm --filter @web/e2e exec vitest run --config vitest.e2e.config.ts src/device-code.e2e.test.ts
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { rmSync, writeFileSync } from 'node:fs';
 import { chromium, type Browser, type Page } from 'playwright-core';
-import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApiClient, type ApiClient, type components } from '@web/api';
 import { startFront, type Front } from './front';
-import { claim, ffmpegTools, OWNER, serverBinary, startServer, type RunningServer } from './server';
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-const appRoot = path.resolve(here, '../../apps/browser');
+import { buildApp, claim, ffmpegTools, OWNER, serverBinary, startServer, type RunningServer } from './server';
 
 /** Synthetic member account. Not a real account anywhere. */
 const SAM = { username: 'sam', password: 'e2e member passphrase' };
@@ -44,7 +37,8 @@ let samProfileId: string;
 beforeAll(async () => {
   const bin = serverBinary();
   const { ffprobe } = ffmpegTools();
-  server = await startServer(bin, ffprobe);
+  appDir = await buildApp('mp-e2e-link-');
+  server = await startServer(bin, ffprobe, appDir);
   try {
     ownerClient = (await claim(server)).client;
     tv = createApiClient({ baseUrl: server.origin });
@@ -54,10 +48,7 @@ beforeAll(async () => {
     const first = profiles.data?.items[0];
     if (!first) throw new Error(`Sam has no profile: ${JSON.stringify(profiles.error)}`);
     samProfileId = first.id;
-
-    appDir = mkdtempSync(path.join(tmpdir(), 'mp-e2e-link-'));
-    await build({ root: appRoot, configFile: path.join(appRoot, 'vite.config.ts'), logLevel: 'silent', build: { outDir: appDir, emptyOutDir: true } });
-    front = await startFront(server.origin, appDir, {});
+    front = await startFront(server.origin);
     const executablePath = process.env['E2E_CHROMIUM'];
     browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
   } catch (error) {
@@ -86,7 +77,7 @@ async function poll(deviceCode: string) {
   return { data, code: (error as { code?: string } | undefined)?.code };
 }
 
-/** The address the server told the TV to show, on the web host that serves the app. */
+/** The address the server told the TV to show, through the recording stop in front of the server. */
 const onWebHost = (address: string) => {
   const url = new URL(address);
   return `${front.origin}${url.pathname}${url.search}`;

@@ -6,9 +6,21 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { build } from 'vite';
 import { createApiClient, type ApiClient, type Library } from '@web/api';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const appRoot = path.join(repo, 'web/apps/browser');
+
+/**
+ * Builds the browser app into a new temporary folder and returns it. The server serves it from there
+ * (`web.root`, SRV-228), so build it before starting the server, which reads it once at start.
+ */
+export async function buildApp(prefix = 'mp-e2e-app-'): Promise<string> {
+  const outDir = mkdtempSync(path.join(tmpdir(), prefix));
+  await build({ root: appRoot, configFile: path.join(appRoot, 'vite.config.ts'), logLevel: 'silent', build: { outDir, emptyOutDir: true } });
+  return outDir;
+}
 
 /** The server binary, from MP_SERVER_BIN or the debug build in server/target. */
 export function serverBinary(): string {
@@ -68,10 +80,11 @@ export interface RunningServer {
 }
 
 /**
- * Starts the binary on 127.0.0.1 with a port the system picks, and waits for its startup notice. `settings`
- * adds config variables for this run, such as `MP_SERVER_DISCOVERY__ADVERTISE`.
+ * Starts the binary on 127.0.0.1 with a port the system picks, and waits for its startup notice. It serves
+ * the app built in `webRoot` (from `buildApp`) on the same origin as its API. `settings` adds config
+ * variables for this run, such as `MP_SERVER_DISCOVERY__ADVERTISE`.
  */
-export async function startServer(bin: string, ffprobe: string, settings: Record<string, string> = {}): Promise<RunningServer> {
+export async function startServer(bin: string, ffprobe: string, webRoot: string, settings: Record<string, string> = {}): Promise<RunningServer> {
   const root = mkdtempSync(path.join(tmpdir(), 'mp-e2e-'));
   const dataDir = path.join(root, 'data');
   const mediaDir = path.join(root, 'media', 'films');
@@ -85,6 +98,7 @@ export async function startServer(bin: string, ffprobe: string, settings: Record
       MP_SERVER_SERVER__DATA_DIR: dataDir,
       MP_SERVER_SCAN__FFPROBE_PATH: ffprobe,
       MP_SERVER_LOGGING__LEVEL: 'info',
+      MP_SERVER_WEB__ROOT: webRoot,
       ...settings,
     },
     stdio: ['ignore', 'pipe', 'pipe'],

@@ -1,5 +1,7 @@
 //! The facade against the real server binary (CORE-159): two devices sync watch state through a
-//! running `mp-server`, with `Action::SyncNow` and with the core's own event channel.
+//! running `mp-server`, with `Action::SyncNow` and with the core's own event channel. The phone
+//! keeps its state in a data folder and restarts part way (CORE-161): its offline change is
+//! pushed after the restart, under the same device number.
 //!
 //! It runs when `MP_SERVER_BIN` names a server build, as the web app's end-to-end tests do:
 //!
@@ -137,19 +139,29 @@ fn sign_in(server: &RealServer, name: &str) -> String {
         .access_token
 }
 
+/// The sync device numbers the server has given this sign-in, its own first.
+fn numbers(server: &RealServer, token: &str) -> Vec<i64> {
+    let client = ApiClient::new(&server.url, PlainHttp::default());
+    client.set_access_token(Some(token.to_owned()));
+    client.session().unwrap().sync_device_ids
+}
+
 #[test]
 fn two_devices_sync_through_the_real_server() {
     let Some(server) = start() else {
         return;
     };
-    let phone = device("phone");
+    // The phone keeps its state in a data folder (CORE-161), and restarts part way.
+    let phone_dir = TempDir::new("real-phone");
+    let phone = device_in("phone", &phone_dir.0);
     let tv = Arc::new(device("tv"));
     // Written offline, before the phone knows any server.
     progress(&phone, "film", 600);
     phone.dispatch(Action::StartOver {
         item: "film".to_owned(),
     });
-    use_server(&phone, &server.url, &claim(&server));
+    let phone_token = claim(&server);
+    use_server(&phone, &server.url, &phone_token);
     use_server(&tv, &server.url, &sign_in(&server, "tv"));
 
     progress(&phone, "show", 1200);
@@ -171,6 +183,26 @@ fn two_devices_sync_through_the_real_server() {
         }
     );
     assert_eq!(play(&tv, "film").position_secs, 0, "Start over still holds");
+    let taken = numbers(&server, &phone_token);
+    assert_eq!(
+        taken.len(),
+        2,
+        "its sign-in's own, and the one it syncs under"
+    );
+
+    // The phone watches more offline, and the app closes. After the restart the change is
+    // still queued, and it syncs under the same number: no new one is taken.
+    progress(&phone, "show", 1300);
+    drop(phone);
+    let phone = device_in("phone", &phone_dir.0);
+    assert_eq!(status(&phone).0, 1, "still queued after the restart");
+    assert_eq!(play(&phone, "show").position_secs, 1300);
+    use_server(&phone, &server.url, &phone_token);
+    phone.dispatch(Action::SyncNow);
+    assert_eq!(status(&phone), (0, None));
+    assert_eq!(numbers(&server, &phone_token), taken, "no new number");
+    tv.dispatch(Action::SyncNow);
+    assert_eq!(play(&tv, "show").position_secs, 1300);
 
     // The TV's own channel: when the phone pushes, the server says so, and the TV pulls.
     let settings = ChannelSettings {

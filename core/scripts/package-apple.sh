@@ -49,7 +49,12 @@ cargo run -q --locked -p core-uniffi --bin uniffi-bindgen -- generate \
 cp "$WORK"/swift/*.swift "$PKG/Sources/AppCore/"
 cp "$WORK"/swift/*FFI.h "$WORK/headers/"
 # One module map with both C modules, named module.modulemap so Xcode and SwiftPM find it.
-cat "$WORK"/swift/*FFI.modulemap >"$WORK/headers/module.modulemap"
+# The core uses the system's SQLite on Apple (CORE-161), so each module declares the link:
+# whatever imports the core links libsqlite3 by itself, with or without SwiftPM.
+cat "$WORK"/swift/*FFI.modulemap \
+  | awk '{ print } /^ *export \*$/ { print "    link \"sqlite3\"" }' >"$WORK/headers/module.modulemap"
+grep -q 'link "sqlite3"' "$WORK/headers/module.modulemap" \
+  || { echo "module map has no sqlite3 link" >&2; exit 1; }
 
 xcodebuild -create-xcframework "${xcargs[@]}" -output "$PKG/AppCoreFFI.xcframework" >/dev/null
 
@@ -64,7 +69,12 @@ let package = Package(
     products: [.library(name: "AppCore", targets: ["AppCore"])],
     targets: [
         .binaryTarget(name: "AppCoreFFI", path: "AppCoreFFI.xcframework"),
-        .target(name: "AppCore", dependencies: ["AppCoreFFI"]),
+        .target(
+            name: "AppCore",
+            dependencies: ["AppCoreFFI"],
+            // The system SQLite the core uses on Apple (CORE-161).
+            linkerSettings: [.linkedLibrary("sqlite3")]
+        ),
     ]
 )
 SWIFT

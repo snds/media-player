@@ -8,19 +8,13 @@
 // Needs what browse-to-play.e2e.test.ts needs: the server binary, the LGPL FFmpeg and Playwright's Chromium.
 //   pnpm --filter @web/e2e exec vitest run --config vitest.e2e.config.ts src/first-scan.e2e.test.ts
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { appendFileSync, copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { chromium, type Browser } from 'playwright-core';
-import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ApiClient } from '@web/api';
 import { startFront, type Front } from './front';
-import { claim, ffmpegTools, OWNER, serverBinary, startServer, type RunningServer } from './server';
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-const appRoot = path.resolve(here, '../../apps/browser');
+import { buildApp, claim, ffmpegTools, OWNER, serverBinary, startServer, type RunningServer } from './server';
 
 /** How many files the folder holds. */
 const FILES = 300;
@@ -70,14 +64,13 @@ beforeAll(async () => {
   const { ffmpeg, ffprobe } = ffmpegTools();
   // One probe at a time, as on a small home server that is busy: a slower scan than this Mac's default,
   // so the first item has to show while most of the folder is still to come.
-  server = await startServer(bin, ffprobe, { MP_SERVER_SCAN__PROBE_WORKERS: '1' });
+  appDir = await buildApp('mp-e2e-first-scan-');
+  server = await startServer(bin, ffprobe, appDir, { MP_SERVER_SCAN__PROBE_WORKERS: '1' });
   try {
     ownerClient = (await claim(server)).client;
     folder = path.join(path.dirname(server.mediaDir), 'first-scan');
     makeFolder(ffmpeg, folder);
-    appDir = mkdtempSync(path.join(tmpdir(), 'mp-e2e-first-scan-'));
-    await build({ root: appRoot, configFile: path.join(appRoot, 'vite.config.ts'), logLevel: 'silent', build: { outDir: appDir, emptyOutDir: true } });
-    front = await startFront(server.origin, appDir, {});
+    front = await startFront(server.origin);
     const executablePath = process.env['E2E_CHROMIUM'];
     browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
   } catch (error) {

@@ -67,13 +67,14 @@ fn tables(store: &mut SqliteStore) -> Vec<String> {
 const FUTURE: Schema = Schema {
     migrations: &[
         SCHEMA.migrations[0],
+        SCHEMA.migrations[1],
         Migration {
-            version: 2,
+            version: 3,
             up: "ALTER TABLE event_queue ADD COLUMN note TEXT NOT NULL DEFAULT 'none';",
             down: "ALTER TABLE event_queue DROP COLUMN note;",
         },
         Migration {
-            version: 3,
+            version: 4,
             up: "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
                  INSERT INTO settings VALUES ('moved', (SELECT COUNT(*) FROM event_queue));",
             down: "DROP TABLE settings;",
@@ -113,7 +114,7 @@ fn upgrading_keeps_durable_data_and_downgrading_keeps_it_too() {
     drop(store);
 
     let mut newer = SqliteStore::open_with_schema(&path, &FUTURE).unwrap();
-    assert_eq!(migrate::schema_version(newer.connection()).unwrap(), 3);
+    assert_eq!(migrate::schema_version(newer.connection()).unwrap(), 4);
     assert_eq!(
         newer.queue().unwrap(),
         events,
@@ -127,7 +128,7 @@ fn upgrading_keeps_durable_data_and_downgrading_keeps_it_too() {
         .unwrap();
     assert_eq!(moved, "2", "the step saw the old rows");
 
-    migrate::migrate_to(newer.connection(), &FUTURE, 1).unwrap();
+    migrate::migrate_to(newer.connection(), &FUTURE, 2).unwrap();
     assert!(!tables(&mut newer).contains(&"settings".to_owned()));
     assert_eq!(
         newer.queue().unwrap(),
@@ -139,7 +140,7 @@ fn upgrading_keeps_durable_data_and_downgrading_keeps_it_too() {
     assert_eq!(newer.load_cursor().unwrap(), Cursor(9));
     drop(newer);
 
-    // Back at version 1, today's code reads it normally.
+    // Back at version 2, today's code reads it normally.
     let store = SqliteStore::open(&path).unwrap();
     assert_eq!(store.queue().unwrap(), events);
 }
@@ -149,8 +150,9 @@ fn a_failed_migration_leaves_the_file_as_it_was() {
     const BROKEN: Schema = Schema {
         migrations: &[
             SCHEMA.migrations[0],
+            SCHEMA.migrations[1],
             Migration {
-                version: 2,
+                version: 3,
                 up: "CREATE TABLE half_done (x); DELETE FROM event_queue; THIS IS NOT SQL;",
                 down: "",
             },
@@ -164,7 +166,7 @@ fn a_failed_migration_leaves_the_file_as_it_was() {
 
     assert!(SqliteStore::open_with_schema(&path, &BROKEN).is_err());
     let mut store = SqliteStore::open(&path).unwrap();
-    assert_eq!(migrate::schema_version(store.connection()).unwrap(), 1);
+    assert_eq!(migrate::schema_version(store.connection()).unwrap(), 2);
     assert_eq!(store.queue_len().unwrap(), 1, "the delete rolled back");
     assert!(!tables(&mut store).contains(&"half_done".to_owned()));
 }
@@ -174,9 +176,9 @@ fn an_older_build_refuses_a_newer_file_and_changes_nothing() {
     let path = temp_db();
     drop(SqliteStore::open_with_schema(&path, &FUTURE).unwrap());
     let error = SqliteStore::open(&path).unwrap_err();
-    assert!(error.detail.contains("version 3"), "{}", error.detail);
+    assert!(error.detail.contains("version 4"), "{}", error.detail);
     let mut newer = SqliteStore::open_with_schema(&path, &FUTURE).unwrap();
-    assert_eq!(migrate::schema_version(newer.connection()).unwrap(), 3);
+    assert_eq!(migrate::schema_version(newer.connection()).unwrap(), 4);
 }
 
 #[test]
@@ -496,4 +498,72 @@ fn an_edit_survives_the_process_being_killed() {
     .unwrap();
     assert_eq!(d.position(&"film".into()), 4321);
     assert_eq!(d.queue_status().unwrap().len, 1);
+}
+
+/// CORE-161: binding to a server replaces what the store holds, records the server, and
+/// survives a reopen. A failure part way leaves the file exactly as it was.
+#[test]
+fn binding_to_a_server_is_all_or_nothing_and_survives_a_reopen() {
+    let path = temp_db();
+    let mut store = SqliteStore::open(&path).unwrap();
+    store.commit_local(&[event(1, 0, 10)], &clock(1)).unwrap();
+    store.save_cursor(Cursor(3)).unwrap();
+    assert_eq!(store.server_binding().unwrap(), None);
+
+    store
+        .connection()
+        .execute_batch(
+            "CREATE TRIGGER no_binding BEFORE INSERT ON server_binding
+             BEGIN SELECT RAISE(ABORT, 'disk full'); END;",
+        )
+        .unwrap();
+    let renamed = [event(7, 0, 10)];
+    let bound_clock = ClockState {
+        device: DeviceId(7),
+        ..clock(1)
+    };
+    let url = "http://server.test";
+    assert!(
+        store
+            .bind_to_server(&renamed, &bound_clock, url, ProfileId(4))
+            .is_err()
+    );
+    assert_eq!(store.queue().unwrap(), [event(1, 0, 10)], "nothing changed");
+    assert_eq!(store.load_clock().unwrap(), Some(clock(1)));
+    assert_eq!(store.load_cursor().unwrap(), Cursor(3));
+    assert_eq!(store.server_binding().unwrap(), None);
+
+    store
+        .connection()
+        .execute_batch("DROP TRIGGER no_binding")
+        .unwrap();
+    store
+        .bind_to_server(&renamed, &bound_clock, url, ProfileId(4))
+        .unwrap();
+    let store = store.reopened().unwrap();
+    assert_eq!(store.queue().unwrap(), renamed);
+    assert_eq!(store.all_events().unwrap(), renamed);
+    assert_eq!(store.load_clock().unwrap(), Some(bound_clock));
+    assert_eq!(
+        store.load_cursor().unwrap(),
+        Cursor(0),
+        "a new number pulls from the start"
+    );
+    assert_eq!(
+        store.server_binding().unwrap(),
+        Some((url.to_owned(), ProfileId(4)))
+    );
+}
+
+/// Apple builds use the system's SQLite, not one compiled in (CORE-161). The store needs 3.14
+/// or newer: rusqlite's floor, above WAL (3.7.0) and `WITHOUT ROWID` (3.8.2).
+#[test]
+fn the_sqlite_in_use_is_new_enough() {
+    let version = rusqlite::version_number();
+    eprintln!("SQLite {}", rusqlite::version());
+    assert!(
+        version >= 3_014_000,
+        "SQLite {} is too old",
+        rusqlite::version()
+    );
 }

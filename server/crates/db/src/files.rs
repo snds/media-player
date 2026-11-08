@@ -171,6 +171,8 @@ pub struct PlayableFile {
     pub probe_status: String,
     pub container: Option<String>,
     pub missing_since_ms: Option<i64>,
+    /// The item it was matched to, if any.
+    pub item_id: Option<String>,
 }
 
 impl Db {
@@ -190,7 +192,8 @@ impl Db {
         };
         let mut sql = String::from(
             "SELECT f.id, f.library_id, d.path AS folder_path, f.relative_path,
-                    f.size_bytes, f.modified_at_ms, f.probe_status, f.container, f.missing_since_ms
+                    f.size_bytes, f.modified_at_ms, f.probe_status, f.container, f.missing_since_ms,
+                    f.item_id
              FROM media_files f
              JOIN library_folders d ON d.id = f.folder_id",
         );

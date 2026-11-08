@@ -8,8 +8,7 @@
 //   pnpm --filter @web/e2e exec playwright-core install chromium-headless-shell
 //   pnpm --filter @web/e2e run test:e2e
 // MP_SERVER_BIN and MP_TEST_FFMPEG name other builds.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright-core';
@@ -18,12 +17,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApiClient, speaksOurDocument, type ApiClient, type components, type Library, type PlaybackAnswer } from '@web/api';
 import type { DeviceCaps } from '@web/capabilities';
 import { connect, listFiles, listLibraries, signIn, start, stopSession } from '../../apps/browser/src/server';
+import { watchCsp } from './csp';
 import { startFront, type Front, type Seen } from './front';
 import type { Played } from './harness';
-import { addLibrary, claim, ffmpegTools, makeClip, OWNER, SECRET_TITLE, serverBinary, startServer, type RunningServer } from './server';
+import { addLibrary, buildApp, claim, ffmpegTools, makeClip, OWNER, SECRET_TITLE, serverBinary, startServer, type RunningServer } from './server';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const appRoot = path.resolve(here, '../../apps/browser');
 const specFile = path.resolve(here, '../../../server/openapi/openapi.json');
 
 async function bundleHarness(): Promise<string> {
@@ -42,10 +41,6 @@ async function bundleHarness(): Promise<string> {
   return chunk.code;
 }
 
-async function buildApp(outDir: string): Promise<void> {
-  await build({ root: appRoot, configFile: path.join(appRoot, 'vite.config.ts'), logLevel: 'silent', build: { outDir, emptyOutDir: true } });
-}
-
 let server: RunningServer;
 let front: Front;
 let browser: Browser;
@@ -58,17 +53,17 @@ beforeAll(async () => {
   const bin = serverBinary();
   const { ffmpeg, ffprobe } = ffmpegTools();
   ffmpegPath = ffmpeg;
-  server = await startServer(bin, ffprobe);
+  // The harness page sits in the app's build, so the server serves it on the same origin as its API.
+  const [harness, built] = await Promise.all([bundleHarness(), buildApp('mp-e2e-app-')]);
+  appDir = built;
+  writeFileSync(path.join(appDir, 'harness.html'), '<!doctype html><body><script src="/harness.js"></script></body>');
+  writeFileSync(path.join(appDir, 'harness.js'), harness);
+  server = await startServer(bin, ffprobe, appDir);
   try {
     ownerClient = (await claim(server)).client;
     makeClip(ffmpeg, path.join(server.mediaDir, 'clip.mkv'));
     library = await addLibrary(ownerClient, 'Films', server.mediaDir);
-    appDir = mkdtempSync(path.join(tmpdir(), 'mp-e2e-app-'));
-    const [harness] = await Promise.all([bundleHarness(), buildApp(appDir)]);
-    front = await startFront(server.origin, appDir, {
-      '/harness.html': { type: 'text/html', body: '<!doctype html><body><script src="/harness.js"></script></body>' },
-      '/harness.js': { type: 'text/javascript', body: harness },
-    });
+    front = await startFront(server.origin);
     // E2E_CHROMIUM names a Chromium already on this computer, for when Playwright's own build isn't.
     const executablePath = process.env['E2E_CHROMIUM'];
     browser = await chromium.launch({
@@ -671,6 +666,9 @@ describe("WEB-036: who's watching, against the real server", () => {
 
   it('J10, WEB-032, WEB-033, WEB-034: the kids profile browses and plays the G film, and never sees the R film: not on Home, in search, in the library, nor in any answer', async () => {
     const context = await browser.newContext();
+    // The server's Content-Security-Policy (SRV-228) holds while the app browses and plays: hls.js's
+    // Media Source and worker, the event channel, the lot.
+    const violations = await watchCsp(context);
     const page = await context.newPage();
     // Every answer from the server's API this page receives, to check none mentions the R film.
     const bodies: Promise<string>[] = [];
@@ -756,6 +754,7 @@ describe("WEB-036: who's watching, against the real server", () => {
     const texts = await Promise.all(bodies);
     expect(texts.length).toBeGreaterThan(5);
     for (const text of texts) expect(text).not.toContain(R);
+    expect(violations).toEqual([]);
     await context.close();
   });
 });

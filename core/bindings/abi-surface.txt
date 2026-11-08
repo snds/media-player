@@ -1,4 +1,4 @@
-core-abi 2.4
+core-abi 2.5
 == core_api.swift
 import Foundation
 #if canImport(core_apiFFI)
@@ -1426,6 +1426,7 @@ public enum ErrorCode: UInt16, Equatable, Hashable {
     case deviceOnlyApproveWhatYouCanSee = 89
     case requestRateLimited = 90
     case deviceLanPairingUnavailable = 91
+    case storeReset = 92
 }
 #if compiler(>=6)
 extension ErrorCode: Sendable {}
@@ -1529,6 +1530,7 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
         case 89: return .deviceOnlyApproveWhatYouCanSee
         case 90: return .requestRateLimited
         case 91: return .deviceLanPairingUnavailable
+        case 92: return .storeReset
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -1716,6 +1718,8 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
             writeInt(&buf, Int32(90))
         case .deviceLanPairingUnavailable:
             writeInt(&buf, Int32(91))
+        case .storeReset:
+            writeInt(&buf, Int32(92))
         }
     }
 }
@@ -3246,6 +3250,15 @@ public static func start(config: CoreConfig)throws  -> CoreHandle  {
     )
 })
 }
+public static func startWithDataDir(config: CoreConfig, dataDir: String)throws  -> CoreHandle  {
+    return try  FfiConverterTypeCoreHandle_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+        uniffiCallStatus in
+    uniffi_core_uniffi_fn_constructor_corehandle_start_with_data_dir(
+        FfiConverterTypeCoreConfig_lower(config),
+        FfiConverterString.lower(dataDir),uniffiCallStatus
+    )
+})
+}
 open func abiVersion() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
         uniffiCallStatus in
@@ -3461,6 +3474,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_core_uniffi_checksum_constructor_corehandle_start() != 51122) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_core_uniffi_checksum_constructor_corehandle_start_with_data_dir() != 45165) {
         return InitializationResult.apiChecksumMismatch
     }
     uniffiCallbackInitChangeListener()

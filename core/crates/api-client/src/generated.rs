@@ -283,6 +283,8 @@ pub struct EventData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pairing: Option<PairingQueueChanged>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub playback_session: Option<PlaybackSessionChanged>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ready: Option<ConnectionReady>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scan: Option<LibraryScanProgress>,
@@ -572,6 +574,22 @@ pub struct PasswordSignIn {
     pub username: String,
 }
 
+/// What a player says it's doing (SRV-292).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PlayStateView {
+    #[serde(rename = "not_reported")]
+    NotReported,
+    #[serde(rename = "playing")]
+    Playing,
+    #[serde(rename = "paused")]
+    Paused,
+    #[serde(rename = "buffering")]
+    Buffering,
+    /// A value this client doesn't know yet. The server may add values.
+    #[serde(other)]
+    Other,
+}
+
 /// One other way of playing this, already checked against what this server can really run.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlaybackAlternative {
@@ -718,6 +736,25 @@ pub struct PlaybackReason {
     pub params: BTreeMap<String, String>,
     /// Who it's for. `blocking` is the only one presented as a stop, and `subtitle_error` is shown with the film still playing.
     pub severity: PlaybackSeverity,
+}
+
+/// A playback session started, its player said it changed state or where it is, or it ended (SRV-292). Only accounts that may see that session in `GET /api/v1/admin/playback-sessions` get it: the owner every session, an admin their own account's and those of accounts below admin. A start, a change of state and an end come at once. A position on its own comes at most every 5 seconds for each session, so between events a screen counts on from `position_ms` while `play_state` is `playing`. Fetch the list for the rest, such as names and how it converts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlaybackSessionChanged {
+    /// What happened.
+    pub change: SessionChangeView,
+    /// The device that started it.
+    pub device_id: String,
+    /// What its player last said it's doing.
+    pub play_state: PlayStateView,
+    /// Where it is in the film, in milliseconds: the player's last word, or where it started.
+    pub position_ms: u64,
+    /// The profile it plays for.
+    pub profile_id: String,
+    /// The session.
+    pub session_id: String,
+    /// The account it belongs to.
+    pub user_id: String,
 }
 
 /// Who a reason is for.
@@ -941,7 +978,7 @@ pub struct ServerEvent {
     pub id: String,
     /// When the server sent it, in milliseconds since 1970.
     pub occurred_at_ms: i64,
-    /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`, `library.items_changed`, `watch_state.changed` or `pairing.queue_changed`. Each fills one member of `data`.
+    /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`, `library.items_changed`, `watch_state.changed`, `pairing.queue_changed` or `playback.session_changed`. Each fills one member of `data`.
     pub r#type: String,
     /// The version of this type's `data`. It changes only when a change would break a reader.
     pub version: u32,
@@ -966,6 +1003,22 @@ pub struct Session {
     pub sync_device_ids: Vec<i64>,
     /// The account.
     pub user_id: String,
+}
+
+/// What happened to a playback session.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SessionChangeView {
+    #[serde(rename = "started")]
+    Started,
+    #[serde(rename = "state_changed")]
+    StateChanged,
+    #[serde(rename = "position")]
+    Position,
+    #[serde(rename = "ended")]
+    Ended,
+    /// A value this client doesn't know yet. The server may add values.
+    #[serde(other)]
+    Other,
 }
 
 /// A request to play one file.

@@ -296,6 +296,11 @@ macro_rules! error_catalogue {
             // Pairing from the local network (SRV-039). The admin queue won't take this device's
             // request: the server isn't announcing itself, or the device isn't on its local network.
             DeviceLanPairingUnavailable = 91, "DEVICE.LAN_PAIRING_UNAVAILABLE", ServerProblem, Blocking, false, GetNewCode, Everyone;
+
+            // Made by the core (CORE-161). The sync state saved on this device couldn't be read,
+            // so the core set it aside and started fresh. Unsent changes may be gone; the rest
+            // comes back from the server on the next sync. Nothing for the person to do.
+            StoreReset = 92, "CORE.STORE_RESET", Core, Warn, false, None, Everyone;
         }
     };
 }

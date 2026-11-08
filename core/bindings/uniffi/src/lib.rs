@@ -69,6 +69,27 @@ impl CoreHandle {
         }))
     }
 
+    /// As `start`, with the core's sync state kept in `data_dir`, a folder the app owns, such as
+    /// Application Support on Apple or `filesDir` on Android (CORE-161). Changes not yet synced,
+    /// the pull cursor and the sync device number then survive a restart. The folder is made if
+    /// missing. A saved file that can't be read is moved aside and a fresh one started; that
+    /// shows as the `SyncStatus` problem, and the core still starts.
+    #[uniffi::constructor]
+    pub fn start_with_data_dir(
+        config: CoreConfig,
+        data_dir: String,
+    ) -> Result<Arc<CoreHandle>, CoreError> {
+        Ok(Arc::new(CoreHandle {
+            core: Arc::new(Core::start_in(
+                config,
+                Box::new(SystemClock),
+                std::path::Path::new(&data_dir),
+            )?),
+            listeners: Arc::new(Mutex::new(Vec::new())),
+            channel: Mutex::new(None),
+        }))
+    }
+
     pub fn subscribe(&self, listener: Arc<dyn ChangeListener>) {
         self.listeners
             .lock()
