@@ -1,10 +1,19 @@
 //! Titles, years, episode numbers and IDs read from file and folder names (SRV-050).
 //!
 //! This is the last local source, after NFO files and tags. It understands the common layouts:
-//! `Title (2001)/Title (2001).mkv`, `Title.2001.1080p.BluRay.mkv`, `Show/Season 1/Show - S01E02 -
-//! Name.mkv` and `Show.1x02.mkv`. IDs in braces or brackets, such as `{tmdb-123}` or
-//! `[imdbid-tt0000001]`, and an edition such as `{edition-Director's Cut}`, are read and taken out
-//! of the title.
+//!
+//! - Films: `Title (2001)/Title (2001).mkv`, `Title.2001.1080p.BluRay.mkv`, `Title [2001].mkv`,
+//!   a folder that names the film when the file doesn't (`Title (2001)/movie.mkv`, or a disc's
+//!   `VIDEO_TS` and `BDMV` folders), an edition after the year (`Title (2001) - Director's Cut`),
+//!   and a film split over files (`Title (2001) - cd1.avi`).
+//! - Episodes: `Show/Season 1/Show - S01E02 - Name.mkv`, `Show.1x02.mkv`, several episodes in one
+//!   file (`S01E01-E02`, `1x01-02`), daily shows named by date (`Show 2024-03-15`), and, inside a
+//!   show library only, a number alone, with the season from the folder or else season 1
+//!   (`Season 1/02 - Name.mkv`, `Episode 3.mkv`, `[Group] Show - 012 [1080p].mkv`).
+//!
+//! IDs in braces or brackets, such as `{tmdb-123}` or `[imdbid-tt0000001]`, and an edition such as
+//! `{edition-Director's Cut}`, are read and taken out of the title. Both `/` and `\` separate
+//! folders.
 
 use std::sync::LazyLock;
 
@@ -20,6 +29,8 @@ pub struct MovieName {
     pub year: Option<i64>,
     pub ids: Vec<(String, String)>,
     pub edition: Option<String>,
+    /// Which file of a film split over several, such as 2 for `cd2`.
+    pub part: Option<i64>,
 }
 
 /// What a show's folder name says.
@@ -36,9 +47,15 @@ pub struct ShowName {
 #[allow(missing_docs)]
 pub struct EpisodeName {
     pub show: ShowName,
+    /// For a daily show named by date, the year.
     pub season: i64,
+    /// For a daily show named by date, the month times 100 plus the day, so `2024-03-15` is 315.
     pub episode: i64,
-    /// The words after the episode number, if any.
+    /// The last episode in a file that holds several, such as 2 for `S01E01-E02`.
+    pub episode_end: Option<i64>,
+    /// True when nothing named the season and season 1 was assumed, as for a number alone.
+    pub season_guessed: bool,
+    /// The words after the episode number, if any, or the date for a daily show.
     pub title: Option<String>,
     pub ids: Vec<(String, String)>,
 }
@@ -49,30 +66,112 @@ static ID_TAG: LazyLock<Regex> = LazyLock::new(|| {
 static EDITION_TAG: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\{\s*edition\s*-\s*([^}]{1,100})\}").unwrap());
 static BRACKETS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[[^\]]*\]|\{[^}]*\}").unwrap());
-/// A year standing on its own, in brackets or between separators.
-static YEAR: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?:^|[\s(\[])((?:18|19|20)\d{2})(?:[\s)\]]|$)").unwrap());
+/// A year alone in square brackets, which stays a year: `Title [2001]`.
+static BRACKET_YEAR: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\[\s*((?:18|19|20)\d{2})\s*\]").unwrap());
+static DIGITS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\d+").unwrap());
 /// Where release details start. Everything from here on isn't the title.
 static RELEASE_WORDS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         r"(?ix)\b(
-            2160p|1080p|1080i|720p|576p|480p|4k|uhd|hdr10|hdr|dovi|
-            blu[\s-]?ray|bdrip|brrip|bdremux|remux|web[\s-]?dl|webrip|hdtv|dvdrip|hdrip|
+            2160p|1080p|1080i|720p|576p|480p|4k|uhd|hdr10|hdr|dovi|10bit|
+            blu[\s-]?ray|bdrip|brrip|bdremux|remux|bd|web[\s-]?dl|webrip|hdtv|dvdrip|hdrip|
             x264|x265|h264|h265|hevc|xvid|divx|
-            ac3|eac3|truehd|
+            ac3|eac3|truehd|aac|dts|atmos|
             proper|repack
         )\b",
     )
     .unwrap()
 });
-static SXXEYY: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)(?:^|[^a-z0-9])s(\d{1,3})[\s._-]*e(\d{1,4})(?:[\s._-]*e\d{1,4})*").unwrap()
+/// A disc number, which ends a title even without a year: `Title - cd1`.
+static DISC: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\b(?:cd|dis[ck])\s?\d{1,2}\b").unwrap());
+/// A part number after the title: `cd1`, `disc 2`, `part1`, `pt2`.
+static PART: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(?:^|[\s(-])(?:cd|dis[ck]|part|pt)\s?(\d{1,2})(?:[\s)-]|$)").unwrap()
+});
+/// Editions written after the title, without `{edition-...}`.
+static EDITION_WORDS: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?ix)\b(?:
+            (director'?s\s+cut)|
+            (extended(?:\s+(?:edition|cut|version))?)|
+            (theatrical(?:\s+(?:cut|edition|version))?)|
+            (unrated(?:\s+(?:edition|cut))?)|
+            (uncut)|
+            (remastered)|
+            (special\s+edition)|
+            (final\s+cut)|
+            (imax(?:\s+edition)?)|
+            (anniversary\s+edition)
+        )\b",
+    )
+    .unwrap()
+});
+/// What each group in [`EDITION_WORDS`] is stored as.
+const EDITION_NAMES: &[&str] = &[
+    "Director's Cut",
+    "Extended",
+    "Theatrical",
+    "Unrated",
+    "Uncut",
+    "Remastered",
+    "Special Edition",
+    "Final Cut",
+    "IMAX",
+    "Anniversary Edition",
+];
+/// File names that say nothing about the film, so its folder names it.
+static GENERIC_STEM: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)^(?:movie|film|video|feature|main|vts_\d{2}_\d|video_ts|\d{5}|title_?t?\d{2})$",
+    )
+    .unwrap()
+});
+/// A folder per disc of a film split over several: `CD1`, `Disc 2`.
+static PART_FOLDER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^(?:cd|dis[ck]|part)[\s._-]?(\d{1,2})$").unwrap());
+/// Folders inside a disc's copy, which never name the film.
+const DISC_FOLDERS: &[&str] = &[
+    "video_ts", "bdmv", "stream", "playlist", "clipinf", "backup",
+];
+static VERSION_MARK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[vV]\d").unwrap());
+static SXXEYY: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)(?:^|[^a-z0-9])s(\d{1,3})[\s._-]*e(\d{1,4})").unwrap());
+/// More episodes after `S01E01`: `E02`, `-E02`, `-02`, `-S01E02`.
+static MORE_SXXEYY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^(?:[\s._]*-[\s._]*(?:s\d{1,3}[\s._-]*)?e?|[\s._-]*e)(\d{1,4})").unwrap()
 });
 static NXNN: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)(?:^|[^a-z0-9])(\d{1,2})x(\d{2,3})(?:[^a-z0-9]|$)").unwrap());
-static SEASON_FOLDER: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^(?:(?:season|series|staffel|saison)[\s._-]*\d{1,3}|specials?)$").unwrap()
+    LazyLock::new(|| Regex::new(r"(?i)(?:^|[^a-z0-9])(\d{1,2})x(\d{2,3})").unwrap());
+/// More episodes after `1x01`: `-02`, `-1x02`.
+static MORE_NXNN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^[\s._]*-[\s._]*(?:\d{1,2}x)?(\d{2,3})").unwrap());
+/// A date, for daily shows: `2024-03-15`, `2024.03.15`, `2024_03_15`.
+static DATE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?:^|[^0-9])((?:19|20)\d{2})[.\-_ ](0[1-9]|1[0-2])[.\-_ ](0[1-9]|[12]\d|3[01])(?:[^0-9]|$)")
+        .unwrap()
 });
+/// A number after a word that says it's an episode: `Episode 3`, `Ep07`, `E02`, `Special 4`.
+static EPISODE_WORD: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)(?:^|[^a-z0-9])(episode|ep|e|part|pt|special)\s?(\d{1,4})(?:v\d)?(?:[^a-z0-9]|$)",
+    )
+    .unwrap()
+});
+/// A number at the start: `02 - Name`.
+static LEADING_NUMBER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\s*(\d{1,3})(?:\s|$)").unwrap());
+/// A number after a dash, as anime releases number episodes: `Show - 012v2`.
+static DASH_NUMBER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?:^|\s)-\s*(\d{1,4})(?:v\d)?(?:\s|$)").unwrap());
+static SEASON_WORD_FOLDER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^(.*?)[\s._-]*\b(?:season|series|staffel|saison)[\s._-]*(\d{1,4})$").unwrap()
+});
+static SEASON_SHORT_FOLDER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^(.*?)[\s._-]*\bs(\d{1,4})$").unwrap());
+static SPECIALS_FOLDER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^(.*?)[\s._-]*\bspecials?$").unwrap());
 
 /// Folder names that hold extras rather than the film or episode itself.
 const EXTRAS_FOLDERS: &[&str] = &[
@@ -88,6 +187,8 @@ const EXTRAS_FOLDERS: &[&str] = &[
     "trailer",
     "samples",
     "sample",
+    "clips",
+    "backdrops",
 ];
 /// Name endings that mark an extra, such as `Film-trailer.mkv`.
 const EXTRAS_SUFFIXES: &[&str] = &[
@@ -99,8 +200,24 @@ const EXTRAS_SUFFIXES: &[&str] = &[
     "-interview",
     "-scene",
     "-short",
+    "-other",
+    "-extra",
     ".sample",
 ];
+/// Whole file names that mark an extra.
+const EXTRAS_NAMES: &[&str] = &[
+    "sample",
+    "trailer",
+    "teaser",
+    "featurette",
+    "behindthescenes",
+    "behind the scenes",
+    "deleted scenes",
+    "making of",
+];
+/// A trailer or sample named after a separator, such as `Film (2001) - Trailer` or `Film.SAMPLE`.
+static EXTRAS_ENDING: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)[._-]\s*(?:trailer|teaser|sample)\d*$").unwrap());
 
 /// The parts of a relative path, whichever separator it uses.
 pub(crate) fn components(relative: &str) -> Vec<&str> {
@@ -110,9 +227,23 @@ pub(crate) fn components(relative: &str) -> Vec<&str> {
         .collect()
 }
 
-/// True for `Season 1`, `Series 02`, `Specials` and the like.
+/// The season a folder names, and any words before it: `Season 1` is `(1, "")`, `Show - S02` is
+/// `(2, "Show")` and `Specials` is `(0, "")`.
+fn season_folder(name: &str) -> Option<(i64, &str)> {
+    if let Some(c) = SEASON_WORD_FOLDER
+        .captures(name)
+        .or_else(|| SEASON_SHORT_FOLDER.captures(name))
+    {
+        return Some((c[2].parse().ok()?, c.get(1).map_or("", |m| m.as_str())));
+    }
+    SPECIALS_FOLDER
+        .captures(name)
+        .map(|c| (0, c.get(1).map_or("", |m| m.as_str())))
+}
+
+/// True for `Season 1`, `Series 02`, `S01`, `Show - Season 2`, `Specials` and the like.
 pub(crate) fn is_season_folder(name: &str) -> bool {
-    SEASON_FOLDER.is_match(name)
+    season_folder(name).is_some()
 }
 
 /// A file name without its extension.
@@ -131,8 +262,10 @@ pub fn is_extra(relative: &str) -> bool {
         .iter()
         .any(|f| EXTRAS_FOLDERS.contains(&f.to_lowercase().as_str()))
         || EXTRAS_SUFFIXES.iter().any(|s| lower.ends_with(s))
-        || lower == "sample"
-        || lower == "trailer"
+        || EXTRAS_ENDING.is_match(&lower)
+        || lower.starts_with("sample-")
+        || lower.starts_with("sample.")
+        || EXTRAS_NAMES.contains(&lower.as_str())
 }
 
 /// Turns dots and underscores into spaces when the name uses them instead of spaces.
@@ -142,6 +275,12 @@ fn spaced(text: &str) -> String {
     } else {
         text.replace(['.', '_'], " ")
     }
+}
+
+/// A name with IDs, groups and other bracketed notes taken out, and spaces between words.
+fn cleaned(name: &str) -> String {
+    let years_kept = BRACKET_YEAR.replace_all(name, " ($1) ");
+    spaced(&BRACKETS.replace_all(&years_kept, " "))
 }
 
 fn collapse(text: &str) -> String {
@@ -165,55 +304,141 @@ fn ids_of(text: &str) -> Vec<(String, String)> {
     ids
 }
 
-/// A title and year from one name, such as `Title (2001) [tmdbid-1]` or `Title.2001.1080p`.
-fn title_and_year(name: &str) -> (String, Option<i64>) {
-    let cleaned = BRACKETS.replace_all(name, " ");
-    let text = spaced(&cleaned);
+/// Years standing on their own, as `(start, end, year)`: four digits from 1800 to 2099, with
+/// nothing but a space, a bracket or an end on either side.
+fn years(text: &str) -> impl Iterator<Item = (usize, usize, i64)> + '_ {
+    DIGITS.find_iter(text).filter_map(move |m| {
+        let ok_before = text[..m.start()]
+            .chars()
+            .next_back()
+            .is_none_or(|c| c.is_whitespace() || "([".contains(c));
+        let ok_after = text[m.end()..]
+            .chars()
+            .next()
+            .is_none_or(|c| c.is_whitespace() || ")]".contains(c));
+        let year: i64 = m.as_str().parse().ok()?;
+        (m.len() == 4 && (1800..=2099).contains(&year) && ok_before && ok_after).then_some((
+            m.start(),
+            m.end(),
+            year,
+        ))
+    })
+}
+
+/// One name split into a title, a year, and what comes after the title.
+struct Split {
+    title: String,
+    year: Option<i64>,
+    rest: String,
+}
+
+/// Splits a name such as `Title (2001) [tmdbid-1]`, `Title.2001.1080p` or `Title - cd1`.
+fn split_name(name: &str) -> Split {
+    let text = cleaned(name);
     // The last year that isn't the whole title, so `1917 (2019)` is 1917 from 2019.
-    let year = YEAR
-        .captures_iter(&text)
-        .filter_map(|c| c.get(1))
-        .filter(|m| !text[..m.start()].trim().is_empty())
+    let year = years(&text)
+        .filter(|(start, _, _)| !text[..*start].trim().is_empty())
         .last();
     // With a year, the title is what comes before it. Without one, it ends where release
-    // details such as `1080p` start.
-    let (before, year) = match year {
-        Some(m) => (&text[..m.start()], m.as_str().parse().ok()),
-        None => match RELEASE_WORDS.find(&text) {
-            Some(m) if !text[..m.start()].trim().is_empty() => (&text[..m.start()], None),
-            _ => (text.as_str(), None),
-        },
+    // details such as `1080p`, or a disc number, start.
+    let (before, rest, year) = match year {
+        Some((start, end, year)) => (&text[..start], &text[end..], Some(year)),
+        None => {
+            let stop = [RELEASE_WORDS.find(&text), DISC.find(&text)]
+                .into_iter()
+                .flatten()
+                .map(|m| m.start())
+                .filter(|&i| !text[..i].trim().is_empty())
+                .min();
+            match stop {
+                Some(i) => (&text[..i], &text[i..], None),
+                None => (text.as_str(), "", None),
+            }
+        }
     };
-    let title = trim_title(before);
-    if title.is_empty() {
-        (trim_title(&text), year)
-    } else {
-        (title, year)
+    let title = article_first(&trim_title(before));
+    Split {
+        title: if title.is_empty() {
+            trim_title(&text)
+        } else {
+            title
+        },
+        year,
+        rest: rest.to_string(),
     }
 }
 
+/// `Long Quay, The` back to `The Long Quay`.
+fn article_first(title: &str) -> String {
+    for article in ["The", "A", "An"] {
+        if let Some(head) = title.strip_suffix(article)
+            && let Some(head) = head.strip_suffix(", ")
+            && !head.is_empty()
+        {
+            return format!("{article} {head}");
+        }
+    }
+    title.to_string()
+}
+
+/// An edition written in words after the title, such as `Directors Cut` or `EXTENDED`.
+fn edition_in(rest: &str) -> Option<String> {
+    let c = EDITION_WORDS.captures(rest)?;
+    (1..c.len())
+        .find(|&i| c.get(i).is_some())
+        .map(|i| EDITION_NAMES[i - 1].to_string())
+}
+
+fn part_in(rest: &str) -> Option<i64> {
+    PART.captures(rest)?[1].parse().ok().filter(|&n| n > 0)
+}
+
 /// Reads a film from its path. Uses the folder when the file name has no year and the folder
-/// does, as in `Title (2001)/movie.mkv`.
+/// does, as in `Title (2001)/Title.mkv`, or when the file's name says nothing, as in
+/// `Title (2001)/movie.mkv` or `Title (2001)/VIDEO_TS/VTS_01_1.VOB`.
 pub fn parse_movie(relative: &str) -> MovieName {
     let parts = components(relative);
-    let file = parts.last().copied().unwrap_or(relative);
+    let (file, mut folders) = match parts.split_last() {
+        Some((file, folders)) => (*file, folders),
+        None => (relative, &[][..]),
+    };
     let file_stem = stem(file);
+    // A disc's own folders say nothing; the one above them names the film.
+    let mut generic = GENERIC_STEM.is_match(file_stem);
+    while let Some((last, above)) = folders.split_last()
+        && DISC_FOLDERS.contains(&last.to_lowercase().as_str())
+    {
+        folders = above;
+        generic = true;
+    }
+    // A folder per disc says which part this is, and the folder above it names the film.
+    let mut folder_part = None;
+    if let Some((last, above)) = folders.split_last()
+        && let Some(c) = PART_FOLDER.captures(last)
+    {
+        folder_part = c[1].parse().ok();
+        folders = above;
+    }
     let mut ids = ids_of(file_stem);
-    let edition = EDITION_TAG
+    let own = split_name(file_stem);
+    let mut edition = EDITION_TAG
         .captures(file_stem)
         .map(|c| collapse(&c[1]))
-        .filter(|e| !e.is_empty());
-    let (mut title, mut year) = title_and_year(file_stem);
-    if let Some(folder) = parts.len().checked_sub(2).map(|i| parts[i]) {
+        .filter(|e| !e.is_empty())
+        .or_else(|| edition_in(&own.rest));
+    let part = part_in(&own.rest).or(folder_part);
+    let (mut title, mut year) = (own.title, own.year);
+    if let Some(folder) = folders.last() {
         for id in ids_of(folder) {
             if !ids.iter().any(|(p, _)| *p == id.0) {
                 ids.push(id);
             }
         }
-        let (folder_title, folder_year) = title_and_year(folder);
-        if year.is_none() && folder_year.is_some() {
-            title = folder_title;
-            year = folder_year;
+        let named = split_name(folder);
+        if generic || (year.is_none() && named.year.is_some()) {
+            title = named.title;
+            year = named.year;
+            edition = edition.or_else(|| edition_in(&named.rest));
         }
     }
     MovieName {
@@ -221,58 +446,208 @@ pub fn parse_movie(relative: &str) -> MovieName {
         year,
         ids,
         edition,
+        part,
     }
 }
 
 /// Reads a show from its folder's name, such as `Show (2011) [tvdbid-1]`.
 fn parse_show(name: &str) -> ShowName {
-    let (title, year) = title_and_year(name);
+    let split = split_name(name);
     ShowName {
-        title,
-        year,
+        title: split.title,
+        year: split.year,
         ids: ids_of(name),
     }
 }
 
-/// Reads an episode from its path, or `None` when no season and episode can be found.
+/// Where an episode number was found in a name.
+struct Found {
+    /// `None` when the name gives a number alone.
+    season: Option<i64>,
+    episode: i64,
+    episode_end: Option<i64>,
+    /// The name before the number, which may name the show, and after it, which may name the
+    /// episode.
+    before: String,
+    after: String,
+    /// A title to use when nothing follows the number, such as the date of a daily show.
+    fallback_title: Option<String>,
+}
+
+/// True when the next character doesn't carry on a word or number. A release's version mark,
+/// as in `S01E02v2`, doesn't count.
+fn ends_cleanly(text: &str) -> bool {
+    let text = VERSION_MARK.find(text).map_or(text, |m| &text[m.end()..]);
+    text.chars().next().is_none_or(|c| !c.is_alphanumeric())
+}
+
+/// Reads more episode numbers after the first, as long as `more` keeps matching. Returns the
+/// last one, if it's later than `first`, and where reading stopped.
+fn more_episodes(text: &str, mut at: usize, more: &Regex, first: i64) -> (Option<i64>, usize) {
+    let mut last = first;
+    while let Some(c) = more.captures(&text[at..]) {
+        let end = at + c.get(0).map_or(0, |m| m.end());
+        let rest = &text[end..];
+        let Some(n) = c[1]
+            .parse::<i64>()
+            .ok()
+            .filter(|_| ends_cleanly(rest) || more.is_match(rest))
+        else {
+            break;
+        };
+        last = n;
+        at = end;
+    }
+    ((last > first).then_some(last), at)
+}
+
+/// `S01E02`, a date, or `1x02`: forms that can't be anything but an episode.
+fn strict_episode(file_stem: &str) -> Option<Found> {
+    if let Some(c) = SXXEYY.captures(file_stem)
+        && let Some(whole) = c.get(0)
+        && let (Ok(season), Ok(episode)) = (c[1].parse::<i64>(), c[2].parse::<i64>())
+    {
+        let (episode_end, stop) = more_episodes(file_stem, whole.end(), &MORE_SXXEYY, episode);
+        if ends_cleanly(&file_stem[stop..]) {
+            return Some(Found {
+                season: Some(season),
+                episode,
+                episode_end,
+                before: file_stem[..whole.start()].to_string(),
+                after: file_stem[stop..].to_string(),
+                fallback_title: None,
+            });
+        }
+    }
+    if let Some(c) = DATE.captures(file_stem)
+        && let (Some(y), Some(d)) = (c.get(1), c.get(3))
+    {
+        let (year, month, day): (i64, i64, i64) = (
+            y.as_str().parse().ok()?,
+            c[2].parse().ok()?,
+            d.as_str().parse().ok()?,
+        );
+        return Some(Found {
+            season: Some(year),
+            episode: month * 100 + day,
+            episode_end: None,
+            before: file_stem[..y.start()].to_string(),
+            after: file_stem[d.end()..].to_string(),
+            fallback_title: Some(format!("{year:04}-{month:02}-{day:02}")),
+        });
+    }
+    if let Some(c) = NXNN.captures(file_stem)
+        && let Some(whole) = c.get(0)
+        && ends_cleanly(&file_stem[whole.end()..])
+        && let (Ok(season), Ok(episode)) = (c[1].parse::<i64>(), c[2].parse::<i64>())
+    {
+        let (episode_end, stop) = more_episodes(file_stem, whole.end(), &MORE_NXNN, episode);
+        return Some(Found {
+            season: Some(season),
+            episode,
+            episode_end,
+            before: file_stem[..whole.start()].to_string(),
+            after: file_stem[stop..].to_string(),
+            fallback_title: None,
+        });
+    }
+    None
+}
+
+/// A number alone, which is an episode only in a show library: `Episode 3`, `Special 4`,
+/// `02 - Name` or `Show - 012`.
+fn loose_episode(file_stem: &str) -> Option<Found> {
+    let text = cleaned(file_stem);
+    let found = |m: regex::Match<'_>, whole: regex::Match<'_>, season: Option<i64>| {
+        let episode: i64 = m.as_str().parse().ok()?;
+        Some(Found {
+            season,
+            episode,
+            episode_end: None,
+            before: text[..whole.start()].to_string(),
+            after: text[whole.end()..].to_string(),
+            fallback_title: None,
+        })
+    };
+    if let Some(c) = EPISODE_WORD.captures(&text) {
+        let special = c[1].eq_ignore_ascii_case("special");
+        return found(c.get(2)?, c.get(0)?, special.then_some(0));
+    }
+    if let Some(c) = LEADING_NUMBER.captures(&text) {
+        return found(c.get(1)?, c.get(0)?, None);
+    }
+    // Four digits that look like a year are a year, not an episode.
+    DASH_NUMBER
+        .captures_iter(&text)
+        .find(|c| years(&c[1]).next().is_none())
+        .and_then(|c| found(c.get(1)?, c.get(0)?, None))
+}
+
+/// Reads an episode from its path, or `None` when no episode number or show can be found. A
+/// number alone counts, with the season from the folder, or else season 1; this is for show
+/// libraries, where every file is an episode.
 pub fn parse_episode(relative: &str) -> Option<EpisodeName> {
+    parse_episode_with(relative, true)
+}
+
+/// True when the name says the file is an episode: `S01E02`, `1x02` or a date, or any episode
+/// number inside a season folder. For libraries of unknown type, where a number alone could be
+/// part of a film's title.
+pub fn looks_like_episode(relative: &str) -> bool {
+    let in_season_folder = components(relative)
+        .iter()
+        .rev()
+        .nth(1)
+        .is_some_and(|f| is_season_folder(f));
+    parse_episode_with(relative, in_season_folder).is_some()
+}
+
+fn parse_episode_with(relative: &str, loose: bool) -> Option<EpisodeName> {
     let parts = components(relative);
     let (file, folders) = parts.split_last()?;
     let file_stem = stem(file);
-    let found = SXXEYY
-        .captures(file_stem)
-        .or_else(|| NXNN.captures(file_stem))?;
-    let whole = found.get(0)?;
-    let season: i64 = found[1].parse().ok()?;
-    let episode: i64 = found[2].parse().ok()?;
+    let found = strict_episode(file_stem).or_else(|| {
+        if loose {
+            loose_episode(file_stem)
+        } else {
+            None
+        }
+    })?;
 
-    // The show is the folder above `Season 1`, or else the folder the file is in, or else the
-    // words before the episode number.
-    let season_folder = folders.last().filter(|f| is_season_folder(f));
-    let show_folder = match (season_folder, folders.len()) {
-        (Some(_), n) if n >= 2 => Some(folders[n - 2]),
-        (Some(_), _) => None,
-        (None, n) if n >= 1 => Some(folders[n - 1]),
-        _ => None,
-    };
-    let show = match show_folder {
-        Some(folder) => parse_show(folder),
-        None => parse_show(&file_stem[..whole.start()]),
+    // The show is the folder above `Season 1`, or the words before the season in a folder such
+    // as `Show - Season 1`, or else the folder the file is in, or else the words before the
+    // episode number.
+    let season_dir = folders.last().and_then(|f| season_folder(f));
+    let show = match (season_dir, folders.len()) {
+        (Some(_), n) if n >= 2 => parse_show(folders[n - 2]),
+        (Some((_, words)), _) if !words.trim().is_empty() => parse_show(words),
+        (Some(_), _) => parse_show(&found.before),
+        (None, 0) => parse_show(&found.before),
+        (None, n) => parse_show(folders[n - 1]),
     };
     if show.title.is_empty() {
         return None;
     }
+    let (season, season_guessed) = match (found.season, season_dir) {
+        (Some(season), _) => (season, false),
+        (None, Some((season, _))) => (season, false),
+        (None, None) => (1, true),
+    };
 
-    let after = spaced(&BRACKETS.replace_all(&file_stem[whole.end()..], " "));
+    let after = spaced(&BRACKETS.replace_all(&found.after, " "));
     let after = match RELEASE_WORDS.find(&after) {
         Some(m) => &after[..m.start()],
         None => after.as_str(),
     };
-    let title = Some(trim_title(after)).filter(|t| !t.is_empty());
+    let title = Some(trim_title(after))
+        .filter(|t| !t.is_empty())
+        .or(found.fallback_title);
     Some(EpisodeName {
         show,
         season,
-        episode,
+        episode: found.episode,
+        episode_end: found.episode_end,
+        season_guessed,
         title,
         ids: ids_of(file_stem),
     })
@@ -458,5 +833,279 @@ mod tests {
         assert_eq!(title_key("Owl's Night: Part 2"), "owls night part 2");
         assert_eq!(title_key("  "), "");
         assert_eq!(title_key("Amélie"), "amélie");
+    }
+
+    #[test]
+    fn years_in_square_brackets_stay_years_and_a_year_after_a_year_counts() {
+        assert_eq!(
+            movie("Glasswater [1987].mkv"),
+            ("Glasswater".into(), Some(1987))
+        );
+        assert_eq!(
+            movie("Room.1999.2006.1080p.mkv"),
+            ("Room 1999".into(), Some(2006))
+        );
+        assert_eq!(
+            movie("Long Quay, The (2013).mkv"),
+            ("The Long Quay".into(), Some(2013))
+        );
+    }
+
+    #[test]
+    fn a_disc_copy_or_a_name_that_says_nothing_takes_the_folders_name() {
+        for path in [
+            "Quiet Hill (1998)/VIDEO_TS/VTS_01_1.VOB",
+            "Quiet Hill (1998)/BDMV/STREAM/00000.m2ts",
+            "Quiet Hill (1998)/movie.mkv",
+            r"Quiet Hill (1998)\BDMV\STREAM\00001.m2ts",
+        ] {
+            assert_eq!(movie(path), ("Quiet Hill".into(), Some(1998)), "{path}");
+        }
+        let split = parse_movie("Quiet Hill (1998)/CD2/qh.avi");
+        assert_eq!(
+            (split.title.as_str(), split.year, split.part),
+            ("Quiet Hill", Some(1998), Some(2))
+        );
+    }
+
+    #[test]
+    fn editions_in_words_go_to_the_edition_not_the_title() {
+        for (path, edition) in [
+            (
+                "Quiet.Hill.1998.Directors.Cut.1080p.BluRay.mkv",
+                "Director's Cut",
+            ),
+            ("Quiet Hill (1998) - Extended Edition.mkv", "Extended"),
+            ("Quiet.Hill.1998.EXTENDED.mkv", "Extended"),
+            ("Quiet Hill (1998) - Special Edition.mkv", "Special Edition"),
+            (
+                "Quiet Hill (1998)/Quiet Hill (1998) - Theatrical Cut.mkv",
+                "Theatrical",
+            ),
+        ] {
+            let m = parse_movie(path);
+            assert_eq!(
+                (m.title.as_str(), m.edition.as_deref()),
+                ("Quiet Hill", Some(edition)),
+                "{path}"
+            );
+        }
+        // Quality isn't an edition, and words before the year are the title's.
+        let m = parse_movie("Quiet Hill (1998) 4K Remux.mkv");
+        assert_eq!((m.title.as_str(), m.edition), ("Quiet Hill", None));
+        let m = parse_movie("The Final Cut (2004).mkv");
+        assert_eq!((m.title.as_str(), m.edition), ("The Final Cut", None));
+        // A written edition tag wins over words.
+        let m = parse_movie("Quiet Hill (1998) {edition-Rough Cut} Extended.mkv");
+        assert_eq!(m.edition.as_deref(), Some("Rough Cut"));
+    }
+
+    #[test]
+    fn a_film_split_over_files_knows_its_part() {
+        for (path, title, year, part) in [
+            ("Quiet Hill (1998) - cd1.avi", "Quiet Hill", Some(1998), 1),
+            ("Quiet.Hill.1998.CD2.avi", "Quiet Hill", Some(1998), 2),
+            ("Quiet Hill (1998) - part2.mkv", "Quiet Hill", Some(1998), 2),
+            ("Quiet Hill (1998) pt1.mkv", "Quiet Hill", Some(1998), 1),
+            ("Quiet Hill - disc2.mkv", "Quiet Hill", None, 2),
+        ] {
+            let m = parse_movie(path);
+            assert_eq!(
+                (m.title.as_str(), m.year, m.part),
+                (title, year, Some(part)),
+                "{path}"
+            );
+        }
+        let sequel = parse_movie("Quiet Hill Part 2 (2003).mkv");
+        assert_eq!(
+            (sequel.title.as_str(), sequel.part),
+            ("Quiet Hill Part 2", None)
+        );
+    }
+
+    #[test]
+    fn several_episodes_in_one_file_keep_the_range() {
+        for (path, first, last) in [
+            (
+                "Harbour Lights/Harbour Lights - S01E01-E02 - Pilot.mkv",
+                1,
+                Some(2),
+            ),
+            ("Harbour Lights/Harbour Lights S01E01E02E03.mkv", 1, Some(3)),
+            ("Harbour.Lights.S01E05-06.720p.mkv", 5, Some(6)),
+            ("Harbour Lights/Harbour Lights - 1x05-1x06.mkv", 5, Some(6)),
+            (
+                "Harbour Lights/Harbour Lights - 1x05-06 - Low Tide.mkv",
+                5,
+                Some(6),
+            ),
+            ("Harbour.Lights.S01E05-720p.mkv", 5, None),
+            ("Harbour.Lights.S01E05.mkv", 5, None),
+        ] {
+            let e = parse_episode(path).unwrap_or_else(|| panic!("{path}"));
+            assert_eq!((e.episode, e.episode_end), (first, last), "{path}");
+        }
+        let e = parse_episode("Harbour Lights/Harbour Lights - 1x05-06 - Low Tide.mkv").unwrap();
+        assert_eq!(e.title.as_deref(), Some("Low Tide"));
+        let e = parse_episode("Harbour Lights/Harbour Lights S01E02v2.mkv").unwrap();
+        assert_eq!(e.episode, 2, "a version mark isn't part of the number");
+    }
+
+    #[test]
+    fn daily_shows_are_numbered_by_date() {
+        for path in [
+            "Evening Ledger/Evening.Ledger.2024.03.15.Mara.Voss.720p.mkv",
+            "Evening Ledger/Evening Ledger - 2024-03-15 - Mara Voss.mkv",
+            "Evening.Ledger.2024_03_15.mkv",
+        ] {
+            let e = parse_episode(path).unwrap_or_else(|| panic!("{path}"));
+            assert_eq!(
+                (e.show.title.as_str(), e.season, e.episode),
+                ("Evening Ledger", 2024, 315),
+                "{path}"
+            );
+            assert!(
+                looks_like_episode(path),
+                "a date is enough, even in a mixed library"
+            );
+        }
+        let e = parse_episode("Evening Ledger/Evening Ledger 2024-03-15.mkv").unwrap();
+        assert_eq!(e.title.as_deref(), Some("2024-03-15"), "the date names it");
+        let e =
+            parse_episode("Evening Ledger/Evening Ledger - 2024-03-15 - Mara Voss.mkv").unwrap();
+        assert_eq!(e.title.as_deref(), Some("Mara Voss"));
+        assert_eq!(
+            parse_episode("Evening Ledger/Evening Ledger 2024-13-15.mkv").map(|e| e.season),
+            None,
+            "there's no month 13"
+        );
+    }
+
+    #[test]
+    fn a_number_alone_is_an_episode_only_in_a_show_library() {
+        for (path, show, season, episode, guessed) in [
+            (
+                "Harbour Lights/Season 2/03 - Low Tide.mkv",
+                "Harbour Lights",
+                2,
+                3,
+                false,
+            ),
+            (
+                "Harbour Lights/Season 2/Episode 3.mkv",
+                "Harbour Lights",
+                2,
+                3,
+                false,
+            ),
+            ("Harbour Lights/S02/E03.mkv", "Harbour Lights", 2, 3, false),
+            (
+                "Harbour Lights/Specials/Harbour Lights - Special 4.mkv",
+                "Harbour Lights",
+                0,
+                4,
+                false,
+            ),
+            (
+                "Iron Petal/[Kumo] Iron Petal - 012 [1080p].mkv",
+                "Iron Petal",
+                1,
+                12,
+                true,
+            ),
+            (
+                "[Kumo] Iron Petal - 07v2 [720p].mkv",
+                "Iron Petal",
+                1,
+                7,
+                true,
+            ),
+            (
+                "Iron Petal/Season 2/[Kumo] Iron Petal - 05 [1080p].mkv",
+                "Iron Petal",
+                2,
+                5,
+                false,
+            ),
+            ("Iron Petal/Iron Petal Ep08.mkv", "Iron Petal", 1, 8, true),
+            ("Kiln House/Kiln.House.Part.3.mkv", "Kiln House", 1, 3, true),
+        ] {
+            let e = parse_episode(path).unwrap_or_else(|| panic!("{path}"));
+            assert_eq!(
+                (e.show.title.as_str(), e.season, e.episode, e.season_guessed),
+                (show, season, episode, guessed),
+                "{path}"
+            );
+        }
+        assert!(!looks_like_episode(
+            "Iron Petal/[Kumo] Iron Petal - 012 [1080p].mkv"
+        ));
+        assert!(
+            !looks_like_episode("Station 12 - 2.mkv"),
+            "a sequel's number"
+        );
+        assert!(
+            looks_like_episode("Kiln House/Season 1/02 - Second Shift.mkv"),
+            "a season folder says so"
+        );
+        assert_eq!(
+            parse_episode("Iron Petal/Iron Petal - 2019.mkv"),
+            None,
+            "a year after a dash is a year"
+        );
+    }
+
+    #[test]
+    fn season_folders_come_in_many_spellings() {
+        for (path, show, season) in [
+            (
+                "Harbour Lights/S02/Harbour Lights S02E01.mkv",
+                "Harbour Lights",
+                2,
+            ),
+            ("Harbour Lights/Season.02/x.S02E01.mkv", "Harbour Lights", 2),
+            (
+                "Harbour Lights/Harbour Lights Season 2/S02E01.mkv",
+                "Harbour Lights",
+                2,
+            ),
+            (
+                "Harbour Lights - Season 2/Harbour Lights S02E01.mkv",
+                "Harbour Lights",
+                2,
+            ),
+            ("Harbour Lights/Series 2/S02E01.mkv", "Harbour Lights", 2),
+            (
+                "TV/Harbour Lights/Season_2/Harbour_Lights_S02E01.mkv",
+                "Harbour Lights",
+                2,
+            ),
+        ] {
+            let e = parse_episode(path).unwrap_or_else(|| panic!("{path}"));
+            assert_eq!((e.show.title.as_str(), e.season), (show, season), "{path}");
+        }
+        assert!(is_season_folder("S01"));
+        assert!(!is_season_folder("Harbour Lights"));
+        assert!(!is_season_folder("Lumen 7"));
+    }
+
+    #[test]
+    fn more_extras_are_spotted() {
+        for path in [
+            "sample-quiet.hill.1998.mkv",
+            "Quiet Hill (1998)/Quiet Hill (1998) - Trailer.mp4",
+            "Quiet Hill (1998)/Quiet.Hill.1998.SAMPLE.mkv",
+            "Quiet Hill (1998)/Quiet Hill (1998)-other.mkv",
+            "Quiet Hill (1998)/Quiet Hill (1998)-teaser.mkv",
+            "Quiet Hill (1998)/featurette.mkv",
+            "Harbour Lights/Season 1/Harbour Lights S01E01 - Sample.mkv",
+            "Quiet Hill (1998)/Clips/Opening.mkv",
+            "Quiet Hill (1998)/Backdrops/Loop.mp4",
+        ] {
+            assert!(is_extra(path), "{path}");
+        }
+        for path in ["Sample People (2004).mkv", "Park Trailer (2010).mkv"] {
+            assert!(!is_extra(path), "{path}");
+        }
     }
 }

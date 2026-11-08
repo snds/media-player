@@ -417,6 +417,91 @@ async fn a_moved_or_renamed_file_keeps_its_item() {
     assert_eq!(top_level(&fx).await.len(), 1, "no second item");
 }
 
+#[tokio::test]
+async fn numbers_alone_dates_and_episode_ranges_become_episodes_and_a_hand_edit_holds() {
+    let fx = fixture("shows").await;
+    let r = &fx.root;
+    write(r, "Iron Petal/[Kumo] Iron Petal - 01 [1080p].mkv", "a1");
+    write(r, "Iron Petal/[Kumo] Iron Petal - 02v2 [1080p].mkv", "a2");
+    write(r, "Evening Ledger/Evening Ledger 2024-03-15.mkv", "d1");
+    write(
+        r,
+        "Harbour Lights/Season 1/Harbour Lights - S01E01-E02 - Pilot.mkv",
+        "m1",
+    );
+    write(r, "Harbour Lights/Season 1/Extras/Gag reel.mkv", "x");
+    let summary = scan(&fx).await;
+    assert_eq!((summary.matched, summary.unmatched), (4, 0), "{summary:?}");
+
+    let first = item_of(&fx, "Iron Petal/[Kumo] Iron Petal - 01 [1080p].mkv")
+        .await
+        .unwrap();
+    let second = item_of(&fx, "Iron Petal/[Kumo] Iron Petal - 02v2 [1080p].mkv")
+        .await
+        .unwrap();
+    assert_eq!(
+        (first.season_number, first.episode_number),
+        (Some(1), Some(1))
+    );
+    assert_eq!(second.episode_number, Some(2));
+    assert_eq!(first.parent_id, second.parent_id, "one season");
+    assert_eq!(
+        first.match_confidence_pct, 50,
+        "season 1 was only assumed, so the review queue should see it"
+    );
+
+    let daily = item_of(&fx, "Evening Ledger/Evening Ledger 2024-03-15.mkv")
+        .await
+        .unwrap();
+    assert_eq!(
+        (
+            daily.title.as_str(),
+            daily.season_number,
+            daily.episode_number
+        ),
+        ("2024-03-15", Some(2024), Some(315))
+    );
+
+    let double = item_of(
+        &fx,
+        "Harbour Lights/Season 1/Harbour Lights - S01E01-E02 - Pilot.mkv",
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        (double.title.as_str(), double.episode_number),
+        ("Pilot", Some(1))
+    );
+    assert!(
+        item_of(&fx, "Harbour Lights/Season 1/Extras/Gag reel.mkv")
+            .await
+            .is_none()
+    );
+    let shows = top_level(&fx).await;
+    assert_eq!(shows.len(), 3, "{shows:?}");
+
+    // A hand edit is a lock: an NFO that appears later doesn't change it, though it is read.
+    assert!(
+        fx.db
+            .lock_item_field(&first.id, &ItemEdit::Title("Opening".into()))
+            .await
+            .unwrap()
+    );
+    write(
+        r,
+        "Iron Petal/[Kumo] Iron Petal - 01 [1080p].nfo",
+        "<episodedetails><title>From the NFO</title><season>1</season><episode>1</episode>\
+         <year>2019</year></episodedetails>",
+    );
+    assert_eq!(scan(&fx).await.matched, 1);
+    let after = item_of(&fx, "Iron Petal/[Kumo] Iron Petal - 01 [1080p].mkv")
+        .await
+        .unwrap();
+    assert_eq!(after.id, first.id);
+    assert_eq!(after.title, "Opening");
+    assert_eq!(after.year, Some(2019), "the NFO's other fields are read");
+}
+
 /// Everything a subscription holds now, without waiting.
 fn drain(sub: &mut mp_events::Subscription) -> Vec<mp_events::Event> {
     let mut out = Vec::new();
