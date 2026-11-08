@@ -13,6 +13,7 @@ async-trait.workspace = true
 hex.workspace = true
 mp-config.workspace = true
 mp-db.workspace = true
+mp-events.workspace = true
 mp-jobs.workspace = true
 mp-library.workspace = true
 mp-metadata.workspace = true

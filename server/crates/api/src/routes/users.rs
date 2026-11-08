@@ -374,6 +374,12 @@ pub(crate) async fn update_user(
             },
         )
         .await?;
+    if request.is_disabled == Some(true) {
+        state
+            .events
+            .bus
+            .close_user(&user_id, None, mp_events::CloseReason::SignedOut);
+    }
     Ok(Json(user_view(row)?))
 }
 

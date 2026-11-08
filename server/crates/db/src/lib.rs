@@ -35,7 +35,7 @@ pub use files::{
 pub use home::{ContinueRow, WatchState};
 pub use items::{
     ContentRating, ExternalIdRow, FieldSource, FileMatch, FileRating, ItemEdit, ItemFacts,
-    ItemField, ItemFieldRow, ItemKind, ItemRow, MatchTarget, Sourced, sort_title_of,
+    ItemField, ItemFieldRow, ItemKind, ItemRow, MatchTarget, MatchedItem, Sourced, sort_title_of,
 };
 pub use jobs::{JobRow, NewJob};
 pub use libraries::{ContentFilter, FolderRow, LibraryFilter, LibraryRow, NewFolder, NewLibrary};

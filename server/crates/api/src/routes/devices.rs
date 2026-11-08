@@ -158,5 +158,9 @@ pub(crate) async fn revoke_device(
     Path(device_id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
     state.auth.revoke_device(&principal, &device_id).await?;
+    state
+        .events
+        .bus
+        .close_device(&device_id, mp_events::CloseReason::SignedOut);
     Ok(StatusCode::NO_CONTENT)
 }

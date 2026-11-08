@@ -1182,6 +1182,113 @@
         ]
       }
     },
+    "/api/v1/events": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Open the event channel, a WebSocket.",
+        "description": "Sign in with a ticket from `POST /api/v1/events/tickets` in `?ticket=`, or the bearer token in the\nupgrade's `Authorization` header. A ticket wins when both are there. Each text message is then one\n`ServerEvent`, starting with `connection.ready`. The server pings every `heartbeat_secs` and closes\na connection that sends nothing back for `idle_timeout_secs`. It sends `connection.closing` before\nclosing one itself. A device has one connection: opening another closes the first. Signing the\ndevice out closes it. Messages from the client other than pings, pongs and close are ignored, and\none over 4 KiB closes the connection.",
+        "operationId": "open_event_channel",
+        "responses": {
+          "101": {
+            "description": "Now a WebSocket. Each text message from the server is one `ServerEvent`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a WebSocket upgrade",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No ticket or token, or one that's used, unknown or out of date",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This device can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "event_ticket": []
+          }
+        ]
+      }
+    },
+    "/api/v1/events/tickets": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Get a ticket to open the event channel.",
+        "description": "A browser can't set headers on a WebSocket, so it opens the channel with this ticket in the URL\ninstead of its access token. The ticket works once, for this device, for 30 seconds, and a token\nnever goes in a URL. Native apps may do the same, or send their bearer token on the upgrade.",
+        "operationId": "create_event_ticket",
+        "responses": {
+          "201": {
+            "description": "A ticket for one connection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventTicket"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This device can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
     "/api/v1/home": {
       "get": {
         "tags": [
@@ -3764,6 +3871,53 @@
           "new_password": "a new long passphrase"
         }
       },
+      "ChangedItem": {
+        "type": "object",
+        "description": "One item that changed.",
+        "required": [
+          "id",
+          "kind",
+          "change"
+        ],
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/ItemChangeView",
+            "description": "New, or brought up to date."
+          },
+          "id": {
+            "type": "string",
+            "description": "The item."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ItemKindView",
+            "description": "What it is."
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its show or season, if it has one."
+          }
+        },
+        "example": {
+          "change": "updated",
+          "id": "itm_01J9",
+          "kind": "movie",
+          "parent_id": null
+        }
+      },
+      "CloseReasonView": {
+        "type": "string",
+        "description": "Why the server closed a connection. The close frame carries the same as its code: 4001 to 4004 in\nthis order, and 1001 for `server_stopping`.",
+        "enum": [
+          "signed_out",
+          "replaced",
+          "too_slow",
+          "idle",
+          "server_stopping"
+        ]
+      },
       "ConfirmPasswordRequest": {
         "type": "object",
         "description": "A request holding the caller's password.",
@@ -3778,6 +3932,54 @@
         },
         "example": {
           "password": "a long passphrase here"
+        }
+      },
+      "ConnectionClosing": {
+        "type": "object",
+        "description": "The last message before the server closes the connection.",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/CloseReasonView",
+            "description": "Why."
+          }
+        },
+        "example": {
+          "reason": "signed_out"
+        }
+      },
+      "ConnectionReady": {
+        "type": "object",
+        "description": "The first message on a connection: it's open, and how it's kept alive.",
+        "required": [
+          "device_id",
+          "heartbeat_secs",
+          "idle_timeout_secs"
+        ],
+        "properties": {
+          "device_id": {
+            "type": "string",
+            "description": "The device this connection is for. A device has one: opening another closes this one."
+          },
+          "heartbeat_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How often the server sends a WebSocket ping.",
+            "minimum": 0
+          },
+          "idle_timeout_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "A connection that sends nothing for this long, not even a pong, is closed.",
+            "minimum": 0
+          }
+        },
+        "example": {
+          "device_id": "dev_01J9",
+          "heartbeat_secs": 30,
+          "idle_timeout_secs": 75
         }
       },
       "ContinueEntry": {
@@ -4131,6 +4333,102 @@
           "next_cursor": "ZGV2aWNlc3xkZXZfMDFK"
         }
       },
+      "EventData": {
+        "type": "object",
+        "description": "What an event is about. Exactly one member is set.",
+        "properties": {
+          "closing": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionClosing",
+                "description": "For `connection.closing`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LibraryItemsChanged",
+                "description": "For `library.items_changed`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ready": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionReady",
+                "description": "For `connection.ready`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scan": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LibraryScanProgress",
+                "description": "For `library.scan_progressed`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "watch_state": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WatchStateChanged",
+                "description": "For `watch_state.changed`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "example": {
+          "watch_state": {
+            "by_device_id": "dev_01J9",
+            "profile_id": "prf_01J9"
+          }
+        }
+      },
+      "EventTicket": {
+        "type": "object",
+        "description": "A one-time ticket that opens the event channel.",
+        "required": [
+          "ticket",
+          "expires_at_ms",
+          "url"
+        ],
+        "properties": {
+          "expires_at_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When it stops working, in milliseconds since 1970."
+          },
+          "ticket": {
+            "type": "string",
+            "description": "Opens the channel once, for this device, until `expires_at_ms`."
+          },
+          "url": {
+            "type": "string",
+            "description": "The channel's path with the ticket in it, to open as a WebSocket on this server."
+          }
+        },
+        "example": {
+          "expires_at_ms": 1800000030000,
+          "ticket": "mpe_3q2-7wYc0b8VQd1oXbK6mWcZpR4sT9uYvA2nE5fGhJk",
+          "url": "/api/v1/events?ticket=mpe_3q2-7wYc0b8VQd1oXbK6mWcZpR4sT9uYvA2nE5fGhJk"
+        }
+      },
       "ExternalId": {
         "type": "object",
         "description": "An ID in another catalogue. The server only reads these from local files.",
@@ -4339,6 +4637,14 @@
           "updated_at": "2026-11-07T12:00:00Z",
           "year": 1998
         }
+      },
+      "ItemChangeView": {
+        "type": "string",
+        "description": "How an item changed.",
+        "enum": [
+          "added",
+          "updated"
+        ]
       },
       "ItemDetail": {
         "type": "object",
@@ -4784,6 +5090,38 @@
           "path": "/mnt/media/films"
         }
       },
+      "LibraryItemsChanged": {
+        "type": "object",
+        "description": "Items a scan added or brought up to date, in one library. Only items this profile may reach are\nlisted, by library and rating ceiling, so an event with none isn't sent.",
+        "required": [
+          "library_id",
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangedItem"
+            },
+            "description": "The items. Fetch each with `GET /api/v1/items/{item_id}`."
+          },
+          "library_id": {
+            "type": "string",
+            "description": "The library."
+          }
+        },
+        "example": {
+          "items": [
+            {
+              "change": "added",
+              "id": "itm_01J9",
+              "kind": "episode",
+              "parent_id": "itm_01J8"
+            }
+          ],
+          "library_id": "lib_01J9"
+        }
+      },
       "LibraryList": {
         "type": "object",
         "description": "One page of libraries.",
@@ -4809,6 +5147,52 @@
         "example": {
           "items": [],
           "next_cursor": "bGlicmFyaWVzfGxpYl8wMUo"
+        }
+      },
+      "LibraryScanProgress": {
+        "type": "object",
+        "description": "How a library scan is going. Only for accounts that may see background work, on libraries they\ncan reach.",
+        "required": [
+          "library_id",
+          "state",
+          "files_seen",
+          "files_done"
+        ],
+        "properties": {
+          "files_done": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Files finished with so far, whatever the result.",
+            "minimum": 0
+          },
+          "files_seen": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Media files found so far.",
+            "minimum": 0
+          },
+          "job_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The scan's job, from `GET /api/v1/jobs/{job_id}`."
+          },
+          "library_id": {
+            "type": "string",
+            "description": "The library."
+          },
+          "state": {
+            "$ref": "#/components/schemas/ScanStateView",
+            "description": "Where it stands."
+          }
+        },
+        "example": {
+          "files_done": 300,
+          "files_seen": 1200,
+          "job_id": "job_01J9",
+          "library_id": "lib_01J9",
+          "state": "running"
         }
       },
       "MediaFile": {
@@ -6042,6 +6426,15 @@
           "refresh_token": "mpr_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG"
         }
       },
+      "ScanStateView": {
+        "type": "string",
+        "description": "Where a scan stands.",
+        "enum": [
+          "running",
+          "finished",
+          "ended"
+        ]
+      },
       "SearchGroup": {
         "type": "object",
         "description": "One kind of result, best first.",
@@ -6184,6 +6577,61 @@
           "server_id": "srv_7d3k9q2m8x4v1n6b0c5z7t2r9w",
           "spec_version": "1.0.0-alpha.3",
           "version": "0.1"
+        }
+      },
+      "ServerEvent": {
+        "type": "object",
+        "description": "One message on the event channel. Events are hints: after connecting again, fetch what you show,\nsince the REST API is the truth. Ignore a `type` you don't know.",
+        "required": [
+          "type",
+          "version",
+          "id",
+          "occurred_at_ms",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EventData",
+            "description": "What it's about. Exactly one member is set, the one its `type` names."
+          },
+          "id": {
+            "type": "string",
+            "description": "This event's ID."
+          },
+          "occurred_at_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the server sent it, in milliseconds since 1970."
+          },
+          "type": {
+            "type": "string",
+            "description": "What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,\n`library.items_changed` or `watch_state.changed`. Each fills one member of `data`."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The version of this type's `data`. It changes only when a change would break a reader.",
+            "minimum": 0
+          }
+        },
+        "example": {
+          "data": {
+            "items": {
+              "items": [
+                {
+                  "change": "added",
+                  "id": "itm_01J9",
+                  "kind": "movie",
+                  "parent_id": null
+                }
+              ],
+              "library_id": "lib_01J9"
+            }
+          },
+          "id": "evt_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "occurred_at_ms": 1800000000000,
+          "type": "library.items_changed",
+          "version": 1
         }
       },
       "Session": {
@@ -6907,12 +7355,40 @@
           "device",
           "automation"
         ]
+      },
+      "WatchStateChanged": {
+        "type": "object",
+        "description": "This profile's watch state changed on another of its devices. Pull sync events, and refresh home.\nIt names no items, so it shows nothing a profile couldn't see.",
+        "required": [
+          "profile_id",
+          "by_device_id"
+        ],
+        "properties": {
+          "by_device_id": {
+            "type": "string",
+            "description": "The device that pushed the change."
+          },
+          "profile_id": {
+            "type": "string",
+            "description": "The profile, which is this connection's."
+          }
+        },
+        "example": {
+          "by_device_id": "dev_01J9",
+          "profile_id": "prf_01J9"
+        }
       }
     },
     "securitySchemes": {
       "access_token": {
         "type": "http",
         "scheme": "bearer"
+      },
+      "event_ticket": {
+        "type": "apiKey",
+        "in": "query",
+        "name": "ticket",
+        "description": "A one-time ticket from `POST /api/v1/events/tickets` (SRV-022), because a browser can't set headers on a WebSocket. It opens the event channel once, for the device that asked, within 30 seconds. Only `GET /api/v1/events` reads it, and a token never goes in a URL."
       },
       "media_link": {
         "type": "apiKey",
@@ -6968,6 +7444,10 @@
     {
       "name": "playback",
       "description": "Playback sessions"
+    },
+    {
+      "name": "events",
+      "description": "The WebSocket event channel and its tickets"
     },
     {
       "name": "media",
