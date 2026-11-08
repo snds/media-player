@@ -420,7 +420,8 @@ impl<T: Transport> Worker<T> {
 
     fn open(&self) -> Result<EventSocket, Ended> {
         let ticket;
-        let token;
+        // Empty unless the channel signs in with the bearer token.
+        let mut token = String::new();
         let sign_in = match self.settings.auth {
             ChannelAuth::Bearer => {
                 token = self
@@ -448,13 +449,30 @@ impl<T: Transport> Worker<T> {
                 SignIn::Ticket(&ticket)
             }
         };
-        EventSocket::open(
+        let refused = |e: &OpenError| matches!(e, OpenError::Refused { status: 401, .. });
+        let opened = EventSocket::open(
             self.client.base_url(),
             sign_in,
             self.settings.handshake_timeout,
             self.settings.max_event_bytes,
-        )
-        .map_err(|e| match e {
+        );
+        // A bearer token the server refused may only have run out: refresh once and try once
+        // more (CORE-024). A ticket was just made with a token that worked, so it isn't that.
+        let opened = match (opened, self.settings.auth) {
+            (Err(e), ChannelAuth::Bearer) if refused(&e) => {
+                match self.client.renew_token(Some(&token)) {
+                    Ok(fresh) => EventSocket::open(
+                        self.client.base_url(),
+                        SignIn::Bearer(&fresh),
+                        self.settings.handshake_timeout,
+                        self.settings.max_event_bytes,
+                    ),
+                    Err(_) => Err(e),
+                }
+            }
+            (other, _) => other,
+        };
+        opened.map_err(|e| match e {
             OpenError::Refused { status: 401, .. } => Ended::Stop(StopReason::NotSignedIn),
             OpenError::Refused { status: 403, .. } => Ended::Stop(StopReason::Forbidden),
             OpenError::Transport(t) if t.kind == TransportErrorKind::Unsupported => {

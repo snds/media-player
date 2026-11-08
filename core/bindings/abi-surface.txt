@@ -1,4 +1,4 @@
-core-abi 2.8
+core-abi 2.9
 == core_api.swift
 import Foundation
 #if canImport(core_apiFFI)
@@ -1059,6 +1059,10 @@ public enum Action: Equatable, Hashable {
     case signOut(forgetUnsent: Bool
     )
     case forgetServer
+    case signedIn(serverUrl: String, accessToken: String, refreshToken: String
+    )
+    case resumeSignIn(serverUrl: String
+    )
 }
 #if compiler(>=6)
 extension Action: Sendable {}
@@ -1101,6 +1105,10 @@ public struct FfiConverterTypeAction: FfiConverterRustBuffer {
         case 15: return .signOut(forgetUnsent: try FfiConverterBool.read(from: &buf)
         )
         case 16: return .forgetServer
+        case 17: return .signedIn(serverUrl: try FfiConverterString.read(from: &buf), accessToken: try FfiConverterString.read(from: &buf), refreshToken: try FfiConverterString.read(from: &buf)
+        )
+        case 18: return .resumeSignIn(serverUrl: try FfiConverterString.read(from: &buf)
+        )
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -1160,6 +1168,14 @@ public struct FfiConverterTypeAction: FfiConverterRustBuffer {
             FfiConverterBool.write(forgetUnsent, into: &buf)
         case .forgetServer:
             writeInt(&buf, Int32(16))
+        case let .signedIn(serverUrl,accessToken,refreshToken):
+            writeInt(&buf, Int32(17))
+            FfiConverterString.write(serverUrl, into: &buf)
+            FfiConverterString.write(accessToken, into: &buf)
+            FfiConverterString.write(refreshToken, into: &buf)
+        case let .resumeSignIn(serverUrl):
+            writeInt(&buf, Int32(18))
+            FfiConverterString.write(serverUrl, into: &buf)
         }
     }
 }
@@ -1447,7 +1463,8 @@ public enum ErrorCode: UInt16, Equatable, Hashable {
     case deviceLanPairingUnavailable = 91
     case storeReset = 92
     case unsentChanges = 93
-    case policyOutsideTimeWindow = 94
+    case signInEnded = 94
+    case policyOutsideTimeWindow = 95
 }
 #if compiler(>=6)
 extension ErrorCode: Sendable {}
@@ -1553,7 +1570,8 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
         case 91: return .deviceLanPairingUnavailable
         case 92: return .storeReset
         case 93: return .unsentChanges
-        case 94: return .policyOutsideTimeWindow
+        case 94: return .signInEnded
+        case 95: return .policyOutsideTimeWindow
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -1745,8 +1763,10 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
             writeInt(&buf, Int32(92))
         case .unsentChanges:
             writeInt(&buf, Int32(93))
-        case .policyOutsideTimeWindow:
+        case .signInEnded:
             writeInt(&buf, Int32(94))
+        case .policyOutsideTimeWindow:
+            writeInt(&buf, Int32(95))
         }
     }
 }
@@ -3062,6 +3082,25 @@ private let UNIFFI_CALLBACK_UNEXPECTED_ERROR: Int32 = 2
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterBool : FfiConverter {
+    typealias FfiType = Int8
+    typealias SwiftType = Bool
+    public static func lift(_ value: Int8) throws -> Bool {
+        return value != 0
+    }
+    public static func lower(_ value: Bool) -> Int8 {
+        return value ? 1 : 0
+    }
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Bool {
+        return try lift(readInt(&buf))
+    }
+    public static func write(_ value: Bool, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterString: FfiConverter {
     typealias SwiftType = String
     typealias FfiType = RustBuffer
@@ -3236,6 +3275,7 @@ public protocol CoreHandleProtocol: AnyObject, Sendable {
     func startEventChannel() throws
     func stopEventChannel()
     func subscribe(listener: ChangeListener)
+    func useSecureStore(store: SecureStore)
 }
 open class CoreHandle: CoreHandleProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -3364,6 +3404,14 @@ open func subscribe(listener: ChangeListener)  {try! rustCall() {
     )
 }
 }
+open func useSecureStore(store: SecureStore)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_core_uniffi_fn_method_corehandle_use_secure_store(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeSecureStore_lower(store),uniffiCallStatus
+    )
+}
+}
 }
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -3396,6 +3444,227 @@ public func FfiConverterTypeCoreHandle_lift(_ handle: UInt64) throws -> CoreHand
 #endif
 public func FfiConverterTypeCoreHandle_lower(_ value: CoreHandle) -> UInt64 {
     return FfiConverterTypeCoreHandle.lower(value)
+}
+public protocol SecureStore: AnyObject, Sendable {
+    func get(key: String)  -> String?
+    func set(key: String, value: String)  -> Bool
+    func delete(key: String)
+}
+open class SecureStoreImpl: SecureStore, @unchecked Sendable {
+    fileprivate let handle: UInt64
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_core_uniffi_fn_clone_securestore(self.handle, $0) }
+    }
+    deinit {
+        if handle == 0 {
+            return
+        }
+        try! rustCall { uniffi_core_uniffi_fn_free_securestore(handle, $0) }
+    }
+open func get(key: String) -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_core_uniffi_fn_method_securestore_get(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(key),uniffiCallStatus
+    )
+})
+}
+open func set(key: String, value: String) -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_core_uniffi_fn_method_securestore_set(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(key),
+        FfiConverterString.lower(value),uniffiCallStatus
+    )
+})
+}
+open func delete(key: String)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_core_uniffi_fn_method_securestore_delete(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(key),uniffiCallStatus
+    )
+}
+}
+}
+fileprivate struct UniffiCallbackInterfaceSecureStore {
+    static let vtable: UniffiVTableCallbackInterfaceSecureStore = UniffiVTableCallbackInterfaceSecureStore(
+        uniffiFree: { (uniffiHandle: UInt64) -> () in
+            do {
+                try FfiConverterTypeSecureStore.handleMap.remove(handle: uniffiHandle)
+            } catch {
+                print("Uniffi callback interface SecureStore: handle missing in uniffiFree")
+            }
+        },
+        uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
+            do {
+                return try FfiConverterTypeSecureStore.handleMap.clone(handle: uniffiHandle)
+            } catch {
+                fatalError("Uniffi callback interface SecureStore: handle missing in uniffiClone")
+            }
+        },
+        get: { (
+            uniffiHandle: UInt64,
+            key: RustBuffer,
+            uniffiOutReturn: UnsafeMutablePointer<RustBuffer>,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> String? in
+                guard let uniffiObj = try? FfiConverterTypeSecureStore.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.get(
+                     key: try FfiConverterString.lift(key)
+                )
+            }
+            let writeReturn = { uniffiOutReturn.pointee = FfiConverterOptionString.lower($0) }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        },
+        set: { (
+            uniffiHandle: UInt64,
+            key: RustBuffer,
+            value: RustBuffer,
+            uniffiOutReturn: UnsafeMutablePointer<Int8>,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> Bool in
+                guard let uniffiObj = try? FfiConverterTypeSecureStore.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.set(
+                     key: try FfiConverterString.lift(key),
+                     value: try FfiConverterString.lift(value)
+                )
+            }
+            let writeReturn = { uniffiOutReturn.pointee = FfiConverterBool.lower($0) }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        },
+        delete: { (
+            uniffiHandle: UInt64,
+            key: RustBuffer,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterTypeSecureStore.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.delete(
+                     key: try FfiConverterString.lift(key)
+                )
+            }
+            let writeReturn = { () }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        }
+    )
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceSecureStore> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceSecureStore>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
+}
+private func uniffiCallbackInitSecureStore() {
+    uniffi_core_uniffi_fn_init_callback_vtable_securestore(UniffiCallbackInterfaceSecureStore.vtablePtr)
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSecureStore: FfiConverter {
+    fileprivate static let handleMap = UniffiHandleMap<SecureStore>()
+    typealias FfiType = UInt64
+    typealias SwiftType = SecureStore
+    public static func lift(_ handle: UInt64) throws -> SecureStore {
+        if ((handle & 1) == 0) {
+            return SecureStoreImpl(unsafeFromHandle: handle)
+        } else {
+            return try handleMap.remove(handle: handle)
+        }
+    }
+    public static func lower(_ value: SecureStore) -> UInt64 {
+         if let rustImpl = value as? SecureStoreImpl {
+            return rustImpl.uniffiCloneHandle()
+         } else {
+            return handleMap.insert(obj: value)
+         }
+    }
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SecureStore {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+    public static func write(_ value: SecureStore, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSecureStore_lift(_ handle: UInt64) throws -> SecureStore {
+    return try FfiConverterTypeSecureStore.lift(handle)
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSecureStore_lower(_ value: SecureStore) -> UInt64 {
+    return FfiConverterTypeSecureStore.lower(value)
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
+    typealias SwiftType = String?
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterString.write(value, into: &buf)
+    }
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterString.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
 }
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -3500,6 +3769,18 @@ private let initializationResult: InitializationResult = {
     if (uniffi_core_uniffi_checksum_method_corehandle_subscribe() != 63581) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_core_uniffi_checksum_method_corehandle_use_secure_store() != 37214) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_core_uniffi_checksum_method_securestore_get() != 38639) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_core_uniffi_checksum_method_securestore_set() != 28353) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_core_uniffi_checksum_method_securestore_delete() != 62254) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_core_uniffi_checksum_constructor_corehandle_start() != 51122) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3507,6 +3788,7 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     uniffiCallbackInitChangeListener()
+    uniffiCallbackInitSecureStore()
     uniffiEnsureCoreApiInitialized()
     return InitializationResult.ok
 }()

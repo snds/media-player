@@ -307,9 +307,14 @@ macro_rules! error_catalogue {
             // again, or signing out anyway, which loses them (`SignOut { forget_unsent: true }`).
             UnsentChanges = 93, "CORE.UNSENT_CHANGES", Core, Blocking, true, Retry, Everyone;
 
+            // Made by the core (CORE-024). The server refused this device's refresh token: it was
+            // signed out or revoked, or the sign-in ran out. The core has signed the device out
+            // and deleted the refresh token from secure storage. The text names the server's code.
+            SignInEnded = 94, "CORE.SIGN_IN_ENDED", Core, Blocking, false, SignIn, Everyone;
+
             // Policy (SRV-037). A child's profile is outside the time windows a grown-up set for it,
             // so its libraries, search, home and playback answer 403 with this. Sent from a `403`.
-            PolicyOutsideTimeWindow = 94, "POLICY.OUTSIDE_TIME_WINDOW", ServerProblem, Blocking, false, AskAdmin, Everyone;
+            PolicyOutsideTimeWindow = 95, "POLICY.OUTSIDE_TIME_WINDOW", ServerProblem, Blocking, false, AskAdmin, Everyone;
         }
     };
 }

@@ -270,7 +270,8 @@ pub struct ItemFacts {
     /// Keys to find the item by, strongest first: IDs, then title and year. For a season or an
     /// episode they are within its parent, so `s1` is season 1 of whichever show it's in. Never
     /// empty. A title key (`t:…`) after the first is the name's own reading: it finds only an item
-    /// whose title and year no NFO file, tags or person set.
+    /// whose title and year no NFO file, tags or person set. No key finds an item that has another
+    /// ID than `external_ids` in the same catalogue: same title and year, two films.
     pub keys: Vec<String>,
     /// IDs in other catalogues, as `(provider, value)`, such as `("tmdb", "123")`.
     pub external_ids: Vec<(String, String)>,
@@ -481,6 +482,32 @@ async fn is_named_beyond_a_name(
     .fetch_one(&mut **tx)
     .await?;
     Ok(count > 0)
+}
+
+/// Whether an item already has an ID, in one of these catalogues, other than the one given here:
+/// a sign the two are different films that share a title and year. The item's IDs are counted
+/// whatever stored them (an NFO file, a name, later a person), so a file never joins an item named
+/// apart by an ID.
+async fn has_other_id(
+    tx: &mut Transaction<'static, Any>,
+    item_id: &str,
+    ids: &[(String, String)],
+) -> Result<bool, DbError> {
+    for (provider, value) in ids {
+        let count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM item_external_ids
+             WHERE item_id = $1 AND provider = $2 AND value <> $3",
+        )
+        .bind(item_id)
+        .bind(provider.as_str())
+        .bind(value.as_str())
+        .fetch_one(&mut **tx)
+        .await?;
+        if count > 0 {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 impl Db {
@@ -1247,6 +1274,13 @@ async fn resolve(
         // one too. Two `clip.mkv` files whose NFO files name two films stay two films.
         let is_name_only = is_title_key(key) && first_title.is_some_and(|first| index > first);
         if is_name_only && is_named_beyond_a_name(tx, &id).await? {
+            continue;
+        }
+        // Two films can share a title and a year (a remake, two films of one name). An ID is
+        // stronger than any title, so a file whose IDs differ from the item's, for the same
+        // catalogue, is another film, whichever key found it. An item or a file with no ID of
+        // that catalogue isn't a conflict.
+        if has_other_id(tx, &id, &facts.external_ids).await? {
             continue;
         }
         return Ok((id, false));

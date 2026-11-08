@@ -19,6 +19,37 @@ pub trait ChangeListener: Send + Sync {
     fn on_change(&self, changes: Vec<ScreenChange>);
 }
 
+/// The platform's secure storage, which the app implements (CORE-024, core/05 section 3.5): the
+/// Keychain on Apple (not synced to iCloud), Keystore-backed encrypted storage on Android. The
+/// core keeps one entry there, the refresh token, and never writes a token anywhere else. Each
+/// call must return quickly; the core may call from any thread.
+#[uniffi::export(with_foreign)]
+pub trait SecureStore: Send + Sync {
+    /// The value kept under `key`, or nothing.
+    fn get(&self, key: String) -> Option<String>;
+    /// Keep `value` under `key`, in place of what was there. `false` if it couldn't be kept.
+    fn set(&self, key: String, value: String) -> bool;
+    /// Forget what is kept under `key`, if anything.
+    fn delete(&self, key: String);
+}
+
+/// The app's secure storage, as the core's own trait.
+struct HostStore(Arc<dyn SecureStore>);
+
+impl core_api::SecureStore for HostStore {
+    fn get(&self, key: String) -> Option<String> {
+        self.0.get(key)
+    }
+
+    fn set(&self, key: String, value: String) -> bool {
+        self.0.set(key, value)
+    }
+
+    fn delete(&self, key: String) {
+        self.0.delete(key);
+    }
+}
+
 struct SystemClock;
 
 impl TimeSource for SystemClock {
@@ -88,6 +119,12 @@ impl CoreHandle {
             listeners: Arc::new(Mutex::new(Vec::new())),
             channel: Mutex::new(None),
         }))
+    }
+
+    /// The app's secure storage, where the core keeps the refresh token from now on (CORE-024).
+    /// Give it right after starting, before `Action.signedIn` or `Action.resumeSignIn`.
+    pub fn use_secure_store(&self, store: Arc<dyn SecureStore>) {
+        self.core.use_secure_store(Arc::new(HostStore(store)));
     }
 
     pub fn subscribe(&self, listener: Arc<dyn ChangeListener>) {

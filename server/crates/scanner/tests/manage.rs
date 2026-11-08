@@ -345,3 +345,223 @@ async fn the_same_file_name_twice_in_one_folder_whose_nfo_files_differ_is_two_fi
         vec![("Shelf One".to_string(), 1), ("Shelf Two".to_string(), 1)]
     );
 }
+
+/// A lock on a title read from a name counts as more than a name: a second `glass.mkv`, whose NFO
+/// file names another film, doesn't join it. No route locks a field in place yet (a hand edit
+/// stores the `manual` source too), so the test sets the lock as such a route would.
+#[tokio::test]
+async fn a_locked_title_from_a_name_keeps_a_file_named_apart_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = db_in(dir.path()).await;
+    let (a, b) = (dir.path().join("Films A"), dir.path().join("Films B"));
+    write(a.join("glass.mkv"), "glass a");
+    write(b.join("glass.mkv"), "glass b");
+    write(
+        b.join("glass.nfo"),
+        "<movie><title>Mirror Lake</title><year>1987</year></movie>",
+    );
+    let id = library(&db, "movies", &[&a]).await;
+    scan(&db, &id).await;
+    let one = top_level(&db, &id).await.remove(0);
+    assert_eq!(one.title, "glass");
+    let locked = sqlx::query(
+        "UPDATE item_fields SET is_locked = 1 WHERE item_id = $1 AND field = 'title'
+         AND source = 'filename'",
+    )
+    .bind(one.id.as_str())
+    .execute(db.pool())
+    .await
+    .unwrap();
+    assert_eq!(
+        locked.rows_affected(),
+        1,
+        "the title is the name's, now locked"
+    );
+
+    db.add_library_folder(&id, &folder(&b)).await.unwrap();
+    scan(&db, &id).await;
+    assert_eq!(
+        films_and_files(&db, &id).await,
+        vec![("Mirror Lake".to_string(), 1), ("glass".to_string(), 1)]
+    );
+}
+
+fn watching(position_secs: i64) -> WatchState {
+    WatchState {
+        position_secs,
+        is_watched: 0,
+        in_continue: 1,
+        plays: 0,
+        last_progress_ms: Some(10),
+        last_activity_ms: 10,
+    }
+}
+
+/// An NFO file for "Harbor Light" (2001), with an ID when given, as `(provider, value)`.
+fn harbor_nfo(id: Option<(&str, &str)>) -> String {
+    let id = id
+        .map(|(provider, value)| format!("<uniqueid type=\"{provider}\">{value}</uniqueid>"))
+        .unwrap_or_default();
+    format!("<movie><title>Harbor Light</title><year>2001</year>{id}</movie>")
+}
+
+/// `Harbor Light (2001).mkv` in folders `Films A` and `Films B`, with their own bytes, and the
+/// NFO files given (none for `None`). Returns the two folders.
+fn two_harbors(dir: &Path, nfo_a: Option<&str>, nfo_b: Option<&str>) -> (PathBuf, PathBuf) {
+    let (a, b) = (dir.join("Films A"), dir.join("Films B"));
+    for (folder, nfo) in [(&a, nfo_a), (&b, nfo_b)] {
+        write(
+            folder.join("Harbor Light (2001).mkv"),
+            &format!("{folder:?}"),
+        );
+        if let Some(nfo) = nfo {
+            write(folder.join("Harbor Light (2001).nfo"), nfo);
+        }
+    }
+    (a, b)
+}
+
+/// Two films can share a title and a year (a remake, two films of one name). NFO files that give
+/// them different IDs of one catalogue keep them two films, in either order and after a rescan,
+/// and the first keeps its ID, its own catalogue ID and its place in Continue watching (SRV-050).
+#[tokio::test]
+async fn the_same_title_and_year_with_different_ids_is_two_films() {
+    for (provider, first, second) in [
+        ("tmdb", "900101", "900102"),
+        ("tmdb", "900102", "900101"),
+        ("imdb", "tt9000101", "tt9000102"),
+        ("imdb", "tt9000102", "tt9000101"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let db = db_in(dir.path()).await;
+        let (a, b) = two_harbors(
+            dir.path(),
+            Some(&harbor_nfo(Some((provider, first)))),
+            Some(&harbor_nfo(Some((provider, second)))),
+        );
+        let id = library(&db, "movies", &[&a]).await;
+        scan(&db, &id).await;
+        let one = top_level(&db, &id).await.remove(0);
+        let mut write_log = db.sync_write(PROFILE).await.unwrap();
+        write_log
+            .put_watch_state(&one.id, &watching(900))
+            .await
+            .unwrap();
+        write_log.commit().await.unwrap();
+
+        db.add_library_folder(&id, &folder(&b)).await.unwrap();
+        scan(&db, &id).await;
+        let expected = vec![
+            ("Harbor Light".to_string(), 1),
+            ("Harbor Light".to_string(), 1),
+        ];
+        assert_eq!(
+            films_and_files(&db, &id).await,
+            expected,
+            "{provider} {first}"
+        );
+        let films = top_level(&db, &id).await;
+        assert!(
+            films.iter().any(|f| f.id == one.id),
+            "the first keeps its ID"
+        );
+        for film in &films {
+            let want = if film.id == one.id { first } else { second };
+            let ids = db.item_external_ids(&film.id).await.unwrap();
+            let ids: Vec<_> = ids
+                .iter()
+                .map(|i| (i.provider.as_str(), i.value.as_str()))
+                .collect();
+            assert_eq!(ids, [(provider, want)], "each film keeps its own ID");
+        }
+        let rail = db
+            .continue_watching(PROFILE, ContentFilter::from(LibraryFilter::All), 10)
+            .await
+            .unwrap();
+        assert_eq!(rail.len(), 1);
+        assert_eq!(
+            (rail[0].item.id.as_str(), rail[0].position_secs),
+            (one.id.as_str(), 900)
+        );
+
+        // A rescan changes nothing.
+        scan(&db, &id).await;
+        assert_eq!(films_and_files(&db, &id).await, expected);
+        // Both folders in one library, scanned in one go by two workers at once: two films too.
+        let dir = tempfile::tempdir().unwrap();
+        let db = db_in(dir.path()).await;
+        let (a, b) = two_harbors(
+            dir.path(),
+            Some(&harbor_nfo(Some((provider, first)))),
+            Some(&harbor_nfo(Some((provider, second)))),
+        );
+        let both = library(&db, "movies", &[&a, &b]).await;
+        scan(&db, &both).await;
+        assert_eq!(films_and_files(&db, &both).await, expected);
+    }
+}
+
+/// The same ID twice is one film with two versions, and a file with no ID joins one with an ID,
+/// in either order: a name or a bare title is no conflict.
+#[tokio::test]
+async fn the_same_title_and_year_with_the_same_id_or_none_is_one_film() {
+    let with = harbor_nfo(Some(("tmdb", "900101")));
+    let bare = harbor_nfo(None);
+    for (nfo_a, nfo_b) in [
+        (Some(&with), Some(&with)),
+        (Some(&with), Some(&bare)),
+        (Some(&bare), Some(&with)),
+        (Some(&with), None),
+        (None, Some(&with)),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let db = db_in(dir.path()).await;
+        let (a, b) = two_harbors(
+            dir.path(),
+            nfo_a.map(String::as_str),
+            nfo_b.map(String::as_str),
+        );
+        let id = library(&db, "movies", &[&a]).await;
+        scan(&db, &id).await;
+        let first = top_level(&db, &id).await.remove(0).id;
+        db.add_library_folder(&id, &folder(&b)).await.unwrap();
+        scan(&db, &id).await;
+        let films = top_level(&db, &id).await;
+        assert_eq!(films.len(), 1, "{nfo_a:?} then {nfo_b:?}");
+        assert_eq!(films[0].id, first);
+        assert_eq!(db.item_files(&first, 10).await.unwrap().len(), 2);
+    }
+}
+
+/// IDs can't be locked yet, but an item keeps the IDs it was given. Here the first film's NFO file
+/// goes and a person locks its title: the ID it kept still keeps out a file whose NFO file gives
+/// another ID.
+#[tokio::test]
+async fn an_id_kept_on_a_locked_film_still_keeps_another_id_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = db_in(dir.path()).await;
+    let (a, b) = two_harbors(
+        dir.path(),
+        Some(&harbor_nfo(Some(("tmdb", "900101")))),
+        Some(&harbor_nfo(Some(("tmdb", "900102")))),
+    );
+    let id = library(&db, "movies", &[&a]).await;
+    scan(&db, &id).await;
+    let one = top_level(&db, &id).await.remove(0).id;
+    std::fs::remove_file(a.join("Harbor Light (2001).nfo")).unwrap();
+    scan(&db, &id).await;
+    assert!(
+        db.lock_item_field(&one, &mp_db::ItemEdit::Title("Harbor Light".into()))
+            .await
+            .unwrap()
+    );
+    db.add_library_folder(&id, &folder(&b)).await.unwrap();
+    scan(&db, &id).await;
+    assert_eq!(
+        films_and_files(&db, &id).await,
+        vec![
+            ("Harbor Light".to_string(), 1),
+            ("Harbor Light".to_string(), 1)
+        ]
+    );
+}

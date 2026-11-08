@@ -17,6 +17,13 @@
 //!   order. A write that fails is kept and tried again after the next call.
 //! - **A shared-computer sign-in** opens with `{"storage": "memory"}`: nothing is written to
 //!   the browser at all.
+//!
+//! **Secure storage (CORE-024).** `CoreHandle.useSecureStore(store)` takes an object with
+//! `get(key)`, `set(key, value)` and `delete(key)`, called synchronously. The core keeps its one
+//! entry there, the refresh token, and never in IndexedDB's `kv` store. In a browser the server
+//! keeps the refresh token in its `refresh_cookie`, which no script can read, so a browser host
+//! usually has nothing to keep; a packaged TV web app keeps it in its own encrypted store
+//! (core/05 section 3.5).
 
 use core_api::router;
 use core_api::{Core, KvStart, KvStore, KvWrites, SET_ASIDE_PREFIX, TimeSource, set_aside_key};
@@ -201,6 +208,26 @@ impl CoreHandle {
         })
     }
 
+    /// The host's secure storage, where the core keeps the refresh token from now on: an object
+    /// with `get(key): string | null`, `set(key, value): boolean` and `delete(key)`, each
+    /// synchronous (CORE-024). Fails if one of the three isn't a function.
+    #[wasm_bindgen(js_name = useSecureStore)]
+    pub fn use_secure_store(&self, store: JsValue) -> Result<(), JsValue> {
+        let call = |name: &str| -> Result<Function, JsValue> {
+            Reflect::get(&store, &JsValue::from_str(name))?
+                .dyn_into::<Function>()
+                .map_err(|_| JsValue::from_str(&format!("useSecureStore: {name} isn't a function")))
+        };
+        let js = JsSecureStore {
+            get: call("get")?,
+            set: call("set")?,
+            delete: call("delete")?,
+            target: store,
+        };
+        self.shared.core.use_secure_store(std::sync::Arc::new(js));
+        Ok(())
+    }
+
     /// `onChanges` receives a `ScreenChange[]` as JSON.
     pub fn listen(&self, on_changes: Function) {
         self.shared.listeners.borrow_mut().push(on_changes);
@@ -214,6 +241,46 @@ impl CoreHandle {
         if let Some(held) = self.shared.held.borrow_mut().take() {
             held.let_go();
         }
+    }
+}
+
+/// The host's secure storage, as the core's own trait.
+struct JsSecureStore {
+    target: JsValue,
+    get: Function,
+    set: Function,
+    delete: Function,
+}
+
+// SAFETY: the core's trait needs `Send + Sync` for native threads. This crate builds for
+// wasm32-unknown-unknown without the `atomics` feature, where there is one thread, and the core
+// starts none there (live progress reports are native only), so these JavaScript values are
+// only ever touched on the thread that made them.
+unsafe impl Send for JsSecureStore {}
+// SAFETY: as for `Send`.
+unsafe impl Sync for JsSecureStore {}
+
+impl core_api::SecureStore for JsSecureStore {
+    fn get(&self, key: String) -> Option<String> {
+        self.get
+            .call1(&self.target, &JsValue::from_str(&key))
+            .ok()?
+            .as_string()
+    }
+
+    fn set(&self, key: String, value: String) -> bool {
+        // Anything but `false` or a throw counts as kept.
+        self.set
+            .call2(
+                &self.target,
+                &JsValue::from_str(&key),
+                &JsValue::from_str(&value),
+            )
+            .is_ok_and(|kept| kept.as_bool() != Some(false))
+    }
+
+    fn delete(&self, key: String) {
+        let _ = self.delete.call1(&self.target, &JsValue::from_str(&key));
     }
 }
 

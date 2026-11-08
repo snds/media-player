@@ -1,0 +1,63 @@
+/* WEB-019: PosterCard. The same look the browser app's cards had, now in one place; DS-005 brings the real one. */
+.ui-poster-card {
+  display: grid;
+  gap: var(--size-space-xs);
+  align-content: start;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: calc(var(--size-hit-min) * 2);
+  padding: var(--size-space-sm);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--poster-card-radius);
+  background: var(--color-surface-overlay);
+  color: var(--color-text-primary);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-letter-spacing);
+  text-align: start;
+  cursor: pointer;
+}
+
+.ui-poster-card:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+}
+
+/* Artwork, when there is some: a 2:3 poster across the card. */
+.ui-poster-card__art {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: var(--size-radius-sm);
+  background: var(--color-surface-raised);
+}
+
+/* A long title wraps to two lines and is cut there; the card's spoken name keeps all of it. */
+.ui-poster-card__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.ui-poster-card__note,
+.ui-poster-card__watched {
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-letter-spacing);
+}
+
+.ui-poster-card__progress {
+  display: block;
+  block-size: var(--size-space-xs);
+  border-radius: var(--size-radius-sm);
+  background: var(--color-border-subtle);
+  overflow: hidden;
+}
+
+.ui-poster-card__progress-fill {
+  display: block;
+  block-size: 100%;
+  background: var(--color-accent);
+}

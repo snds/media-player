@@ -90,6 +90,21 @@ api_enum! {
         /// `forget_unsent: true`, but nothing goes over the network. Changes it never got are
         /// lost.
         ForgetServer,
+        /// The app signed in to this server (with a password, a device code or a passkey) and got
+        /// this pair (CORE-024). As `UseServer`, and the core also keeps `refresh_token` in the
+        /// app's secure storage (`useSecureStore`) and refreshes by itself from then on: a call
+        /// that gets `AUTH.TOKEN_EXPIRED` refreshes once and is sent once more, and many calls
+        /// at once cause one refresh. If the server refuses the refresh, the core signs the
+        /// device out with no network, as `ForgetServer` does, deletes the refresh token, and
+        /// `SyncStatus` shows `CORE.SIGN_IN_ENDED`. Neither token is ever written to a file, the
+        /// core's store or its log. Without secure storage the refresh token is kept in memory
+        /// only, so the next start needs a new sign-in.
+        SignedIn { server_url: String, access_token: String, refresh_token: String },
+        /// After a restart: sync with this server again, with the refresh token `SignedIn` kept
+        /// in secure storage (CORE-024). Nothing goes over the network yet; the first call
+        /// refreshes, and then it is as after `SignedIn`. With nothing kept, calls fail as not
+        /// signed in.
+        ResumeSignIn { server_url: String },
     }
 }
 

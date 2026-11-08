@@ -9,7 +9,7 @@ use core_decision::UserChoice;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::fmt;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// What to play, for [`ApiClient::start_playback`].
 #[derive(Clone, Copy, Debug)]
@@ -43,6 +43,23 @@ pub struct ApiClient<T: Transport> {
     jitter: Box<dyn Jitter>,
     sleeper: Box<dyn Sleeper>,
     access_token: Mutex<Option<String>>,
+    /// Gets a new access token when the server says this one has run out (CORE-024).
+    refresher: Mutex<Option<Arc<dyn Refresher>>>,
+}
+
+/// Gets a fresh access token, so a call that met an expired one can be tried again
+/// (CORE-024). [`crate::refresh::TokenRefresher`] is the one the core uses.
+pub trait Refresher: Send + Sync {
+    /// `stale` is the access token the server refused as expired, or `None` when the client
+    /// had none. Returns the access token to try again with. An error ends the call with it;
+    /// [`ApiError::NotSignedIn`] means there was nothing to refresh with, and the call then
+    /// ends with the answer it already had.
+    fn fresh_token(&self, stale: Option<&str>) -> Result<String, ApiError>;
+}
+
+/// The server's answer for an access token that has run out.
+fn is_expired(error: &ApiError) -> bool {
+    matches!(error, ApiError::Problem { status: 401, problem, .. } if problem.code == "AUTH.TOKEN_EXPIRED")
 }
 
 impl<T: Transport> fmt::Debug for ApiClient<T> {
@@ -89,7 +106,38 @@ impl<T: Transport> ApiClient<T> {
             jitter: Box::new(ClockJitter::default()),
             sleeper: Box::new(ThreadSleeper),
             access_token: Mutex::new(None),
+            refresher: Mutex::new(None),
         }
+    }
+
+    /// Refreshes by itself from now on: a call the server answers with `AUTH.TOKEN_EXPIRED`,
+    /// or one made with no access token, gets a fresh one from `refresher` and is sent once
+    /// more (CORE-024). `None` stops that.
+    pub fn set_refresher(&self, refresher: Option<Arc<dyn Refresher>>) {
+        *self.refresher.lock().unwrap_or_else(|e| e.into_inner()) = refresher;
+    }
+
+    fn refresher(&self) -> Option<Arc<dyn Refresher>> {
+        self.refresher
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    /// A fresh access token in place of `stale`, from the refresher, which this client then
+    /// uses. For a caller that sends the token itself, such as the event channel's upgrade.
+    /// [`ApiError::NotSignedIn`] if there is no refresher.
+    pub fn renew_token(&self, stale: Option<&str>) -> Result<String, ApiError> {
+        let refresher = self.refresher().ok_or(ApiError::NotSignedIn)?;
+        let fresh = refresher.fresh_token(stale)?;
+        let mut held = self.access_token.lock().unwrap_or_else(|e| e.into_inner());
+        if held.as_deref() != Some(fresh.as_str()) {
+            let old = held.replace(fresh.clone());
+            if let Some(old) = old {
+                wipe_secret(old);
+            }
+        }
+        Ok(fresh)
     }
 
     pub fn with_policy(mut self, policy: RetryPolicy) -> ApiClient<T> {
@@ -326,7 +374,9 @@ impl<T: Transport> ApiClient<T> {
         Ok(format!("{}{path}", self.base_url))
     }
 
-    /// Sends one operation, retrying as the policy says, and returns a success answer.
+    /// Sends one operation, retrying as the policy says, and returns a success answer. With a
+    /// refresher, an expired access token is refreshed once and the call sent once more
+    /// (CORE-024); a missing one is fetched the same way before the first try.
     fn call(
         &self,
         op: &Operation,
@@ -334,9 +384,38 @@ impl<T: Transport> ApiClient<T> {
         query: &[(&str, Option<String>)],
         body: Option<Vec<u8>>,
     ) -> Result<HttpResponse, ApiError> {
+        let url = self.url(op, path_values, query)?;
+        if !op.needs_token {
+            return self.send(op, url, None, body);
+        }
+        let token = match self.access_token() {
+            Some(token) => token,
+            // With no refresher, or nothing to refresh with, this is `NotSignedIn`.
+            None => self.renew_token(None)?,
+        };
+        match self.send(op, url.clone(), Some(&token), body.clone()) {
+            Err(e) if is_expired(&e) && self.refresher().is_some() => {
+                match self.renew_token(Some(&token)) {
+                    Ok(fresh) => self.send(op, url, Some(&fresh), body),
+                    // Nothing to refresh with: the answer the server gave stands.
+                    Err(ApiError::NotSignedIn) => Err(e),
+                    Err(refused) => Err(refused),
+                }
+            }
+            other => other,
+        }
+    }
+
+    /// One operation with this token, tried as often as the policy allows.
+    fn send(
+        &self,
+        op: &Operation,
+        url: String,
+        token: Option<&str>,
+        body: Option<Vec<u8>>,
+    ) -> Result<HttpResponse, ApiError> {
         let mut headers = vec![("accept".to_owned(), "application/json".to_owned())];
-        if op.needs_token {
-            let token = self.access_token().ok_or(ApiError::NotSignedIn)?;
+        if let Some(token) = token {
             headers.push(("authorization".to_owned(), format!("Bearer {token}")));
         }
         if body.is_some() {
@@ -344,7 +423,7 @@ impl<T: Transport> ApiClient<T> {
         }
         let request = HttpRequest {
             method: op.method,
-            url: self.url(op, path_values, query)?,
+            url,
             headers,
             body,
             timeout: self.policy.request_timeout,

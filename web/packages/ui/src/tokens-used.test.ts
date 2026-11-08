@@ -10,7 +10,7 @@ const tokensCss = fs.readFileSync(createRequire(import.meta.url).resolve('@ds/to
 const sheets = fs.readdirSync(here).filter((f) => f.endsWith('.css'));
 
 it('checks every style sheet in the package', () => {
-  expect(sheets).toEqual(expect.arrayContaining(['hello.css', 'stream-details.css', 'button.css', 'dialog.css', 'field.css', 'feedback.css']));
+  expect(sheets).toEqual(expect.arrayContaining(['hello.css', 'stream-details.css', 'button.css', 'dialog.css', 'field.css', 'feedback.css', 'poster-card.css', 'rail.css', 'details-header.css']));
 });
 
 describe.each(sheets)('%s', (file) => {

@@ -15,6 +15,7 @@ uniffi::setup_scaffolding!("core_api");
 
 #[macro_use]
 mod macros;
+mod auth;
 pub mod facade;
 mod live;
 mod local;
@@ -24,6 +25,7 @@ mod report;
 pub mod router;
 pub mod types;
 
+pub use auth::{REFRESH_TOKEN_KEY, SecureStore};
 pub use core_api_client::events::{ChannelSettings, EventChannel};
 pub use core_store::{KvStore, KvWrites, SET_ASIDE_PREFIX, set_aside_key};
 pub use facade::{Core, TimeSource};
@@ -65,9 +67,14 @@ pub use types::*;
 /// the end: a sign-out that sends what's unsent first, tells the server, and forgets the server
 /// and everything the core kept for it (CORE-169).
 ///
-/// 2.8 added `ErrorCode::PolicyOutsideTimeWindow`, at the end: a child's profile outside its time
+/// 2.8 added `Action::SignedIn` and `Action::ResumeSignIn`, and `ErrorCode::SignInEnded`, each
+/// at the end, and on the Swift and Kotlin handle the `SecureStore` callback interface with
+/// `useSecureStore` (CORE-024): the refresh token lives in the platform's secure storage, and
+/// the core refreshes by itself.
+///
+/// 2.9 added `ErrorCode::PolicyOutsideTimeWindow`, at the end: a child's profile outside its time
 /// windows (SRV-037).
-pub const CORE_ABI: &str = "2.8";
+pub const CORE_ABI: &str = "2.9";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

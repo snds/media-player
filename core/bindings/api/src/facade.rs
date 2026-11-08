@@ -35,6 +35,7 @@
 //! `Action::SyncNow` pushes and pulls. The rules are in [`crate::remote`]. A round changes the
 //! `SyncStatus` screen, and the `PlayState` screen of every item a pulled event touched.
 
+use crate::auth::{HostTokens, Secrets, SecureStore};
 use crate::live::{LiveState, Touched, channel_state};
 use crate::local::{self, Binding, LocalStore, OpenProblem, Opened};
 use crate::remote::{self, ServerLink};
@@ -119,17 +120,15 @@ pub struct Core {
     /// Held for a whole sync round, so only one runs at a time. `inner` is never held
     /// across the network.
     sync_round: Mutex<()>,
-    /// Every access token the host has given, newest last. Blanked from every log line and
-    /// problem text the core makes, whatever its form. Wiped at sign-out.
-    secrets: Mutex<Vec<String>>,
+    /// Every token the host has given or a refresh made, newest last. Blanked from every log
+    /// line and problem text the core makes, whatever its form. Wiped at sign-out.
+    secrets: Arc<Secrets>,
+    /// The host's secure storage and what refreshes reported (CORE-024).
+    tokens: Arc<HostTokens>,
     /// A way to stop each event channel opened on this core, for sign-out (CORE-169). Only
     /// the stop handles: the host holds the channels, and each channel holds the core.
     channels: Mutex<Vec<ChannelStop>>,
 }
-
-/// How many past tokens stay blanked. A refresh every few minutes for a long session still
-/// fits; a token older than this has long expired.
-const SECRETS_KEPT: usize = 16;
 
 /// Shorter "secrets" aren't blanked: blanking every `a` would wreck the log, and no real token
 /// is this short.
@@ -211,6 +210,28 @@ fn unsent_changes(count: usize, why: Option<&CoreError>) -> CoreError {
     )
 }
 
+fn is_sign_in_ended(problem: Option<&CoreError>) -> bool {
+    matches!(
+        problem,
+        Some(CoreError::Failed {
+            code: ErrorCode::SignInEnded,
+            ..
+        })
+    )
+}
+
+/// The secure store didn't keep a refresh token (CORE-024). The core holds it in memory, so
+/// syncing goes on until the app closes.
+fn not_kept(why: &str) -> CoreError {
+    CoreError::from_catalogue(
+        core_errors::ErrorCode::StoreFailed,
+        format!(
+            "Your sign-in couldn't be saved on this device, so you'll need to sign in again \
+             after the app closes. ({why})"
+        ),
+    )
+}
+
 fn screen_key(screen: &ScreenId) -> String {
     match screen {
         ScreenId::SyncStatus => "syncStatus".to_owned(),
@@ -271,7 +292,9 @@ fn user_action(action: Action) -> Option<(String, UserAction)> {
         | Action::SyncNow
         | Action::ServerSession { .. }
         | Action::SignOut { .. }
-        | Action::ForgetServer => return None,
+        | Action::ForgetServer
+        | Action::SignedIn { .. }
+        | Action::ResumeSignIn { .. } => return None,
     })
 }
 
@@ -317,12 +340,19 @@ impl Inner {
     /// Saves one user action through the sync engine, and names the screens it changed.
     fn act(&mut self, item: String, action: UserAction, now: u64, log: &mut Vec<LogEntry>) {
         let outcome = self.engine.act(&ItemId(item.clone()), action, now);
-        self.problem = outcome.err().map(|e| store_problem(&e));
+        match outcome {
+            Err(e) => {
+                let problem = store_problem(&e);
+                log.push(problem_entry(&problem, now));
+                self.problem = Some(problem);
+            }
+            // A saved action clears the problem, except a sign-in that ended (CORE-024): that
+            // shows until the next sign-in or sync, so a person sees why they were signed out.
+            Ok(_) if is_sign_in_ended(self.problem.as_ref()) => {}
+            Ok(_) => self.problem = None,
+        }
         self.touch(ScreenId::PlayState { item });
         self.touch(ScreenId::SyncStatus);
-        if let Some(problem) = &self.problem {
-            log.push(problem_entry(problem, now));
-        }
     }
 
     /// Ends the running session, if any, at the last position its player reported.
@@ -675,7 +705,10 @@ impl Core {
             }) => (profile, Some(server_url)),
             None => (own.0, None),
         };
+        let secrets = Arc::new(Secrets::default());
         Core {
+            tokens: Arc::new(HostTokens::new(Arc::clone(&secrets))),
+            secrets,
             inner: Mutex::new(Inner {
                 engine,
                 versions: BTreeMap::new(),
@@ -696,7 +729,6 @@ impl Core {
             time: Arc::from(time),
             reporter: Reporter::new(),
             sync_round: Mutex::new(()),
-            secrets: Mutex::new(Vec::new()),
             channels: Mutex::new(Vec::new()),
         }
     }
@@ -713,19 +745,19 @@ impl Core {
     }
 
     fn secrets(&self) -> std::sync::MutexGuard<'_, Vec<String>> {
-        self.secrets
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.secrets.lock()
     }
 
     /// Remembers a secret the host gave, so nothing the core writes can show it.
     fn keep_secret(&self, secret: &str) {
-        let mut secrets = self.secrets();
-        secrets.retain(|s| s != secret);
-        secrets.push(secret.to_owned());
-        if secrets.len() > SECRETS_KEPT {
-            secrets.remove(0);
-        }
+        self.secrets.keep(secret);
+    }
+
+    /// The host's secure storage, where the core keeps the refresh token from now on: the
+    /// Keychain on Apple, Keystore-backed storage on Android (CORE-024). Give it before
+    /// `SignedIn` or `ResumeSignIn`. A refresh token kept in memory before moves there.
+    pub fn use_secure_store(&self, store: Arc<dyn SecureStore>) {
+        self.tokens.use_store(store);
     }
 
     /// The same error, with every secret blanked from its text.
@@ -751,18 +783,86 @@ impl Core {
         self.lock().link.as_ref().map(|l| Arc::clone(&l.client))
     }
 
-    fn use_server(&self, server_url: String, access_token: String) {
-        self.keep_secret(&access_token);
+    /// Names the server, with an access token, or none after a restart (`ResumeSignIn`). False
+    /// if the core is bound to another server, which `SyncStatus` then shows.
+    fn use_server(&self, server_url: String, access_token: Option<String>) -> bool {
+        if let Some(token) = &access_token {
+            self.keep_secret(token);
+        }
         let mut inner = self.lock();
+        if is_sign_in_ended(inner.problem.as_ref()) {
+            inner.problem = None;
+        }
         let url = server_url.trim().trim_end_matches('/').to_owned();
-        match (&inner.link, &inner.bound_to) {
-            (Some(link), _) if link.url == url => link.set_access_token(access_token),
+        let accepted = match (&inner.link, &inner.bound_to) {
+            (Some(link), _) if link.url == url => {
+                if let Some(token) = access_token {
+                    link.set_access_token(token);
+                }
+                true
+            }
             (_, Some(bound)) if *bound != url => {
                 inner.problem = Some(remote::other_server());
+                false
             }
-            _ => inner.link = Some(ServerLink::new(url, access_token)),
-        }
+            _ => {
+                inner.link = Some(ServerLink::new(url, access_token, &self.tokens));
+                true
+            }
+        };
         inner.touch(ScreenId::SyncStatus);
+        accepted
+    }
+
+    /// `Action::SignedIn` (CORE-024): the server and access token as `UseServer`, and the
+    /// refresh token into the host's secure storage, for the core's own refreshes.
+    fn signed_in(&self, server_url: String, access_token: String, refresh_token: String) {
+        self.keep_secret(&refresh_token);
+        self.tokens.clear_refused();
+        if !self.use_server(server_url, Some(access_token)) {
+            wipe_secret(refresh_token);
+            return;
+        }
+        let kept = self.tokens.keep(&refresh_token);
+        wipe_secret(refresh_token);
+        if let Err(why) = kept {
+            self.show_problem(not_kept(&why));
+        }
+    }
+
+    /// Shows a problem on `SyncStatus`, and logs it.
+    fn show_problem(&self, problem: CoreError) {
+        let problem = self.scrubbed(problem);
+        let line = problem_entry(&problem, self.time.now_ms());
+        {
+            let mut inner = self.lock();
+            inner.problem = Some(problem);
+            inner.touch(ScreenId::SyncStatus);
+        }
+        self.write_log(vec![line]);
+    }
+
+    /// If a refresh was refused since the last call, the sign-in is over: sign this device out
+    /// with no network, as `ForgetServer` does, and say why (CORE-024).
+    fn end_refused_sign_in(&self) {
+        let Some(refusal) = self.tokens.take_refused() else {
+            return;
+        };
+        let lost = self.unsent();
+        self.sign_out(true, false);
+        let lost = match lost {
+            0 => String::new(),
+            1 => " 1 change that hadn't reached the server was lost.".to_owned(),
+            n => format!(" {n} changes that hadn't reached the server were lost."),
+        };
+        self.show_problem(CoreError::from_catalogue(
+            core_errors::ErrorCode::SignInEnded,
+            format!(
+                "This device was signed out, because the server no longer accepts its sign-in \
+                 ({}). Sign in again.{lost}",
+                refusal.error_code().id()
+            ),
+        ));
     }
 
     /// One sync round: bind to the server's numbers if not yet, push, then pull until caught
@@ -776,6 +876,11 @@ impl Core {
         let outcome = self.sync_round(&mut report);
         let now = self.time.now_ms();
         let mut lines = Vec::new();
+        // A refresh token the secure store didn't keep shows once the round is otherwise fine.
+        let outcome = outcome.and_then(|()| match self.tokens.take_keep_failure() {
+            Some(why) => Err(not_kept(&why)),
+            None => Ok(()),
+        });
         let outcome = outcome.map_err(|e| self.scrubbed(e));
         let mut inner = self.lock();
         inner.problem = outcome.err();
@@ -944,6 +1049,8 @@ impl Core {
             link.forget_token();
         }
         drop(link);
+        // The refresh token, from the host's secure storage too (CORE-024).
+        self.tokens.forget();
 
         // 5. Forget everything this device kept for that server and account.
         let mut inner = self.lock();
@@ -1058,12 +1165,29 @@ impl Core {
     }
 
     pub fn dispatch(&self, action: Action) {
+        // A refresh refused on another thread since the last call, such as the event channel's.
+        self.end_refused_sign_in();
         let action = match action {
             Action::UseServer {
                 server_url,
                 access_token,
-            } => return self.use_server(server_url, access_token),
-            Action::SyncNow => return self.sync_now(),
+            } => {
+                self.use_server(server_url, Some(access_token));
+                return;
+            }
+            Action::SignedIn {
+                server_url,
+                access_token,
+                refresh_token,
+            } => return self.signed_in(server_url, access_token, refresh_token),
+            Action::ResumeSignIn { server_url } => {
+                self.use_server(server_url, None);
+                return;
+            }
+            Action::SyncNow => {
+                self.sync_now();
+                return self.end_refused_sign_in();
+            }
             Action::SignOut { forget_unsent } => return self.sign_out(forget_unsent, true),
             Action::ForgetServer => return self.sign_out(true, false),
             other => other,

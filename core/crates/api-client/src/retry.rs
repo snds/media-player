@@ -85,6 +85,13 @@ pub struct ClockJitter {
 
 impl Default for ClockJitter {
     fn default() -> ClockJitter {
+        // WebAssembly in a browser has no system clock: `SystemTime::now` panics there, so a
+        // client couldn't even be made. Jitter only spreads retries out, so a fixed seed does.
+        if cfg!(target_arch = "wasm32") {
+            return ClockJitter {
+                state: std::sync::Mutex::new(0x9e37_79b9_7f4a_7c15),
+            };
+        }
         let seed = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0x9e37_79b9_7f4a_7c15, |d| d.as_nanos() as u64)

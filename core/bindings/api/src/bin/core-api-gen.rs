@@ -128,24 +128,39 @@ const START_TS: &str = r#"  /** Boot the core. Refuses to run if the core and th
 "#;
 
 const TRANSPORTS_TS: &str = r#"
+/**
+ * Where the host keeps secrets (CORE-024). The core keeps one entry, the refresh token, and never
+ * writes a token anywhere else. Every call is synchronous.
+ */
+export interface SecureStore {
+  get(key: string): string | null | undefined;
+  /** `false` if it couldn't be kept. */
+  set(key: string, value: string): boolean;
+  delete(key: string): void;
+}
+
 /** The shape of the handle wasm-bindgen generates from core/bindings/wasm. */
 export interface WasmCoreHandle {
   invoke(method: string, argsJson: string): Promise<string>;
   listen(onChanges: (changesJson: string) => void): void;
+  useSecureStore?(store: SecureStore): void;
 }
 
 /**
  * `worker-wasm`: runs the core's WebAssembly build. `startCore` is its `CoreHandle.start`, which keeps
  * the sync state in memory, or `CoreHandle.open`, which keeps it in IndexedDB across reloads (CORE-118).
+ * `options.secureStore`, if given, is where the core keeps the refresh token (CORE-024).
  */
 export function wasmTransport(
   startCore: (configJson: string) => WasmCoreHandle | Promise<WasmCoreHandle>,
+  options: { secureStore?: SecureStore } = {},
 ): CoreTransport {
   let handle: WasmCoreHandle | undefined;
   const pending: Array<(changesJson: string) => void> = [];
   return {
     async start(configJson) {
       handle = await startCore(configJson);
+      if (options.secureStore) handle.useSecureStore?.(options.secureStore);
       pending.splice(0).forEach((f) => handle!.listen(f));
     },
     invoke(method, argsJson) {

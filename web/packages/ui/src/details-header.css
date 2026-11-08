@@ -1,0 +1,20 @@
+/* WEB-019: DetailsHeader. The same look the details page had, now in one place; DS-005 brings the real one. */
+.ui-details-header {
+  display: grid;
+  gap: var(--size-space-md);
+}
+
+.ui-details-header__title {
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-title-letter-spacing);
+  overflow-wrap: anywhere;
+}
+
+.ui-details-header__facts,
+.ui-details-header__summary {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-letter-spacing);
+}

@@ -58,6 +58,15 @@ export function timeLeft(entry: Pick<ContinueEntry, 'position_secs' | 'duration_
   return left < 1 ? 'Less than a minute left' : `${left} min left`;
 }
 
+/**
+ * How far a part-watched item has got, 0 to 1, for the bar on its card. Nothing when its length isn't
+ * known; the card's words ("38 min left") are what a screen reader hears.
+ */
+export function watchedShare(entry: Pick<ContinueEntry, 'position_secs' | 'duration_ms'>): number | undefined {
+  if (entry.duration_ms == null || entry.duration_ms <= 0) return undefined;
+  return Math.min(1, Math.max(0, (entry.position_secs * 1000) / entry.duration_ms));
+}
+
 /** A running time in words: "1 h 52 min", "6 min", "Under a minute". */
 export function runtime(ms: number | null | undefined): string | undefined {
   if (ms == null) return undefined;
@@ -76,7 +85,8 @@ export function factsLine(item: Pick<Item, 'year' | 'content_rating'>, durationM
 export interface Rail {
   id: 'continue' | 'next' | 'recent';
   title: string;
-  cards: { item: Item; extra?: string | undefined }[];
+  /** `extra` is said and shown on the card; `progress` (0 to 1) is drawn as a bar under it. */
+  cards: { item: Item; extra?: string | undefined; progress?: number | undefined }[];
 }
 
 /**
@@ -85,7 +95,7 @@ export interface Rail {
  */
 export function railsOf(home: HomeRails): Rail[] {
   const rails: Rail[] = [
-    { id: 'continue', title: 'Continue watching', cards: home.continue_watching.map((e) => ({ item: e.item, extra: timeLeft(e) })) },
+    { id: 'continue', title: 'Continue watching', cards: home.continue_watching.map((e) => ({ item: e.item, extra: timeLeft(e), progress: watchedShare(e) })) },
     { id: 'next', title: 'Next up', cards: home.next_up.map((item) => ({ item })) },
     { id: 'recent', title: 'Recently added', cards: home.recently_added.map((item) => ({ item })) },
   ];
@@ -153,60 +163,6 @@ export function jumpIndex(sorted: readonly Item[], letter: string): number | und
   const order = (l: string) => (l === '#' ? 0 : l.charCodeAt(0));
   const i = sorted.findIndex((item) => order(letterOf(item)) >= order(letter));
   return i < 0 ? undefined : i;
-}
-
-// ---- Keyboard and TV remote ----------------------------------------------------------------------------
-
-/**
- * How many cards fit across the grid, from each card's top edge as laid out: those on the first row
- * share its top. With no layout (all tops equal), every card counts as one row.
- */
-export function columnsOf(tops: readonly number[]): number {
-  if (tops.length === 0) return 1;
-  const first = tops[0]!;
-  const n = tops.findIndex((t) => Math.abs(t - first) > 1);
-  return n < 0 ? tops.length : Math.max(1, n);
-}
-
-/**
- * Where an arrow key moves focus in a grid of `count` cards, `columns` across, for a keyboard or a TV
- * remote's D-pad. Left and Right move along a row and stop at its ends; Up and Down move a row, and stop
- * at the top and bottom rather than wrapping, as on TV. Home and End go to the first and last card. Any
- * other key: undefined, so the browser keeps it. A one-row rail is a grid with `count` columns.
- *
- * With `pageRows` (how many rows fit on screen), Page Up and Page Down move that many rows in the same
- * column, stopping at the first and last rows; a long library grid is too tall to walk a row at a time.
- */
-export function gridMove(key: string, index: number, count: number, columns: number, pageRows?: number): number | undefined {
-  if (count === 0) return undefined;
-  const cols = Math.max(1, columns);
-  const col = index % cols;
-  const page = pageRows !== undefined ? Math.max(1, pageRows) * cols : undefined;
-  switch (key) {
-    case 'PageDown': {
-      if (page === undefined) return undefined;
-      let to = index + page;
-      while (to >= count) to -= cols;
-      return Math.max(index, to);
-    }
-    case 'PageUp':
-      if (page === undefined) return undefined;
-      return index - page >= 0 ? index - page : col;
-    case 'ArrowLeft':
-      return col === 0 ? index : index - 1;
-    case 'ArrowRight':
-      return col === cols - 1 || index === count - 1 ? index : index + 1;
-    case 'ArrowUp':
-      return index - cols >= 0 ? index - cols : index;
-    case 'ArrowDown':
-      return index + cols < count ? index + cols : index;
-    case 'Home':
-      return 0;
-    case 'End':
-      return count - 1;
-    default:
-      return undefined;
-  }
 }
 
 // ---- Versions and languages (WEB-034) ------------------------------------------------------------------
