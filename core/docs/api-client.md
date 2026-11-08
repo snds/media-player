@@ -10,7 +10,7 @@ _Written 2026-11-07. Code: [`core/crates/api-client`](../crates/api-client)._
 
 ## What it covers
 
-- Sign-in with a password, refresh, the session and sign-out. The client keeps the access token in memory and sends it as `Authorization: Bearer`. Keeping the refresh token is the app's job, in secure storage (CORE-024).
+- Sign-in with a password, refresh, the session and sign-out. The client keeps the access token in memory and sends it as `Authorization: Bearer`. With a refresher it refreshes by itself (below); the refresh token is kept only through a `TokenKeeper`, which the facade puts over the app's secure storage (CORE-024).
 - The server's discovery document.
 - Libraries, one library, and a library's files. The server has no item model yet.
 - Starting playback with `core_capabilities::DeviceCaps` and an optional `core_decision::UserChoice`, and stopping it.
@@ -49,6 +49,19 @@ The generator refuses any schema shape it doesn't know, rather than guessing. Ev
 
 Tests replace the clock and the random numbers, so they never really wait.
 
+## Silent refresh (CORE-024)
+
+`ApiClient::set_refresher` gives a client a `Refresher`. `TokenRefresher` (`src/refresh.rs`) is the one the core uses, one per server, shared by every client of it.
+
+- **A call the server answers with `401 AUTH.TOKEN_EXPIRED` refreshes once and is sent once more.** A call with no access token refreshes before its first try. The second answer stands, whatever it is: never a third try.
+- **Many callers, one refresh.** The refresher holds its lock across the refresh request. A caller whose stale token isn't the latest gets the latest with no request. A refresh token works once, and the server signs a device out when one is reused, so two refreshes at once would sign the device out.
+- **A refused refresh** (`401` or `403` from `POST /api/v1/auth/refresh`) is told to the `TokenKeeper` once, and every later caller gets the same answer with no request, until `use_token` starts a new sign-in.
+- **Anything else** (no answer, `429`, `5xx`) fails that call only. The refresh is a `POST`, so the retry rules below send it again only when it never reached the server.
+- **The new refresh token goes to the keeper** at once. If it can't keep it, the refresher holds it in memory and uses it next time, so a used one is never sent again.
+- `ApiClient::renew_token` is the same refresh for a caller that sends the token itself: the event channel's upgrade uses it once after a `401`.
+
+Tests: `tests/refresh.rs`, against the fake server.
+
 ## Errors and the catalogue
 
 **Every `ApiError` maps to one entry in the shared error catalogue** (`core/crates/errors`, CORE-080). `ApiError::error_code()` gives the code, and `entry()` gives its severity, whether retrying can help, and the fix.
@@ -64,5 +77,4 @@ The catalogue's `server_drift` test reads the server's spec and source, and fail
 
 - **TLS.** The one transport today, `PlainHttp`, speaks plain HTTP only and refuses `https://`. A TLS transport needs a library whose licence passes `deny.toml` first.
 - **WebAssembly.** The `Transport` trait is where the host's `fetch` goes. Nothing implements it yet.
-- **Refreshing by itself.** A `401` comes back to the app as a problem. Silent refresh is CORE-024.
 - **The event channel** (CORE-022) has its own write-up: [event-channel.md](event-channel.md). The generator describes its WebSocket route like any other call, with `101` as its one success.

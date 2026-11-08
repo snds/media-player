@@ -64,6 +64,27 @@ window.t = {
     db.close();
     return true;
   },
+  /** Gives the core a secure store kept in a plain object, and writes down every call (CORE-024). */
+  useSecureStore() {
+    window.secure = { entries: {}, calls: [] };
+    window.core.useSecureStore({
+      get(key) {
+        window.secure.calls.push(`get ${key}`);
+        return window.secure.entries[key] ?? null;
+      },
+      set(key, value) {
+        window.secure.calls.push(`set ${key}`);
+        window.secure.entries[key] = value;
+        return true;
+      },
+      delete(key) {
+        window.secure.calls.push(`delete ${key}`);
+        delete window.secure.entries[key];
+      },
+    });
+    return true;
+  },
+  secure: () => window.secure,
   /** The names of this site's databases. */
   async databases() {
     return (await indexedDB.databases()).map((d) => d.name);

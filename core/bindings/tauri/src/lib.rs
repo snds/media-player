@@ -43,6 +43,12 @@ impl Bridge {
         })
     }
 
+    /// The system's credential store, where the core keeps the refresh token (CORE-024): the
+    /// desktop app passes one over the Keychain, Credential Manager or the Secret Service.
+    pub fn use_secure_store(&self, store: std::sync::Arc<dyn core_api::SecureStore>) {
+        self.core.use_secure_store(store);
+    }
+
     /// Returns the reply, and the changes as JSON if any screen changed.
     pub async fn invoke(&self, method: &str, args_json: &str) -> (String, Option<String>) {
         let reply = router::invoke(&self.core, method, args_json).await;

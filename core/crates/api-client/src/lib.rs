@@ -12,6 +12,8 @@
 //! - [`sync`] turns sync events to and from their wire form, and pushes and pulls them for
 //!   a [`core_sync::SyncEngine`] (CORE-158, CORE-159).
 //! - [`events`] keeps the server's event channel open and reads what it sends (CORE-022).
+//! - [`refresh`] refreshes an expired access token by itself, once for many callers, and keeps
+//!   the refresh token only through a [`TokenKeeper`] (CORE-024).
 //!
 //! The full write-up is `core/docs/api-client.md`.
 
@@ -19,11 +21,13 @@ pub mod client;
 pub mod error;
 pub mod events;
 pub mod generated;
+pub mod refresh;
 pub mod retry;
 pub mod sync;
 pub mod transport;
 
-pub use client::{ApiClient, PlaybackStart, StartedPlayback, wipe_secret};
+pub use client::{ApiClient, PlaybackStart, Refresher, StartedPlayback, wipe_secret};
 pub use error::ApiError;
+pub use refresh::{TokenKeeper, TokenRefresher};
 pub use retry::RetryPolicy;
 pub use transport::{HttpRequest, HttpResponse, PlainHttp, Transport, TransportError};
