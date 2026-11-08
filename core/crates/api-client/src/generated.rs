@@ -711,8 +711,9 @@ pub struct TokenSet {
     pub profile_sync_id: i64,
     /// Seconds until the refresh token runs out.
     pub refresh_expires_in_secs: i64,
-    /// Swap this for a new pair before or after the access token runs out. It works once.
-    pub refresh_token: String,
+    /// Swap this for a new pair before or after the access token runs out. It works once. Left out when the request asked for it as a cookie (`X-Token-Transport`), because then only the browser's `refresh_cookie` holds it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refresh_token: Option<String>,
     /// The number this device writes sync events under.
     pub sync_device_id: i64,
     /// Always `bearer`.

@@ -182,6 +182,8 @@ macro_rules! error_catalogue {
             AuthTokenExpired = "AUTH.TOKEN_EXPIRED", ServerProblem, Info, false, RefreshSignIn, Everyone;
             AuthTokenRevoked = "AUTH.TOKEN_REVOKED", ServerProblem, Blocking, false, SignIn, Everyone;
             AuthForbidden = "AUTH.FORBIDDEN", ServerProblem, Blocking, false, AskAdmin, Everyone;
+            /// The browser's refresh cookie was asked for or sent without passing the same-origin checks (WEB-105).
+            AuthCookieRefused = "AUTH.COOKIE_REFUSED", ServerProblem, Blocking, false, Restart, Everyone;
             AuthFreshCheckRequired = "AUTH.FRESH_CHECK_REQUIRED", ServerProblem, Warn, false, ConfirmPassword, Everyone;
             AuthPasswordTooShort = "AUTH.PASSWORD_TOO_SHORT", ServerProblem, Warn, false, FixInput, Everyone;
             AuthPasswordIsUsername = "AUTH.PASSWORD_IS_USERNAME", ServerProblem, Warn, false, FixInput, Everyone;
