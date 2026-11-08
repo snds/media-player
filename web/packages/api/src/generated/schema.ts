@@ -531,7 +531,10 @@ export interface paths {
         put?: never;
         /**
          * Create a library.
-         * @description Reads a sample of each folder to detect its type. It doesn't start a scan.
+         * @description Reads a sample of each folder to detect its type, then queues the library's first scan, so its
+         *     items start to appear at once. Follow the scan with `library.scan_progressed` and
+         *     `library.items_changed` on the event channel, or with `POST /api/v1/libraries/{library_id}/scan`,
+         *     which returns the scan already queued or running.
          */
         post: operations["create_library"];
         delete?: never;
@@ -1919,6 +1922,7 @@ export interface components {
          *     can reach.
          * @example {
          *       "files_done": 300,
+         *       "files_expected": 4000,
          *       "files_seen": 1200,
          *       "job_id": "job_01J9",
          *       "library_id": "lib_01J9",
@@ -1931,6 +1935,14 @@ export interface components {
              * @description Files finished with so far, whatever the result.
              */
             files_done: number;
+            /**
+             * Format: int64
+             * @description About how many media files the scan covers in all. The server counts them by name alone, ahead
+             *     of the scan, which waits on reading each file, so an app can say "300 of about 4,000" early on.
+             *     Null until the count is done. Files added or removed while the scan runs can make it a little
+             *     off, so treat it as an estimate.
+             */
+            files_expected?: number | null;
             /**
              * Format: int64
              * @description Media files found so far.
