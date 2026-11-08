@@ -941,8 +941,14 @@ async fn runs_nobody_needs_stop_and_idle_sessions_go() {
             })
             .count() as u32
     };
+    // Exactly the limit, however fast the machine: the run's cutter waits there for the watcher. A
+    // run that could make the rest of this short clip before the watcher looked used to finish it.
     let made = count();
-    assert!((4..total).contains(&made), "{made} of {total} made");
+    assert!(made < total, "{made} of {total} made");
+    assert_eq!(
+        made, 4,
+        "{made} of {total} made, with the player at 0 and 4 allowed ahead"
+    );
     let film = path.to_string_lossy().into_owned();
     let running = || {
         std::process::Command::new("pgrep")

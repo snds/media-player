@@ -70,6 +70,9 @@ use crate::supervisor::{Feed, FeedError, FeedStarter, ProcessState, Supervised, 
 /// one, gets thrown away, because it won't get any more right by asking again.
 pub const INDEX_MISMATCH: &str = "the keyframe index doesn't match the film";
 
+/// How often a cutter that's far enough ahead looks to see whether the player has caught up.
+const HELD_POLL: Duration = Duration::from_millis(10);
+
 /// When the playlist claims every segment can be decoded from its own bytes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum IndependentClaim {
@@ -152,11 +155,24 @@ struct Shared {
     same: AtomicU64,
     /// The same, and didn't.
     differ: AtomicU64,
+    /// Where the player is: the segment the request in charge wants, or else the last one asked for.
+    last_requested: AtomicU32,
+    /// [`DvSessionConfig::ahead_segments`].
+    ahead: u32,
 }
 
 impl Shared {
     fn segment_path(&self, n: u32) -> PathBuf {
         segment_path(&self.dir, n)
+    }
+
+    /// The player has `ahead` segments waiting, one after another from where it is. A run's cutter
+    /// waits here before going on, and the session's watcher stops a run that's waiting. Without the
+    /// wait, a run could make far more than that, or the whole film, before the watcher looked.
+    fn far_enough_ahead(&self) -> bool {
+        let from = self.last_requested.load(Ordering::Relaxed);
+        let to = from.saturating_add(self.ahead);
+        to <= self.plan.segments.len() as u32 && (from..to).all(|n| self.segment_path(n).exists())
     }
 }
 
@@ -184,7 +200,6 @@ pub struct RemuxSession {
     control: AsyncMutex<Option<Run>>,
     /// Where to delete a cached index that turned out wrong.
     cached_index: Option<PathBuf>,
-    last_requested: AtomicU32,
     /// Goes up with every request.
     tickets: AtomicU64,
     /// The newest request still waiting, or 0. Only it may move the run, so two waiting requests far
@@ -296,12 +311,13 @@ impl RemuxSession {
                 stats: Mutex::new(Stats::default()),
                 same: AtomicU64::new(0),
                 differ: AtomicU64::new(0),
+                last_requested: AtomicU32::new(first),
+                ahead: config.ahead_segments,
             }),
             dir,
             frame_rate,
             control: AsyncMutex::new(None),
             cached_index,
-            last_requested: AtomicU32::new(first),
             tickets: AtomicU64::new(0),
             in_charge: Arc::new(AtomicU64::new(0)),
             runs_started: AtomicU32::new(0),
@@ -537,7 +553,7 @@ impl RemuxSession {
             return Err(SessionError::NoSuchSegment(n));
         }
         self.touch();
-        self.last_requested.store(n, Ordering::Relaxed);
+        self.shared.last_requested.store(n, Ordering::Relaxed);
         let ticket = self.tickets.fetch_add(1, Ordering::Relaxed) + 1;
         self.in_charge.store(ticket, Ordering::Relaxed);
         // Dropped when this request ends, however it ends. A player giving up cancels it midway.
@@ -559,6 +575,12 @@ impl RemuxSession {
                 .in_charge
                 .compare_exchange(0, ticket, Ordering::Relaxed, Ordering::Relaxed)
                 .map_or_else(|holder| holder == ticket, |_| true);
+            // The request in charge is where the player is. Another request may have come and gone
+            // since this one began, and the watcher mustn't stop the run this one is waiting for
+            // because of where that one was.
+            if may_move {
+                self.shared.last_requested.store(n, Ordering::Relaxed);
+            }
             self.ensure_covering(n, may_move).await?;
             if Instant::now() > deadline {
                 return Err(SessionError::TimedOut);
@@ -766,7 +788,8 @@ impl Drop for Waiting {
 }
 
 /// Stops a run once it's far enough ahead of the player, and keeps the disk within its limit. Ends with
-/// the session.
+/// the session. By then the run's cutter is already waiting (see [`Shared::far_enough_ahead`]), so
+/// what's made stops at the limit however fast the run is.
 async fn watch_over(session: Weak<RemuxSession>) {
     loop {
         tokio::time::sleep(Duration::from_millis(100)).await;
@@ -774,14 +797,14 @@ async fn watch_over(session: Weak<RemuxSession>) {
         if s.stopped.load(Ordering::Relaxed) {
             return;
         }
-        let requested = s.last_requested.load(Ordering::Relaxed);
+        let requested = s.shared.last_requested.load(Ordering::Relaxed);
         s.trim_disk(requested);
         let mut slot = s.control.lock().await;
         let Some(run) = slot.as_ref() else { continue };
         if run.process.state().is_over() {
             continue;
         }
-        if s.next_missing(requested) >= requested.saturating_add(s.config.ahead_segments)
+        if s.shared.far_enough_ahead()
             && let Some(run) = slot.take()
         {
             run.process.stop().await;
@@ -930,7 +953,18 @@ async fn cut_to_plan(
         }
         buf.extend_from_slice(&chunk[..read]);
         while let Some((kind, whole)) = next_box(&mut buf)? {
+            let reached = position.load(Ordering::Relaxed);
             cutter.handle_box(&kind, whole).await?;
+            // A segment was written. Enough waiting for the player means reading no further: FFmpeg
+            // fills its pipe and waits, and the watcher stops the run. Signs of life keep the waiting
+            // from looking like a hang. A run that can make the rest of the film in less time than
+            // the watcher takes to look still stops here, and doesn't finish the film.
+            if position.load(Ordering::Relaxed) != reached {
+                while shared.far_enough_ahead() {
+                    let _ = alive.send(());
+                    tokio::time::sleep(HELD_POLL).await;
+                }
+            }
         }
         let _ = alive.send(());
     }
