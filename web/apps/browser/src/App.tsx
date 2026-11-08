@@ -1,7 +1,7 @@
 import { createSignal, Match, onCleanup, onMount, Show, Switch, untrack, type JSX } from 'solid-js';
 import { ApiProblem, type Library, type MediaFile, type StartPlaybackResult } from '@web/api';
 import type { DeviceCaps } from '@web/capabilities';
-import { CachedReads, noCache, type CacheStore, type From } from '@web/data';
+import { CachedReads, memoryCache, noCache, type CacheStore, type From } from '@web/data';
 import type { PlayerAdapter } from '@web/player';
 import { StreamDetails, type DSMode } from '@web/ui';
 import type { CacheScope } from '@web/data';
@@ -35,7 +35,10 @@ export interface AppDeps {
   /** A player on this element. Its `id` is the engine's name in the report, such as `mse`. */
   createPlayer(video: HTMLVideoElement): PlayerAdapter;
   sleep?: (ms: number) => Promise<void>;
-  /** The cache for libraries and files (WEB-011). Without one, every read goes to the network. */
+  /**
+   * The cache for libraries and files (WEB-011). Without one, every read goes to the network. Never
+   * written on a shared computer, and emptied there (WEB-105).
+   */
   cache?: Promise<CacheStore>;
   /**
    * This tab's sessionStorage, only so an old copy of a refresh token saved there before the cookie can
@@ -115,14 +118,19 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     now: deps.now,
     setTimer: deps.setTimer,
     onEnded: (reason, scope) => ended(reason, scope),
+    onSharedComputer: () => sharedComputer(),
   });
   // Whether this browser is signed in lives in a cookie script can't read, so every start asks the server.
   const [screen, setScreen] = createSignal<Screen>({ name: 'restoring' });
   const [error, setError] = createSignal<string>();
   const [busy, setBusy] = createSignal<string>();
   const cache = untrack(() => props.deps.cache) ?? Promise.resolve(noCache);
+  // On a shared computer, saved answers live only in this tab's memory, and go at a reload (WEB-105).
+  const inMemory = memoryCache();
   // Cache-first reads for whoever is signed in. Replaced at each sign-in, and forgotten at sign-out.
   let reads: CachedReads | undefined;
+  // Whether `reads` saves to the cache on disk (`cache`) rather than to `inMemory`.
+  let readsOnDisk = false;
   // The last profile chosen in this browser (WEB-036).
   const memory = new ProfileMemory(deps.memory);
   // The profile this device is bound to, for "Watching as" and the switch form.
@@ -192,6 +200,24 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   const forgetScope = async (scope: CacheScope | undefined) => {
     if (scope) await new CachedReads(await cache, scope).forget();
     else await (await cache).clearAll();
+    await inMemory.clearAll();
+  };
+
+  /**
+   * The server says this is a shared-computer sign-in, at sign-in or at any refresh, including the one that
+   * picks it up after a reload (WEB-105). Nothing of it may stay on disk: every saved answer is deleted,
+   * reads move to memory, and no profile is remembered here.
+   */
+  const sharedComputer = () => {
+    memory.forget();
+    const scope = server.scope;
+    if (reads && readsOnDisk && scope) {
+      const leaving = reads;
+      reads = new CachedReads(inMemory, scope);
+      readsOnDisk = false;
+      void leaving.forget();
+    }
+    void cache.then((store) => store.clearAll());
   };
 
   /** The device was revoked, or its refresh token stopped working: back to the form, cache deleted. */
@@ -215,8 +241,11 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     const who = await whoAmI(server.client);
     server.setScope(who.scope);
     const leaving = reads;
-    const next = new CachedReads(await cache, who.scope);
+    // Asked after the sign-in or refresh that answered who this is, so it's the server's word.
+    const onDisk = server.sharedComputer !== true;
+    const next = new CachedReads(onDisk ? await cache : inMemory, who.scope);
     reads = next;
+    readsOnDisk = onDisk;
     setProfile(who.profile);
     // A new profile, or the first sign-in since one ended: no rails of anyone else's stay on screen.
     if (!leaving || leaving.scope !== next.scope) setRails(undefined);
@@ -229,16 +258,18 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
    * name, unless switching or on a shared computer. A remembered profile the server no longer has is
    * forgotten, and the sign-in tried once more without it.
    */
-  const enter = async (next: Entry): Promise<void> => {
-    const remembered = next.switching || next.shared ? undefined : memory.recall(next.username);
+  const enter = async (asked: Entry): Promise<void> => {
+    const remembered = asked.switching || asked.shared ? undefined : memory.recall(asked.username);
     let tokens;
     try {
-      tokens = await server.signIn(next.username, next.password, next.shared, remembered);
+      tokens = await server.signIn(asked.username, asked.password, asked.shared, remembered);
     } catch (error) {
       if (!remembered || !isNotFound(error)) throw error;
       memory.forget();
-      return enter(next);
+      return enter(asked);
     }
+    // From here on the server's word on whether this computer is shared, not the box on the form.
+    const next: Entry = { ...asked, shared: server.sharedComputer ?? asked.shared };
     const who = await startReads();
     const profiles = await listProfiles(server.client, who.scope.userId);
     if (shouldAsk(profiles.length, { switching: next.switching, shared: next.shared, remembered: remembered !== undefined })) {
@@ -309,9 +340,10 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     event.preventDefault();
     const form = new FormData(event.currentTarget as HTMLFormElement);
     const scope = server.scope;
-    // Kept as it was chosen at sign-in. After a reload this tab doesn't know; a remembered profile (only
-    // kept when it wasn't a shared computer) decides, and with none the safer choice is made.
-    const shared = server.keep ? server.keep === 'session-cookie' : !(scope && memory.recallFor(scope.userId));
+    // Kept as it was chosen at sign-in: the server says so in every answer, even after a reload. Only an
+    // older server that doesn't leaves a guess: a remembered profile (only kept when it wasn't a shared
+    // computer) decides, and with none the safer choice is made.
+    const shared = server.sharedComputer ?? !(scope && memory.recallFor(scope.userId));
     void run('Checking…', () =>
       enter({
         username: String(form.get('username') ?? ''),

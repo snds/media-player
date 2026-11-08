@@ -14,6 +14,9 @@ on:
       - 'core/crates/**'
       - '.github/workflows/web.yml'
   pull_request:
+    # ready_for_review: draft pull requests run nothing (each job's `if`), so a run starts when one
+    # is marked ready.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'web/**'
       - 'tokens/**'
@@ -24,12 +27,19 @@ on:
 permissions:
   contents: read
 
+# Which jobs run when: every job is Linux, so all of them run on every pull request that touches the
+# paths above, except drafts, and on every push to main. Mac and Windows rules are in core.yml and
+# server.yml.
+#
+# A new push to a pull request cancels the run it replaces. Runs on main finish, so their caches get
+# saved.
 concurrency:
   group: web-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   web:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -63,9 +73,11 @@ jobs:
 
   # The same LGPL FFmpeg build as server.yml's ffmpeg-linux job, with the same cache key, so whichever
   # workflow runs first builds it and the other gets it from the cache in seconds. The comments there
-  # explain the key, the 45 minutes, and why it's never uploaded as an artifact.
+  # explain the key, the 45 minutes, why it's never uploaded as an artifact, and why it's saved from
+  # pull requests too. e2e needs this job, so a draft skips both.
   ffmpeg-linux:
     name: Build the LGPL FFmpeg (Linux)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
@@ -118,6 +130,8 @@ jobs:
         with:
           workspaces: server
           shared-key: web-e2e
+          # Saved only from main, as in server.yml: pull requests read main's copy.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.FFMPEG_LGPL_OUT }}
