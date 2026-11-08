@@ -9,8 +9,17 @@ use std::collections::HashMap;
 
 use sqlx::{Any, Transaction};
 
-use crate::files::{FILE_ROW_COLUMNS, FileRow, StreamRow};
+use crate::files::{FILE_ROW_COLUMNS, FileRow, StreamRow, prefixed};
+use crate::libraries::{ContentFilter, LibraryFilter};
 use crate::{Db, DbError, new_id, now_ms};
+
+/// Joins an item, aliased `i`, to its parent and grandparent, for [`ITEM_RATING_AGE`].
+const ITEM_RATING_JOINS: &str = " LEFT JOIN items rp ON rp.id = i.parent_id
+     LEFT JOIN items rg ON rg.id = rp.parent_id";
+
+/// The youngest age an item's rating allows: its own, or else its parent's, or its grandparent's,
+/// the same rule as [`Db::file_rating`]. NULL when none is known, which a ceiling leaves out.
+const ITEM_RATING_AGE: &str = "COALESCE(i.rating_min_age, rp.rating_min_age, rg.rating_min_age)";
 
 /// What an item is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -298,8 +307,8 @@ impl ItemEdit {
 pub struct FileRating {
     /// The item the file belongs to. `None` for a file not matched to any.
     pub item_id: Option<String>,
-    /// The youngest age allowed. `None` when no rating is known, which SRV-291 has to treat
-    /// with care: it isn't the same as "suitable for all".
+    /// The youngest age allowed. `None` when no rating is known, which isn't the same as
+    /// "suitable for all": a profile with a ceiling can't reach it (SRV-291).
     pub min_age: Option<i64>,
 }
 
@@ -442,6 +451,46 @@ impl Db {
         .await?)
     }
 
+    /// One item by ID, if the filter lets this caller reach it: its library, and its rating under
+    /// a ceiling (see [`ContentFilter::max_age`]). An item that doesn't exist and one the caller
+    /// can't reach come out the same, in SQL.
+    pub async fn item_filtered(
+        &self,
+        id: &str,
+        filter: ContentFilter<'_>,
+    ) -> Result<Option<ItemRow>, DbError> {
+        let granted = match filter.libraries {
+            LibraryFilter::Nothing => return Ok(None),
+            LibraryFilter::All => None,
+            LibraryFilter::GrantedTo(profile_id) => Some(profile_id),
+        };
+        let columns = prefixed(ITEM_COLUMNS, "i");
+        let mut sql = format!("SELECT {columns} FROM items i");
+        if granted.is_some() {
+            sql.push_str(" JOIN profile_library_access a ON a.library_id = i.library_id");
+        }
+        if filter.max_age.is_some() {
+            sql.push_str(ITEM_RATING_JOINS);
+        }
+        sql.push_str(" WHERE i.id = $1");
+        let mut next = 2;
+        if granted.is_some() {
+            sql.push_str(&format!(" AND a.profile_id = ${next}"));
+            next += 1;
+        }
+        if filter.max_age.is_some() {
+            sql.push_str(&format!(" AND {ITEM_RATING_AGE} <= ${next}"));
+        }
+        let mut query = sqlx::query_as::<_, ItemRow>(sqlx::AssertSqlSafe(sql)).bind(id);
+        if let Some(profile_id) = granted {
+            query = query.bind(profile_id);
+        }
+        if let Some(age) = filter.max_age {
+            query = query.bind(age);
+        }
+        Ok(query.fetch_optional(&self.pool).await?)
+    }
+
     /// One page of a library's items in ID order, starting after `after`. With no parent, the
     /// top level: films and shows. With a parent, its seasons or episodes.
     pub async fn items_page(
@@ -451,34 +500,50 @@ impl Db {
         after: Option<&str>,
         limit: i64,
     ) -> Result<Vec<ItemRow>, DbError> {
-        let after = after.unwrap_or("");
-        Ok(match parent_id {
-            None => {
-                sqlx::query_as::<_, ItemRow>(sqlx::AssertSqlSafe(format!(
-                    "SELECT {ITEM_COLUMNS} FROM items
-                     WHERE library_id = $1 AND parent_id IS NULL AND id > $2
-                     ORDER BY id ASC LIMIT $3"
-                )))
-                .bind(library_id)
-                .bind(after)
-                .bind(limit)
-                .fetch_all(&self.pool)
-                .await?
+        self.items_page_rated(library_id, parent_id, after, limit, None)
+            .await
+    }
+
+    /// The same, keeping only items a profile with this ceiling may see (see
+    /// [`ContentFilter::max_age`]). The ceiling is in the SQL, so a page is full and its cursor is
+    /// the last item shown. Whether the parent itself may be seen is the caller's to check.
+    pub async fn items_page_rated(
+        &self,
+        library_id: &str,
+        parent_id: Option<&str>,
+        after: Option<&str>,
+        limit: i64,
+        max_age: Option<i64>,
+    ) -> Result<Vec<ItemRow>, DbError> {
+        let columns = prefixed(ITEM_COLUMNS, "i");
+        let mut sql = format!("SELECT {columns} FROM items i");
+        if max_age.is_some() {
+            sql.push_str(ITEM_RATING_JOINS);
+        }
+        sql.push_str(" WHERE i.library_id = $1 AND i.id > $2");
+        let mut next = 3;
+        match parent_id {
+            None => sql.push_str(" AND i.parent_id IS NULL"),
+            Some(_) => {
+                sql.push_str(&format!(" AND i.parent_id = ${next}"));
+                next += 1;
             }
-            Some(parent) => {
-                sqlx::query_as::<_, ItemRow>(sqlx::AssertSqlSafe(format!(
-                    "SELECT {ITEM_COLUMNS} FROM items
-                     WHERE library_id = $1 AND parent_id = $2 AND id > $3
-                     ORDER BY id ASC LIMIT $4"
-                )))
-                .bind(library_id)
-                .bind(parent)
-                .bind(after)
-                .bind(limit)
-                .fetch_all(&self.pool)
-                .await?
-            }
-        })
+        }
+        if max_age.is_some() {
+            sql.push_str(&format!(" AND {ITEM_RATING_AGE} <= ${next}"));
+            next += 1;
+        }
+        sql.push_str(&format!(" ORDER BY i.id ASC LIMIT ${next}"));
+        let mut query = sqlx::query_as::<_, ItemRow>(sqlx::AssertSqlSafe(sql))
+            .bind(library_id)
+            .bind(after.unwrap_or(""));
+        if let Some(parent) = parent_id {
+            query = query.bind(parent);
+        }
+        if let Some(age) = max_age {
+            query = query.bind(age);
+        }
+        Ok(query.bind(limit).fetch_all(&self.pool).await?)
     }
 
     /// How many items a library has, of every kind.

@@ -1,5 +1,25 @@
-use crate::libraries::LibraryFilter;
+use crate::libraries::{ContentFilter, LibraryFilter};
 use crate::{Db, DbError, map_unique, new_id};
+
+/// Joins a file, aliased `f`, to its item and the item's parents, for [`FILE_RATING_AGE`].
+pub(crate) const FILE_RATING_JOINS: &str = " LEFT JOIN items ri ON ri.id = f.item_id
+     LEFT JOIN items rp ON rp.id = ri.parent_id
+     LEFT JOIN items rg ON rg.id = rp.parent_id";
+
+/// The youngest age a file's rating allows: its item's own, or else its season's, or its show's.
+/// NULL for a file with no item or no known rating, and NULL is never `<=` anything, so a ceiling
+/// leaves such a file out.
+pub(crate) const FILE_RATING_AGE: &str =
+    "COALESCE(ri.rating_min_age, rp.rating_min_age, rg.rating_min_age)";
+
+/// A list of columns, each with this table alias in front.
+pub(crate) fn prefixed(columns: &str, alias: &str) -> String {
+    columns
+        .split(',')
+        .map(|c| format!("{alias}.{}", c.trim()))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
 
 /// What a scan needs to know to decide whether a file changed.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -154,39 +174,49 @@ pub struct PlayableFile {
 }
 
 impl Db {
-    /// One file, if the filter lets this caller reach its library. A file that doesn't exist and one
-    /// the caller can't reach come out the same, in SQL, so nothing above this can tell them apart.
-    pub async fn playable_file(
+    /// One file, if the filter lets this caller reach it: its library, and its rating under a
+    /// ceiling. A file that doesn't exist and one the caller can't reach come out the same, in SQL,
+    /// so nothing above this can tell them apart.
+    pub async fn playable_file<'a>(
         &self,
         file_id: &str,
-        filter: LibraryFilter<'_>,
+        filter: impl Into<ContentFilter<'a>>,
     ) -> Result<Option<PlayableFile>, DbError> {
-        const COLUMNS: &str = "SELECT f.id, f.library_id, d.path AS folder_path, f.relative_path,
+        let filter = filter.into();
+        let granted = match filter.libraries {
+            LibraryFilter::Nothing => return Ok(None),
+            LibraryFilter::All => None,
+            LibraryFilter::GrantedTo(profile_id) => Some(profile_id),
+        };
+        let mut sql = String::from(
+            "SELECT f.id, f.library_id, d.path AS folder_path, f.relative_path,
                     f.size_bytes, f.modified_at_ms, f.probe_status, f.container, f.missing_since_ms
              FROM media_files f
-             JOIN library_folders d ON d.id = f.folder_id";
-        Ok(match filter {
-            LibraryFilter::Nothing => None,
-            LibraryFilter::All => {
-                sqlx::query_as::<_, PlayableFile>(sqlx::AssertSqlSafe(format!(
-                    "{COLUMNS} WHERE f.id = $1"
-                )))
-                .bind(file_id)
-                .fetch_optional(&self.pool)
-                .await?
-            }
-            LibraryFilter::GrantedTo(profile_id) => {
-                sqlx::query_as::<_, PlayableFile>(sqlx::AssertSqlSafe(format!(
-                    "{COLUMNS}
-                     JOIN profile_library_access a ON a.library_id = f.library_id
-                     WHERE f.id = $1 AND a.profile_id = $2"
-                )))
-                .bind(file_id)
-                .bind(profile_id)
-                .fetch_optional(&self.pool)
-                .await?
-            }
-        })
+             JOIN library_folders d ON d.id = f.folder_id",
+        );
+        if granted.is_some() {
+            sql.push_str(" JOIN profile_library_access a ON a.library_id = f.library_id");
+        }
+        if filter.max_age.is_some() {
+            sql.push_str(FILE_RATING_JOINS);
+        }
+        sql.push_str(" WHERE f.id = $1");
+        let mut next = 2;
+        if granted.is_some() {
+            sql.push_str(&format!(" AND a.profile_id = ${next}"));
+            next += 1;
+        }
+        if filter.max_age.is_some() {
+            sql.push_str(&format!(" AND {FILE_RATING_AGE} <= ${next}"));
+        }
+        let mut query = sqlx::query_as::<_, PlayableFile>(sqlx::AssertSqlSafe(sql)).bind(file_id);
+        if let Some(profile_id) = granted {
+            query = query.bind(profile_id);
+        }
+        if let Some(age) = filter.max_age {
+            query = query.bind(age);
+        }
+        Ok(query.fetch_optional(&self.pool).await?)
     }
 
     /// The stored state of a file, if the scan has seen it before.
@@ -397,17 +427,48 @@ impl Db {
         after: Option<&str>,
         limit: i64,
     ) -> Result<Vec<FileRow>, DbError> {
-        Ok(sqlx::query_as::<_, FileRow>(sqlx::AssertSqlSafe(format!(
-            "SELECT {FILE_ROW_COLUMNS}
-             FROM media_files
-             WHERE library_id = $1 AND id > $2
-             ORDER BY id ASC LIMIT $3"
-        )))
-        .bind(library_id)
-        .bind(after.unwrap_or(""))
-        .bind(limit)
-        .fetch_all(&self.pool)
-        .await?)
+        self.files_page_rated(library_id, after, limit, None).await
+    }
+
+    /// The same, keeping only files a profile with this ceiling may see (see
+    /// [`ContentFilter::max_age`]). The ceiling is in the SQL, so a page is full and its cursor is
+    /// the last file shown.
+    pub async fn files_page_rated(
+        &self,
+        library_id: &str,
+        after: Option<&str>,
+        limit: i64,
+        max_age: Option<i64>,
+    ) -> Result<Vec<FileRow>, DbError> {
+        let after = after.unwrap_or("");
+        let columns = prefixed(FILE_ROW_COLUMNS, "f");
+        Ok(match max_age {
+            None => {
+                sqlx::query_as::<_, FileRow>(sqlx::AssertSqlSafe(format!(
+                    "SELECT {columns} FROM media_files f
+                     WHERE f.library_id = $1 AND f.id > $2
+                     ORDER BY f.id ASC LIMIT $3"
+                )))
+                .bind(library_id)
+                .bind(after)
+                .bind(limit)
+                .fetch_all(&self.pool)
+                .await?
+            }
+            Some(age) => {
+                sqlx::query_as::<_, FileRow>(sqlx::AssertSqlSafe(format!(
+                    "SELECT {columns} FROM media_files f {FILE_RATING_JOINS}
+                     WHERE f.library_id = $1 AND f.id > $2 AND {FILE_RATING_AGE} <= $3
+                     ORDER BY f.id ASC LIMIT $4"
+                )))
+                .bind(library_id)
+                .bind(after)
+                .bind(age)
+                .bind(limit)
+                .fetch_all(&self.pool)
+                .await?
+            }
+        })
     }
 
     /// The streams of a library's files whose IDs fall in a page's range, in one query.
