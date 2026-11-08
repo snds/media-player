@@ -28,7 +28,7 @@ pub use tags::EmbeddedTags;
 
 /// Goes into every match signature. Changing how matching works means changing this, so the next
 /// scan matches every file again.
-pub const MATCH_VERSION: &str = "m1";
+pub const MATCH_VERSION: &str = "m2";
 
 /// How a file is matched: as a film, or as an episode of a show.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,7 +51,7 @@ pub fn layout_for(library_type: ContentType, relative: &str) -> Option<Layout> {
     match library_type {
         ContentType::Movies => Some(Layout::Movie),
         ContentType::Shows => Some(Layout::Episode),
-        ContentType::Unknown => Some(if filename::parse_episode(relative).is_some() {
+        ContentType::Unknown => Some(if filename::looks_like_episode(relative) {
             Layout::Episode
         } else {
             Layout::Movie
@@ -167,6 +167,9 @@ fn confidence(title_source: FieldSource, has_ids: bool, has_year: bool) -> i64 {
     }
 }
 
+/// How sure matching is of a season, and its episodes, when season 1 was only assumed.
+const GUESSED_SEASON_PCT: i64 = 50;
+
 fn match_movie(input: &LocalInput<'_>) -> LocalMatch {
     let nfo = nfo_of(input.own_nfo, NfoKind::Movie);
     let tags = input.tags;
@@ -216,10 +219,11 @@ fn match_episode(input: &LocalInput<'_>) -> Option<LocalMatch> {
     let tags = input.tags;
     let name = filename::parse_episode(input.relative_path);
 
-    let season = own
-        .and_then(|n| n.season)
-        .or(tags.season)
-        .or(name.as_ref().map(|n| n.season))?;
+    let season_known = own.and_then(|n| n.season).or(tags.season);
+    // A number alone, as anime releases use, says nothing of the season, and season 1 is a
+    // guess. The review queue (SRV-058) should see it.
+    let season_guessed = season_known.is_none() && name.as_ref().is_some_and(|n| n.season_guessed);
+    let season = season_known.or(name.as_ref().map(|n| n.season))?;
     let number = own
         .and_then(|n| n.episode)
         .or(tags.episode)
@@ -289,7 +293,11 @@ fn match_episode(input: &LocalInput<'_>) -> Option<LocalMatch> {
         season_number: Some(season),
         episode_number: None,
         match_source: FieldSource::Filename,
-        confidence_pct: 100,
+        confidence_pct: if season_guessed {
+            GUESSED_SEASON_PCT
+        } else {
+            100
+        },
     };
 
     // The episode itself.
@@ -309,7 +317,11 @@ fn match_episode(input: &LocalInput<'_>) -> Option<LocalMatch> {
     keys.push(format!("e:{number}"));
     let episode = ItemFacts {
         keys,
-        confidence_pct: confidence(title.source, !ids.is_empty(), true),
+        confidence_pct: if season_guessed {
+            GUESSED_SEASON_PCT
+        } else {
+            confidence(title.source, !ids.is_empty(), true)
+        },
         match_source: title.source,
         external_ids: ids,
         sort_title: Some(Sourced::new(format!("{number:05}"), FieldSource::Filename)),
@@ -542,6 +554,76 @@ mod tests {
             )),
             None,
             "no numbers anywhere"
+        );
+    }
+
+    #[test]
+    fn a_guessed_season_is_marked_as_unsure_and_an_nfo_settles_it() {
+        let none = EmbeddedTags::default();
+        let path = "Iron Petal/[Kumo] Iron Petal - 12 [1080p].mkv";
+        let m = match_local(&input(Layout::Episode, path, None, None, &none)).unwrap();
+        let MatchTarget::Episode {
+            season, episode, ..
+        } = &m.target
+        else {
+            panic!()
+        };
+        assert_eq!(
+            (season.season_number, episode.episode_number),
+            (Some(1), Some(12))
+        );
+        assert_eq!((season.confidence_pct, episode.confidence_pct), (50, 50));
+
+        // An NFO that names the season beats the name, and nothing is guessed.
+        let own = nfo::parse(
+            b"<episodedetails><title>Rust</title><season>2</season><episode>1</episode></episodedetails>",
+        )
+        .unwrap();
+        let m = match_local(&input(Layout::Episode, path, Some(&own), None, &none)).unwrap();
+        let MatchTarget::Episode {
+            season, episode, ..
+        } = &m.target
+        else {
+            panic!()
+        };
+        assert_eq!(
+            (season.season_number, episode.episode_number),
+            (Some(2), Some(1))
+        );
+        assert_eq!(episode.title.value, "Rust");
+        assert_eq!((season.confidence_pct, episode.confidence_pct), (100, 95));
+
+        // A season folder names it too.
+        let m = match_local(&input(
+            Layout::Episode,
+            "Iron Petal/Season 2/[Kumo] Iron Petal - 12 [1080p].mkv",
+            None,
+            None,
+            &none,
+        ))
+        .unwrap();
+        let MatchTarget::Episode { season, .. } = &m.target else {
+            panic!()
+        };
+        assert_eq!(
+            (season.season_number, season.confidence_pct),
+            (Some(2), 100)
+        );
+    }
+
+    #[test]
+    fn a_mixed_library_takes_a_number_alone_as_part_of_a_film() {
+        assert_eq!(
+            layout_for(ContentType::Unknown, "Station 12 - 2.mkv"),
+            Some(Layout::Movie)
+        );
+        assert_eq!(
+            layout_for(ContentType::Unknown, "Ledger/Ledger 2024-03-15.mkv"),
+            Some(Layout::Episode)
+        );
+        assert_eq!(
+            layout_for(ContentType::Shows, "Station 12 - 2.mkv"),
+            Some(Layout::Episode)
         );
     }
 
