@@ -72,6 +72,8 @@ pub struct Config {
     pub retime_ms: Option<u64>,
     pub rules: Rules,
     pub workload: Workload,
+    /// Of restarts while online, how many are a sign-out and a new sign-in instead (CORE-119).
+    pub sign_out_pct: u64,
 }
 
 /// The rules the spike called "plan rules": no compaction, no client guard, and a reset
@@ -116,6 +118,7 @@ impl Config {
             retime_ms: None,
             rules: SPIKE_PLAN,
             workload: Workload::SpikeRawWatched,
+            sign_out_pct: 0,
         }
     }
 
@@ -471,6 +474,13 @@ pub fn matrix() -> Vec<Config> {
             ..s(
                 "p11-shipped-no-reset",
                 "Shipped rules, nobody presses Start over or Mark unwatched",
+            )
+        },
+        Config {
+            sign_out_pct: 40,
+            ..s(
+                "p16-shipped-sign-outs",
+                "Shipped rules, 40% of restarts while online are a sign-out and a new sign-in",
             )
         },
         // CORE-148 is open, so DR-52 rule A stays one switch away. These rows run it with

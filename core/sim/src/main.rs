@@ -1,4 +1,4 @@
-//! core-sim matrix [--runs N] [--only A,B] [--store memory|sqlite] | attacks | replay --config NAME --seed N
+//! core-sim matrix [--runs N] [--only A,B] [--store memory|sqlite|kv] | attacks | replay --config NAME --seed N
 use core_sim::{attacks, scenario, world};
 use std::time::Instant;
 
@@ -14,7 +14,7 @@ fn main() {
         Some("matrix") => matrix(
             arg(&args, "--runs").map_or(10_000, |r| r.parse().expect("--runs")),
             arg(&args, "--only"),
-            arg(&args, "--store").as_deref() == Some("sqlite"),
+            arg(&args, "--store").unwrap_or_else(|| "memory".to_owned()),
         ),
         Some("attacks") => print_attacks(),
         Some("replay") => {
@@ -32,12 +32,12 @@ fn main() {
             println!("{o:#?}");
         }
         _ => eprintln!(
-            "usage: core-sim matrix [--runs N] [--only A,B] [--store memory|sqlite] | attacks | replay --config NAME --seed N"
+            "usage: core-sim matrix [--runs N] [--only A,B] [--store memory|sqlite|kv] | attacks | replay --config NAME --seed N"
         ),
     }
 }
 
-fn matrix(runs: u64, only: Option<String>, sqlite: bool) {
+fn matrix(runs: u64, only: Option<String>, store: String) {
     let mut configs = scenario::matrix();
     if let Some(only) = only {
         configs.retain(|c| only.split(',').any(|n| n == c.name));
@@ -47,14 +47,14 @@ fn matrix(runs: u64, only: Option<String>, sqlite: bool) {
         let handles: Vec<_> = configs
             .iter()
             .map(|c| {
-                s.spawn(move || {
-                    if sqlite {
-                        world::run_many_on(c, runs, &|| {
-                            core_store::SqliteStore::open_in_memory().expect("sqlite")
-                        })
-                    } else {
-                        world::run_many(c, runs)
-                    }
+                let store = store.as_str();
+                s.spawn(move || match store {
+                    "sqlite" => world::run_many_on(c, runs, &|| {
+                        core_store::SqliteStore::open_in_memory().expect("sqlite")
+                    }),
+                    "kv" => world::run_many_on(c, runs, &world::KvHost::new),
+                    "memory" => world::run_many(c, runs),
+                    other => panic!("--store {other}: memory, sqlite or kv"),
                 })
             })
             .collect();
@@ -63,10 +63,10 @@ fn matrix(runs: u64, only: Option<String>, sqlite: bool) {
             .map(|h| h.join().expect("run"))
             .collect()
     });
-    let store = if sqlite {
-        "SQLite (in memory)"
-    } else {
-        "memory"
+    let store = match store.as_str() {
+        "sqlite" => "SQLite (in memory)",
+        "kv" => "the browser's key-value store, reloaded from its written entries at each restart",
+        _ => "memory",
     };
     println!("runs per config: {runs}. Seeds 0..{runs}. 3 devices plus server. Store: {store}.");
     println!(
@@ -112,7 +112,7 @@ fn matrix(runs: u64, only: Option<String>, sqlite: bool) {
     println!("Coverage and first failing seeds:");
     for (c, t) in configs.iter().zip(&tallies) {
         println!(
-            "{} causal_plausible_runs={} events={} pushed={} dup_deliveries={} late_arrivals={} restarts={} purges={} offline_periods={} longest_offline_days={:.1} cross_device_ties={} max_marks={} healthy_hlc_lead_days={:.3} retimed={} clock_recoveries={} ignored_remote_times={} unwatched_past_90pct={} lost_items={} reset_items={} cw_items_with_later_progress={} lww_checked={} plays_bad={} first_diverged={:?} first_lost={:?} secs={:.2} | {}",
+            "{} causal_plausible_runs={} events={} pushed={} dup_deliveries={} late_arrivals={} restarts={} purges={} offline_periods={} longest_offline_days={:.1} cross_device_ties={} max_marks={} healthy_hlc_lead_days={:.3} retimed={} clock_recoveries={} ignored_remote_times={} sign_outs={} unwatched_past_90pct={} lost_items={} reset_items={} cw_items_with_later_progress={} lww_checked={} plays_bad={} first_diverged={:?} first_lost={:?} secs={:.2} | {}",
             c.name,
             t.clock_violation_plausible_runs,
             t.events,
@@ -129,6 +129,7 @@ fn matrix(runs: u64, only: Option<String>, sqlite: bool) {
             t.retimed,
             t.clock_recoveries,
             t.ignored_remote_times,
+            t.sign_outs,
             t.unwatched_past_point,
             t.lost_items,
             t.reset_items,

@@ -11,7 +11,7 @@ use crate::rng::Rng;
 use crate::scenario::{
     Config, CursorKind, DAY, HOUR, MIN, PurgeLoss, SEC, ServerCompaction, Workload,
 };
-use core_store::SqliteStore;
+use core_store::{KvStore, SqliteStore};
 use core_sync::rules::{Dedup, TieBreak};
 use core_sync::server::Compaction;
 use core_sync::{
@@ -20,6 +20,7 @@ use core_sync::{
     ServerConfig, ServerLog, SyncEngine, SyncStore, UserAction, View,
 };
 use std::collections::{BTreeMap, BTreeSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 pub const ITEMS: u64 = 3;
 pub const DURATION: u32 = 7200;
@@ -64,16 +65,49 @@ pub struct Outcome {
     pub retimed: u32,
     pub clock_recoveries: u32,
     pub ignored_remote_times: u32,
+    pub sign_outs: u32,
+    /// Only in an audited run: a device showed something else after its store was opened again.
+    pub reopen_changed_view: bool,
+    /// Only in an audited run ([`run_audited`]): what each device held, step by step.
+    pub checkpoints: Vec<Checkpoint>,
     pub trace: Vec<String>,
 }
 
-/// What the simulator needs from a backend, on top of [`SyncStore`]: its restart, purge and
-/// lost-clock events.
+/// One device's state at one point of an audited run, as a hash. Two stores that behave the
+/// same give the same checkpoints, in the same order.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Checkpoint {
+    /// The step of the run, counting from 0. The quiet-down at the end counts on from there.
+    pub step: u32,
+    pub device: u8,
+    pub what: Taken,
+    pub hash: u64,
+}
+
+/// Which state a [`Checkpoint`] took.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Taken {
+    /// The batch the device offered to send, before the network shuffled it.
+    Batch,
+    /// What the user sees (the view), the clock, the cursor and the unsent queue, after a step.
+    Step,
+    /// All of that and the whole event log, just after a restart opened the store again.
+    Restart,
+    /// The same, just after a sign-out erased the store and a new sign-in opened it.
+    SignOut,
+    /// The same, at the end, after every device restarted once more.
+    End,
+}
+
+/// What the simulator needs from a backend, on top of [`SyncStore`]: its restart, purge,
+/// lost-clock and sign-out events.
 pub trait SimStore: SyncStore {
     fn purge(&mut self);
     fn lose_clock(&mut self);
     fn set_clock(&mut self, clock: ClockState);
     fn restart(self) -> Self;
+    /// Forget everything, as a sign-out does (CORE-169).
+    fn sign_out(&mut self);
 }
 
 impl SimStore for MemoryStore {
@@ -88,6 +122,9 @@ impl SimStore for MemoryStore {
     }
     fn restart(self) -> Self {
         self
+    }
+    fn sign_out(&mut self) {
+        *self = MemoryStore::new();
     }
 }
 
@@ -104,6 +141,153 @@ impl SimStore for SqliteStore {
     /// A file-backed store really closes and opens again here.
     fn restart(self) -> Self {
         self.reopened().expect("store")
+    }
+    fn sign_out(&mut self) {
+        self.erase_everything().expect("store");
+    }
+}
+
+/// The browser's store (CORE-118) as the browser's host runs it, with a plain map standing in
+/// for IndexedDB. After every call that changes something, the host writes what the store
+/// handed out. A restart is a page reload: the store is dropped, and a new one is loaded from
+/// the map alone. So anything the store forgot to hand out is gone after a restart, as it
+/// would be in the browser.
+#[derive(Debug)]
+pub struct KvHost {
+    store: KvStore,
+    saved: BTreeMap<String, String>,
+    /// A broken host, for the negative controls: writes to keys starting with this are lost.
+    loses: Option<&'static str>,
+}
+
+impl Default for KvHost {
+    fn default() -> Self {
+        KvHost::new()
+    }
+}
+
+impl KvHost {
+    pub fn new() -> KvHost {
+        let mut host = KvHost {
+            store: KvStore::new(),
+            saved: BTreeMap::new(),
+            loses: None,
+        };
+        host.write();
+        host
+    }
+
+    /// A host that never writes keys starting with `prefix`. Only to prove the checks see it.
+    pub fn losing(prefix: &'static str) -> KvHost {
+        KvHost {
+            loses: Some(prefix),
+            ..KvHost::new()
+        }
+    }
+
+    /// What the host has written: the browser's IndexedDB.
+    pub fn saved(&self) -> &BTreeMap<String, String> {
+        &self.saved
+    }
+
+    fn write(&mut self) {
+        let mut writes = self.store.take_writes();
+        if let Some(prefix) = self.loses {
+            writes.entries.retain(|k, _| !k.starts_with(prefix));
+        }
+        writes.apply_to(&mut self.saved);
+    }
+
+    fn reload(&mut self) {
+        self.write();
+        self.store = KvStore::load(self.saved.clone()).expect("the saved entries load");
+        // Loading writes nothing, except the format into a map that had nothing at all.
+        self.write();
+    }
+
+    fn written<T>(
+        &mut self,
+        result: Result<T, core_sync::StoreError>,
+    ) -> Result<T, core_sync::StoreError> {
+        self.write();
+        result
+    }
+}
+
+impl SyncStore for KvHost {
+    fn load_clock(&self) -> Result<Option<ClockState>, core_sync::StoreError> {
+        self.store.load_clock()
+    }
+    fn save_clock(&mut self, clock: &ClockState) -> Result<(), core_sync::StoreError> {
+        let r = self.store.save_clock(clock);
+        self.written(r)
+    }
+    fn commit_local(
+        &mut self,
+        events: &[Event],
+        clock: &ClockState,
+    ) -> Result<(), core_sync::StoreError> {
+        let r = self.store.commit_local(events, clock);
+        self.written(r)
+    }
+    fn queue(&self) -> Result<Vec<Event>, core_sync::StoreError> {
+        self.store.queue()
+    }
+    fn queue_len(&self) -> Result<usize, core_sync::StoreError> {
+        self.store.queue_len()
+    }
+    fn remove_from_queue(&mut self, ids: &[EventId]) -> Result<(), core_sync::StoreError> {
+        let r = self.store.remove_from_queue(ids);
+        self.written(r)
+    }
+    fn forget_queued(&mut self, ids: &[EventId]) -> Result<(), core_sync::StoreError> {
+        let r = self.store.forget_queued(ids);
+        self.written(r)
+    }
+    fn load_cursor(&self) -> Result<Cursor, core_sync::StoreError> {
+        self.store.load_cursor()
+    }
+    fn save_cursor(&mut self, cursor: Cursor) -> Result<(), core_sync::StoreError> {
+        let r = self.store.save_cursor(cursor);
+        self.written(r)
+    }
+    fn event_hlc(&self, id: EventId) -> Result<Option<Hlc>, core_sync::StoreError> {
+        self.store.event_hlc(id)
+    }
+    fn put_event(&mut self, event: &Event) -> Result<(), core_sync::StoreError> {
+        let r = self.store.put_event(event);
+        self.written(r)
+    }
+    fn all_events(&self) -> Result<Vec<Event>, core_sync::StoreError> {
+        self.store.all_events()
+    }
+    fn events_for(&self, target: &core_sync::Target) -> Result<Vec<Event>, core_sync::StoreError> {
+        self.store.events_for(target)
+    }
+}
+
+impl SimStore for KvHost {
+    fn purge(&mut self) {
+        self.store.purge_cache();
+        self.write();
+    }
+    /// The clock's entry is gone from IndexedDB, and the page reloads without it.
+    fn lose_clock(&mut self) {
+        self.write();
+        self.saved.remove("clock");
+        self.reload();
+    }
+    fn set_clock(&mut self, clock: ClockState) {
+        self.store.save_clock(&clock).expect("store");
+        self.write();
+    }
+    fn restart(mut self) -> Self {
+        self.reload();
+        self
+    }
+    fn sign_out(&mut self) {
+        self.store.erase_everything();
+        self.write();
     }
 }
 
@@ -138,6 +322,9 @@ struct Sim<'a, S> {
     truth: Vec<Truth>,
     out: Outcome,
     tracing: bool,
+    /// Take a checkpoint after every step (CORE-119). Off in the big matrix runs: it costs time.
+    audit: bool,
+    step_no: u32,
     items: Vec<ItemId>,
     playlist: PlaylistId,
 }
@@ -168,6 +355,51 @@ impl<S: SimStore> Sim<'_, S> {
         if self.tracing {
             let line = format!("t+{:>10}s {}", (self.t - T0) / SEC, f());
             self.out.trace.push(line);
+        }
+    }
+
+    /// A hash of what device `d` holds, if this run is audited. `whole_log` adds the event log,
+    /// which is the expensive part, so only restarts, sign-outs and the end take it.
+    fn checkpoint(&mut self, d: usize, what: Taken) {
+        if !self.audit {
+            return;
+        }
+        let whole_log = what != Taken::Step;
+        let engine = &mut self.devices[d].engine;
+        let mut h = DefaultHasher::new();
+        format!(
+            "{:?} {:?} {:?} {:?}",
+            engine.device(),
+            engine.hlc(),
+            engine.cursor(),
+            engine.view()
+        )
+        .hash(&mut h);
+        let store = engine.store_mut();
+        format!("{:?} {:?}", store.load_clock(), store.queue()).hash(&mut h);
+        if whole_log {
+            let mut log = store.all_events().expect("store");
+            log.sort_by_key(|e| e.id);
+            format!("{log:?}").hash(&mut h);
+        }
+        self.out.checkpoints.push(Checkpoint {
+            step: self.step_no,
+            device: d as u8,
+            what,
+            hash: h.finish(),
+        });
+    }
+
+    fn checkpoint_batch(&mut self, d: usize, batch: &[Event]) {
+        if self.audit {
+            let mut h = DefaultHasher::new();
+            format!("{batch:?}").hash(&mut h);
+            self.out.checkpoints.push(Checkpoint {
+                step: self.step_no,
+                device: d as u8,
+                what: Taken::Batch,
+                hash: h.finish(),
+            });
         }
     }
 
@@ -304,6 +536,7 @@ impl<S: SimStore> Sim<'_, S> {
         if batch.is_empty() {
             return;
         }
+        self.checkpoint_batch(d, &batch);
         self.rng.shuffle(&mut batch);
         let n = self.rng.range(1, batch.len() as u64) as usize;
         batch.truncate(n);
@@ -467,6 +700,42 @@ impl<S: SimStore> Sim<'_, S> {
             }
             dev.seen = still_known;
         }
+        self.checkpoint(d, Taken::Restart);
+    }
+
+    /// A sign-out (CORE-169), then signing in again to the same account. As in the app, one last
+    /// round sends what is unsent first. The store is then erased, so the device takes a new
+    /// number and pulls everything again from the start.
+    fn sign_out(&mut self, d: usize) {
+        let batch = self.devices[d].engine.next_push().expect("store");
+        self.checkpoint_batch(d, &batch);
+        self.out.pushed += batch.len() as u32;
+        let acks: Vec<Ack> = batch.into_iter().map(|e| self.ingest(e)).collect();
+        self.devices[d].engine.acknowledge(&acks).expect("store");
+        if self.devices[d].engine.queue_status().expect("store").len > 0 {
+            return; // The app refuses to sign out and forgets nothing.
+        }
+        self.out.sign_outs += 1;
+        self.trace(|| format!("d{d} signs out and in again"));
+        let cfg = engine_config(self.cfg);
+        let replacement = DeviceId(self.next_replacement_device);
+        self.next_replacement_device += 1;
+        let dev = &mut self.devices[d];
+        let device = dev.engine.device();
+        let placeholder = SyncEngine::open((self.make)(), cfg, || device).expect("store");
+        let mut store = std::mem::replace(&mut dev.engine, placeholder).into_store();
+        store.sign_out();
+        let store = store.restart();
+        dev.engine = SyncEngine::open(store, cfg, || replacement).expect("store");
+        assert_eq!(
+            dev.engine.device(),
+            replacement,
+            "a sign-out keeps no number"
+        );
+        dev.cur_seq = Cursor::default();
+        dev.cur_time = None;
+        dev.seen = Vec::new();
+        self.checkpoint(d, Taken::SignOut);
     }
 
     fn go_offline(&mut self, d: usize) {
@@ -516,11 +785,21 @@ impl<S: SimStore> Sim<'_, S> {
             45..=64 if online => self.push(d),
             65..=84 if online => self.pull(d),
             85..=89 if online => self.go_offline(d),
+            // Only rows with sign-outs draw for them, so every other row keeps its numbers.
+            90..=94
+                if online
+                    && self.cfg.sign_out_pct > 0
+                    && self.rng.chance(self.cfg.sign_out_pct) =>
+            {
+                self.sign_out(d)
+            }
             90..=94 => self.restart(d),
             95..=98 => self.deliver_one_in_flight(),
             99 => self.server_compact(),
             _ => {}
         }
+        self.checkpoint(d, Taken::Step);
+        self.step_no += 1;
     }
 
     fn quiesce(&mut self) {
@@ -534,6 +813,7 @@ impl<S: SimStore> Sim<'_, S> {
             }
             for d in 0..3 {
                 let batch = self.devices[d].engine.next_push().expect("store");
+                self.checkpoint_batch(d, &batch);
                 self.out.pushed += batch.len() as u32;
                 let acks: Vec<Ack> = batch.into_iter().map(|e| self.ingest(e)).collect();
                 self.devices[d].engine.acknowledge(&acks).expect("store");
@@ -554,6 +834,28 @@ impl<S: SimStore> Sim<'_, S> {
                     }
                 }
             }
+            self.step_no += 1;
+        }
+    }
+
+    /// The end of an audited run: every device restarts once more, so what each store kept is
+    /// what is compared, not only what the engine had in memory.
+    fn restart_all_and_compare(&mut self) {
+        if !self.audit {
+            return;
+        }
+        let cfg = engine_config(self.cfg);
+        for d in 0..self.devices.len() {
+            let dev = &mut self.devices[d];
+            let device = dev.engine.device();
+            let before = dev.engine.view();
+            let placeholder = SyncEngine::open((self.make)(), cfg, || device).expect("store");
+            let store = std::mem::replace(&mut dev.engine, placeholder)
+                .into_store()
+                .restart();
+            dev.engine = SyncEngine::open(store, cfg, || device).expect("store");
+            self.out.reopen_changed_view |= dev.engine.view() != before;
+            self.checkpoint(d, Taken::End);
         }
     }
 
@@ -779,6 +1081,24 @@ pub fn run_on<S: SimStore>(
     tracing: bool,
     make: &dyn Fn() -> S,
 ) -> Outcome {
+    run_with(cfg, seed, tracing, false, make)
+}
+
+/// [`run_on`], taking a [`Checkpoint`] of the acting device after every step, of every batch
+/// it offers to send, and of each whole store after every restart and sign-out, and restarting
+/// every device once more at the end (CORE-119). The random draws are the same, so the outcome
+/// is too: two stores that behave alike give equal outcomes and equal checkpoints.
+pub fn run_audited<S: SimStore>(cfg: &Config, seed: u64, make: &dyn Fn() -> S) -> Outcome {
+    run_with(cfg, seed, false, true, make)
+}
+
+fn run_with<S: SimStore>(
+    cfg: &Config,
+    seed: u64,
+    tracing: bool,
+    audit: bool,
+    make: &dyn Fn() -> S,
+) -> Outcome {
     let mut rng = Rng::new(seed);
     let engine_cfg = engine_config(cfg);
     let devices = (0..3u64)
@@ -816,6 +1136,8 @@ pub fn run_on<S: SimStore>(
         truth: Vec::new(),
         out: Outcome::default(),
         tracing,
+        audit,
+        step_no: 0,
         items: (0..ITEMS).map(|i| ItemId(format!("item{i}"))).collect(),
         playlist: PlaylistId::from("playlist"),
     };
@@ -824,6 +1146,7 @@ pub fn run_on<S: SimStore>(
     }
     sim.quiesce();
     sim.check();
+    sim.restart_all_and_compare();
     sim.out
 }
 
@@ -861,6 +1184,7 @@ pub struct Tally {
     pub retimed: u64,
     pub clock_recoveries: u64,
     pub ignored_remote_times: u64,
+    pub sign_outs: u64,
     pub first_diverged_seed: Option<u64>,
     pub first_lost_seed: Option<u64>,
     pub secs: f64,
@@ -922,6 +1246,7 @@ pub fn run_many_on<S: SimStore>(cfg: &Config, runs: u64, make: &dyn Fn() -> S) -
         s.retimed += u64::from(o.retimed);
         s.clock_recoveries += u64::from(o.clock_recoveries);
         s.ignored_remote_times += u64::from(o.ignored_remote_times);
+        s.sign_outs += u64::from(o.sign_outs);
     }
     s.secs = start.elapsed().as_secs_f64();
     s
