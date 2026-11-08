@@ -13,6 +13,7 @@ import {
   type StartPlaybackResult,
 } from '@web/api';
 import type { DeviceCaps } from '@web/capabilities';
+import type { CacheScope } from '@web/data';
 import type { MediaRef } from '@web/player';
 
 type TokenSet = components['schemas']['TokenSet'];
@@ -53,6 +54,22 @@ export async function signIn(client: ApiClient, username: string, password: stri
   });
   if (data) return data;
   return fail(response, error);
+}
+
+/**
+ * Who this sign-in is, for the cache (WEB-011): the server's stable ID, the account and the profile. Saved
+ * answers are kept apart by all three, so profiles never see each other's.
+ */
+export async function readScope(client: ApiClient): Promise<CacheScope> {
+  const [discovery, session] = await Promise.all([client.GET('/.well-known/server'), client.GET('/api/v1/auth/session')]);
+  if (!discovery.data) return fail(discovery.response, discovery.error);
+  if (!session.data) return fail(session.response, session.error);
+  return { serverId: discovery.data.server_id, userId: session.data.user_id, profileId: session.data.profile.id };
+}
+
+/** Signs this device out on the server. Best effort: the app forgets the token and the cache either way. */
+export async function signOut(client: ApiClient): Promise<void> {
+  await client.POST('/api/v1/auth/sign-out').catch(() => undefined);
 }
 
 export async function listLibraries(client: ApiClient): Promise<Library[]> {

@@ -298,5 +298,55 @@ describe('Browse to play in the app', () => {
       .toBe(204);
     await page.close();
   });
+
+  it('WEB-011: after a reload, shows the saved libraries before the server answers, and sign-out deletes them', async () => {
+    const page = await browser.newPage();
+    const signInHere = async () => {
+      await page.getByLabel('Username').fill(OWNER.username);
+      await page.getByLabel('Password').fill(OWNER.password);
+      await page.getByRole('button', { name: 'Sign in' }).click();
+    };
+    await page.goto(`${front.origin}/`);
+    await signInHere();
+    await page.getByRole('button', { name: 'Films' }).waitFor();
+    // Saved once the status line goes: the read finishes after the cache write.
+    await page.getByRole('status').waitFor({ state: 'detached' });
+
+    // The token is in memory only, so a reload signs out. The libraries answer is held back this time.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let held = 0;
+    await page.route('**/api/v1/libraries', async (route) => {
+      held++;
+      await gate;
+      await route.continue();
+    });
+    await page.reload();
+    await signInHere();
+    await page.getByRole('button', { name: 'Films' }).waitFor();
+    expect(held).toBe(1);
+    expect(await page.getByRole('status').innerText()).toContain('Showing what was saved');
+    release();
+    await page.getByRole('status').waitFor({ state: 'detached' });
+    await page.unroute('**/api/v1/libraries');
+
+    // Sign out, and nothing of this account is left in the browser's cache.
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.getByRole('heading', { name: 'Sign in' }).waitFor();
+    await page.getByRole('status').waitFor({ state: 'detached' });
+    const left = await page.evaluate(
+      () =>
+        new Promise<number>((resolve, reject) => {
+          const open = indexedDB.open('mp-cache');
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const count = open.result.transaction('entries').objectStore('entries').count();
+            count.onsuccess = () => resolve(count.result);
+          };
+        }),
+    );
+    expect(left).toBe(0);
+    await page.close();
+  });
 });
 
