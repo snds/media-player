@@ -1,0 +1,16 @@
+# CORE-014: core binary size per target/arch/file, in bytes, from CI's package jobs.
+# CI fails when a file grows more than 6,000,000 bytes over its row here.
+# Change rows only on purpose: scripts/size-check.py update, then commit with the reason.
+android/arm64-v8a/libcore_uniffi.so	1057568
+android/armeabi-v7a/libcore_uniffi.so	654256
+android/x86_64/libcore_uniffi.so	1107024
+apple-ios-simulator/arm64/libcore_uniffi.a	84559232
+apple-ios-simulator/arm64/smoke-linked	2434088
+apple-ios/arm64/libcore_uniffi.a	84555176
+apple-ios/arm64/smoke-linked	2434816
+apple-macos/arm64/libcore_uniffi.a	84824368
+apple-macos/arm64/smoke-linked	2455144
+apple-tvos-simulator/arm64/libcore_uniffi.a	84466032
+apple-tvos-simulator/arm64/smoke-linked	2435784
+apple-tvos/arm64/libcore_uniffi.a	84476928
+apple-tvos/arm64/smoke-linked	2435496

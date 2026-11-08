@@ -1,10 +1,12 @@
 # The shared core. Runs on every pull request, whatever files it touches (CORE-001).
+# core-release.yml calls this whole workflow for a release, smoke apps included (CORE-092).
 name: core
 
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
@@ -71,8 +73,10 @@ jobs:
         run: cargo clippy -p core-wasm --target wasm32-unknown-unknown --locked -- -D warnings
       - name: Generate every binding
         run: ./scripts/generate-bindings.sh
-      - name: Test the ABI-diff gate
-        run: python3 scripts/test_abi_check.py
+      - name: Test the ABI-diff gate and the size check
+        run: |
+          python3 scripts/test_abi_check.py
+          python3 scripts/test_size_check.py
       # CORE-101: a surface change needs a CORE_ABI bump, MAJOR for any removal or for an
       # enum case that moved (enum cases are append-only, core/01 section 8.2). Compares
       # core/bindings/abi-surface.txt with the base branch's copy (none yet: it passes).
@@ -84,7 +88,8 @@ jobs:
         run: |
           rm -f target/abi-base.txt
           if [[ $EVENT == pull_request ]]; then base=$BASE_REF; else base=$BEFORE; fi
-          if git fetch -q --depth=1 origin "$base" 2>/dev/null; then
+          # A release run (core-release.yml) has no base to compare with: the gate then passes.
+          if [[ -n $base && $base != 0000000000000000000000000000000000000000 ]] && git fetch -q --depth=1 origin "$base" 2>/dev/null; then
             git show FETCH_HEAD:core/bindings/abi-surface.txt > target/abi-base.txt 2>/dev/null || rm -f target/abi-base.txt
           fi
           python3 scripts/abi-check.py check generated/swift target/abi-base.txt
@@ -98,12 +103,22 @@ jobs:
         run: ./scripts/smoke/smoke-ts.sh | tee target/smoke-ts.txt
       - name: All three must print the same
         run: diff target/smoke-swift.txt target/smoke-kotlin.txt && diff target/smoke-swift.txt target/smoke-ts.txt
+      # The agreed lines. The smoke apps must print exactly these (CORE-092).
+      - name: Keep the agreed smoke lines
+        run: cp target/smoke-swift.txt target/smoke-reference.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: smoke-reference
+          path: core/target/smoke-reference.txt
+          if-no-files-found: error
+          retention-days: 14
       - name: Tauri commands through Tauri's own test IPC
         run: cargo test -p core-tauri --features host --locked
 
   apple-package:
     # CORE-010: the XCFramework (iOS, tvOS, each with simulator, and macOS) in a Swift
-    # package. Unsigned. Every slice links the smoke script; macOS also runs it.
+    # package. Unsigned. Every slice links the smoke scenario; the Swift smoke app runs it
+    # (apple-smoke-app). CORE-014: each slice's size against core/size-baseline.tsv.
     name: Apple package (XCFramework, Swift package)
     runs-on: macos-latest
     steps:
@@ -121,15 +136,10 @@ jobs:
           key: ${{ runner.os }}-core-apple-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
       - name: Build the XCFramework and Swift package, and link every slice
         run: ./scripts/package-apple.sh
-      - name: Run the Swift smoke through the package
-        run: ./scripts/smoke/smoke-swift-package.sh | tee target/smoke-package.txt
-      - name: Run the Swift smoke through the debug dylib
+      - name: Size per slice must not grow more than 6 MB
         run: |
-          cargo build -q --locked -p core-uniffi
-          cargo run -q --locked -p core-uniffi --bin uniffi-bindgen -- generate --library target/debug/libcore_uniffi.dylib --language swift --out-dir generated/swift > /dev/null
-          ./scripts/smoke/smoke-swift.sh | tee target/smoke-dylib.txt
-      - name: Both must print the same
-        run: diff target/smoke-dylib.txt target/smoke-package.txt
+          cat target/apple/sizes.tsv
+          python3 scripts/size-check.py check size-baseline.tsv target/apple/sizes.tsv
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: core-apple
@@ -139,7 +149,8 @@ jobs:
 
   android-package:
     # CORE-011: the AAR for arm64-v8a, armeabi-v7a and x86_64, with AND-135's check (every
-    # ABI present, every .so 16 KB aligned). The Kotlin smoke runs the AAR's classes on a JVM.
+    # ABI present, every .so 16 KB aligned). The Kotlin smoke app runs the AAR's classes on a
+    # JVM (android-smoke-app). CORE-014: each ABI's size against core/size-baseline.tsv.
     name: Android package (AAR, 16 KB check)
     runs-on: ubuntu-latest
     env:
@@ -171,22 +182,75 @@ jobs:
         run: ./scripts/fetch-kotlin-tools.sh
       - name: Build the AAR and check every native library
         run: ./scripts/package-android.sh
-      - name: Run the Kotlin smoke against the AAR's classes
-        run: ./scripts/smoke/smoke-kotlin-aar.sh | grep -v JAVA_TOOL | tee target/smoke-aar.txt
-      - name: Run the Kotlin smoke from the generated sources
+      - name: Size per ABI must not grow more than 6 MB
         run: |
-          cargo run -q --locked -p core-uniffi --bin uniffi-bindgen -- generate --library target/debug/libcore_uniffi.so --language kotlin --out-dir generated/kotlin > /dev/null
-          ./scripts/smoke/smoke-kotlin.sh | grep -v JAVA_TOOL | tee target/smoke-sources.txt
-      - name: Both must print the same
-        run: diff target/smoke-sources.txt target/smoke-aar.txt
+          cat target/android/sizes.tsv
+          python3 scripts/size-check.py check size-baseline.tsv target/android/sizes.tsv
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: core-android
           path: |
             core/target/android/core-release.aar
             core/target/android/core-release.pom
+            core/target/android/host/libcore_uniffi.so
           if-no-files-found: error
           retention-days: 14
+
+  apple-smoke-app:
+    # CORE-092: the Swift smoke app (core/smoke-apps/apple) takes the `core-apple` artifact as
+    # it is, runs the scenario on macOS, runs its tests, and builds them for the iOS and tvOS
+    # simulators (build only: no simulator is booted). It must print the agreed lines.
+    name: Swift smoke app (macOS run, iOS and tvOS simulator builds)
+    needs: [apple-package, bindings]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-apple
+          path: core/target/apple
+      - uses: actions/download-artifact@v4
+        with:
+          name: smoke-reference
+          path: core/target/reference
+      - name: Unpack the Swift package
+        run: cd target/apple && ditto -x -k AppCore.zip .
+      - name: Build, run and test the Swift smoke app
+        run: ./scripts/smoke/smoke-apple-app.sh --all | tee target/smoke-apple-app.txt
+      - name: The app must print the agreed lines
+        run: diff target/reference/smoke-reference.txt target/smoke-apple-app.txt
+
+  android-smoke-app:
+    # CORE-092: the Kotlin smoke app (core/smoke-apps/kotlin) takes the `core-android`
+    # artifact as it is: the AAR's classes, the POM's dependency versions and the host build
+    # of the core. It must print the agreed lines.
+    name: Kotlin smoke app (AAR on a JVM)
+    needs: [android-package, bindings]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/cache@v4
+        with:
+          path: core/build-tools
+          key: ${{ runner.os }}-core-kotlin-tools-${{ hashFiles('core/scripts/fetch-kotlin-tools.sh') }}
+      - name: Fetch Kotlin tools
+        run: ./scripts/fetch-kotlin-tools.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-android
+          path: core/target/android
+      - uses: actions/download-artifact@v4
+        with:
+          name: smoke-reference
+          path: core/target/reference
+      - name: Build and run the Kotlin smoke app
+        run: ./scripts/smoke/smoke-android-app.sh | grep -v JAVA_TOOL | tee target/smoke-android-app.txt
+      - name: The app must print the agreed lines
+        run: diff target/reference/smoke-reference.txt target/smoke-android-app.txt
 
   quality:
     name: format and licences

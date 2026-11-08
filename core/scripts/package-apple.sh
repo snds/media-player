@@ -10,7 +10,7 @@
 # "AppCore" is a placeholder until the product has a name (PGM-002).
 # Floors follow the APL-007 draft (26 everywhere). Change them here only with that ADR.
 # Then it links the smoke script into a binary for every slice, so a slice that builds but
-# cannot link fails here. Running it on macOS is smoke-swift-package.sh.
+# cannot link fails here. The Swift smoke app runs it through the package (smoke-apple-app.sh).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -69,7 +69,10 @@ let package = Package(
 )
 SWIFT
 
-# Every slice must link. The smoke script stands in for an app (CORE-092 adds real ones).
+# Every slice, devices included, must link the smoke scenario into a binary.
+# Sizes for CORE-014 (scripts/size-check.py): each slice's static library, and the linked,
+# dead-stripped smoke binary, which is closer to what an app pays.
+sizes=()
 for s in "${SLICES[@]}"; do
   IFS='|' read -r name rt sdk triple <<<"$s"
   L=$WORK/link/$name
@@ -78,12 +81,17 @@ for s in "${SLICES[@]}"; do
     -module-cache-path "$PWD/$WORK/module-cache" -module-name SmokeLink \
     -I "$PKG/AppCoreFFI.xcframework/$name/Headers" \
     -Xcc "-fmodule-map-file=$PKG/AppCoreFFI.xcframework/$name/Headers/module.modulemap" \
-    "$PKG"/Sources/AppCore/*.swift scripts/smoke/main.swift \
+    "$PKG"/Sources/AppCore/*.swift scripts/smoke/main.swift smoke-apps/apple/Sources/SmokeKit/Scenario.swift \
     -L "$PKG/AppCoreFFI.xcframework/$name" -lcore_uniffi -Xlinker -dead_strip -o "$L/smoke" 2>&1 \
     | { grep -v "couldn't create cache file" || true; }
   [[ -x $L/smoke ]] || { echo "link failed for $name" >&2; exit 1; }
   echo "linked $name: $(lipo -archs "$L/smoke") $(stat -f %z "$L/smoke") bytes"
+  arch=$(lipo -archs "$L/smoke")
+  target=${name/-$arch/}
+  sizes+=("apple-$target/$arch/libcore_uniffi.a=$PKG/AppCoreFFI.xcframework/$name/libcore_uniffi.a"
+    "apple-$target/$arch/smoke-linked=$L/smoke")
 done
+python3 scripts/size-check.py measure "$OUT/sizes.tsv" "${sizes[@]}"
 
 (cd "$OUT" && ditto -c -k --keepParent AppCore AppCore.zip)
 echo "slices:"

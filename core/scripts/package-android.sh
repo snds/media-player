@@ -4,6 +4,7 @@
 #
 #   target/android/core-release.aar   jni/<abi>/libcore_uniffi.so, classes.jar, manifest
 #   target/android/core-release.pom   what the AAR needs at run time (JNA, coroutines)
+#   target/android/host/              the host build of the core, for JVM smoke runs only
 #
 # Needs: the NDK (ANDROID_NDK_HOME), the Rust Android targets, and for classes.jar a JDK and
 # kotlinc, JNA and coroutines in KOTLIN_TOOLS (fetch-kotlin-tools.sh).
@@ -55,6 +56,10 @@ done
 
 # shellcheck disable=SC2086
 python3 scripts/check-android-libs.py "$AAR/jni" $ABIS
+# Sizes for CORE-014 (scripts/size-check.py), one row per ABI.
+sizes=()
+for abi in $ABIS; do sizes+=("android/$abi/libcore_uniffi.so=$AAR/jni/$abi/libcore_uniffi.so"); done
+python3 scripts/size-check.py measure "$OUT/sizes.tsv" "${sizes[@]}"
 
 if [[ ${SKIP_KOTLIN:-0} == 1 ]]; then
   echo "SKIP_KOTLIN=1: native libraries built and checked; no AAR assembled"
@@ -69,6 +74,10 @@ case "$(uname -s)" in
 esac
 cargo run -q --locked -p core-uniffi --bin uniffi-bindgen -- generate --library "$HOSTLIB" \
   --language kotlin --out-dir "$OUT/kotlin" >/dev/null
+# The host build, next to the AAR (not in it), so the Kotlin smoke app can run the AAR's
+# classes on a JVM (CORE-092, scripts/smoke/smoke-android-app.sh).
+mkdir -p "$OUT/host"
+cp "$HOSTLIB" "$OUT/host/"
 K=${KOTLIN_TOOLS:-build-tools/kotlin}
 # JVM 17 bytecode: what current Android build tools accept from a library.
 "$K/kotlinc/bin/kotlinc" -nowarn -jvm-target 17 -cp "$K/coroutines.jar:$K/jna.jar" \

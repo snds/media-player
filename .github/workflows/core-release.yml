@@ -1,0 +1,17 @@
+# A core release (CORE-092). Runs the whole core workflow on the release commit: tests, every
+# binding, the Apple and Android packages, the size check, and both smoke apps, which must
+# print the agreed lines. Starts on a `core-v*` tag or by hand; it publishes nothing.
+name: core release
+
+on:
+  push:
+    tags: ["core-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: core checks and smoke apps
+    uses: ./.github/workflows/core.yml
