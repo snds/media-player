@@ -12,6 +12,8 @@ export interface AddLibraryProps {
   /** Called with the new library; the app goes to Home. */
   onAdded: (library: Library) => void;
   onBack: () => void;
+  /** The Back button's words, for where it goes. */
+  backLabel?: string;
 }
 
 export function AddLibraryScreen(props: AddLibraryProps): JSX.Element {
@@ -51,7 +53,7 @@ export function AddLibraryScreen(props: AddLibraryProps): JSX.Element {
   return (
     <section class="app__card" aria-labelledby="add-library-heading">
       <button class="app__back" type="button" onClick={() => props.onBack()}>
-        Back to Home
+        {props.backLabel ?? 'Back to Home'}
       </button>
       <h1 class="app__title" id="add-library-heading">
         Add a library

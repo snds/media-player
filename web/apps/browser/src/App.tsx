@@ -48,6 +48,8 @@ const APPROVE_DEVICES = 'approve_devices';
 const AddLibrary = lazy(() => import('./AddLibraryScreen').then((m) => ({ default: m.AddLibraryScreen })));
 /** The permission that opens it. Kept here as well as in add-library.ts for the same reason. */
 const MANAGE_LIBRARIES = 'manage_libraries';
+// "Manage libraries" (WEB-072): the list, each library's scan and Scan now, and the way to Add a library.
+const ManageLibraries = lazy(() => import('./LibrariesScreen').then((m) => ({ default: m.LibrariesScreen })));
 
 /** What the app needs from the outside, so tests can stand in for the browser and the player. */
 export interface AppDeps {
@@ -105,7 +107,8 @@ export interface LiveDeps {
 
 /** How long the app gathers live events before fetching again, so a burst from a scan costs one fetch. */
 export const LIVE_REFRESH_DELAY_MS = 250;
-type ScanEvent = Extract<LiveEvent, { type: 'library.scan_progressed' }>;
+/** The latest word on a library's scan, and whether it is that library's first ("Adding", not "Checking"). */
+type ScanEvent = Extract<LiveEvent, { type: 'library.scan_progressed' }> & { adding: boolean };
 
 /** How long a finished scan's line stays. */
 export const SCAN_DONE_SHOW_MS = 5_000;
@@ -128,6 +131,7 @@ type Screen =
   | { name: 'player'; detail: ItemDetail; childItems: Item[]; back: Back; file: MediaFile }
   | { name: 'overview' }
   | { name: 'add-library' }
+  | { name: 'libraries' }
   | { name: 'pairing' }
   | { name: 'link'; code: string | undefined };
 
@@ -198,7 +202,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   const mayOverview = () => permissions().includes(MANAGE_PLAYBACK);
   const mayPairing = () => permissions().includes(MANAGE_DEVICES);
   const mayApprove = () => permissions().includes(APPROVE_DEVICES);
-  const mayAddLibrary = () => permissions().includes(MANAGE_LIBRARIES);
+  const mayManageLibraries = () => permissions().includes(MANAGE_LIBRARIES);
   // Opened at the address a TV shows: the pairing page comes first, once, after whatever sign-in it takes.
   let landing = deps.link;
   // Home's rails for that profile (WEB-032). Cleared at the next sign-in or profile change (startReads).
@@ -212,11 +216,26 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   // Library names seen on Home or read for a scan, for the scan lines.
   const [libraryNames, setLibraryNames] = createSignal<ReadonlyMap<string, string>>(new Map());
   const nameLibrary = (id: string, name: string) => setLibraryNames((all) => (all.get(id) === name ? all : new Map(all).set(id, name)));
-  // Libraries this browser didn't know when their scan began, or added here: their scan is "Adding", not "Checking".
+  // Libraries this browser didn't know when their scan began, or added here: their scan is "Adding", not
+  // "Checking". Once that scan ends the library is known, so a later one is "Checking".
   const newLibraries = new Set<string>();
   // Libraries whose name has been asked for, so a scan's every event doesn't ask again.
   const askedNames = new Set<string>();
-  const scanLines = createMemo(() => [...scans().values()].map((scan) => scanLine(libraryNames().get(scan.libraryId), scan, newLibraries.has(scan.libraryId))));
+  // On Manage libraries each library shows its own scan line, so the general one stays quiet there.
+  const scanLines = createMemo(() =>
+    screen().name === 'libraries' ? [] : [...scans().values()].map((scan) => scanLine(libraryNames().get(scan.libraryId), scan, scan.adding)),
+  );
+  /** One library's scan line, for Manage libraries, while there is one to show. */
+  const scanLineFor = (libraryId: string, name: string) => {
+    const scan = scans().get(libraryId);
+    return scan ? scanLine(name, scan, scan.adding) : undefined;
+  };
+  // The open Manage libraries screen's ear for library events.
+  const libraryListeners = new Set<(libraryId: string) => void>();
+  const onLibraryEvent = (fn: (libraryId: string) => void) => {
+    libraryListeners.add(fn);
+    return () => void libraryListeners.delete(fn);
+  };
   // Whether this tab hears the event channel now (WEB-012): the overview reads on a timer only while it doesn't.
   const [liveOpen, setLiveOpen] = createSignal(false);
   // The open overview's ear for session events.
@@ -550,10 +569,16 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     go({ name: 'overview' });
   };
 
-  /** "Add a library" (WEB-072). */
+  /** "Add a library" (WEB-072), opened from Manage libraries. */
   const openAddLibrary = () => {
     setError(undefined);
     go({ name: 'add-library' });
+  };
+
+  /** "Manage libraries" (WEB-072). It reads its own list while it's open. */
+  const openLibraries = () => {
+    setError(undefined);
+    go({ name: 'libraries' });
   };
 
   /** A library was added: Home, where its first scan's items show as they're found (SRV-044). */
@@ -694,12 +719,14 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
         refreshSoon(true, now.name === 'item');
         return;
       case 'library.items_changed': {
+        for (const fn of libraryListeners) fn(event.libraryId);
         const touched = new Set(event.items.flatMap((i) => (i.parentId ? [i.id, i.parentId] : [i.id])));
         const onScreen = (now.name === 'library' && now.library.id === event.libraryId) || (now.name === 'item' && touched.has(now.detail.id));
         refreshSoon(true, onScreen);
         return;
       }
       case 'library.scan_progressed': {
+        for (const fn of libraryListeners) fn(event.libraryId);
         // A library this browser hasn't listed: it's new, and its name is read once.
         if (!libraryNames().has(event.libraryId)) {
           newLibraries.add(event.libraryId);
@@ -710,7 +737,8 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
             });
           }
         }
-        setScans((all) => new Map(all).set(event.libraryId, event));
+        setScans((all) => new Map(all).set(event.libraryId, { ...event, adding: newLibraries.has(event.libraryId) }));
+        if (event.state !== 'running') newLibraries.delete(event.libraryId);
         scanTimers.get(event.libraryId)?.();
         scanTimers.delete(event.libraryId);
         if (event.state !== 'running') {
@@ -827,9 +855,9 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
               Server overview
             </button>
           </Show>
-          <Show when={mayAddLibrary() && !['profiles', 'confirm', 'player', 'add-library'].includes(screen().name)}>
-            <button class="app__back" type="button" onClick={openAddLibrary}>
-              Add a library
+          <Show when={mayManageLibraries() && !['profiles', 'confirm', 'player', 'libraries'].includes(screen().name)}>
+            <button class="app__back" type="button" onClick={openLibraries}>
+              Manage libraries
             </button>
           </Show>
           <Show when={mayPairing() && !['profiles', 'confirm', 'player', 'pairing'].includes(screen().name)}>
@@ -980,9 +1008,26 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
           </Show>
         </Match>
         <Match when={screen().name === 'add-library'}>
-          <Show when={mayAddLibrary()} fallback={<NotAllowed onBack={backHome} />}>
+          <Show when={mayManageLibraries()} fallback={<NotAllowed onBack={backHome} />}>
             <Suspense fallback={<p class="app__status">Loading the form…</p>}>
-              <AddLibrary client={server.client} onAdded={onLibraryAdded} onBack={backHome} />
+              <AddLibrary client={server.client} onAdded={onLibraryAdded} onBack={openLibraries} backLabel="Back to Manage libraries" />
+            </Suspense>
+          </Show>
+        </Match>
+        <Match when={screen().name === 'libraries'}>
+          <Show when={mayManageLibraries()} fallback={<NotAllowed onBack={backHome} />}>
+            <Suspense fallback={<p class="app__status">Loading the libraries…</p>}>
+              <ManageLibraries
+                client={server.client}
+                scanLine={scanLineFor}
+                onLibraryEvent={onLibraryEvent}
+                resync={resyncs}
+                onListed={(libraries) => {
+                  for (const l of libraries) nameLibrary(l.id, l.name);
+                }}
+                onAdd={openAddLibrary}
+                onBack={backHome}
+              />
             </Suspense>
           </Show>
         </Match>

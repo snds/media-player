@@ -49,7 +49,10 @@ async function signIn() {
   await screen.findByRole('list', { name: 'Recently added' });
 }
 
+/** Through Manage libraries, the one place libraries are managed. */
 async function openForm() {
+  fireEvent.click(screen.getByRole('button', { name: 'Manage libraries' }));
+  await screen.findByRole('heading', { level: 1, name: 'Manage libraries' });
   fireEvent.click(screen.getByRole('button', { name: 'Add a library' }));
   await screen.findByRole('heading', { level: 1, name: 'Add a library' });
 }
@@ -71,6 +74,7 @@ describe('WEB-072: Add a library', () => {
   it('is offered only to a sign-in the server lets manage libraries', async () => {
     setup(['browse_libraries', 'manage_playback']);
     await signIn();
+    expect(screen.queryByRole('button', { name: 'Manage libraries' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add a library' })).toBeNull();
   });
 
@@ -88,7 +92,7 @@ describe('WEB-072: Add a library', () => {
       'Music',
       'Photos',
     ]);
-    // The account bar doesn't offer the screen that is already open.
+    // Add a library is offered only on Manage libraries, not in the account bar.
     expect(screen.queryByRole('button', { name: 'Add a library' })).toBeNull();
   });
 
@@ -158,17 +162,16 @@ describe('WEB-072: Add a library', () => {
       content_type: 'shows',
     });
     // The line goes at the next move.
-    fireEvent.click(screen.getByRole('button', { name: 'Add a library' }));
-    await screen.findByRole('heading', { level: 1, name: 'Add a library' });
+    await openForm();
     expect(screen.queryByText(/^Added Shows/)).toBeNull();
   });
 
-  it('Back to Home leaves without adding anything', async () => {
+  it('Back to Manage libraries leaves without adding anything', async () => {
     const t = setup();
     await signIn();
     await openForm();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Home' }));
-    await screen.findByRole('list', { name: 'Recently added' });
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Manage libraries' }));
+    await screen.findByRole('heading', { level: 1, name: 'Manage libraries' });
     expect(t.calls.some((c) => c.method === 'POST' && c.path === '/api/v1/libraries')).toBe(false);
   });
 });

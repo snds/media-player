@@ -1,6 +1,6 @@
-// WEB-072, end to end: the owner adds a library through the "Add a library" screen, against the real server
-// in headless Chromium, and sees its first item on Home with no reload. A folder that doesn't exist is
-// refused first, in plain words beside the folder field. Its own server and a synthetic folder of a few
+// WEB-072, end to end: the owner adds a library through the "Add a library" screen, opened from Manage
+// libraries, against the real server in headless Chromium, and sees its first item on Home with no reload.
+// A folder that doesn't exist is refused first, in plain words beside the folder field. Its own server and a synthetic folder of a few
 // short test patterns made by FFmpeg, with made-up titles. No real films.
 //
 // Needs what browse-to-play.e2e.test.ts needs: the server binary, the LGPL FFmpeg and Playwright's Chromium.
@@ -60,6 +60,9 @@ describe('WEB-072: add a library through the screen', () => {
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.getByRole('heading', { name: 'Libraries' }).waitFor();
 
+    // Through Manage libraries, the one place libraries are managed.
+    await page.getByRole('button', { name: 'Manage libraries' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Manage libraries' }).waitFor();
     await page.getByRole('button', { name: 'Add a library' }).click();
     await page.getByRole('heading', { level: 1, name: 'Add a library' }).waitFor();
     const name = page.getByLabel('Name');
