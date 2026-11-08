@@ -148,6 +148,8 @@ type Item = components['schemas']['Item'];
 type ItemDetail = components['schemas']['ItemDetail'];
 type HomeRails = components['schemas']['Home'];
 type SearchResults = components['schemas']['SearchResults'];
+type SearchGroup = components['schemas']['SearchGroup'];
+type SearchKind = 'movie' | 'show' | 'episode';
 
 /**
  * A library's films and shows, or with `parentId` a show's seasons or a season's episodes, page by page.
@@ -203,11 +205,33 @@ export async function eventTicketUrl(client: ApiClient, origin: string): Promise
   return url.toString();
 }
 
-/** The first page of each group of results: films, shows and episodes this profile may see. */
-export async function searchItems(client: ApiClient, q: string): Promise<SearchResults> {
-  const { data, error, response } = await client.GET('/api/v1/search', { params: { query: { q, limit: 50 } } });
+/**
+ * The first page of each group of results: films, shows and episodes this profile may see. The server
+ * leaves out what the profile's libraries and rating ceiling don't allow (SRV-046); nothing is filtered
+ * here. `signal` cancels the request when a newer search replaces it.
+ */
+export async function searchItems(client: ApiClient, q: string, signal?: AbortSignal, limit = 50): Promise<SearchResults> {
+  const { data, error, response } = await client.GET('/api/v1/search', { params: { query: { q, limit } }, ...(signal ? { signal } : {}) });
   if (data) return data;
   return fail(response, error);
+}
+
+/** The next page of one group of results, from that group's `next_cursor`. */
+export async function searchMore(
+  client: ApiClient,
+  q: string,
+  kind: SearchKind,
+  cursor: string,
+  signal?: AbortSignal,
+  limit = 200,
+): Promise<SearchGroup> {
+  const { data, error, response } = await client.GET('/api/v1/search', {
+    params: { query: { q, kind, cursor, limit } },
+    ...(signal ? { signal } : {}),
+  });
+  if (!data) return fail(response, error);
+  const key = kind === 'movie' ? 'movies' : kind === 'show' ? 'shows' : 'episodes';
+  return data[key];
 }
 
 /** A running time as `h:mm:ss`, or `m:ss` under an hour. */

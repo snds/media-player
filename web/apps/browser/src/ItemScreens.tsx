@@ -2,17 +2,15 @@
 // profile can browse, not only admins. Plain layouts on the existing tokens; the look waits for DS-005.
 // Every list of cards is one tab stop (a roving tabindex) that arrows, Home and End move through, for a
 // keyboard or a TV remote's D-pad, and every card tells a screen reader its place.
-import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, type JSX } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, on, onMount, Show, type JSX } from 'solid-js';
 import type { Library, MediaFile } from '@web/api';
 import {
   cardLabel,
-  cleanQuery,
   columnsOf,
   defaultVersion,
   factsLine,
   filterItems,
   gridMove,
-  groupLabel,
   hasMixedKinds,
   isPlayable,
   itemName,
@@ -20,7 +18,6 @@ import {
   jumpLetters,
   loadingLine,
   railsOf,
-  resultGroups,
   sortItems,
   SORTS,
   versionFacts,
@@ -28,8 +25,6 @@ import {
   type Item,
   type ItemDetail,
   type KindFilter,
-  type ResultGroup,
-  type SearchResults,
   type SortKey,
 } from './items';
 import { fileName } from './server';
@@ -138,56 +133,16 @@ function ItemCards(props: {
   );
 }
 
-/** How long typing pauses before a search goes to the server. */
-export const SEARCH_PAUSE_MS = 300;
-
 /**
- * Home (WEB-032, GP-4): the libraries first (library-first navigation, D6), a search box (GP-5), then the
- * rails in the core order. Empty rails are left out. Search results replace the rails while there's a
- * search, grouped Films, Shows, Episodes, and only ever what this profile may see: the server filters.
+ * Home (WEB-032, GP-4): the libraries first (library-first navigation, D6), then the rails in the core
+ * order. Empty rails are left out. Search is in the account bar (WEB-035, SearchBox.tsx).
  */
 export function HomeScreen(props: {
   libraries: readonly Library[];
   rails: HomeRails | undefined;
-  search: (q: string) => Promise<SearchResults>;
   onLibrary: (library: Library) => void;
   onItem: (item: Item) => void;
 }): JSX.Element {
-  const [query, setQuery] = createSignal('');
-  const [groups, setGroups] = createSignal<ResultGroup[]>();
-  const [said, setSaid] = createSignal('');
-  let asked = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => clearTimeout(timer));
-
-  const run = async (raw: string) => {
-    clearTimeout(timer);
-    const q = cleanQuery(raw);
-    const mine = ++asked;
-    if (!q) {
-      setGroups(undefined);
-      setSaid('');
-      return;
-    }
-    setSaid('Searching…');
-    try {
-      const found = resultGroups(await props.search(q));
-      if (mine !== asked) return;
-      setGroups(found);
-      setSaid(found.length ? found.map(groupLabel).join('. ') : `Nothing called "${q}" in your library.`);
-    } catch (error) {
-      if (mine !== asked) return;
-      setGroups([]);
-      setSaid(error instanceof Error ? error.message : String(error));
-    }
-  };
-
-  const onInput = (value: string) => {
-    setQuery(value);
-    clearTimeout(timer);
-    timer = setTimeout(() => void run(value), SEARCH_PAUSE_MS);
-  };
-
   const rails = createMemo(() => (props.rails ? railsOf(props.rails) : []));
 
   return (
@@ -209,62 +164,22 @@ export function HomeScreen(props: {
           />
         </Show>
       </section>
-      <form
-        class="app__search"
-        role="search"
-        aria-label="Search your libraries"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void run(query());
-        }}
-      >
-        <label class="app__field">
-          <span>Search</span>
-          <input
-            name="q"
-            type="search"
-            autocomplete="off"
-            maxLength={200}
-            value={query()}
-            onInput={(event) => onInput(event.currentTarget.value)}
-          />
-        </label>
-      </form>
-      <p class="app__body" aria-live="polite">
-        {said()}
-      </p>
-      <Show
-        when={groups()}
-        fallback={
-          <For each={rails()}>
-            {(rail) => (
-              <section class="app__section" aria-labelledby={`rail-${rail.id}`}>
-                <h2 class="app__heading" id={`rail-${rail.id}`}>
-                  {rail.title}
-                </h2>
-                <ItemCards
-                  label={rail.title}
-                  items={rail.cards.map((c) => c.item)}
-                  notes={new Map(rail.cards.map((c) => [c.item.id, c.extra]))}
-                  layout="row"
-                  onOpen={props.onItem}
-                />
-              </section>
-            )}
-          </For>
-        }
-      >
-        {(found) => (
-          <For each={found()}>
-            {(group) => (
-              <section class="app__section" aria-label={groupLabel(group)}>
-                <h2 class="app__heading">{group.title}</h2>
-                <ItemCards label={group.title} items={group.items} layout="grid" onOpen={props.onItem} />
-              </section>
-            )}
-          </For>
+      <For each={rails()}>
+        {(rail) => (
+          <section class="app__section" aria-labelledby={`rail-${rail.id}`}>
+            <h2 class="app__heading" id={`rail-${rail.id}`}>
+              {rail.title}
+            </h2>
+            <ItemCards
+              label={rail.title}
+              items={rail.cards.map((c) => c.item)}
+              notes={new Map(rail.cards.map((c) => [c.item.id, c.extra]))}
+              layout="row"
+              onOpen={props.onItem}
+            />
+          </section>
         )}
-      </Show>
+      </For>
     </section>
   );
 }

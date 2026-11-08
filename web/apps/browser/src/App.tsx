@@ -24,7 +24,6 @@ import {
   listProfiles,
   mediaRefFor,
   sayError,
-  searchItems,
   start,
   stopSession,
   whoAmI,
@@ -50,6 +49,11 @@ const AddLibrary = lazy(() => import('./AddLibraryScreen').then((m) => ({ defaul
 const MANAGE_LIBRARIES = 'manage_libraries';
 // "Manage libraries" (WEB-072): the list, each library's scan and Scan now, and the way to Add a library.
 const ManageLibraries = lazy(() => import('./LibrariesScreen').then((m) => ({ default: m.LibrariesScreen })));
+// Search in the account bar (WEB-035): its own chunk, fetched once someone is signed in, so the sign-in
+// page doesn't carry it.
+const Search = lazy(() => import('./SearchBox').then((m) => ({ default: m.SearchBox })));
+/** Screens with no search field: picking or confirming a profile, and the player. */
+const NO_SEARCH = ['profiles', 'confirm', 'player'];
 
 /** What the app needs from the outside, so tests can stand in for the browser and the player. */
 export interface AppDeps {
@@ -850,6 +854,12 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
       </Show>
       <Show when={screen().name !== 'sign-in' && screen().name !== 'restoring'}>
         <nav class="app__bar" aria-label="Account">
+          {/* One field per profile: switching profile starts an empty one, with nothing of the last profile's. */}
+          <Show when={!NO_SEARCH.includes(screen().name) && profile()?.id} keyed>
+            <Suspense>
+              <Search client={server.client} onOpen={onItem} online={() => globalThis.navigator?.onLine ?? true} setTimer={timer} />
+            </Suspense>
+          </Show>
           <Show when={mayOverview() && !['profiles', 'confirm', 'player', 'overview'].includes(screen().name)}>
             <button class="app__back" type="button" onClick={openOverview}>
               Server overview
@@ -971,7 +981,6 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
             <HomeScreen
               libraries={s().libraries}
               rails={rails()}
-              search={(q) => searchItems(server.client, q)}
               onLibrary={openLibrary}
               onItem={onItem}
             />

@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { clip, item, rails, results } from './fake-server';
+import { clip, item, rails } from './fake-server';
 import {
   cardLabel,
-  cleanQuery,
   columnsOf,
   defaultVersion,
   factsLine,
   filterItems,
   gridMove,
-  groupLabel,
   hasMixedKinds,
   itemName,
   jumpIndex,
@@ -17,7 +15,6 @@ import {
   letterOf,
   loadingLine,
   railsOf,
-  resultGroups,
   runtime,
   sortItems,
   timeLeft,
@@ -68,21 +65,6 @@ describe('home rails (WEB-032)', () => {
     expect(r.map((x) => x.title)).toEqual(['Continue watching', 'Recently added']);
     expect(r[0]!.cards[0]!.extra).toBe('59 min left');
     expect(railsOf(rails())).toEqual([]);
-  });
-});
-
-describe('search (GP-5)', () => {
-  it('groups films, shows and episodes in that order, leaving out empty groups, and counts them', () => {
-    const groups = resultGroups(results([item()], [], [item({ id: 'e', kind: 'episode' }), item({ id: 'f', kind: 'episode' })]));
-    expect(groups.map(groupLabel)).toEqual(['Films, 1 result', 'Episodes, 2 results']);
-  });
-
-  it('sends only a search with a letter or digit in it, trimmed to the server limit', () => {
-    expect(cleanQuery('  quiet hil ')).toBe('quiet hil');
-    expect(cleanQuery(' ?! ')).toBeUndefined();
-    expect(cleanQuery('')).toBeUndefined();
-    expect(cleanQuery('x'.repeat(300))).toHaveLength(200);
-    expect(cleanQuery('été')).toBe('été');
   });
 });
 

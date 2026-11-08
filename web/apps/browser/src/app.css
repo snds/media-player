@@ -321,8 +321,71 @@ body {
   letter-spacing: var(--type-caption-letter-spacing);
 }
 
+/* Search in the account bar (WEB-035): the field, and its results below it over the screen. */
 .app__search {
+  position: relative;
   display: grid;
+  gap: var(--size-space-xs);
+  flex: 1 1 16rem;
+  max-inline-size: 28rem;
+}
+
+.app__search-field {
+  display: flex;
+  gap: var(--size-space-sm);
+  align-items: center;
+}
+
+.app__search-field input {
+  flex: 1;
+  min-block-size: var(--size-hit-min);
+}
+
+.app__search-said {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.app__search-panel {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline: 0;
+  z-index: 1;
+  max-block-size: 70vh;
+  overflow-y: auto;
+  padding: var(--size-space-sm);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--size-radius-md);
+  background: var(--color-surface-raised);
+}
+
+.app__search-panel[hidden] {
+  display: none;
+}
+
+.app__search-group {
+  margin: var(--size-space-sm) 0 var(--size-space-xs);
+}
+
+.app__search-option {
+  display: flex;
+  gap: var(--size-space-sm);
+  justify-content: space-between;
+  align-items: center;
+  min-block-size: var(--size-hit-min);
+  padding: 0 var(--size-space-sm);
+  border-radius: var(--size-radius-sm);
+  cursor: pointer;
+}
+
+/* The highlighted result: the field keeps focus, so the ring is drawn here. */
+.app__search-option[aria-selected='true'] {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  background: var(--color-surface-overlay);
+}
+
+.app__search [role='listbox'][aria-busy='true'] {
+  opacity: 0.7;
 }
 
 .app__tools {

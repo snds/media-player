@@ -7,7 +7,6 @@ export type Item = components['schemas']['Item'];
 export type ItemDetail = components['schemas']['ItemDetail'];
 export type HomeRails = components['schemas']['Home'];
 export type ContinueEntry = components['schemas']['ContinueEntry'];
-export type SearchResults = components['schemas']['SearchResults'];
 type Stream = MediaFile['streams'][number];
 
 /** "S1 E2" for an episode, "Season 1" for a season, or nothing. */
@@ -91,36 +90,6 @@ export function railsOf(home: HomeRails): Rail[] {
     { id: 'recent', title: 'Recently added', cards: home.recently_added.map((item) => ({ item })) },
   ];
   return rails.filter((r) => r.cards.length > 0);
-}
-
-// ---- Search (GP-5) -------------------------------------------------------------------------------------
-
-export interface ResultGroup {
-  title: string;
-  items: Item[];
-}
-
-/** The search's groups in GP-5's order, Films, Shows, Episodes, leaving out empty ones. */
-export function resultGroups(results: SearchResults): ResultGroup[] {
-  return [
-    { title: 'Films', items: results.movies.items },
-    { title: 'Shows', items: results.shows.items },
-    { title: 'Episodes', items: results.episodes.items },
-  ].filter((g) => g.items.length > 0);
-}
-
-/** "Films, 3 results" (GP-5: results announce group and count). */
-export function groupLabel(group: ResultGroup): string {
-  return `${group.title}, ${group.items.length} ${group.items.length === 1 ? 'result' : 'results'}`;
-}
-
-/** The longest search the server takes. Letters and digits count; the rest only separates words. */
-export const MAX_QUERY = 200;
-
-/** A search worth sending: trimmed, cut to the server's limit, and with at least one letter or digit. */
-export function cleanQuery(raw: string): string | undefined {
-  const q = raw.trim().slice(0, MAX_QUERY);
-  return /[\p{L}\p{N}]/u.test(q) ? q : undefined;
 }
 
 // ---- Library grid (WEB-033) ----------------------------------------------------------------------------
