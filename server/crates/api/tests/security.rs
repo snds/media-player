@@ -810,6 +810,8 @@ async fn each_role_reaches_only_what_the_matrix_allows() {
         "get_session",
         "list_libraries",
         "get_library",
+        "list_library_items",
+        "get_item",
         "push_sync_events",
         "pull_sync_events",
         "create_sync_device_id",
@@ -864,22 +866,17 @@ async fn each_role_reaches_only_what_the_matrix_allows() {
     .await;
 }
 
-/// Items carry ratings, but ceilings aren't checked on these routes yet (SRV-291). So until they
-/// are, only admins read items, even ones that exist in a library everyone can reach. The walk
-/// above uses made-up IDs, where a 404 also counts, so this one uses a real item.
-#[tokio::test]
-async fn items_are_admin_only_until_rating_ceilings_are_checked() {
-    use mp_db::{FieldSource, FileMatch, ItemFacts, MatchTarget, Sourced};
+/// Stores a file and matches it to a film with this youngest age, or no known rating. Returns the item.
+async fn rated_item(app: &App, library: &Value, name: &str, min_age: Option<i64>) -> String {
+    use mp_db::{ContentRating, FieldSource, FileMatch, ItemFacts, MatchTarget, Sourced};
 
-    let app = app().await;
-    let library = app.create_library("Films", &app.media).await;
     let library_id = library["id"].as_str().unwrap();
     let file_id = app
         .db
         .upsert_probed_file(mp_db::ProbedFile {
             library_id: library_id.into(),
             folder_id: library["folders"][0]["id"].as_str().unwrap().into(),
-            relative_path: "a.mkv".into(),
+            relative_path: format!("{name}.mkv"),
             size_bytes: 1,
             modified_at_ms: 0,
             scan_id: "s".into(),
@@ -894,22 +891,27 @@ async fn items_are_admin_only_until_rating_ceilings_are_checked() {
         })
         .await
         .unwrap();
-    let item_id = app
-        .db
+    app.db
         .apply_file_match(&FileMatch {
             file_id,
             library_id: library_id.into(),
-            signature: "m1".into(),
+            signature: format!("m-{name}"),
             edition: None,
             target: MatchTarget::Movie(ItemFacts {
-                keys: vec!["t:a:".into()],
+                keys: vec![format!("t:{name}:")],
                 external_ids: Vec::new(),
-                title: Sourced::new("A".into(), FieldSource::Filename),
+                title: Sourced::new(name.into(), FieldSource::Filename),
                 sort_title: None,
                 original_title: None,
                 year: None,
                 overview: None,
-                content_rating: None,
+                content_rating: Some(Sourced::new(
+                    ContentRating {
+                        text: min_age.map_or("NR".to_owned(), |a| format!("age {a}")),
+                        min_age,
+                    },
+                    FieldSource::Nfo,
+                )),
                 season_number: None,
                 episode_number: None,
                 match_source: FieldSource::Filename,
@@ -917,16 +919,99 @@ async fn items_are_admin_only_until_rating_ceilings_are_checked() {
             }),
         })
         .await
-        .unwrap();
-    let item = format!("/api/v1/items/{item_id}");
+        .unwrap()
+}
+
+/// SRV-036 and SRV-291, walked with real items, since the walk above uses made-up IDs, where a 404
+/// also counts. Every role that may browse reads items in the libraries it reaches, and a profile with
+/// a ceiling sees only what it allows. Anything else is the same 404 as an item that doesn't exist.
+#[tokio::test]
+async fn each_role_reads_only_the_items_its_libraries_and_ceiling_allow() {
+    let app = app().await;
+    let library = app.create_library("Films", &app.media).await;
+    let library_id = library["id"].as_str().unwrap().to_owned();
+    let for_all = rated_item(&app, &library, "for-all", Some(0)).await;
+    let grown = rated_item(&app, &library, "grown", Some(16)).await;
+    let unrated = rated_item(&app, &library, "unrated", None).await;
+    let owner = owner_token(&app);
+    let (_, _, session) = app.call("GET", "/api/v1/auth/session", None, true).await;
+    let owner_profile = session["profile"]["id"].as_str().unwrap().to_owned();
+
+    let (admin, _) = app.user("admin", "admin").await;
+    let (curator, _) = app.user("curator", "curator").await;
+    let (member, _) = app.user("member", "member").await;
+    let (guest, _) = app.user("guest", "guest").await;
+    let (granted_guest, granted_profile) = app.user("granted", "guest").await;
+    let (status, _, _) = app
+        .call(
+            "PUT",
+            &format!(
+                "/api/v1/profiles/{}/library-access",
+                granted_profile["id"].as_str().unwrap()
+            ),
+            Some(json!({"all_libraries": false, "library_ids": [library_id]})),
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, kid_profile) = app.create_user("kid", "child").await;
+    let kid_profile = kid_profile["id"].as_str().unwrap();
+    let (status, _, _) = app
+        .call(
+            "PUT",
+            &format!("/api/v1/profiles/{kid_profile}/library-access"),
+            Some(json!({"all_libraries": false, "library_ids": [library_id]})),
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let kid_tv = app.pair(&owner, kid_profile, false).await;
+    let kiosk = app.pair(&owner, &owner_profile, true).await;
+
+    // Who, what they may read by ID and see listed, and how a library they can't reach reads.
+    let every = [&for_all, &grown, &unrated];
+    let none: [&String; 0] = [];
+    let cases: Vec<(&str, &str, Vec<&String>)> = vec![
+        ("the owner", &owner, every.to_vec()),
+        ("an admin", token(&admin), every.to_vec()),
+        ("a curator", token(&curator), every.to_vec()),
+        ("a member", token(&member), every.to_vec()),
+        ("an unattended kiosk", token(&kiosk), every.to_vec()),
+        ("a granted guest", token(&granted_guest), every.to_vec()),
+        ("a guest with no grant", token(&guest), none.to_vec()),
+        ("a child, ceiling 10", token(&kid_tv), vec![&for_all]),
+    ];
     let list = format!("/api/v1/libraries/{library_id}/items");
-    let (status, _, _) = app.send("GET", &item, None, Some(&owner_token(&app))).await;
-    assert_eq!(status, StatusCode::OK, "the owner reads it");
-    for role in ["member", "guest"] {
-        let (tokens, _) = app.user(role, role).await;
-        for uri in [&item, &list] {
-            let (status, _, body) = app.send("GET", uri, None, Some(token(&tokens))).await;
-            assert_eq!(status, StatusCode::FORBIDDEN, "{role} {uri}: {body}");
+    for (who, bearer, may_read) in cases {
+        let (status, headers, body) = app.send("GET", &list, None, Some(bearer)).await;
+        if may_read.is_empty() {
+            assert_problem(&headers, &body, status, "LIBRARY.NOT_FOUND");
+        } else {
+            assert_eq!(status, StatusCode::OK, "{who}: {body}");
+            let mut listed: Vec<&str> = body["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|i| i["id"].as_str().unwrap())
+                .collect();
+            listed.sort_unstable();
+            let mut wanted: Vec<&str> = may_read.iter().map(|s| s.as_str()).collect();
+            wanted.sort_unstable();
+            assert_eq!(listed, wanted, "{who}");
+        }
+        for item in every {
+            let uri = format!("/api/v1/items/{item}");
+            for method in ["GET", "HEAD"] {
+                let (status, headers, body) = app.send(method, &uri, None, Some(bearer)).await;
+                if may_read.contains(&item) {
+                    assert_eq!(status, StatusCode::OK, "{who} {method} {item}: {body}");
+                } else {
+                    assert_eq!(status, StatusCode::NOT_FOUND, "{who} {method} {item}");
+                    if method == "GET" {
+                        assert_problem(&headers, &body, status, "ITEM.NOT_FOUND");
+                    }
+                }
+            }
         }
     }
 }
@@ -946,6 +1031,8 @@ async fn a_paired_tv_has_no_admin_rights_even_when_the_owner_paired_it() {
             "get_session",
             "list_libraries",
             "get_library",
+            "list_library_items",
+            "get_item",
             "push_sync_events",
             "pull_sync_events",
             "create_sync_device_id",
@@ -987,7 +1074,7 @@ async fn a_child_profile_on_a_members_account_has_only_child_rights() {
     assert_eq!(status, StatusCode::CREATED, "{child}");
     let child_id = child["id"].as_str().unwrap();
 
-    // A ceiling is required, and "all libraries" is refused until items carry ratings.
+    // A ceiling is required, and "all libraries" is still refused for a child (SRV-291 left it so).
     let (status, _, _) = app
         .send(
             "POST",
@@ -1065,7 +1152,7 @@ async fn a_child_profile_on_a_members_account_has_only_child_rights() {
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_problem(&headers, &body, status, "LIBRARY.NOT_FOUND");
 
-    // Files are for admins only: items with ratings don't exist yet, so a ceiling can't be applied.
+    // The files list is for admins only, since it shows paths. A child browses items instead.
     for library in [granted_id, hidden_id] {
         let (status, _, _) = app
             .send(

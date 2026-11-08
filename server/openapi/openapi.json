@@ -1107,7 +1107,7 @@
           "libraries"
         ],
         "summary": "Read one item, with where each field came from and the files that hold it.",
-        "description": "A film or episode lists its versions, each with its tracks and edition. A show or season holds\nno files: list its children with `parent_id`. A locked field is never changed by a scan.",
+        "description": "A film or episode lists its versions, each with its tracks and edition. A show or season holds\nno files: list its children with `parent_id`. A locked field is never changed by a scan. An item\nthe caller can't reach, by library or by rating ceiling, gives 404. File paths reach admins only.",
         "operationId": "get_item",
         "parameters": [
           {
@@ -1475,7 +1475,7 @@
           "libraries"
         ],
         "summary": "List the files a scan found in a library, one page at a time.",
-        "description": "Each file comes with its tracks. Files no longer on disk stay listed, with `is_missing` set.",
+        "description": "Each file comes with its tracks. Files no longer on disk stay listed, with `is_missing` set. An admin\nwhose own profile has a rating ceiling sees only the files that ceiling allows.",
         "operationId": "list_library_files",
         "parameters": [
           {
@@ -1575,7 +1575,7 @@
           "libraries"
         ],
         "summary": "List a library's items, one page at a time.",
-        "description": "With no `parent_id`, its films and shows. With a show's ID, its seasons, and with a season's,\nits episodes. A scan makes and updates items.",
+        "description": "With no `parent_id`, its films and shows. With a show's ID, its seasons, and with a season's,\nits episodes. A scan makes and updates items. A profile with a rating ceiling sees only items\nwhose rating is known and allows its age. A library the caller can't reach gives 404.",
         "operationId": "list_library_items",
         "parameters": [
           {
@@ -4479,7 +4479,6 @@
         "required": [
           "id",
           "folder_id",
-          "relative_path",
           "size_bytes",
           "modified_at",
           "probe_status",
@@ -4552,8 +4551,11 @@
             "description": "Whether it could be read."
           },
           "relative_path": {
-            "type": "string",
-            "description": "Its path within that folder. Admins only."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its path within that folder, always with `/`. Admins only: left out for anyone else."
           },
           "size_bytes": {
             "type": "integer",

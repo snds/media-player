@@ -261,8 +261,9 @@ pub struct MediaFile {
     pub probe_error_code: Option<String>,
     /// Whether it could be read.
     pub probe_status: ProbeStatus,
-    /// Its path within that folder. Admins only.
-    pub relative_path: String,
+    /// Its path within that folder, always with `/`. Admins only: left out for anyone else.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relative_path: Option<String>,
     /// Size on disk.
     pub size_bytes: i64,
     /// Its tracks.

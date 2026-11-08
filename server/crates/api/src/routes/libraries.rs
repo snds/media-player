@@ -219,8 +219,9 @@ pub(crate) struct MediaFile {
     pub id: String,
     /// The folder it's in.
     pub folder_id: String,
-    /// Its path within that folder. Admins only.
-    pub relative_path: String,
+    /// Its path within that folder, always with `/`. Admins only: left out for anyone else.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub relative_path: Option<String>,
     /// Size on disk.
     pub size_bytes: i64,
     /// Last change on disk.
@@ -263,7 +264,7 @@ pub(crate) fn media_file_view(row: FileRow, streams: Vec<StreamRow>) -> MediaFil
         modified_at: rfc3339(row.modified_at_ms),
         id: row.id,
         folder_id: row.folder_id,
-        relative_path: row.relative_path,
+        relative_path: Some(row.relative_path),
         size_bytes: row.size_bytes,
         probe_error_code: row.probe_error_code,
         container: row.container,
@@ -550,7 +551,8 @@ pub(crate) async fn start_library_scan(
 
 /// List the files a scan found in a library, one page at a time.
 ///
-/// Each file comes with its tracks. Files no longer on disk stay listed, with `is_missing` set.
+/// Each file comes with its tracks. Files no longer on disk stay listed, with `is_missing` set. An admin
+/// whose own profile has a rating ceiling sees only the files that ceiling allows.
 #[utoipa::path(
     get,
     path = "/api/v1/libraries/{library_id}/files",
@@ -567,7 +569,7 @@ pub(crate) async fn start_library_scan(
     )
 )]
 pub(crate) async fn list_library_files(
-    _: Need<ManageLibraries>,
+    Need(principal, _): Need<ManageLibraries>,
     State(state): State<AppState>,
     Path(library_id): Path<String>,
     ApiQuery(page): ApiQuery<PageQuery>,
@@ -575,9 +577,15 @@ pub(crate) async fn list_library_files(
     state.db.library(&library_id).await?.ok_or_else(not_found)?;
     let scope = format!("files:{library_id}");
     let (limit, after) = page.resolve(&scope)?;
+    // An admin's own profile can carry a ceiling too, and it holds here as everywhere (SRV-291).
     let rows = state
         .db
-        .files_page(&library_id, after.as_deref(), limit)
+        .files_page_rated(
+            &library_id,
+            after.as_deref(),
+            limit,
+            principal.rating_ceiling(),
+        )
         .await?;
     let mut streams: HashMap<String, Vec<StreamRow>> = HashMap::new();
     if let (Some(first), Some(last)) = (rows.first(), rows.last()) {
