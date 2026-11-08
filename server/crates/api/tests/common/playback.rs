@@ -494,6 +494,7 @@ pub async fn store_row(app: &App, library: &Value, relative: &str, container: &s
             probed_at_ms: 0,
             probe_error_code: None,
             fingerprint: None,
+            embedded_tags_json: None,
             container: Some(container.to_owned()),
             duration_ms: Some(60_000),
             bit_rate_kbps: None,

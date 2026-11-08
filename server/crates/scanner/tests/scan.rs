@@ -128,6 +128,7 @@ impl Probe for FakeProbe {
                 codec: Some("hevc".into()),
                 ..Default::default()
             }],
+            tags: Default::default(),
         })
     }
 }

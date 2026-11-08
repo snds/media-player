@@ -279,6 +279,7 @@ fn operations_on(
                 .replace("{device_id}", "dev_x")
                 .replace("{session_id}", session_id)
                 .replace("{file_id}", "file_x")
+                .replace("{item_id}", "itm_x")
                 .replace("{file}", "00000.m4s");
             out.push((
                 op["operationId"].as_str().unwrap().to_string(),
@@ -867,6 +868,73 @@ async fn each_role_reaches_only_what_the_matrix_allows() {
         &library_id,
     )
     .await;
+}
+
+/// Items carry ratings, but ceilings aren't checked on these routes yet (SRV-291). So until they
+/// are, only admins read items, even ones that exist in a library everyone can reach. The walk
+/// above uses made-up IDs, where a 404 also counts, so this one uses a real item.
+#[tokio::test]
+async fn items_are_admin_only_until_rating_ceilings_are_checked() {
+    use mp_db::{FieldSource, FileMatch, ItemFacts, MatchTarget, Sourced};
+
+    let app = app().await;
+    let library = app.create_library("Films", &app.media).await;
+    let library_id = library["id"].as_str().unwrap();
+    let file_id = app
+        .db
+        .upsert_probed_file(mp_db::ProbedFile {
+            library_id: library_id.into(),
+            folder_id: library["folders"][0]["id"].as_str().unwrap().into(),
+            relative_path: "a.mkv".into(),
+            size_bytes: 1,
+            modified_at_ms: 0,
+            scan_id: "s".into(),
+            probed_at_ms: 0,
+            probe_error_code: None,
+            fingerprint: None,
+            embedded_tags_json: None,
+            container: None,
+            duration_ms: None,
+            bit_rate_kbps: None,
+            streams: Vec::new(),
+        })
+        .await
+        .unwrap();
+    let item_id = app
+        .db
+        .apply_file_match(&FileMatch {
+            file_id,
+            library_id: library_id.into(),
+            signature: "m1".into(),
+            edition: None,
+            target: MatchTarget::Movie(ItemFacts {
+                keys: vec!["t:a:".into()],
+                external_ids: Vec::new(),
+                title: Sourced::new("A".into(), FieldSource::Filename),
+                sort_title: None,
+                original_title: None,
+                year: None,
+                overview: None,
+                content_rating: None,
+                season_number: None,
+                episode_number: None,
+                match_source: FieldSource::Filename,
+                confidence_pct: 60,
+            }),
+        })
+        .await
+        .unwrap();
+    let item = format!("/api/v1/items/{item_id}");
+    let list = format!("/api/v1/libraries/{library_id}/items");
+    let (status, _, _) = app.send("GET", &item, None, Some(&owner_token(&app))).await;
+    assert_eq!(status, StatusCode::OK, "the owner reads it");
+    for role in ["member", "guest"] {
+        let (tokens, _) = app.user(role, role).await;
+        for uri in [&item, &list] {
+            let (status, _, body) = app.send("GET", uri, None, Some(token(&tokens))).await;
+            assert_eq!(status, StatusCode::FORBIDDEN, "{role} {uri}: {body}");
+        }
+    }
 }
 
 #[tokio::test]
