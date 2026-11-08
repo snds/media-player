@@ -97,7 +97,20 @@ describe('WEB-076: the admin overview against the real server', () => {
     await owner.getByText('Nothing is playing.').waitFor();
     // The summary is a polite status line; each section has a heading to jump by.
     expect(await owner.getByRole('status').filter({ hasText: 'Nothing is playing.' }).count()).toBe(1);
-    expect(await owner.getByRole('heading', { level: 2 }).allInnerTexts()).toEqual(['Playing now', 'Conversions', 'Processor and graphics', 'Segment space']);
+    expect(await owner.getByRole('heading', { level: 2 }).allInnerTexts()).toEqual([
+      'File watching',
+      'Playing now',
+      'Conversions',
+      'Processor and graphics',
+      'Segment space',
+    ]);
+    // SRV-048: the owner manages the server, so the health card is first, in the real route's own words
+    // (on macOS "nothing to check"; on Linux CI the runner's real limit).
+    const health = await ownerClient.GET('/api/v1/admin/health');
+    if (!health.data) throw new Error(`Could not read the health checks: ${JSON.stringify(health.error)}`);
+    const card = owner.getByRole('region', { name: 'File watching' });
+    await card.getByRole('status').first().filter({ hasText: health.data.file_watching.summary }).waitFor();
+    console.log(`SRV-048: the real server says ${health.data.file_watching.status}: ${health.data.file_watching.summary}`);
     // The server reports the processor on every page (SRV-293).
     await owner.getByText(/^Processor/).first().waitFor();
 
