@@ -77,7 +77,12 @@ export interface paths {
          * @description Needs the right to manage playback (SRV-286). It lists the caller's own sessions and those it may
          *     stop: everyone's for the owner, and for an admin their own account's and those of accounts below
          *     admin. Sessions live in memory, so a restart empties this list. Every page also says how full the
-         *     disk space for segments is (SRV-078).
+         *     disk space for segments is (SRV-078), and how busy the server's processors and graphics are
+         *     (SRV-293).
+         *
+         *     Each session says what it plays, for whom and on what, where its player last said it was, and how
+         *     the server converts it (SRV-292). The event channel's `playback.session_changed` says when to read
+         *     this again: a start, a change of state and an end come at once, and a position at most every 5 s.
          */
         get: operations["list_playback_sessions"];
         put?: never;
@@ -758,6 +763,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/playback/sessions/{session_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say where a session's player is.
+         * @description A player sends this every few seconds while it plays, and at once when it pauses, resumes or
+         *     starts waiting for data. Only the session's own account and profile may, from any of its devices.
+         *     To anyone else the session answers just as one that doesn't exist. Admins see the latest in
+         *     `GET /api/v1/admin/playback-sessions`, and a change of state reaches their event channel at once,
+         *     a position on its own at most every 5 seconds (`playback.session_changed`). It doesn't keep a
+         *     session from going idle: only fetching its media does.
+         */
+        put: operations["report_playback_progress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/profiles/{profile_id}/library-access": {
         parameters: {
             query?: never;
@@ -1166,6 +1196,33 @@ export interface components {
             profile_id: string;
         };
         /**
+         * @description The sound's part of a conversion, named as for the picture.
+         * @example {
+         *       "channels": 2,
+         *       "source_codec": "ac3",
+         *       "target_codec": "aac",
+         *       "work": "encode"
+         *     }
+         */
+        AudioConversionView: {
+            /**
+             * Format: int32
+             * @description The channels it's encoded to, when it's encoded.
+             */
+            channels?: number | null;
+            /** @description What the file holds. */
+            source_codec?: string | null;
+            /** @description What the player gets. */
+            target_codec?: string | null;
+            /** @description What happens to it. */
+            work: components["schemas"]["AudioWorkView"];
+        };
+        /**
+         * @description What happens to the sound.
+         * @enum {string}
+         */
+        AudioWorkView: "copy" | "encode";
+        /**
          * @description One recorded action.
          * @example {
          *       "action": "auth.locked_out",
@@ -1482,6 +1539,27 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
+         * @description Who does the encoding.
+         * @enum {string}
+         */
+        EncoderBackend: "video_toolbox" | "vaapi" | "quick_sync" | "nvenc" | "amf" | "rkmpp" | "software";
+        /**
+         * @description The encoder a session's picture goes through.
+         * @example {
+         *       "backend": "software",
+         *       "hardware": false,
+         *       "name": "libopenh264"
+         *     }
+         */
+        EncoderView: {
+            /** @description Whose hardware, or `software`. */
+            backend: components["schemas"]["EncoderBackend"];
+            /** @description Graphics hardware does the work, not the processor. */
+            hardware: boolean;
+            /** @description FFmpeg's name for it, such as `h264_videotoolbox` or `libopenh264`. */
+            name: string;
+        };
+        /**
          * @description What an event is about. Exactly one member is set.
          * @example {
          *       "watch_state": {
@@ -1494,6 +1572,7 @@ export interface components {
             closing?: components["schemas"]["ConnectionClosing"] | null;
             items?: components["schemas"]["LibraryItemsChanged"] | null;
             pairing?: components["schemas"]["PairingQueueChanged"] | null;
+            playback_session?: components["schemas"]["PlaybackSessionChanged"] | null;
             ready?: components["schemas"]["ConnectionReady"] | null;
             scan?: components["schemas"]["LibraryScanProgress"] | null;
             watch_state?: components["schemas"]["WatchStateChanged"] | null;
@@ -1542,6 +1621,25 @@ export interface components {
             code: string;
             /** @description The field or setting at fault. */
             field: string;
+        };
+        /**
+         * @description One graphics device.
+         * @example {
+         *       "busy_percent": 12,
+         *       "model": "Apple M2",
+         *       "vendor": "Apple"
+         *     }
+         */
+        GpuUse: {
+            /**
+             * Format: float
+             * @description How busy it is, 0 to 100. Left out when this platform can't say, never guessed.
+             */
+            busy_percent?: number | null;
+            /** @description Its model, when the platform names it. */
+            model?: string | null;
+            /** @description Who made it, when known: `Intel`, `AMD`, `NVIDIA`, `Apple`, or as the platform names it. */
+            vendor?: string | null;
         };
         /**
          * @description The home screen's rails, each in its order.
@@ -2184,6 +2282,11 @@ export interface components {
             sync_device_id: number;
         };
         /**
+         * @description What the player gets from a session the server converts.
+         * @enum {string}
+         */
+        OutputContainer: "hls" | "matroska";
+        /**
          * @description What happened to a request in the pairing queue.
          * @enum {string}
          */
@@ -2276,6 +2379,11 @@ export interface components {
             /** @description Sign-in name. Case doesn't matter. */
             username: string;
         };
+        /**
+         * @description What a player says it's doing (SRV-292).
+         * @enum {string}
+         */
+        PlayStateView: "not_reported" | "playing" | "paused" | "buffering";
         /**
          * @description One other way of playing this, already checked against what this server can really run.
          * @example {
@@ -2438,6 +2546,22 @@ export interface components {
             video: unknown;
         };
         /**
+         * @description Where a session's player is and what it's doing.
+         * @example {
+         *       "position_ms": 754000,
+         *       "state": "playing"
+         *     }
+         */
+        PlaybackProgress: {
+            /**
+             * Format: int64
+             * @description Where it is, on the film's own clock, in milliseconds. Past the film's end counts as the end.
+             */
+            position_ms: number;
+            /** @description What it's doing. */
+            state: components["schemas"]["ReportedPlayState"];
+        };
+        /**
          * @description One thing the decision did or the server had to do.
          * @example {
          *       "code": "DV.PROFILE7_CONVERTED",
@@ -2462,6 +2586,42 @@ export interface components {
             severity: components["schemas"]["PlaybackSeverity"];
         };
         /**
+         * @description A playback session started, its player said it changed state or where it is, or it ended
+         *     (SRV-292). Only accounts that may see that session in `GET /api/v1/admin/playback-sessions` get
+         *     it: the owner every session, an admin their own account's and those of accounts below admin. A
+         *     start, a change of state and an end come at once. A position on its own comes at most every 5
+         *     seconds for each session, so between events a screen counts on from `position_ms` while
+         *     `play_state` is `playing`. Fetch the list for the rest, such as names and how it converts.
+         * @example {
+         *       "change": "state_changed",
+         *       "device_id": "dev_01J9",
+         *       "play_state": "paused",
+         *       "position_ms": 754000,
+         *       "profile_id": "prf_01J9",
+         *       "session_id": "01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "user_id": "usr_01J9"
+         *     }
+         */
+        PlaybackSessionChanged: {
+            /** @description What happened. */
+            change: components["schemas"]["SessionChangeView"];
+            /** @description The device that started it. */
+            device_id: string;
+            /** @description What its player last said it's doing. */
+            play_state: components["schemas"]["PlayStateView"];
+            /**
+             * Format: int64
+             * @description Where it is in the film, in milliseconds: the player's last word, or where it started.
+             */
+            position_ms: number;
+            /** @description The profile it plays for. */
+            profile_id: string;
+            /** @description The session. */
+            session_id: string;
+            /** @description The account it belongs to. */
+            user_id: string;
+        };
+        /**
          * @description One page of playback sessions.
          * @example {
          *       "items": [],
@@ -2473,29 +2633,89 @@ export interface components {
             items: components["schemas"]["PlaybackSessionSummary"][];
             /** @description Pass this as `cursor` for the next page. Left out on the last page. */
             next_cursor?: string | null;
+            resources?: components["schemas"]["ServerResources"] | null;
             segment_cache?: components["schemas"]["SegmentCacheUsage"] | null;
         };
         /**
          * @description One playback session, as an admin sees it.
          * @example {
+         *       "conversion": {
+         *         "audio": {
+         *           "channels": 2,
+         *           "source_codec": "truehd",
+         *           "target_codec": "aac",
+         *           "work": "encode"
+         *         },
+         *         "container": "hls",
+         *         "encoder": {
+         *           "backend": "video_toolbox",
+         *           "hardware": true,
+         *           "name": "h264_videotoolbox"
+         *         },
+         *         "frames_per_second": 76.8,
+         *         "speed": 3.2,
+         *         "video": {
+         *           "height": 1080,
+         *           "source_codec": "hevc",
+         *           "target_codec": "h264",
+         *           "width": 1920,
+         *           "work": "encode"
+         *         }
+         *       },
          *       "device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "device_name": "Living room TV",
+         *       "device_platform": "android_tv",
+         *       "duration_ms": 7200000,
          *       "file_id": "fil_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
          *       "id": "01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "item_id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "item_title": "The Film",
+         *       "play_state": "playing",
+         *       "position_ms": 754000,
+         *       "position_reported_at": "2026-11-07T20:12:34Z",
          *       "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
-         *       "runs_ffmpeg": false,
+         *       "profile_name": "Sam",
+         *       "runs_ffmpeg": true,
          *       "started_at": "2026-11-07T20:00:00Z",
          *       "user_id": "usr_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
          *     }
          */
         PlaybackSessionSummary: {
+            conversion?: components["schemas"]["SessionConversion"] | null;
             /** @description The device that started it. */
             device_id: string;
+            /** @description The device's name, as it was paired. Left out if the device has gone. */
+            device_name?: string | null;
+            /** @description The device's platform, as it said when it was paired, such as `web`, `ios` or `android_tv`. */
+            device_platform?: string | null;
+            /**
+             * Format: int64
+             * @description The film's length in milliseconds, as the server's probe found it. Left out when unknown.
+             */
+            duration_ms?: number | null;
             /** @description The library file it plays. */
             file_id?: string | null;
             /** @description The session. Stop it with `DELETE /api/v1/playback/sessions/{session_id}`. */
             id: string;
+            /** @description The item that file belongs to, when it was matched to one by the time the session started. */
+            item_id?: string | null;
+            /** @description The item's title as stored now. An episode's own title, not its show's. */
+            item_title?: string | null;
+            /** @description What the player last said it was doing. */
+            play_state: components["schemas"]["PlayStateView"];
+            /**
+             * Format: int64
+             * @description Where it is in the film, in milliseconds: where the player last said it was
+             *     (`PUT /api/v1/playback/sessions/{session_id}/progress`), or where it started if it hasn't said.
+             *     A screen counts on from here while `play_state` is `playing`.
+             */
+            position_ms: number;
+            /** @description When the player last said where it was. Left out if it never has. */
+            position_reported_at?: string | null;
             /** @description The profile it plays for. */
             profile_id: string;
+            /** @description The profile's name. Left out if the profile has gone. */
+            profile_name?: string | null;
             /** @description Whether the server runs FFmpeg for it. If not, it's direct play of the original file. */
             runs_ffmpeg: boolean;
             /** @description When it started. */
@@ -2731,6 +2951,11 @@ export interface components {
             refresh_token: string;
         };
         /**
+         * @description What a player can say it's doing. It can't say it hasn't said.
+         * @enum {string}
+         */
+        ReportedPlayState: "playing" | "paused" | "buffering";
+        /**
          * @description Where a scan stands.
          * @enum {string}
          */
@@ -2888,8 +3113,8 @@ export interface components {
             occurred_at_ms: number;
             /**
              * @description What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,
-             *     `library.items_changed`, `watch_state.changed` or `pairing.queue_changed`. Each fills one
-             *     member of `data`.
+             *     `library.items_changed`, `watch_state.changed`, `pairing.queue_changed` or
+             *     `playback.session_changed`. Each fills one member of `data`.
              */
             type: string;
             /**
@@ -2897,6 +3122,58 @@ export interface components {
              * @description The version of this type's `data`. It changes only when a change would break a reader.
              */
             version: number;
+        };
+        /**
+         * @description What the server's computer is doing (SRV-293), read at most once a second.
+         * @example {
+         *       "cpu_cores": 4,
+         *       "ffmpeg_cpu_percent": 48,
+         *       "ffmpeg_processes": 2,
+         *       "gpus": [
+         *         {
+         *           "vendor": "Intel"
+         *         }
+         *       ],
+         *       "machine_cpu_percent": 61.5,
+         *       "read_at": "2026-11-07T20:12:35Z",
+         *       "server_cpu_percent": 2.1
+         *     }
+         */
+        ServerResources: {
+            /**
+             * Format: int32
+             * @description Logical processors.
+             */
+            cpu_cores: number;
+            /**
+             * Format: float
+             * @description Every program the server started, which is FFmpeg and ffprobe, together, as a share of the
+             *     whole machine.
+             */
+            ffmpeg_cpu_percent?: number | null;
+            /**
+             * Format: int32
+             * @description How many of those programs are running.
+             */
+            ffmpeg_processes: number;
+            /**
+             * @description Graphics devices the server found. Each has `busy_percent` only where the platform gives it:
+             *     macOS and Windows always, Linux only for AMD cards. Intel graphics on
+             *     Linux (an N100's) and NVIDIA on Linux are listed without it, and other systems list none.
+             */
+            gpus: components["schemas"]["GpuUse"][];
+            /**
+             * Format: float
+             * @description The whole machine's processor use, 0 to 100. Left out when it couldn't be read.
+             */
+            machine_cpu_percent?: number | null;
+            /** @description When this was read. */
+            read_at: string;
+            /**
+             * Format: float
+             * @description This server's own processor use, as a share of the whole machine, 0 to 100.
+             */
+            server_cpu_percent?: number | null;
         };
         /**
          * @description Who the caller is and what they may do.
@@ -2949,6 +3226,46 @@ export interface components {
             sync_device_ids: number[];
             /** @description The account. */
             user_id: string;
+        };
+        /**
+         * @description What happened to a playback session.
+         * @enum {string}
+         */
+        SessionChangeView: "started" | "state_changed" | "position" | "ended";
+        /**
+         * @description How the server converts a session (SRV-292), as planned at its start, with how fast it's going now.
+         * @example {
+         *       "audio": {
+         *         "source_codec": "truehd",
+         *         "target_codec": "truehd",
+         *         "work": "copy"
+         *       },
+         *       "container": "matroska",
+         *       "video": {
+         *         "source_codec": "hevc",
+         *         "target_codec": "hevc",
+         *         "work": "copy"
+         *       }
+         *     }
+         */
+        SessionConversion: {
+            audio?: components["schemas"]["AudioConversionView"] | null;
+            /** @description What the player gets. */
+            container: components["schemas"]["OutputContainer"];
+            encoder?: components["schemas"]["EncoderView"] | null;
+            /**
+             * Format: double
+             * @description Frames FFmpeg makes in a second, from the same report.
+             */
+            frames_per_second?: number | null;
+            /**
+             * Format: double
+             * @description How many seconds of film FFmpeg makes in a second, from its latest progress report. Under 1
+             *     can't keep up with a player. Only an encode reports it, and only while FFmpeg is running: it
+             *     rests once it's far enough ahead of the player, and then this is left out.
+             */
+            speed?: number | null;
+            video?: components["schemas"]["VideoConversionView"] | null;
         };
         /**
          * @description One setting.
@@ -3374,6 +3691,40 @@ export interface components {
          * @enum {string}
          */
         UserRole: "owner" | "admin" | "curator" | "member" | "guest" | "child" | "device" | "automation";
+        /**
+         * @description The picture's part of a conversion. Codecs are named as ffprobe names them, such as `h264` or
+         *     `hevc`, and left out when the probe didn't say.
+         * @example {
+         *       "height": 1080,
+         *       "source_codec": "hevc",
+         *       "target_codec": "h264",
+         *       "width": 1920,
+         *       "work": "tone_map"
+         *     }
+         */
+        VideoConversionView: {
+            /**
+             * Format: int32
+             * @description The height it's encoded at, when it's encoded.
+             */
+            height?: number | null;
+            /** @description What the file holds. */
+            source_codec?: string | null;
+            /** @description What the player gets. */
+            target_codec?: string | null;
+            /**
+             * Format: int32
+             * @description The width it's encoded at, when it's encoded.
+             */
+            width?: number | null;
+            /** @description What happens to it. */
+            work: components["schemas"]["VideoWorkView"];
+        };
+        /**
+         * @description What happens to the picture.
+         * @enum {string}
+         */
+        VideoWorkView: "copy" | "encode" | "tone_map" | "dolby_vision_rewrite";
         /**
          * @description This profile's watch state changed on another of its devices. Pull sync events, and refresh home.
          *     It names no items, so it shows nothing a profile couldn't see.
@@ -5557,6 +5908,69 @@ export interface operations {
                 };
             };
             /** @description This caller has no such session, or no say over it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    report_playback_progress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The session */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaybackProgress"];
+            };
+        };
+        responses: {
+            /** @description Taken */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is wrong */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This caller has no such session */
             404: {
                 headers: {
                     [name: string]: unknown;

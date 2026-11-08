@@ -89,8 +89,8 @@ pub trait Probe: Send + Sync {
 
 /// Shared signal that playback is active, so scans slow right down.
 ///
-/// Playback isn't built yet, so nothing in the server starts a session on this today. Only tests
-/// do. The playback crate has to call [`PlaybackGate::session_started`] for it to have any effect.
+/// `mp-api`'s playback holds it from the moment a start is admitted until the session ends
+/// (`Playback::with_scan_gate`), and the server gives the same gate to its scans.
 #[derive(Clone, Default)]
 pub struct PlaybackGate {
     active: Arc<watch::Sender<u32>>,
@@ -117,7 +117,12 @@ impl PlaybackGate {
     }
 
     fn is_active(&self) -> bool {
-        *self.active.borrow() > 0
+        self.holders() > 0
+    }
+
+    /// How many starts and sessions hold the gate now.
+    pub fn holders(&self) -> u32 {
+        *self.active.borrow()
     }
 }
 
