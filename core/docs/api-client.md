@@ -14,6 +14,7 @@ _Written 2026-11-07. Code: [`core/crates/api-client`](../crates/api-client)._
 - The server's discovery document.
 - Libraries, one library, and a library's files. The server has no item model yet.
 - Starting playback with `core_capabilities::DeviceCaps` and an optional `core_decision::UserChoice`, and stopping it.
+- Saying where a session's player is (`report_playback_progress`, SRV-292), for the admins' live list. The facade sends it from its own thread ([sync-rules.md](sync-rules.md) section 13), with a client of its own that tries each request once.
 - The event channel: a one-time ticket, and the WebSocket itself (CORE-022, [event-channel.md](event-channel.md)).
 - Sync: pushing events, pulling one page of them, and a new device number (CORE-159). `src/sync.rs` turns events to and from their wire form, held to the examples the server's tests also read, and the facade's `SyncNow` runs the round ([sync-rules.md](sync-rules.md) section 11). A push is a `POST`, so the retry policy tries it again only when the server refused before starting; the next round sends it again otherwise, and the server drops repeats.
 

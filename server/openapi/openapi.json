@@ -6135,6 +6135,30 @@
           "name": "libopenh264"
         }
       },
+      "EpisodeRange": {
+        "type": "object",
+        "description": "The first and last episode numbers one file holds.",
+        "required": [
+          "first",
+          "last"
+        ],
+        "properties": {
+          "first": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The first episode, where the file's playback starts."
+          },
+          "last": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The last episode."
+          }
+        },
+        "example": {
+          "first": 3,
+          "last": 4
+        }
+      },
       "EventData": {
         "type": "object",
         "description": "What an event is about. Exactly one member is set.",
@@ -6477,6 +6501,13 @@
           "updated_at"
         ],
         "properties": {
+          "air_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For an episode, the day it first aired, `YYYY-MM-DD`. A daily show's episodes sort and\nfollow on by it. A season with no number and a year for a title, such as `2024`, groups a\ndaily show's episodes by the year they aired."
+          },
           "content_rating": {
             "type": [
               "string",
@@ -6494,7 +6525,18 @@
               "null"
             ],
             "format": "int64",
-            "description": "For an episode."
+            "description": "For an episode. Left out for a daily show's episode, placed by `air_date`, unless an NFO\nfile or tags gave the show's own numbering."
+          },
+          "episodes_in_file": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EpisodeRange",
+                "description": "For an episode held in one file with others, the episodes that file holds, so a client can\nshow \"Episodes 3-4\". Each has an item of its own, and all of them list the file. Playing\nthe file starts at the first, and finishing it counts every one of them as watched."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "type": "string",
@@ -6616,6 +6658,13 @@
           "files"
         ],
         "properties": {
+          "air_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For an episode, the day it first aired, `YYYY-MM-DD`. A daily show's episodes sort and\nfollow on by it. A season with no number and a year for a title, such as `2024`, groups a\ndaily show's episodes by the year they aired."
+          },
           "content_rating": {
             "type": [
               "string",
@@ -6633,7 +6682,18 @@
               "null"
             ],
             "format": "int64",
-            "description": "For an episode."
+            "description": "For an episode. Left out for a daily show's episode, placed by `air_date`, unless an NFO\nfile or tags gave the show's own numbering."
+          },
+          "episodes_in_file": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EpisodeRange",
+                "description": "For an episode held in one file with others, the episodes that file holds, so a client can\nshow \"Episodes 3-4\". Each has an item of its own, and all of them list the file. Playing\nthe file starts at the first, and finishing it counts every one of them as watched."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "external_ids": {
             "type": "array",

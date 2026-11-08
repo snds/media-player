@@ -2,8 +2,8 @@
 // open Home in headless Chromium well inside 30 s, while the first scan is still going. Its own server and
 // a synthetic library: one short test pattern made by FFmpeg, copied under made-up names. No real films.
 //
-// The web app has no "add a library" screen yet, so the folder is added through the API, as that screen
-// would add it. Nothing else asks for a scan: adding the library starts it.
+// The folder is added through the API, so the clock starts at the request itself; add-library.e2e.test.ts
+// adds one through the web app's screen (WEB-072). Nothing else asks for a scan: adding the library starts it.
 //
 // Needs what browse-to-play.e2e.test.ts needs: the server binary, the LGPL FFmpeg and Playwright's Chromium.
 //   pnpm --filter @web/e2e exec vitest run --config vitest.e2e.config.ts src/first-scan.e2e.test.ts

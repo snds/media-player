@@ -181,6 +181,7 @@ fn facts(key: &str, age: Option<i64>) -> ItemFacts {
         }),
         season_number: None,
         episode_number: None,
+        air_date: None,
         match_source: FieldSource::Nfo,
         confidence_pct: 95,
     }

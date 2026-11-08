@@ -83,6 +83,11 @@ export interface ChannelOptions {
   onResync(): void;
   /** Also call onResync at the first `connection.ready`, for a tab taking over from another. */
   resyncFirst?: boolean;
+  /**
+   * The channel opened (`connection.ready`) or closed. A screen that would otherwise read again on a timer
+   * (the admin overview) waits for events while it's open, and reads on its timer only while it's closed.
+   */
+  onOpenChange?: (open: boolean) => void;
   setTimer?: (fn: () => void, ms: number) => () => void;
   random?: () => number;
   now?: () => number;
@@ -183,6 +188,7 @@ export class EventChannel {
         this.attempt = 0;
         const again = this.readyOnce || this.options.resyncFirst === true;
         this.readyOnce = true;
+        this.options.onOpenChange?.(true);
         if (again) this.options.onResync();
         return;
       }
@@ -207,8 +213,10 @@ export class EventChannel {
   }
 
   private closed(code: number): void {
-    const settled = this.openedAt !== undefined && this.now() - this.openedAt >= SETTLED_MS;
+    const wasOpen = this.openedAt !== undefined;
+    const settled = wasOpen && this.now() - this.openedAt! >= SETTLED_MS;
     this.openedAt = undefined;
+    if (wasOpen) this.options.onOpenChange?.(false);
     switch (afterClose(code, this.closing)) {
       case 'signed-out':
         this.stop();

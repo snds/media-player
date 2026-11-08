@@ -1,30 +1,37 @@
 // WEB-076: the rules of the admin overview, kept apart from the screen so they test without a DOM. It reads
-// only what the server offers today: the playback sessions running now with how full the segment space is
-// (SRV-078), and the names of accounts, devices and files to show them by. Nothing is made up: what the
-// server doesn't report, such as how far into a film someone is or how busy the processor is, isn't shown.
+// what the server offers (SRV-292, SRV-293): the playback sessions running now, each with its title,
+// profile, device, position and how it converts, how busy the machine is, and how full the segment space
+// is (SRV-078). Nothing is made up: what the server doesn't report is said to be not reported.
 import type { ApiClient, components } from '@web/api';
-import { fail, fileName, listFiles, listLibraries } from './server';
+import { fail } from './server';
 
 export type SessionSummary = components['schemas']['PlaybackSessionSummary'];
 export type SegmentCache = components['schemas']['SegmentCacheUsage'];
+export type Resources = components['schemas']['ServerResources'];
 
 /** The permission the server lists for a sign-in that may see everyone's sessions (SRV-286). */
 export const OVERVIEW_PERMISSION = 'manage_playback';
-/** How often the session list is read again. The event channel says nothing about sessions yet. */
+/** How often the session list is read again while the event channel is closed, and after a failed read. */
 export const OVERVIEW_POLL_MS = 2_000;
-/** The least time between two reads of one kind of name (accounts, devices or files) to find one not known yet. */
-export const NAMES_RETRY_MS = 30_000;
+/** How long the screen gathers session events before reading the list, so a burst costs one read. */
+export const SESSION_EVENT_DELAY_MS = 250;
+/** How often a playing session's position moves on screen between the server's reports. */
+export const POSITION_TICK_MS = 1_000;
 
 export interface SessionsNow {
   sessions: SessionSummary[];
   /** Undefined when the server has no FFmpeg, so it keeps no segments. */
   cache: SegmentCache | undefined;
+  /** Undefined when the server couldn't read its machine's load this time. */
+  resources: Resources | undefined;
 }
 
-/** Every session running now, page by page, and the segment space as the first page says it. */
+/** Every session running now, page by page, with the segment space and the machine's load as the first page says them. */
 export async function readSessions(client: ApiClient): Promise<SessionsNow> {
   const sessions: SessionSummary[] = [];
   let cache: SegmentCache | undefined;
+  let resources: Resources | undefined;
+  let first = true;
   let cursor: string | undefined;
   for (;;) {
     const { data, error, response } = await client.GET('/api/v1/admin/playback-sessions', {
@@ -32,90 +39,13 @@ export async function readSessions(client: ApiClient): Promise<SessionsNow> {
     });
     if (!data) return fail(response, error);
     sessions.push(...data.items);
-    cache ??= data.segment_cache ?? undefined;
-    if (!data.next_cursor) return { sessions, cache };
-    cursor = data.next_cursor;
-  }
-}
-
-/** Every page of a list route, for the name lookups. */
-async function allPages<T>(page: (cursor: string | undefined) => Promise<{ items: T[]; next_cursor?: string | null }>): Promise<T[]> {
-  const all: T[] = [];
-  let cursor: string | undefined;
-  for (;;) {
-    const data = await page(cursor);
-    all.push(...data.items);
-    if (!data.next_cursor) return all;
-    cursor = data.next_cursor;
-  }
-}
-
-type Kind = 'users' | 'devices' | 'files';
-
-/**
- * Names for the IDs a session carries: an account's display name, a device's own name, a file's name.
- * Each kind is read whole, and only when a session names an ID not known yet, at most once every
- * NAMES_RETRY_MS, so a list read every 2 seconds doesn't read the whole library with it. A kind the server
- * refuses (an admin without the right to manage users, say) stays unknown, and the screen shows a short ID.
- */
-export class NameBook {
-  readonly users = new Map<string, string>();
-  readonly devices = new Map<string, string>();
-  readonly files = new Map<string, string>();
-  private readonly lastRead = new Map<Kind, number>();
-  private readonly reading = new Set<Kind>();
-
-  constructor(
-    private readonly client: ApiClient,
-    private readonly now: () => number = Date.now,
-  ) {}
-
-  /** Reads the kinds of name these sessions need and don't have. Resolves true when any name was added. */
-  async fill(sessions: readonly SessionSummary[]): Promise<boolean> {
-    const missing = (kind: Kind, ids: (string | null | undefined)[]) => ids.some((id) => id && !this[kind].has(id));
-    const wanted: Kind[] = [];
-    if (missing('users', sessions.map((s) => s.user_id))) wanted.push('users');
-    if (missing('devices', sessions.map((s) => s.device_id))) wanted.push('devices');
-    if (missing('files', sessions.map((s) => s.file_id))) wanted.push('files');
-    const due = wanted.filter((kind) => {
-      const last = this.lastRead.get(kind);
-      return !this.reading.has(kind) && (last === undefined || this.now() - last >= NAMES_RETRY_MS);
-    });
-    const added = await Promise.all(due.map((kind) => this.read(kind)));
-    return added.some(Boolean);
-  }
-
-  private async read(kind: Kind): Promise<boolean> {
-    this.reading.add(kind);
-    this.lastRead.set(kind, this.now());
-    try {
-      const before = this[kind].size;
-      if (kind === 'users') {
-        const users = await allPages(async (cursor) => {
-          const { data, error, response } = await this.client.GET('/api/v1/users', { params: { query: { limit: 200, ...(cursor ? { cursor } : {}) } } });
-          return data ?? fail(response, error);
-        });
-        for (const u of users) this.users.set(u.id, u.display_name || u.username);
-      } else if (kind === 'devices') {
-        const devices = await allPages(async (cursor) => {
-          const { data, error, response } = await this.client.GET('/api/v1/devices', {
-            params: { query: { limit: 200, everyone: true, ...(cursor ? { cursor } : {}) } },
-          });
-          return data ?? fail(response, error);
-        });
-        for (const d of devices) this.devices.set(d.id, d.name);
-      } else {
-        for (const library of await listLibraries(this.client)) {
-          for (const file of await listFiles(this.client, library.id)) this.files.set(file.id, fileName(file));
-        }
-      }
-      return this[kind].size > before;
-    } catch {
-      // Names are a nicety: the list shows short IDs until a later read finds them.
-      return false;
-    } finally {
-      this.reading.delete(kind);
+    if (first) {
+      cache = data.segment_cache ?? undefined;
+      resources = data.resources ?? undefined;
+      first = false;
     }
+    if (!data.next_cursor) return { sessions, cache, resources };
+    cursor = data.next_cursor;
   }
 }
 
@@ -124,16 +54,119 @@ export function shortId(id: string): string {
   return id.length > 8 ? `…${id.slice(-6)}` : id;
 }
 
-/** How long a session has run, from when it started: "under a minute", "12 min", "1 h 5 min". */
-export function playingFor(startedAt: string, nowMs: number): string {
-  const started = Date.parse(startedAt);
-  if (Number.isNaN(started)) return 'unknown';
-  const minutes = Math.floor(Math.max(0, nowMs - started) / 60_000);
-  if (minutes < 1) return 'under a minute';
-  if (minutes < 60) return `${minutes} min`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return m ? `${h} h ${m} min` : `${h} h`;
+/** A time in a film: "4:05", "1:02:03". */
+export function filmTime(ms: number): string {
+  const total = Math.floor(Math.max(0, ms) / 1000);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = String(total % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
+type Position = Pick<SessionSummary, 'position_ms' | 'play_state' | 'duration_ms'>;
+
+/**
+ * Where a session is now: the server's position, counted on from the moment it was read (`sinceMs`) while
+ * the player says it's playing, as the server asks (SRV-292), and never past the film's end.
+ */
+export function positionNow(s: Position, sinceMs: number, nowMs: number): number {
+  const moved = s.play_state === 'playing' ? Math.max(0, nowMs - sinceMs) : 0;
+  const at = s.position_ms + moved;
+  return s.duration_ms != null && s.duration_ms > 0 ? Math.min(at, s.duration_ms) : at;
+}
+
+const STATE_WORDS: Record<string, string> = { playing: 'Playing', paused: 'Paused', buffering: 'Loading' };
+
+export interface Progress {
+  /** "12:34 of 2:00:00. Playing", or "Position not reported yet". */
+  text: string;
+  /** For a progress bar: where it is and the film's length, in ms. Undefined when either isn't known. */
+  value: number | undefined;
+  max: number | undefined;
+}
+
+/** How far into the film a session is, in words and for a bar. A player that hasn't said yet gets no guess. */
+export function progress(s: Position, sinceMs: number, nowMs: number): Progress {
+  if (s.play_state === 'not_reported') return { text: 'Position not reported yet', value: undefined, max: undefined };
+  const at = positionNow(s, sinceMs, nowMs);
+  const state = STATE_WORDS[s.play_state] ?? 'Playing';
+  if (s.duration_ms == null || s.duration_ms <= 0) return { text: `${filmTime(at)} in, length unknown. ${state}`, value: undefined, max: undefined };
+  return { text: `${filmTime(at)} of ${filmTime(s.duration_ms)}. ${state}`, value: at, max: s.duration_ms };
+}
+
+const CODECS: Record<string, string> = {
+  h264: 'H.264',
+  hevc: 'HEVC',
+  h265: 'HEVC',
+  av1: 'AV1',
+  vp9: 'VP9',
+  vp8: 'VP8',
+  mpeg2video: 'MPEG-2',
+  mpeg4: 'MPEG-4',
+  aac: 'AAC',
+  ac3: 'Dolby Digital',
+  eac3: 'Dolby Digital Plus',
+  truehd: 'Dolby TrueHD',
+  dts: 'DTS',
+  mp3: 'MP3',
+  opus: 'Opus',
+  flac: 'FLAC',
+  vorbis: 'Vorbis',
+};
+
+/** A codec as people know it: `h264` is "H.264", `eac3` is "Dolby Digital Plus". One not listed is shown as the server named it. */
+export function codecName(codec: string | null | undefined): string | undefined {
+  if (!codec) return undefined;
+  return CODECS[codec.toLowerCase()] ?? codec.toUpperCase();
+}
+
+const CHANNELS: Record<number, string> = { 1: 'mono', 2: 'stereo', 6: '5.1', 8: '7.1' };
+
+/** Sound channels in plain words: "stereo", "5.1". */
+export function channelsName(channels: number | null | undefined): string | undefined {
+  if (channels == null || channels <= 0) return undefined;
+  return CHANNELS[channels] ?? `${channels} channels`;
+}
+
+/**
+ * How the server sends a session, in plain words: "Direct play", or "Converting video to H.264 on the
+ * graphics chip at 2.3× speed", with the sound added when it's converted too. A speed under 1 can't keep up
+ * with the player, so it says so. The speed is left out while FFmpeg rests ahead of the player.
+ */
+export function howLine(s: Pick<SessionSummary, 'runs_ffmpeg' | 'conversion'>): string {
+  const c = s.conversion;
+  if (!c) return s.runs_ffmpeg ? "Converting (the server didn't say how)" : 'Direct play';
+  const target = codecName(c.video?.target_codec) ?? 'another format';
+  let video: string | undefined;
+  switch (c.video?.work) {
+    case 'encode':
+      video = `Converting video to ${target}`;
+      break;
+    case 'tone_map':
+      video = `Converting HDR video to standard ${target}`;
+      break;
+    case 'dolby_vision_rewrite':
+      video = 'Rewriting Dolby Vision video for this player';
+      break;
+    default:
+      video = undefined;
+  }
+  const audio =
+    c.audio?.work === 'encode'
+      ? [codecName(c.audio.target_codec) ?? 'another format', channelsName(c.audio.channels)].filter(Boolean).join(' ')
+      : undefined;
+  if (!video) {
+    if (audio) return `Converting sound to ${audio}; video sent as it is`;
+    return c.container === 'hls' ? 'Repackaging for streaming; nothing converted' : 'Repackaging; nothing converted';
+  }
+  let line = video;
+  if (c.encoder && c.video?.work !== 'dolby_vision_rewrite') line += c.encoder.hardware ? ' on the graphics chip' : ' on the processor';
+  if (c.speed != null && Number.isFinite(c.speed)) {
+    line += ` at ${c.speed.toFixed(1)}× speed`;
+    if (c.speed < 1) line += ', too slow to keep up';
+  }
+  if (audio) line += `; sound to ${audio}`;
+  return line;
 }
 
 export interface SessionRow {
@@ -141,21 +174,57 @@ export interface SessionRow {
   who: string;
   what: string;
   device: string;
-  /** Direct play sends the original file; converting means the server runs FFmpeg for it. */
-  how: 'Direct play' | 'Converting';
-  playingFor: string;
+  progress: Progress;
+  /** Whether the server runs FFmpeg for it. */
+  converting: boolean;
+  how: string;
 }
 
-/** One session as the overview lists it, named from the book where it can be. */
-export function sessionRow(s: SessionSummary, names: Pick<NameBook, 'users' | 'devices' | 'files'>, nowMs: number): SessionRow {
+/** One session as the overview lists it, by the names the server gives with it (SRV-292). */
+export function sessionRow(s: SessionSummary, sinceMs: number, nowMs: number): SessionRow {
   return {
     id: s.id,
-    who: names.users.get(s.user_id) ?? `Account ${shortId(s.user_id)}`,
-    what: s.file_id ? (names.files.get(s.file_id) ?? `File ${shortId(s.file_id)}`) : 'No file',
-    device: names.devices.get(s.device_id) ?? `Device ${shortId(s.device_id)}`,
-    how: s.runs_ffmpeg ? 'Converting' : 'Direct play',
-    playingFor: playingFor(s.started_at, nowMs),
+    who: s.profile_name || `Profile ${shortId(s.profile_id)}`,
+    what: s.item_title || (s.file_id ? `File ${shortId(s.file_id)}` : 'No file'),
+    device: s.device_name || `Device ${shortId(s.device_id)}`,
+    progress: progress(s, sinceMs, nowMs),
+    converting: s.runs_ffmpeg,
+    how: howLine(s),
   };
+}
+
+/** A share as a whole percentage: "62%". */
+const pct = (n: number) => `${Math.round(Math.min(100, Math.max(0, n)))}%`;
+
+export interface ResourceLines {
+  /** The whole machine's processor use, for a meter. Undefined when not reported. */
+  cpuPercent: number | undefined;
+  cpu: string;
+  /** This server and the programs it runs. */
+  programs: string;
+  /** One line per graphics chip, or one saying graphics use isn't reported. */
+  gpus: string[];
+}
+
+/** What the machine is doing, in sentences (SRV-293). Only what the server reports: a missing figure is said to be missing. */
+export function resourceLines(r: Resources | undefined): ResourceLines | undefined {
+  if (!r) return undefined;
+  const cores = `${r.cpu_cores} ${r.cpu_cores === 1 ? 'core' : 'cores'}`;
+  const cpu =
+    r.machine_cpu_percent != null ? `Processor: ${pct(r.machine_cpu_percent)} busy across ${cores}.` : `Processor (${cores}): use not reported on this server.`;
+  const own = r.server_cpu_percent != null ? `This server itself: ${pct(r.server_cpu_percent)}.` : '';
+  const ffmpeg =
+    r.ffmpeg_processes === 0
+      ? 'FFmpeg: not running.'
+      : `FFmpeg: ${r.ffmpeg_processes} running${r.ffmpeg_cpu_percent != null ? `, ${pct(r.ffmpeg_cpu_percent)}` : ''}.`;
+  const gpus =
+    r.gpus.length === 0
+      ? ['Graphics: not reported on this server.']
+      : r.gpus.map((g) => {
+          const name = g.model || (g.vendor ? `${g.vendor} graphics` : 'Graphics chip');
+          return g.busy_percent != null ? `${name}: ${pct(g.busy_percent)} busy.` : `${name}: use not reported on this server.`;
+        });
+  return { cpuPercent: r.machine_cpu_percent ?? undefined, cpu, programs: [own, ffmpeg].filter(Boolean).join(' '), gpus };
 }
 
 /** One line for screen readers and a glance: how many play, and how many of those the server converts. */

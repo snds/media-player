@@ -1,8 +1,23 @@
 // WEB-076: the overview's rules, without a DOM. The server is fakeFetch.
 import { describe, expect, it } from 'vitest';
 import { createApiClient } from '@web/api';
-import { bytes, cacheUse, NameBook, NAMES_RETRY_MS, playingFor, readSessions, sessionRow, shortId, summaryLine } from './admin';
-import { clip, fakeFetch, films, json, problem, sessionSummary as summary } from './fake-server';
+import {
+  bytes,
+  cacheUse,
+  channelsName,
+  codecName,
+  filmTime,
+  howLine,
+  positionNow,
+  progress,
+  readSessions,
+  resourceLines,
+  sessionRow,
+  shortId,
+  summaryLine,
+  type Resources,
+} from './admin';
+import { fakeFetch, json, problem, sessionSummary as summary } from './fake-server';
 
 const ORIGIN = 'http://127.0.0.1:8096';
 const clientFor = (routes: Parameters<typeof fakeFetch>[0]) => {
@@ -10,112 +25,192 @@ const clientFor = (routes: Parameters<typeof fakeFetch>[0]) => {
   return { client: createApiClient({ baseUrl: ORIGIN, fetch: server.fetch, accessToken: () => 'tok' }), calls: server.calls };
 };
 
-const user = (id: string, display_name: string) => ({
-  id,
-  username: display_name.toLowerCase(),
-  display_name,
-  role: 'member',
-  is_disabled: false,
-  has_password: true,
-  created_at: '2026-11-07T00:00:00Z',
-});
-const device = (id: string, name: string, user_id = 'usr_1') => ({
-  id,
-  user_id,
-  profile_id: 'prf_1',
-  name,
-  platform: 'tvos',
-  device_access: 'full',
-  last_seen_at: '2026-11-08T10:00:00Z',
-  is_revoked: false,
-  created_at: '2026-11-07T00:00:00Z',
-});
+const RES: Resources = {
+  cpu_cores: 4,
+  machine_cpu_percent: 61.5,
+  server_cpu_percent: 2.1,
+  ffmpeg_cpu_percent: 48,
+  ffmpeg_processes: 2,
+  gpus: [{ vendor: 'Apple', model: 'Apple M2', busy_percent: 12 }],
+  read_at: '2026-11-08T10:00:00Z',
+};
 
 describe('readSessions', () => {
-  it('reads every page, and takes the segment space from the first', async () => {
+  it('reads every page, and takes the segment space and the machine from the first', async () => {
     let page = 0;
     const { client, calls } = clientFor({
       'GET /api/v1/admin/playback-sessions': () =>
         ++page === 1
-          ? json(200, { items: [summary()], next_cursor: 'c2', segment_cache: { used_bytes: 10, max_bytes: 100, evicted_segments: 0 } })
-          : json(200, { items: [summary({ id: 'ses_2' })], next_cursor: null, segment_cache: { used_bytes: 99, max_bytes: 100, evicted_segments: 0 } }),
+          ? json(200, { items: [summary()], next_cursor: 'c2', segment_cache: { used_bytes: 10, max_bytes: 100, evicted_segments: 0 }, resources: RES })
+          : json(200, {
+              items: [summary({ id: 'ses_2' })],
+              next_cursor: null,
+              segment_cache: { used_bytes: 99, max_bytes: 100, evicted_segments: 0 },
+              resources: { ...RES, cpu_cores: 99 },
+            }),
     });
     const read = await readSessions(client);
     expect(read.sessions.map((s) => s.id)).toEqual(['ses_1', 'ses_2']);
     expect(read.cache?.used_bytes).toBe(10);
+    expect(read.resources?.cpu_cores).toBe(4);
     expect(calls.map((c) => c.path)).toEqual(['/api/v1/admin/playback-sessions?limit=200', '/api/v1/admin/playback-sessions?limit=200&cursor=c2']);
   });
 
-  it('has no segment space when the server has no FFmpeg, and throws the server refusal', async () => {
+  it('has no segment space or machine when the server sends none, and throws the server refusal', async () => {
     const none = clientFor({ 'GET /api/v1/admin/playback-sessions': () => json(200, { items: [], next_cursor: null }) });
-    expect((await readSessions(none.client)).cache).toBeUndefined();
+    const read = await readSessions(none.client);
+    expect(read.cache).toBeUndefined();
+    expect(read.resources).toBeUndefined();
     const refused = clientFor({ 'GET /api/v1/admin/playback-sessions': () => problem(403, 'AUTH.FORBIDDEN', "This account can't do that") });
     await expect(readSessions(refused.client)).rejects.toMatchObject({ status: 403 });
   });
 });
 
-describe('NameBook', () => {
-  const routes = () => ({
-    'GET /api/v1/users': () => json(200, { items: [user('usr_1', 'Sam')], next_cursor: null }),
-    'GET /api/v1/devices': () => json(200, { items: [device('dev_2', 'Living Room TV')], next_cursor: null }),
-    'GET /api/v1/libraries': () => json(200, { items: [films], next_cursor: null }),
-    'GET /api/v1/libraries/lib_1/files': () => json(200, { items: [clip], next_cursor: null }),
+describe('the session row: names from the session itself (SRV-292)', () => {
+  it('shows the title, the profile and the device the server names', () => {
+    const row = sessionRow(summary({ item_title: 'The Film', profile_name: 'Sam', device_name: 'Living room TV' }), 0, 0);
+    expect(row).toMatchObject({ who: 'Sam', what: 'The Film', device: 'Living room TV', how: 'Direct play', converting: false });
   });
 
-  it("names a session's account, device and file, asking for everyone's devices", async () => {
-    const { client, calls } = clientFor(routes());
-    const book = new NameBook(client, () => 0);
-    expect(await book.fill([summary()])).toBe(true);
-    expect(sessionRow(summary(), book, 0)).toMatchObject({ who: 'Sam', device: 'Living Room TV', what: 'clip.mkv', how: 'Direct play' });
-    expect(calls.find((c) => c.path.startsWith('/api/v1/devices'))?.path).toContain('everyone=true');
+  it('names what the server leaves out by a short ID, never a guess', () => {
+    const row = sessionRow(summary({ runs_ffmpeg: true, file_id: 'fil_01J9ABCDEF', device_id: 'dev_01J9ZZZZZZ', profile_id: 'prf_01J9QQQQQQ' }), 0, 0);
+    expect(row).toMatchObject({ who: 'Profile …QQQQQQ', what: 'File …ABCDEF', device: 'Device …ZZZZZZ', converting: true });
+    expect(sessionRow(summary({ file_id: null }), 0, 0).what).toBe('No file');
+    expect(shortId('dev_1')).toBe('dev_1');
+  });
+});
+
+describe('how far in', () => {
+  it('writes film times', () => {
+    expect(filmTime(0)).toBe('0:00');
+    expect(filmTime(65_000)).toBe('1:05');
+    expect(filmTime(754_000)).toBe('12:34');
+    expect(filmTime(7_200_000)).toBe('2:00:00');
+    expect(filmTime(3_723_999)).toBe('1:02:03');
   });
 
-  it('reads nothing when every name is known, and a missing one at most once every 30 s', async () => {
-    let now = 0;
-    const { client, calls } = clientFor(routes());
-    const book = new NameBook(client, () => now);
-    await book.fill([summary()]);
-    const after = calls.length;
-    await book.fill([summary()]);
-    expect(calls.length).toBe(after);
-
-    // A device the list didn't have: read once, then not again until NAMES_RETRY_MS has passed.
-    const stranger = summary({ device_id: 'dev_9' });
-    now = NAMES_RETRY_MS - 1;
-    await book.fill([stranger]);
-    expect(calls.length).toBe(after);
-    now = NAMES_RETRY_MS;
-    await book.fill([stranger]);
-    expect(calls.length).toBe(after + 1);
-    await book.fill([stranger]);
-    expect(calls.length).toBe(after + 1);
+  it('counts on from the read while playing, stands still otherwise, and never passes the end', () => {
+    const s = { position_ms: 754_000, duration_ms: 7_200_000 };
+    expect(positionNow({ ...s, play_state: 'playing' }, 1000, 6000)).toBe(759_000);
+    expect(positionNow({ ...s, play_state: 'paused' }, 1000, 6000)).toBe(754_000);
+    expect(positionNow({ ...s, play_state: 'buffering' }, 1000, 6000)).toBe(754_000);
+    expect(positionNow({ ...s, play_state: 'playing', position_ms: 7_199_000 }, 0, 60_000)).toBe(7_200_000);
+    // A clock that went back never moves it backwards.
+    expect(positionNow({ ...s, play_state: 'playing' }, 6000, 1000)).toBe(754_000);
   });
 
-  it('leaves a kind the server refuses unknown, and the row shows a short ID', async () => {
-    const { client } = clientFor({ ...routes(), 'GET /api/v1/users': () => problem(403, 'AUTH.FORBIDDEN', 'No') });
-    const book = new NameBook(client, () => 0);
-    await book.fill([summary({ user_id: 'usr_01J9ABCDEFGH' })]);
-    expect(sessionRow(summary({ user_id: 'usr_01J9ABCDEFGH' }), book, 0).who).toBe('Account …CDEFGH');
+  it('says the time, the length and the state, with a bar; "not reported yet" when the player never said', () => {
+    expect(progress({ position_ms: 754_000, duration_ms: 7_200_000, play_state: 'playing' }, 0, 0)).toEqual({
+      text: '12:34 of 2:00:00. Playing',
+      value: 754_000,
+      max: 7_200_000,
+    });
+    expect(progress({ position_ms: 754_000, duration_ms: 7_200_000, play_state: 'paused' }, 0, 0).text).toBe('12:34 of 2:00:00. Paused');
+    expect(progress({ position_ms: 754_000, duration_ms: 7_200_000, play_state: 'buffering' }, 0, 0).text).toBe('12:34 of 2:00:00. Loading');
+    expect(progress({ position_ms: 0, duration_ms: 7_200_000, play_state: 'not_reported' }, 0, 0)).toEqual({
+      text: 'Position not reported yet',
+      value: undefined,
+      max: undefined,
+    });
+    expect(progress({ position_ms: 65_000, duration_ms: null, play_state: 'playing' }, 0, 0)).toEqual({
+      text: '1:05 in, length unknown. Playing',
+      value: undefined,
+      max: undefined,
+    });
+  });
+});
+
+describe('how it converts, in plain words', () => {
+  const encode = (over: Record<string, unknown> = {}) => ({
+    runs_ffmpeg: true,
+    conversion: {
+      container: 'hls' as const,
+      video: { work: 'encode' as const, source_codec: 'hevc', target_codec: 'h264', width: 1920, height: 1080 },
+      audio: { work: 'copy' as const, source_codec: 'aac', target_codec: 'aac' },
+      encoder: { name: 'h264_videotoolbox', hardware: true, backend: 'video_toolbox' as const },
+      speed: 2.3,
+      ...over,
+    },
+  });
+
+  it('says what it converts to, on what, and how fast', () => {
+    expect(howLine(encode())).toBe('Converting video to H.264 on the graphics chip at 2.3× speed');
+    expect(howLine(encode({ encoder: { name: 'libopenh264', hardware: false, backend: 'software' } }))).toBe(
+      'Converting video to H.264 on the processor at 2.3× speed',
+    );
+    // FFmpeg rests once it's far enough ahead, and then reports no speed.
+    expect(howLine(encode({ speed: null }))).toBe('Converting video to H.264 on the graphics chip');
+    expect(howLine(encode({ speed: 0.8 }))).toBe('Converting video to H.264 on the graphics chip at 0.8× speed, too slow to keep up');
+  });
+
+  it('adds the sound when it is converted too, and names HDR and Dolby Vision work', () => {
+    expect(howLine(encode({ audio: { work: 'encode', source_codec: 'truehd', target_codec: 'aac', channels: 2 } }))).toBe(
+      'Converting video to H.264 on the graphics chip at 2.3× speed; sound to AAC stereo',
+    );
+    expect(howLine(encode({ video: { work: 'tone_map', source_codec: 'hevc', target_codec: 'h264' } }))).toBe(
+      'Converting HDR video to standard H.264 on the graphics chip at 2.3× speed',
+    );
+    expect(howLine(encode({ video: { work: 'dolby_vision_rewrite', source_codec: 'hevc', target_codec: 'hevc' }, speed: null }))).toBe(
+      'Rewriting Dolby Vision video for this player',
+    );
+  });
+
+  it('says when only the sound is converted, or nothing at all', () => {
+    expect(
+      howLine({
+        runs_ffmpeg: true,
+        conversion: { container: 'hls', video: { work: 'copy' }, audio: { work: 'encode', source_codec: 'eac3', target_codec: 'aac', channels: 6 } },
+      }),
+    ).toBe('Converting sound to AAC 5.1; video sent as it is');
+    expect(howLine({ runs_ffmpeg: true, conversion: { container: 'hls', video: { work: 'copy' }, audio: { work: 'copy' } } })).toBe(
+      'Repackaging for streaming; nothing converted',
+    );
+    expect(howLine({ runs_ffmpeg: true, conversion: { container: 'matroska' } })).toBe('Repackaging; nothing converted');
+    expect(howLine({ runs_ffmpeg: false, conversion: null })).toBe('Direct play');
+    expect(howLine({ runs_ffmpeg: true, conversion: null })).toBe("Converting (the server didn't say how)");
+  });
+
+  it('names codecs and channels as people know them', () => {
+    expect(['h264', 'hevc', 'av1', 'eac3', 'truehd', 'ac3', 'aac'].map(codecName)).toEqual([
+      'H.264',
+      'HEVC',
+      'AV1',
+      'Dolby Digital Plus',
+      'Dolby TrueHD',
+      'Dolby Digital',
+      'AAC',
+    ]);
+    expect(codecName('prores')).toBe('PRORES');
+    expect(codecName(null)).toBeUndefined();
+    expect([1, 2, 6, 8, 4].map(channelsName)).toEqual(['mono', 'stereo', '5.1', '7.1', '4 channels']);
+    expect(channelsName(null)).toBeUndefined();
+  });
+});
+
+describe('the machine (SRV-293)', () => {
+  it('says how busy the processor, the server and FFmpeg are, and each graphics chip that reports it', () => {
+    expect(resourceLines(RES)).toEqual({
+      cpuPercent: 61.5,
+      cpu: 'Processor: 62% busy across 4 cores.',
+      programs: 'This server itself: 2%. FFmpeg: 2 running, 48%.',
+      gpus: ['Apple M2: 12% busy.'],
+    });
+  });
+
+  it('says "not reported on this server" for graphics that give no figure, and when none are listed', () => {
+    const intel = resourceLines({ ...RES, gpus: [{ vendor: 'Intel' }, { model: 'GeForce', vendor: 'NVIDIA', busy_percent: null }] });
+    expect(intel?.gpus).toEqual(['Intel graphics: use not reported on this server.', 'GeForce: use not reported on this server.']);
+    expect(resourceLines({ ...RES, gpus: [] })?.gpus).toEqual(['Graphics: not reported on this server.']);
+  });
+
+  it('says what is missing, and nothing at all when the server sent no reading', () => {
+    const bare = resourceLines({ cpu_cores: 1, ffmpeg_processes: 0, gpus: [], read_at: 'x', machine_cpu_percent: null });
+    expect(bare).toMatchObject({ cpuPercent: undefined, cpu: 'Processor (1 core): use not reported on this server.', programs: 'FFmpeg: not running.' });
+    expect(resourceLines(undefined)).toBeUndefined();
   });
 });
 
 describe('the words', () => {
-  it('names what is unknown by a short ID, and says how it plays', () => {
-    const empty = { users: new Map(), devices: new Map(), files: new Map() };
-    const row = sessionRow(summary({ runs_ffmpeg: true, file_id: null, device_id: 'dev_01J9ZZZZZZ' }), empty, Date.parse('2026-11-08T10:05:30Z'));
-    expect(row).toEqual({ id: 'ses_1', who: 'Account usr_1', what: 'No file', device: 'Device …ZZZZZZ', how: 'Converting', playingFor: '5 min' });
-    expect(shortId('dev_1')).toBe('dev_1');
-  });
-
-  it('says how long a session has played', () => {
-    const at = Date.parse('2026-11-08T10:00:00Z');
-    expect(playingFor('2026-11-08T10:00:00Z', at + 59_000)).toBe('under a minute');
-    expect(playingFor('2026-11-08T10:00:00Z', at + 12 * 60_000)).toBe('12 min');
-    expect(playingFor('2026-11-08T10:00:00Z', at + 65 * 60_000)).toBe('1 h 5 min');
-    expect(playingFor('2026-11-08T10:00:00Z', at + 120 * 60_000)).toBe('2 h');
-    expect(playingFor('not a time', at)).toBe('unknown');
-  });
-
   it('sums up the sessions in one line', () => {
     expect(summaryLine([])).toBe('Nothing is playing.');
     expect(summaryLine([{ runs_ffmpeg: false }])).toBe('1 playing now, none converting.');

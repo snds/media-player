@@ -17,8 +17,11 @@ export const lockName = (deviceId: string) => `mp-events:${deviceId}`;
 /** The BroadcastChannel the leader speaks on. */
 export const BROADCAST_NAME = 'mp-events';
 
-/** What the leader tells the other tabs. */
-export type LiveMessage = { kind: 'event'; event: LiveEvent } | { kind: 'signed-out' } | { kind: 'resync' };
+/**
+ * What the leader tells the other tabs. `open` says the leader's connection opened or closed. A tab that
+ * joins later hears no `open` until the next change, so any event also counts as the channel being open.
+ */
+export type LiveMessage = { kind: 'event'; event: LiveEvent } | { kind: 'signed-out' } | { kind: 'resync' } | { kind: 'open'; open: boolean };
 
 /** The part of a BroadcastChannel this uses. */
 export interface BroadcastLike {

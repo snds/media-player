@@ -1,0 +1,20 @@
+[package]
+name = "core-uniffi-bindgen"
+description = "The uniffi-bindgen tool that writes the Swift and Kotlin bindings. Build tooling only: it never ships."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Its own crate so that uniffi's `cli` feature (uniffi_bindgen, clap, goblin, askama, toml
+# and the rest) stays out of core-uniffi, the library apps link. The same uniffi version as
+# the library, by the workspace's exact pin, so runtime and bindgen move together (CORE-005).
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/main.rs"
+
+[dependencies]
+uniffi = { workspace = true, features = ["cli"] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

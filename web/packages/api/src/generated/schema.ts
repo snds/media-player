@@ -1703,6 +1703,25 @@ export interface components {
             name: string;
         };
         /**
+         * @description The first and last episode numbers one file holds.
+         * @example {
+         *       "first": 3,
+         *       "last": 4
+         *     }
+         */
+        EpisodeRange: {
+            /**
+             * Format: int64
+             * @description The first episode, where the file's playback starts.
+             */
+            first: number;
+            /**
+             * Format: int64
+             * @description The last episode.
+             */
+            last: number;
+        };
+        /**
          * @description What an event is about. Exactly one member is set.
          * @example {
          *       "watch_state": {
@@ -1889,15 +1908,23 @@ export interface components {
          *     }
          */
         Item: {
+            /**
+             * @description For an episode, the day it first aired, `YYYY-MM-DD`. A daily show's episodes sort and
+             *     follow on by it. A season with no number and a year for a title, such as `2024`, groups a
+             *     daily show's episodes by the year they aired.
+             */
+            air_date?: string | null;
             /** @description The content rating as found, such as `PG-13` or `gb:15`. */
             content_rating?: string | null;
             /** @description When the item was made. */
             created_at: string;
             /**
              * Format: int64
-             * @description For an episode.
+             * @description For an episode. Left out for a daily show's episode, placed by `air_date`, unless an NFO
+             *     file or tags gave the show's own numbering.
              */
             episode_number?: number | null;
+            episodes_in_file?: components["schemas"]["EpisodeRange"] | null;
             /** @description The item's ID. Stays the same when its files move or are renamed. */
             id: string;
             /** @description What it is. */
@@ -1976,15 +2003,23 @@ export interface components {
          *     }
          */
         ItemDetail: {
+            /**
+             * @description For an episode, the day it first aired, `YYYY-MM-DD`. A daily show's episodes sort and
+             *     follow on by it. A season with no number and a year for a title, such as `2024`, groups a
+             *     daily show's episodes by the year they aired.
+             */
+            air_date?: string | null;
             /** @description The content rating as found, such as `PG-13` or `gb:15`. */
             content_rating?: string | null;
             /** @description When the item was made. */
             created_at: string;
             /**
              * Format: int64
-             * @description For an episode.
+             * @description For an episode. Left out for a daily show's episode, placed by `air_date`, unless an NFO
+             *     file or tags gave the show's own numbering.
              */
             episode_number?: number | null;
+            episodes_in_file?: components["schemas"]["EpisodeRange"] | null;
             /** @description IDs in other catalogues, from NFO files and names. */
             external_ids: components["schemas"]["ExternalId"][];
             /** @description Where each field came from. */

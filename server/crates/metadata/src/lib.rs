@@ -14,6 +14,7 @@
 //! - [`rating`] turns content ratings into the youngest age they allow.
 //! - [`sidecar`] finds and reads NFO files on disk.
 
+use filename::NameDate;
 use mp_db::{ContentRating, FieldSource, ItemFacts, MatchTarget, Sourced};
 use mp_library::{ContentType, FileKind, file_kind};
 
@@ -28,7 +29,7 @@ pub use tags::EmbeddedTags;
 
 /// Goes into every match signature. Changing how matching works means changing this, so the next
 /// scan matches every file again.
-pub const MATCH_VERSION: &str = "m2";
+pub const MATCH_VERSION: &str = "m3";
 
 /// How a file is matched: as a film, or as an episode of a show.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -170,6 +171,14 @@ fn confidence(title_source: FieldSource, has_ids: bool, has_year: bool) -> i64 {
 /// How sure matching is of a season, and its episodes, when season 1 was only assumed.
 const GUESSED_SEASON_PCT: i64 = 50;
 
+/// How sure matching is of an episode named by a date that reads two ways, such as `03.04.2024`.
+/// Low, so the review queue (SRV-058) finds it.
+const UNCLEAR_DATE_PCT: i64 = 30;
+
+/// The most episodes one file is taken to hold. A longer range in a name, such as `E01-E99`, is
+/// read as its first episode alone.
+pub const MAX_EPISODES_IN_FILE: i64 = 20;
+
 fn match_movie(input: &LocalInput<'_>) -> LocalMatch {
     let nfo = nfo_of(input.own_nfo, NfoKind::Movie);
     let tags = input.tags;
@@ -206,6 +215,7 @@ fn match_movie(input: &LocalInput<'_>) -> LocalMatch {
         year,
         season_number: None,
         episode_number: None,
+        air_date: None,
     };
     LocalMatch {
         target: MatchTarget::Movie(facts),
@@ -218,16 +228,39 @@ fn match_episode(input: &LocalInput<'_>) -> Option<LocalMatch> {
     let show_nfo = nfo_of(input.show_nfo, NfoKind::Show);
     let tags = input.tags;
     let name = filename::parse_episode(input.relative_path);
+    let name_date = name.as_ref().and_then(|n| n.date.clone());
 
     let season_known = own.and_then(|n| n.season).or(tags.season);
+    let number_known = own.and_then(|n| n.episode).or(tags.episode);
+    let air_date = own
+        .and_then(|n| n.aired.clone())
+        .or_else(|| tags.air_date.clone())
+        .or_else(|| match &name_date {
+            Some(NameDate::Known(iso)) => Some(iso.clone()),
+            _ => None,
+        });
+    // A daily show: a date, and no episode number from an NFO, tags or the name. Its date places
+    // it, and its numbers stay empty unless an NFO or tags give them.
+    let unclear = match (&air_date, &name_date) {
+        (None, Some(NameDate::Unclear { year, written })) => Some((*year, written.clone())),
+        _ => None,
+    };
+    let name_number = name.as_ref().and_then(|n| n.episode);
+    let dated = number_known.is_none()
+        && name_number.is_none()
+        && (air_date.is_some() || unclear.is_some());
     // A number alone, as anime releases use, says nothing of the season, and season 1 is a
     // guess. The review queue (SRV-058) should see it.
-    let season_guessed = season_known.is_none() && name.as_ref().is_some_and(|n| n.season_guessed);
-    let season = season_known.or(name.as_ref().map(|n| n.season))?;
-    let number = own
-        .and_then(|n| n.episode)
-        .or(tags.episode)
-        .or(name.as_ref().map(|n| n.episode))?;
+    let season_guessed =
+        !dated && season_known.is_none() && name.as_ref().is_some_and(|n| n.season_guessed);
+    let (season, number) = if dated {
+        (season_known, None)
+    } else {
+        (
+            Some(season_known.or(name.as_ref().and_then(|n| n.season))?),
+            Some(number_known.or(name.as_ref().and_then(|n| n.episode))?),
+        )
+    };
 
     // The show.
     let name_show = name.as_ref().map(|n| &n.show);
@@ -273,25 +306,43 @@ fn match_episode(input: &LocalInput<'_>) -> Option<LocalMatch> {
         year: show_year,
         season_number: None,
         episode_number: None,
+        air_date: None,
     };
 
-    // The season: only its number is known locally.
-    let season_title = if season == 0 {
-        "Specials".to_string()
-    } else {
-        format!("Season {season}")
+    // The season: only its number is known locally. A daily show with no season number is
+    // grouped by the year it aired, a group with no number of its own.
+    let (season_keys, season_title, season_sort) = match season {
+        Some(0) => (
+            vec!["s:0".to_string()],
+            "Specials".to_string(),
+            format!("{:05}", 0),
+        ),
+        Some(n) => (
+            vec![format!("s:{n}")],
+            format!("Season {n}"),
+            format!("{n:05}"),
+        ),
+        None => {
+            let year = match (&air_date, &unclear) {
+                (Some(iso), _) => iso.get(..4)?.to_string(),
+                (None, Some((year, _))) => format!("{year:04}"),
+                (None, None) => return None,
+            };
+            (vec![format!("y:{year}")], year.clone(), year)
+        }
     };
     let season_facts = ItemFacts {
-        keys: vec![format!("s:{season}")],
+        keys: season_keys,
         external_ids: Vec::new(),
         title: Sourced::new(season_title, FieldSource::Filename),
-        sort_title: Some(Sourced::new(format!("{season:05}"), FieldSource::Filename)),
+        sort_title: Some(Sourced::new(season_sort, FieldSource::Filename)),
         original_title: None,
         year: None,
         overview: None,
         content_rating: None,
-        season_number: Some(season),
+        season_number: season,
         episode_number: None,
+        air_date: None,
         match_source: FieldSource::Filename,
         confidence_pct: if season_guessed {
             GUESSED_SEASON_PCT
@@ -300,7 +351,15 @@ fn match_episode(input: &LocalInput<'_>) -> Option<LocalMatch> {
         },
     };
 
-    // The episode itself.
+    // The episode itself: by its number, or else by its air date, or else by the date as written.
+    let (place_key, place_sort, place_title) = match (number, &air_date, &unclear) {
+        (Some(n), _, _) => (format!("e:{n}"), format!("{n:05}"), format!("Episode {n}")),
+        (None, Some(iso), _) => (format!("d:{iso}"), iso.clone(), iso.clone()),
+        (None, None, Some((_, written))) => {
+            (format!("d?:{written}"), written.clone(), written.clone())
+        }
+        (None, None, None) => return None,
+    };
     let title = first([
         from(own.and_then(|n| n.title.clone()), FieldSource::Nfo),
         from(tags.title.clone(), FieldSource::Tags),
@@ -309,22 +368,25 @@ fn match_episode(input: &LocalInput<'_>) -> Option<LocalMatch> {
             FieldSource::Filename,
         ),
     ])
-    .unwrap_or_else(|| Sourced::new(format!("Episode {number}"), FieldSource::Filename));
+    .unwrap_or_else(|| Sourced::new(place_title, FieldSource::Filename));
     let own_ids = own.map(|n| n.ids.as_slice()).unwrap_or_default();
     let name_ids = name.as_ref().map(|n| n.ids.as_slice()).unwrap_or_default();
     let ids = merge_ids(&[own_ids, name_ids]);
     let mut keys: Vec<String> = ids.iter().map(|(p, v)| format!("id:{p}:{v}")).collect();
-    keys.push(format!("e:{number}"));
+    keys.push(place_key);
+    let confidence_pct = if season_guessed {
+        GUESSED_SEASON_PCT
+    } else if dated && air_date.is_none() {
+        UNCLEAR_DATE_PCT
+    } else {
+        confidence(title.source, !ids.is_empty(), true)
+    };
     let episode = ItemFacts {
         keys,
-        confidence_pct: if season_guessed {
-            GUESSED_SEASON_PCT
-        } else {
-            confidence(title.source, !ids.is_empty(), true)
-        },
+        confidence_pct,
         match_source: title.source,
         external_ids: ids,
-        sort_title: Some(Sourced::new(format!("{number:05}"), FieldSource::Filename)),
+        sort_title: Some(Sourced::new(place_sort, FieldSource::Filename)),
         original_title: None,
         year: first([
             from(own.and_then(|n| n.year), FieldSource::Nfo),
@@ -333,14 +395,53 @@ fn match_episode(input: &LocalInput<'_>) -> Option<LocalMatch> {
         overview: from(own.and_then(|n| n.plot.clone()), FieldSource::Nfo),
         content_rating: rating_from(own, tags),
         title,
-        season_number: Some(season),
-        episode_number: Some(number),
+        season_number: season,
+        episode_number: number,
+        air_date,
+    };
+
+    // The other episodes the file holds, from a range in its name such as `S01E03-E04`, when the
+    // range starts at the episode this file is.
+    let range_end = name
+        .as_ref()
+        .filter(|n| n.episode.is_some() && n.episode == number)
+        .and_then(|n| n.episode_end);
+    let also = match (number, range_end) {
+        (Some(first), Some(last)) if last > first && last - first < MAX_EPISODES_IN_FILE => {
+            let words = name.as_ref().and_then(|n| n.title.clone());
+            (first + 1..=last)
+                .map(|n| ItemFacts {
+                    keys: vec![format!("e:{n}")],
+                    external_ids: Vec::new(),
+                    title: Sourced::new(
+                        words.clone().unwrap_or_else(|| format!("Episode {n}")),
+                        FieldSource::Filename,
+                    ),
+                    sort_title: Some(Sourced::new(format!("{n:05}"), FieldSource::Filename)),
+                    original_title: None,
+                    year: None,
+                    overview: None,
+                    content_rating: None,
+                    season_number: season,
+                    episode_number: Some(n),
+                    air_date: None,
+                    match_source: FieldSource::Filename,
+                    confidence_pct: if season_guessed {
+                        GUESSED_SEASON_PCT
+                    } else {
+                        confidence(FieldSource::Filename, false, true)
+                    },
+                })
+                .collect()
+        }
+        _ => Vec::new(),
     };
     Some(LocalMatch {
         target: MatchTarget::Episode {
             show,
             season: season_facts,
             episode,
+            also,
         },
         edition: None,
     })
@@ -477,10 +578,12 @@ mod tests {
             show,
             season,
             episode,
+            also,
         } = &m.target
         else {
             panic!("not an episode");
         };
+        assert!(also.is_empty(), "one episode in the file");
         assert_eq!(show.title.value, "Harbour Lights");
         assert_eq!(
             show.content_rating.as_ref().unwrap().value.min_age,
@@ -639,5 +742,204 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(m.edition.as_deref(), Some("Director's Cut"));
+    }
+
+    fn episode_parts(m: &LocalMatch) -> (&ItemFacts, &ItemFacts, &[ItemFacts]) {
+        match &m.target {
+            MatchTarget::Episode {
+                season,
+                episode,
+                also,
+                ..
+            } => (season, episode, also),
+            other => panic!("not an episode: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_daily_show_keeps_its_date_and_no_made_up_numbers() {
+        let none = EmbeddedTags::default();
+        let path = "Evening Ledger/Evening Ledger 2024-03-15.mkv";
+        let m = match_local(&input(Layout::Episode, path, None, None, &none)).unwrap();
+        let (season, episode, also) = episode_parts(&m);
+        assert_eq!(
+            (
+                episode.season_number,
+                episode.episode_number,
+                episode.air_date.as_deref()
+            ),
+            (None, None, Some("2024-03-15"))
+        );
+        assert_eq!(episode.keys, ["d:2024-03-15"]);
+        assert_eq!(
+            episode.sort_title.as_ref().unwrap().value,
+            "2024-03-15",
+            "sorting by title sorts by air date"
+        );
+        assert_eq!(episode.title.value, "2024-03-15");
+        assert_eq!(
+            (
+                season.keys.as_slice(),
+                season.title.value.as_str(),
+                season.season_number
+            ),
+            (["y:2024".to_string()].as_slice(), "2024", None),
+            "grouped by year, a group with no number"
+        );
+        assert!(also.is_empty());
+        assert_eq!(episode.confidence_pct, 80);
+
+        // An NFO's numbering is the show's own, and it's kept, with the date beside it.
+        let own = nfo::parse(
+            b"<episodedetails><season>7</season><episode>41</episode>\
+              <aired>2024-03-15</aired></episodedetails>",
+        )
+        .unwrap();
+        let m = match_local(&input(Layout::Episode, path, Some(&own), None, &none)).unwrap();
+        let (season, episode, _) = episode_parts(&m);
+        assert_eq!(
+            (
+                episode.season_number,
+                episode.episode_number,
+                episode.air_date.as_deref()
+            ),
+            (Some(7), Some(41), Some("2024-03-15"))
+        );
+        assert_eq!(
+            (season.keys[0].as_str(), episode.keys[0].as_str()),
+            ("s:7", "e:41")
+        );
+
+        // A date in the tags doesn't undo the numbers in a name.
+        let tags = EmbeddedTags {
+            air_date: Some("2012-01-01".into()),
+            ..Default::default()
+        };
+        let m = match_local(&input(
+            Layout::Episode,
+            "Harbour/Season 2/Harbour S02E05.mkv",
+            None,
+            None,
+            &tags,
+        ))
+        .unwrap();
+        let (_, episode, _) = episode_parts(&m);
+        assert_eq!(
+            (
+                episode.season_number,
+                episode.episode_number,
+                episode.air_date.as_deref()
+            ),
+            (Some(2), Some(5), Some("2012-01-01"))
+        );
+    }
+
+    #[test]
+    fn a_date_that_reads_two_ways_is_kept_as_written_for_review() {
+        let none = EmbeddedTags::default();
+        let clear = match_local(&input(
+            Layout::Episode,
+            "Evening Ledger/Evening Ledger 15.03.2024.mkv",
+            None,
+            None,
+            &none,
+        ))
+        .unwrap();
+        let (_, episode, _) = episode_parts(&clear);
+        assert_eq!(episode.air_date.as_deref(), Some("2024-03-15"));
+        assert_eq!(
+            episode.keys,
+            ["d:2024-03-15"],
+            "the same episode as 2024-03-15"
+        );
+
+        let unclear = match_local(&input(
+            Layout::Episode,
+            "Evening Ledger/Evening Ledger 03.04.2024.mkv",
+            None,
+            None,
+            &none,
+        ))
+        .unwrap();
+        let (season, episode, _) = episode_parts(&unclear);
+        assert_eq!(
+            (
+                episode.air_date.as_deref(),
+                episode.episode_number,
+                episode.confidence_pct
+            ),
+            (None, None, UNCLEAR_DATE_PCT)
+        );
+        const { assert!(UNCLEAR_DATE_PCT < GUESSED_SEASON_PCT) };
+        assert_eq!(episode.keys, ["d?:03.04.2024"]);
+        assert_eq!(episode.title.value, "03.04.2024");
+        assert_eq!(season.keys, ["y:2024"], "the year is clear");
+
+        // An NFO's air date settles it.
+        let own =
+            nfo::parse(b"<episodedetails><aired>2024-04-03</aired></episodedetails>").unwrap();
+        let m = match_local(&input(
+            Layout::Episode,
+            "Evening Ledger/Evening Ledger 03.04.2024.mkv",
+            Some(&own),
+            None,
+            &none,
+        ))
+        .unwrap();
+        let (_, episode, _) = episode_parts(&m);
+        assert_eq!(episode.air_date.as_deref(), Some("2024-04-03"));
+        assert!(episode.confidence_pct > UNCLEAR_DATE_PCT);
+    }
+
+    #[test]
+    fn a_file_holding_several_episodes_gives_each_its_own_facts() {
+        let none = EmbeddedTags::default();
+        let m = match_local(&input(
+            Layout::Episode,
+            "Harbour/Season 1/Harbour - S01E03E04E05 - Gale.mkv",
+            None,
+            None,
+            &none,
+        ))
+        .unwrap();
+        let (_, episode, also) = episode_parts(&m);
+        assert_eq!(
+            episode.episode_number,
+            Some(3),
+            "playback starts at the first"
+        );
+        let rest: Vec<(Option<i64>, Option<i64>, &str)> = also
+            .iter()
+            .map(|e| (e.season_number, e.episode_number, e.keys[0].as_str()))
+            .collect();
+        assert_eq!(rest, [(Some(1), Some(4), "e:4"), (Some(1), Some(5), "e:5")]);
+        assert!(also.iter().all(|e| e.title.value == "Gale"));
+
+        // A range too long to be real is read as its first episode alone.
+        let m = match_local(&input(
+            Layout::Episode,
+            "Harbour/Season 1/Harbour - S01E01-E99.mkv",
+            None,
+            None,
+            &none,
+        ))
+        .unwrap();
+        let (_, episode, also) = episode_parts(&m);
+        assert_eq!((episode.episode_number, also.len()), (Some(1), 0));
+
+        // An NFO naming another episode isn't stretched over the name's range.
+        let own =
+            nfo::parse(b"<episodedetails><season>1</season><episode>9</episode></episodedetails>")
+                .unwrap();
+        let m = match_local(&input(
+            Layout::Episode,
+            "Harbour/Season 1/Harbour - S01E03E04.mkv",
+            Some(&own),
+            None,
+            &none,
+        ))
+        .unwrap();
+        let (_, episode, also) = episode_parts(&m);
+        assert_eq!((episode.episode_number, also.len()), (Some(9), 0));
     }
 }

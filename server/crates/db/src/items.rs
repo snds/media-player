@@ -246,6 +246,9 @@ pub struct ItemFacts {
     pub season_number: Option<i64>,
     /// For an episode.
     pub episode_number: Option<i64>,
+    /// For an episode: the day it first aired, as `YYYY-MM-DD`. A daily show's episodes have this
+    /// and no numbers, unless an NFO file or tags give them.
+    pub air_date: Option<String>,
     /// The strongest source that told us which item this is.
     pub match_source: FieldSource,
     /// How sure matching is, 0 to 100. Low ones are for the review queue (SRV-058).
@@ -268,6 +271,11 @@ pub enum MatchTarget {
         season: ItemFacts,
         #[allow(missing_docs)]
         episode: ItemFacts,
+        /// The other episodes the same file holds, after `episode`, in order, such as episode 2
+        /// for `S01E01-E02`. Empty for a file that holds one. Each becomes an item of its own in
+        /// the same season, and reaches the file through `file_episodes`; the file's own item,
+        /// where its playback starts, is `episode`.
+        also: Vec<ItemFacts>,
     },
 }
 
@@ -323,11 +331,19 @@ pub struct ItemRow {
     pub match_confidence_pct: i64,
     pub created_at_ms: i64,
     pub updated_at_ms: i64,
+    /// For an episode, the day it first aired, `YYYY-MM-DD`.
+    pub air_date: Option<String>,
+    /// For an episode held in a file with others, the first and last episode numbers the file
+    /// holds.
+    pub file_episode_first: Option<i64>,
+    #[allow(missing_docs)]
+    pub file_episode_last: Option<i64>,
 }
 
 pub(crate) const ITEM_COLUMNS: &str = "id, library_id, kind, parent_id, title, sort_title, original_title, \
      year, overview, season_number, episode_number, content_rating, rating_min_age, \
-     match_source, match_confidence_pct, created_at_ms, updated_at_ms";
+     match_source, match_confidence_pct, created_at_ms, updated_at_ms, air_date, \
+     file_episode_first, file_episode_last";
 
 /// Where one field's value came from, and whether it's locked.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -448,6 +464,7 @@ impl Db {
                 show,
                 season,
                 episode,
+                also,
             } => {
                 let kinds = [ItemKind::Episode, ItemKind::Season, ItemKind::Show];
                 let kept = match current.as_deref() {
@@ -489,7 +506,7 @@ impl Db {
                         )
                     }
                 };
-                vec![
+                let mut chain = vec![
                     (
                         episode_id,
                         episode,
@@ -498,14 +515,36 @@ impl Db {
                         made[0],
                     ),
                     (
-                        season_id,
+                        season_id.clone(),
                         season,
                         ItemKind::Season,
                         Some(show_id.clone()),
                         made[1],
                     ),
-                    (show_id, show, ItemKind::Show, None, made[2]),
-                ]
+                    (show_id.clone(), show, ItemKind::Show, None, made[2]),
+                ];
+                // The other episodes in the same file, each an item in the same season.
+                for facts in also {
+                    let (id, created) =
+                        resolve(&mut tx, library, ItemKind::Episode, Some(&season_id), facts)
+                            .await?;
+                    if created {
+                        sqlx::query("UPDATE items SET added_at_ms = $1 WHERE id = $2 OR id = $3")
+                            .bind(now_ms())
+                            .bind(season_id.as_str())
+                            .bind(show_id.as_str())
+                            .execute(&mut *tx)
+                            .await?;
+                    }
+                    chain.push((
+                        id,
+                        facts,
+                        ItemKind::Episode,
+                        Some(season_id.clone()),
+                        created,
+                    ));
+                }
+                chain
             }
         };
         let now = now_ms();
@@ -522,7 +561,7 @@ impl Db {
                 .execute(&mut *tx)
                 .await?;
             }
-            update_fields(&mut tx, item_id, facts, now).await?;
+            update_fields(&mut tx, item_id, *kind, facts, now).await?;
             refresh_search_doc(&mut tx, item_id, self.sqlite).await?;
         }
         let leaf = chain[0].0.clone();
@@ -531,6 +570,14 @@ impl Db {
             .bind(found.file_id.as_str())
             .execute(&mut *tx)
             .await?;
+        // Which episodes the file holds, when it holds more than one: its own, then the others.
+        let held: Vec<&str> = match &found.target {
+            MatchTarget::Episode { also, .. } if !also.is_empty() => std::iter::once(leaf.as_str())
+                .chain(chain[3..].iter().map(|c| c.0.as_str()))
+                .collect(),
+            _ => Vec::new(),
+        };
+        link_file_episodes(&mut tx, &found.file_id, &leaf, &held).await?;
         tx.commit().await?;
         Ok(chain
             .into_iter()
@@ -669,11 +716,15 @@ impl Db {
         )
     }
 
-    /// The files that hold an item, its versions, in ID order. At most `limit`.
+    /// The files that hold an item, its versions, in ID order. At most `limit`. An episode held in
+    /// a file with others has that file too, though the file's own item is the first of them.
     pub async fn item_files(&self, item_id: &str, limit: i64) -> Result<Vec<FileRow>, DbError> {
         Ok(sqlx::query_as::<_, FileRow>(sqlx::AssertSqlSafe(format!(
-            "SELECT {FILE_ROW_COLUMNS} FROM media_files WHERE item_id = $1 ORDER BY id ASC LIMIT $2"
+            "SELECT {FILE_ROW_COLUMNS} FROM media_files
+             WHERE item_id = $1 OR id IN (SELECT file_id FROM file_episodes WHERE item_id = $2)
+             ORDER BY id ASC LIMIT $3"
         )))
+        .bind(item_id)
         .bind(item_id)
         .bind(limit)
         .fetch_all(&self.pool)
@@ -690,8 +741,10 @@ impl Db {
              FROM media_streams s
              JOIN media_files f ON f.id = s.file_id
              WHERE f.item_id = $1
+                OR f.id IN (SELECT fe.file_id FROM file_episodes fe WHERE fe.item_id = $2)
              ORDER BY s.file_id ASC, s.stream_index ASC",
         )
+        .bind(item_id)
         .bind(item_id)
         .fetch_all(&self.pool)
         .await?)
@@ -761,6 +814,135 @@ impl Db {
         Ok(())
     }
 
+    /// Moves daily-show episodes stored by match version `m2` to their air date. That version had
+    /// nowhere to put a date, so `Show 2024-03-15` became season 2024, episode 315. Each such
+    /// episode whose file's name holds that very date now gets `air_date = 2024-03-15` and no
+    /// numbers, and its season, once none of its episodes has a number, becomes the year group
+    /// `2024` with no number. Item IDs stay, so watch history and locks stay; a title or sort
+    /// title someone locked, or that came from an NFO, isn't touched. The keys move too, so the
+    /// next scan's new files find these items rather than make new ones. Returns how many
+    /// episodes moved. Runs at every start, and finds nothing once done.
+    pub async fn move_dated_episodes_to_air_dates(&self) -> Result<u64, DbError> {
+        #[derive(sqlx::FromRow)]
+        struct Row {
+            id: String,
+            parent_id: Option<String>,
+            season_number: i64,
+            episode_number: i64,
+            relative_path: String,
+        }
+        let rows = sqlx::query_as::<_, Row>(
+            "SELECT e.id, e.parent_id, e.season_number, e.episode_number, f.relative_path
+             FROM items e JOIN media_files f ON f.item_id = e.id
+             WHERE e.kind = 'episode' AND e.air_date IS NULL
+               AND e.season_number >= 1900 AND e.season_number <= 2099
+               AND e.episode_number >= 101 AND e.episode_number <= 1231
+             ORDER BY e.id ASC",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        if rows.is_empty() {
+            return Ok(0);
+        }
+        let mut tx = self.pool.begin().await?;
+        let now = now_ms();
+        let mut moved: Vec<String> = Vec::new();
+        let mut seasons: Vec<String> = Vec::new();
+        for row in rows {
+            let (year, month, day) = (
+                row.season_number,
+                row.episode_number / 100,
+                row.episode_number % 100,
+            );
+            if moved.contains(&row.id)
+                || !(1..=12).contains(&month)
+                || !(1..=31).contains(&day)
+                || !name_holds_date(&row.relative_path, year, month, day)
+            {
+                continue;
+            }
+            let date = format!("{year:04}-{month:02}-{day:02}");
+            sqlx::query(
+                "UPDATE items SET air_date = $1, season_number = NULL, episode_number = NULL,
+                     updated_at_ms = $2
+                 WHERE id = $3",
+            )
+            .bind(date.as_str())
+            .bind(now)
+            .bind(row.id.as_str())
+            .execute(&mut *tx)
+            .await?;
+            if from_name_unlocked(&mut tx, &row.id, ItemField::SortTitle).await? {
+                sqlx::query("UPDATE items SET sort_title = $1 WHERE id = $2")
+                    .bind(date.as_str())
+                    .bind(row.id.as_str())
+                    .execute(&mut *tx)
+                    .await?;
+            }
+            if let Some(season) = row.parent_id.as_deref() {
+                let old = full_key(
+                    ItemKind::Episode,
+                    Some(season),
+                    &format!("e:{}", row.episode_number),
+                );
+                let new = full_key(ItemKind::Episode, Some(season), &format!("d:{date}"));
+                move_key(&mut tx, &row.id, &old, &new).await?;
+                if !seasons.iter().any(|s| s == season) {
+                    seasons.push(season.to_string());
+                }
+            }
+            moved.push(row.id);
+        }
+        for season in &seasons {
+            let row: Option<(Option<i64>, Option<String>, String)> = sqlx::query_as(
+                "SELECT season_number, parent_id, title FROM items WHERE id = $1 AND kind = 'season'",
+            )
+            .bind(season.as_str())
+            .fetch_optional(&mut *tx)
+            .await?;
+            let Some((Some(year), show, title)) = row else {
+                continue;
+            };
+            let numbered: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM items
+                 WHERE parent_id = $1 AND kind = 'episode' AND episode_number IS NOT NULL",
+            )
+            .bind(season.as_str())
+            .fetch_one(&mut *tx)
+            .await?;
+            if !(1900..=2099).contains(&year) || numbered > 0 {
+                continue;
+            }
+            sqlx::query("UPDATE items SET season_number = NULL, updated_at_ms = $1 WHERE id = $2")
+                .bind(now)
+                .bind(season.as_str())
+                .execute(&mut *tx)
+                .await?;
+            let group = year.to_string();
+            if title == format!("Season {year}")
+                && from_name_unlocked(&mut tx, season, ItemField::Title).await?
+            {
+                sqlx::query("UPDATE items SET title = $1 WHERE id = $2")
+                    .bind(group.as_str())
+                    .bind(season.as_str())
+                    .execute(&mut *tx)
+                    .await?;
+            }
+            if from_name_unlocked(&mut tx, season, ItemField::SortTitle).await? {
+                sqlx::query("UPDATE items SET sort_title = $1 WHERE id = $2")
+                    .bind(group.as_str())
+                    .bind(season.as_str())
+                    .execute(&mut *tx)
+                    .await?;
+            }
+            let old = full_key(ItemKind::Season, show.as_deref(), &format!("s:{year}"));
+            let new = full_key(ItemKind::Season, show.as_deref(), &format!("y:{year}"));
+            move_key(&mut tx, season, &old, &new).await?;
+        }
+        tx.commit().await?;
+        Ok(moved.len() as u64)
+    }
+
     /// The rating that applies to a file, for checking a profile's ceiling (SRV-291). An
     /// episode with no rating of its own takes its season's, then its show's.
     pub async fn file_rating(&self, file_id: &str) -> Result<Option<FileRating>, DbError> {
@@ -818,6 +1000,126 @@ async fn kept_chain(
         }
     }
     Ok(Some(ids))
+}
+
+/// Records which episodes a file holds, `held`, its own item first, or none when it holds one.
+/// Then sets the "episodes 3-4" marker on every episode this touched, the ones it held before
+/// included, from the files each is now in.
+async fn link_file_episodes(
+    tx: &mut Transaction<'static, Any>,
+    file_id: &str,
+    own: &str,
+    held: &[&str],
+) -> Result<(), DbError> {
+    let before: Vec<String> =
+        sqlx::query_scalar("SELECT item_id FROM file_episodes WHERE file_id = $1")
+            .bind(file_id)
+            .fetch_all(&mut **tx)
+            .await?;
+    if before.is_empty() && held.is_empty() {
+        return Ok(());
+    }
+    sqlx::query("DELETE FROM file_episodes WHERE file_id = $1")
+        .bind(file_id)
+        .execute(&mut **tx)
+        .await?;
+    for item_id in held {
+        sqlx::query(
+            "INSERT INTO file_episodes (file_id, item_id) VALUES ($1, $2)
+             ON CONFLICT (file_id, item_id) DO NOTHING",
+        )
+        .bind(file_id)
+        .bind(*item_id)
+        .execute(&mut **tx)
+        .await?;
+    }
+    let mut touched: Vec<&str> = before.iter().map(String::as_str).collect();
+    touched.extend(held.iter().copied());
+    touched.push(own);
+    touched.sort_unstable();
+    touched.dedup();
+    for item_id in touched {
+        // Empty when the item is in no shared file any more.
+        sqlx::query(
+            "UPDATE items SET
+                 file_episode_first = (SELECT MIN(o.episode_number) FROM file_episodes a
+                     JOIN file_episodes b ON b.file_id = a.file_id
+                     JOIN items o ON o.id = b.item_id WHERE a.item_id = $1),
+                 file_episode_last = (SELECT MAX(o.episode_number) FROM file_episodes a
+                     JOIN file_episodes b ON b.file_id = a.file_id
+                     JOIN items o ON o.id = b.item_id WHERE a.item_id = $2)
+             WHERE id = $3",
+        )
+        .bind(item_id)
+        .bind(item_id)
+        .bind(item_id)
+        .execute(&mut **tx)
+        .await?;
+    }
+    Ok(())
+}
+
+/// True when a field's value came from a name and isn't locked, so a change in how names are read
+/// may replace it.
+async fn from_name_unlocked(
+    tx: &mut Transaction<'static, Any>,
+    item_id: &str,
+    field: ItemField,
+) -> Result<bool, DbError> {
+    let row: Option<(String, i64)> = sqlx::query_as(
+        "SELECT source, is_locked FROM item_fields WHERE item_id = $1 AND field = $2",
+    )
+    .bind(item_id)
+    .bind(field.as_str())
+    .fetch_optional(&mut **tx)
+    .await?;
+    Ok(
+        matches!(row, Some((source, 0)) if FieldSource::from_stored(&source) == FieldSource::Filename),
+    )
+}
+
+/// Replaces one of an item's keys with another. A key some other item already has stays that
+/// item's.
+async fn move_key(
+    tx: &mut Transaction<'static, Any>,
+    item_id: &str,
+    old: &str,
+    new: &str,
+) -> Result<(), DbError> {
+    let library: Option<String> = sqlx::query_scalar("SELECT library_id FROM items WHERE id = $1")
+        .bind(item_id)
+        .fetch_optional(&mut **tx)
+        .await?;
+    let Some(library) = library else {
+        return Ok(());
+    };
+    sqlx::query("DELETE FROM item_keys WHERE library_id = $1 AND match_key = $2 AND item_id = $3")
+        .bind(library.as_str())
+        .bind(old)
+        .bind(item_id)
+        .execute(&mut **tx)
+        .await?;
+    sqlx::query(
+        "INSERT INTO item_keys (library_id, match_key, item_id) VALUES ($1, $2, $3)
+         ON CONFLICT (library_id, match_key) DO NOTHING",
+    )
+    .bind(library.as_str())
+    .bind(new)
+    .bind(item_id)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
+/// True when a file's name holds this date, in any of the spellings match version `m2` read as a
+/// daily show's episode: `2024-03-15`, `2024.03.15`, `2024_03_15` or `2024 03 15`.
+fn name_holds_date(relative_path: &str, year: i64, month: i64, day: i64) -> bool {
+    let name = relative_path.rsplit(['/', '\\']).next().unwrap_or("");
+    let even: String = name
+        .chars()
+        .map(|c| if matches!(c, '.' | '_' | ' ') { '-' } else { c })
+        .collect();
+    even.contains(&format!("{year:04}-{month:02}-{day:02}"))
 }
 
 /// Finds the item one of these keys names, or makes one. Returns its ID, and whether it's new.
@@ -897,6 +1199,7 @@ async fn resolve(
 async fn update_fields(
     tx: &mut Transaction<'static, Any>,
     item_id: &str,
+    kind: ItemKind,
     facts: &ItemFacts,
     now: i64,
 ) -> Result<(), DbError> {
@@ -974,15 +1277,16 @@ async fn update_fields(
             .execute(&mut **tx)
             .await?;
     }
-    // Numbers place an episode. They aren't lockable fields, so the latest read wins.
-    if facts.season_number.is_some() || facts.episode_number.is_some() {
+    // Numbers and the air date place a season or an episode. They aren't lockable fields, so the
+    // latest read wins, an empty one too: a daily show's episode has a date and no numbers.
+    if matches!(kind, ItemKind::Season | ItemKind::Episode) {
         sqlx::query(
-            "UPDATE items SET season_number = COALESCE($1, season_number),
-                 episode_number = COALESCE($2, episode_number)
-             WHERE id = $3",
+            "UPDATE items SET season_number = $1, episode_number = $2, air_date = $3
+             WHERE id = $4",
         )
         .bind(facts.season_number)
         .bind(facts.episode_number)
+        .bind(facts.air_date.as_deref())
         .bind(item_id)
         .execute(&mut **tx)
         .await?;

@@ -26,6 +26,7 @@ pub const COVERED: &[&str] = &[
     "list_library_files",
     "start_playback_session",
     "stop_playback_session",
+    "report_playback_progress",
     "create_event_ticket",
     "open_event_channel",
     "pull_sync_events",
@@ -155,7 +156,8 @@ struct State {
     tokens: Tokens,
     issued: u32,
     busy_left: u32,
-    sessions: BTreeSet<String>,
+    /// Playback sessions running now, by id.
+    sessions: BTreeMap<String, SimSession>,
     answered: u32,
     /// Event channel tickets not used yet, and when each runs out.
     tickets: BTreeMap<String, Instant>,
@@ -171,6 +173,32 @@ struct State {
 struct SyncWho {
     devices: Vec<u64>,
     profile: u64,
+}
+
+/// One playback session on the fake. It belongs to the profile of the token that started it:
+/// the fake has one account, so the profile stands for account and profile.
+#[derive(Clone, Debug)]
+struct SimSession {
+    owner: u64,
+    /// The latest report, if its player has sent one.
+    progress: Option<SimProgress>,
+}
+
+/// What a session's player last said, through `PUT .../progress`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SimProgress {
+    /// After clamping to the film's length.
+    pub position_ms: u64,
+    /// `playing`, `paused` or `buffering`.
+    pub state: String,
+}
+
+/// The film's length, from the spec's example `MediaFile`. A report past it counts as the end,
+/// like the server.
+fn film_length_ms() -> u64 {
+    example("MediaFile")["duration_ms"]
+        .as_u64()
+        .unwrap_or(60_000)
 }
 
 /// The server's sanity limit on event times (`core/docs/sync-rules.md` section 7).
@@ -282,7 +310,7 @@ impl FakeApi {
                 tokens,
                 issued: 0,
                 busy_left,
-                sessions: BTreeSet::new(),
+                sessions: BTreeMap::new(),
                 answered: 0,
                 tickets: BTreeMap::new(),
                 sync_who: BTreeMap::from([(kept_tokens().0, kept_who())]),
@@ -496,8 +524,9 @@ impl FakeApi {
                 ),
             ),
             "start_playback_session" => self.start_playback(state, n, seen),
+            "report_playback_progress" => self.report_progress(state, n, param("session_id"), seen),
             "stop_playback_session" => {
-                if state.sessions.remove(param("session_id")) {
+                if state.sessions.remove(param("session_id")).is_some() {
                     Answer::empty(204)
                 } else {
                     Answer::ok(
@@ -641,13 +670,90 @@ impl FakeApi {
             .as_str()
             .unwrap_or_default()
             .to_owned();
-        state.sessions.insert(session);
+        // Starting again on the same device replaces the old session, like the server; here
+        // every start has the example's id, so the new one takes its place.
+        let owner = sync_who(state, seen).profile;
+        state.sessions.insert(
+            session,
+            SimSession {
+                owner,
+                progress: None,
+            },
+        );
         Answer {
             status: 201,
             headers: vec![("location", stop)],
             body: Some(answer),
             reply: None,
         }
+    }
+
+    /// `PUT /api/v1/playback/sessions/{id}/progress`, like the server (SRV-292): only the
+    /// profile that started the session may report, and to anyone else it answers just as a
+    /// missing session, `404`. A position past the film's end counts as the end. A bad body,
+    /// or a state the server doesn't take, is `400`.
+    fn report_progress(&self, state: &mut State, n: u32, id: &str, seen: &Seen) -> Answer {
+        let who = sync_who(state, seen).profile;
+        let missing = || {
+            Answer::ok(
+                404,
+                problem(
+                    n,
+                    404,
+                    "PLAYBACK.SESSION_NOT_FOUND",
+                    "That playback has already stopped.",
+                    false,
+                    None,
+                ),
+            )
+        };
+        let Some(session) = state.sessions.get_mut(id).filter(|s| s.owner == who) else {
+            return missing();
+        };
+        let body: Value = serde_json::from_slice(&seen.body).unwrap_or(Value::Null);
+        let (Some(position_ms), Some(play_state)) =
+            (body["position_ms"].as_u64(), body["state"].as_str())
+        else {
+            return sync_problem(n, 400, "REQUEST.INVALID_BODY", "The request isn't right.");
+        };
+        if !["playing", "paused", "buffering"].contains(&play_state) {
+            return sync_problem(n, 400, "REQUEST.INVALID_BODY", "The request isn't right.");
+        }
+        session.progress = Some(SimProgress {
+            position_ms: position_ms.min(film_length_ms()),
+            state: play_state.to_owned(),
+        });
+        Answer::empty(204)
+    }
+
+    /// What a session's player last reported, or `None` if it hasn't, or the session isn't
+    /// running.
+    pub fn progress(&self, session_id: &str) -> Option<SimProgress> {
+        self.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .sessions
+            .get(session_id)
+            .and_then(|s| s.progress.clone())
+    }
+
+    /// A fresh access token for another profile on the same server, for checking that one
+    /// profile can't touch another's session.
+    pub fn other_profile_token(&self) -> String {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.issued += 1;
+        let token = format!("mpa_sim_other{:034}", state.issued);
+        state.tokens.access_ok.insert(token.clone());
+        let device = state.next_sync_device;
+        state.next_sync_device += 1;
+        state.sync_who.insert(
+            token.clone(),
+            SyncWho {
+                devices: vec![device],
+                profile: kept_who().profile + 1,
+            },
+        );
+        token
     }
 }
 
@@ -1122,6 +1228,65 @@ mod tests {
             Some(Box::new(Reply::HangUp))
         );
         assert_eq!(api.violations(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn progress_is_taken_only_from_the_sessions_own_profile_and_clamped() {
+        for scenario in Scenario::ALL {
+            let api = FakeApi::new(*scenario);
+            let (access, _) = kept_tokens();
+            let t = Some(access.as_str());
+            let session = example("PlaybackAnswer")["session_id"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            let path = format!("/api/v1/playback/sessions/{session}/progress");
+            let report =
+                |token: Option<&str>, body: Value| api.answer(&req("PUT", &path, token, body));
+            let at = |ms: u64, state: &str| json!({"position_ms": ms, "state": state});
+            // No session yet: the same 404 as for a missing one (or 401 for a bad token).
+            let before = report(t, at(754, "playing")).status;
+            let start = json!({"file_id": id_of("MediaFile"), "capabilities": {}});
+            let started = api.answer(&req("POST", "/api/v1/playback/sessions", t, start));
+            if started.status != 201 {
+                assert_eq!(api.violations(), Vec::<String>::new(), "{scenario:?}");
+                continue;
+            }
+            assert_eq!(before, 404, "{scenario:?}");
+            assert_eq!(report(t, at(754, "playing")).status, 204);
+            assert_eq!(
+                api.progress(&session),
+                Some(SimProgress {
+                    position_ms: 754,
+                    state: "playing".to_owned()
+                })
+            );
+            // Past the end counts as the end.
+            assert_eq!(report(t, at(9_000_000, "paused")).status, 204);
+            assert_eq!(
+                api.progress(&session).unwrap().position_ms,
+                film_length_ms()
+            );
+            // Another profile is told it doesn't exist, and changes nothing.
+            let other = api.other_profile_token();
+            let theirs = report(Some(&other), at(1, "playing"));
+            assert_eq!(theirs.status, 404);
+            assert_eq!(theirs.body.unwrap()["code"], "PLAYBACK.SESSION_NOT_FOUND");
+            assert_eq!(api.progress(&session).unwrap().state, "paused");
+            // A state the server doesn't take, a missing field, no token.
+            assert_eq!(report(t, at(1, "stopped")).status, 400);
+            assert_eq!(report(t, json!({"state": "playing"})).status, 400);
+            assert_eq!(report(None, at(1, "playing")).status, 401);
+            // Once stopped, the session is gone.
+            let stop = format!("/api/v1/playback/sessions/{session}");
+            assert_eq!(
+                api.answer(&req("DELETE", &stop, t, Value::Null)).status,
+                204
+            );
+            assert_eq!(report(t, at(1, "playing")).status, 404);
+            assert_eq!(api.progress(&session), None);
+            assert_eq!(api.violations(), Vec::<String>::new(), "{scenario:?}");
+        }
     }
 
     #[test]

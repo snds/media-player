@@ -1,9 +1,14 @@
 //! SRV-050 acceptance, local half: the share of files in the QA fixture set that match correctly
 //! from their names alone, with no NFO, no tags and no network.
 //!
-//! The target is 97% overall. The floors below sit just under what the rules reach now (533 of
-//! 537 rows on 2026-11-08), so the test fails if a change makes matching worse. Run with
-//! `--nocapture` to see the rate per category and every miss.
+//! The target is 97% overall. The floors below sit just under what the rules reach now (544 of
+//! 547 rows on 2026-11-08, match version `m3`), so the test fails if a change makes matching
+//! worse. Run with `--nocapture` to see the rate per category and every miss.
+//!
+//! Since `m3`, daily shows are checked by air date with no season or episode number, a file
+//! holding several episodes by the last episode item it gives, and the `tv-date-dayfirst` rows
+//! (10, written for `m3`) check that a day-first date reads only when the day is over 12, and
+//! that one reading two ways comes out unsure, for review.
 //!
 //! The rows and the rules have the same author, so a high score here is a regression floor, not
 //! independent proof. The `hard` rows were written before the rules were run against them, and
@@ -87,6 +92,7 @@ fn check(row: &toml::Value) -> Option<String> {
                     show,
                     season,
                     episode,
+                    also,
                 },
                 _,
             )),
@@ -104,9 +110,22 @@ fn check(row: &toml::Value) -> Option<String> {
             if episode.episode_number != int(row, "episode") {
                 wrong.push(format!("episode {:?}", episode.episode_number));
             }
-            let end = parse_episode(path).and_then(|e| e.episode_end);
+            // A file holding several episodes gives one item per episode.
+            let end = also.last().and_then(|e| e.episode_number);
             if end != int(row, "episode_end") {
                 wrong.push(format!("last episode {end:?}"));
+            }
+            let parsed_end = parse_episode(path).and_then(|e| e.episode_end);
+            if parsed_end != int(row, "episode_end") {
+                wrong.push(format!("range read as ending at {parsed_end:?}"));
+            }
+            if episode.air_date.as_deref() != text(row, "air_date") {
+                wrong.push(format!("air date {:?}", episode.air_date));
+            }
+            if let Some(want) = int(row, "confidence_under")
+                && episode.confidence_pct >= want
+            {
+                wrong.push(format!("confidence {}", episode.confidence_pct));
             }
             if let Some(want) = text(row, "episode_title")
                 && title_key(&episode.title.value) != title_key(want)

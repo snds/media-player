@@ -20,12 +20,14 @@ mod live;
 mod local;
 pub mod meta;
 mod remote;
+mod report;
 pub mod router;
 pub mod types;
 
 pub use core_api_client::events::{ChannelSettings, EventChannel};
 pub use facade::{Core, TimeSource};
 pub use remote::open_event_channel;
+pub use report::{FIRST_BACKOFF_MS, MAX_BACKOFF_MS, REPORT_EVERY_MS};
 pub use types::*;
 
 /// `core-abi` from core/01 section 8.2. MAJOR for a removal or rename, MINOR for an
@@ -54,9 +56,12 @@ pub use types::*;
 /// in a folder the app gives, and `ErrorCode::StoreReset`, at the end (CORE-161). `Action`'s
 /// Rust `Debug` now blanks the access token, which no binding sees.
 ///
-/// 2.6 added `ErrorCode::AuthPasskeysUnavailable`, `AuthPasskeyCeremonyUnknown`,
+/// 2.6 added `Action::ServerSession`, at the end: the core tells the server where the player is
+/// in that playback session, for the admin view (SRV-292).
+///
+/// 2.7 added `ErrorCode::AuthPasskeysUnavailable`, `AuthPasskeyCeremonyUnknown`,
 /// `AuthPasskeyRejected` and `AuthLastSignInMethod`, at the end (SRV-031).
-pub const CORE_ABI: &str = "2.6";
+pub const CORE_ABI: &str = "2.7";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

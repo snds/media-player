@@ -135,6 +135,17 @@ pub const STOP_PLAYBACK_SESSION: Operation = Operation {
     success: &[204],
 };
 
+/// `PUT /api/v1/playback/sessions/{session_id}/progress`
+pub const REPORT_PLAYBACK_PROGRESS: Operation = Operation {
+    id: "report_playback_progress",
+    method: "PUT",
+    path: "/api/v1/playback/sessions/{session_id}/progress",
+    path_params: &["session_id"],
+    query_params: &[],
+    needs_token: true,
+    success: &[204],
+};
+
 /// `POST /api/v1/events/tickets`
 pub const CREATE_EVENT_TICKET: Operation = Operation {
     id: "create_event_ticket",
@@ -202,6 +213,7 @@ pub const ALL_OPERATIONS: &[Operation] = &[
     LIST_LIBRARY_FILES,
     START_PLAYBACK_SESSION,
     STOP_PLAYBACK_SESSION,
+    REPORT_PLAYBACK_PROGRESS,
     CREATE_EVENT_TICKET,
     OPEN_EVENT_CHANNEL,
     PULL_SYNC_EVENTS,
@@ -725,6 +737,15 @@ pub struct PlaybackPlanFacts {
     pub video: serde_json::Value,
 }
 
+/// Where a session's player is and what it's doing.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlaybackProgress {
+    /// Where it is, on the film's own clock, in milliseconds. Past the film's end counts as the end.
+    pub position_ms: u64,
+    /// What it's doing.
+    pub state: ReportedPlayState,
+}
+
 /// One thing the decision did or the server had to do.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlaybackReason {
@@ -927,6 +948,20 @@ pub struct PushRequest {
 pub struct RefreshRequest {
     /// The current refresh token.
     pub refresh_token: String,
+}
+
+/// What a player can say it's doing. It can't say it hasn't said.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ReportedPlayState {
+    #[serde(rename = "playing")]
+    Playing,
+    #[serde(rename = "paused")]
+    Paused,
+    #[serde(rename = "buffering")]
+    Buffering,
+    /// A value this client doesn't know yet. The server may add values.
+    #[serde(other)]
+    Other,
 }
 
 /// Where a scan stands.

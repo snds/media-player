@@ -7,7 +7,9 @@
 //!   `VIDEO_TS` and `BDMV` folders), an edition after the year (`Title (2001) - Director's Cut`),
 //!   and a film split over files (`Title (2001) - cd1.avi`).
 //! - Episodes: `Show/Season 1/Show - S01E02 - Name.mkv`, `Show.1x02.mkv`, several episodes in one
-//!   file (`S01E01-E02`, `1x01-02`), daily shows named by date (`Show 2024-03-15`), and, inside a
+//!   file (`S01E01-E02`, `1x01-02`), daily shows named by date (`Show 2024-03-15`, or year last
+//!   when the day is over 12, `Show 15.03.2024`; `03.04.2024` reads two ways and isn't guessed),
+//!   which get the date and no numbers, and, inside a
 //!   show library only, a number alone, with the season from the folder or else season 1
 //!   (`Season 1/02 - Name.mkv`, `Episode 3.mkv`, `[Group] Show - 012 [1080p].mkv`).
 //!
@@ -47,10 +49,13 @@ pub struct ShowName {
 #[allow(missing_docs)]
 pub struct EpisodeName {
     pub show: ShowName,
-    /// For a daily show named by date, the year.
-    pub season: i64,
-    /// For a daily show named by date, the month times 100 plus the day, so `2024-03-15` is 315.
-    pub episode: i64,
+    /// Empty for a daily show named by date: a name's date says nothing of the show's own
+    /// numbering, which only an NFO file or tags can give.
+    pub season: Option<i64>,
+    /// Empty for a daily show named by date, as for `season`.
+    pub episode: Option<i64>,
+    /// A daily show's date, from names such as `Show 2024-03-15` or `Show 15.03.2024`.
+    pub date: Option<NameDate>,
     /// The last episode in a file that holds several, such as 2 for `S01E01-E02`.
     pub episode_end: Option<i64>,
     /// True when nothing named the season and season 1 was assumed, as for a number alone.
@@ -58,6 +63,48 @@ pub struct EpisodeName {
     /// The words after the episode number, if any, or the date for a daily show.
     pub title: Option<String>,
     pub ids: Vec<(String, String)>,
+}
+
+/// A date in an episode's name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NameDate {
+    /// A date that reads only one way, as `YYYY-MM-DD`: year first (`2024-03-15`), or year last
+    /// with a day over 12 (`15.03.2024`, or `03.15.2024`).
+    Known(String),
+    /// Year last with both other numbers 12 or under, such as `03.04.2024`, which could be the
+    /// 3rd of April or the 4th of March. Not guessed: it's kept as written, for review.
+    Unclear {
+        /// The year, which is clear.
+        year: i64,
+        /// The date as written, with dots: `03.04.2024`.
+        written: String,
+    },
+}
+
+impl NameDate {
+    /// The year, which both kinds know.
+    pub fn year(&self) -> i64 {
+        match self {
+            // `YYYY-MM-DD`, checked when it was made.
+            NameDate::Known(iso) => iso[..4].parse().unwrap_or_default(),
+            NameDate::Unclear { year, .. } => *year,
+        }
+    }
+}
+
+/// The date as `YYYY-MM-DD`, if the day exists: no 31st of April, and the 29th of February only
+/// in a leap year.
+pub(crate) fn iso_date(year: i64, month: i64, day: i64) -> Option<String> {
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return None,
+    };
+    ((1..=days).contains(&day) && (1..=9999).contains(&year))
+        .then(|| format!("{year:04}-{month:02}-{day:02}"))
 }
 
 static ID_TAG: LazyLock<Regex> = LazyLock::new(|| {
@@ -151,6 +198,11 @@ static MORE_NXNN: LazyLock<Regex> =
 static DATE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?:^|[^0-9])((?:19|20)\d{2})[.\-_ ](0[1-9]|1[0-2])[.\-_ ](0[1-9]|[12]\d|3[01])(?:[^0-9]|$)")
         .unwrap()
+});
+/// A date with the year last, for daily shows: `15.03.2024`, `15-03-2024`, `03.15.2024`. Two digits
+/// each for the day and month, so `DTS 5.1 2019` isn't one.
+static DATE_YEAR_LAST: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?:^|[^0-9])([0-3]\d)[.\-_ ]([0-3]\d)[.\-_ ]((?:19|20)\d{2})(?:[^0-9]|$)").unwrap()
 });
 /// A number after a word that says it's an episode: `Episode 3`, `Ep07`, `E02`, `Special 4`.
 static EPISODE_WORD: LazyLock<Regex> = LazyLock::new(|| {
@@ -462,10 +514,12 @@ fn parse_show(name: &str) -> ShowName {
 
 /// Where an episode number was found in a name.
 struct Found {
-    /// `None` when the name gives a number alone.
+    /// `None` when the name gives a number alone, or a date.
     season: Option<i64>,
-    episode: i64,
+    /// `None` when the name gives a date.
+    episode: Option<i64>,
     episode_end: Option<i64>,
+    date: Option<NameDate>,
     /// The name before the number, which may name the show, and after it, which may name the
     /// episode.
     before: String,
@@ -511,8 +565,9 @@ fn strict_episode(file_stem: &str) -> Option<Found> {
         if ends_cleanly(&file_stem[stop..]) {
             return Some(Found {
                 season: Some(season),
-                episode,
+                episode: Some(episode),
                 episode_end,
+                date: None,
                 before: file_stem[..whole.start()].to_string(),
                 after: file_stem[stop..].to_string(),
                 fallback_title: None,
@@ -521,20 +576,25 @@ fn strict_episode(file_stem: &str) -> Option<Found> {
     }
     if let Some(c) = DATE.captures(file_stem)
         && let (Some(y), Some(d)) = (c.get(1), c.get(3))
+        && let (Ok(year), Ok(month), Ok(day)) = (
+            y.as_str().parse::<i64>(),
+            c[2].parse::<i64>(),
+            d.as_str().parse::<i64>(),
+        )
+        && let Some(iso) = iso_date(year, month, day)
     {
-        let (year, month, day): (i64, i64, i64) = (
-            y.as_str().parse().ok()?,
-            c[2].parse().ok()?,
-            d.as_str().parse().ok()?,
-        );
         return Some(Found {
-            season: Some(year),
-            episode: month * 100 + day,
+            season: None,
+            episode: None,
             episode_end: None,
+            date: Some(NameDate::Known(iso.clone())),
             before: file_stem[..y.start()].to_string(),
             after: file_stem[d.end()..].to_string(),
-            fallback_title: Some(format!("{year:04}-{month:02}-{day:02}")),
+            fallback_title: Some(iso),
         });
+    }
+    if let Some(found) = year_last_date(file_stem) {
+        return Some(found);
     }
     if let Some(c) = NXNN.captures(file_stem)
         && let Some(whole) = c.get(0)
@@ -544,14 +604,50 @@ fn strict_episode(file_stem: &str) -> Option<Found> {
         let (episode_end, stop) = more_episodes(file_stem, whole.end(), &MORE_NXNN, episode);
         return Some(Found {
             season: Some(season),
-            episode,
+            episode: Some(episode),
             episode_end,
+            date: None,
             before: file_stem[..whole.start()].to_string(),
             after: file_stem[stop..].to_string(),
             fallback_title: None,
         });
     }
     None
+}
+
+/// A date with the year last: `15.03.2024`. With one of the first two numbers over 12, it reads
+/// only one way, day first or month first. With both 12 or under, it could be either, so it's
+/// kept as written and not guessed.
+fn year_last_date(file_stem: &str) -> Option<Found> {
+    let c = DATE_YEAR_LAST.captures(file_stem)?;
+    let (a_at, y_at) = (c.get(1)?, c.get(3)?);
+    let (a, b, year): (i64, i64, i64) = (
+        a_at.as_str().parse().ok()?,
+        c[2].parse().ok()?,
+        y_at.as_str().parse().ok()?,
+    );
+    let date = match (a, b) {
+        (13..=31, 1..=12) => NameDate::Known(iso_date(year, b, a)?),
+        (1..=12, 13..=31) => NameDate::Known(iso_date(year, a, b)?),
+        (1..=12, 1..=12) => NameDate::Unclear {
+            year,
+            written: format!("{a:02}.{b:02}.{year:04}"),
+        },
+        _ => return None,
+    };
+    let fallback = match &date {
+        NameDate::Known(iso) => iso.clone(),
+        NameDate::Unclear { written, .. } => written.clone(),
+    };
+    Some(Found {
+        season: None,
+        episode: None,
+        episode_end: None,
+        date: Some(date),
+        before: file_stem[..a_at.start()].to_string(),
+        after: file_stem[y_at.end()..].to_string(),
+        fallback_title: Some(fallback),
+    })
 }
 
 /// A number alone, which is an episode only in a show library: `Episode 3`, `Special 4`,
@@ -562,8 +658,9 @@ fn loose_episode(file_stem: &str) -> Option<Found> {
         let episode: i64 = m.as_str().parse().ok()?;
         Some(Found {
             season,
-            episode,
+            episode: Some(episode),
             episode_end: None,
+            date: None,
             before: text[..whole.start()].to_string(),
             after: text[whole.end()..].to_string(),
             fallback_title: None,
@@ -628,10 +725,13 @@ fn parse_episode_with(relative: &str, loose: bool) -> Option<EpisodeName> {
     if show.title.is_empty() {
         return None;
     }
-    let (season, season_guessed) = match (found.season, season_dir) {
-        (Some(season), _) => (season, false),
-        (None, Some((season, _))) => (season, false),
-        (None, None) => (1, true),
+    // A daily show's date says nothing of its numbering, and a season folder beside it, such as
+    // `Season 2024`, only names the year again.
+    let (season, season_guessed) = match (found.season, season_dir, &found.date) {
+        (_, _, Some(_)) => (None, false),
+        (Some(season), _, None) => (Some(season), false),
+        (None, Some((season, _)), None) => (Some(season), false),
+        (None, None, None) => (Some(1), true),
     };
 
     let after = spaced(&BRACKETS.replace_all(&found.after, " "));
@@ -647,6 +747,7 @@ fn parse_episode_with(relative: &str, loose: bool) -> Option<EpisodeName> {
         season,
         episode: found.episode,
         episode_end: found.episode_end,
+        date: found.date,
         season_guessed,
         title,
         ids: ids_of(file_stem),
@@ -796,7 +897,7 @@ mod tests {
                     e.episode,
                     e.title.as_deref()
                 ),
-                (show, season, episode, title),
+                (show, Some(season), Some(episode), title),
                 "{path}"
             );
         }
@@ -943,27 +1044,41 @@ mod tests {
             ("Harbour.Lights.S01E05.mkv", 5, None),
         ] {
             let e = parse_episode(path).unwrap_or_else(|| panic!("{path}"));
-            assert_eq!((e.episode, e.episode_end), (first, last), "{path}");
+            assert_eq!((e.episode, e.episode_end), (Some(first), last), "{path}");
         }
         let e = parse_episode("Harbour Lights/Harbour Lights - 1x05-06 - Low Tide.mkv").unwrap();
         assert_eq!(e.title.as_deref(), Some("Low Tide"));
         let e = parse_episode("Harbour Lights/Harbour Lights S01E02v2.mkv").unwrap();
-        assert_eq!(e.episode, 2, "a version mark isn't part of the number");
+        assert_eq!(
+            e.episode,
+            Some(2),
+            "a version mark isn't part of the number"
+        );
     }
 
     #[test]
-    fn daily_shows_are_numbered_by_date() {
+    fn daily_shows_are_placed_by_their_date_not_by_made_up_numbers() {
         for path in [
             "Evening Ledger/Evening.Ledger.2024.03.15.Mara.Voss.720p.mkv",
             "Evening Ledger/Evening Ledger - 2024-03-15 - Mara Voss.mkv",
             "Evening.Ledger.2024_03_15.mkv",
+            "Evening Ledger/Season 2024/Evening Ledger 2024-03-15.mkv",
+            "Evening Ledger/Evening Ledger 15.03.2024.mkv",
+            "Evening.Ledger.15-03-2024.Mara.Voss.mkv",
+            "Evening Ledger/Evening Ledger 03.15.2024.mkv",
         ] {
             let e = parse_episode(path).unwrap_or_else(|| panic!("{path}"));
             assert_eq!(
-                (e.show.title.as_str(), e.season, e.episode),
-                ("Evening Ledger", 2024, 315),
+                (e.show.title.as_str(), e.season, e.episode, e.date),
+                (
+                    "Evening Ledger",
+                    None,
+                    None,
+                    Some(NameDate::Known("2024-03-15".into()))
+                ),
                 "{path}"
             );
+            assert!(!e.season_guessed, "{path}");
             assert!(
                 looks_like_episode(path),
                 "a date is enough, even in a mixed library"
@@ -974,11 +1089,35 @@ mod tests {
         let e =
             parse_episode("Evening Ledger/Evening Ledger - 2024-03-15 - Mara Voss.mkv").unwrap();
         assert_eq!(e.title.as_deref(), Some("Mara Voss"));
+        for impossible in [
+            "Evening Ledger/Evening Ledger 2024-13-15.mkv",
+            "Evening Ledger/Evening Ledger 2023-02-29.mkv",
+            "Evening Ledger/Evening Ledger 31.04.2024.mkv",
+            "Evening Ledger/Evening Ledger 13.13.2024.mkv",
+        ] {
+            assert_eq!(
+                parse_episode(impossible).and_then(|e| e.date),
+                None,
+                "{impossible}: no such day"
+            );
+        }
         assert_eq!(
-            parse_episode("Evening Ledger/Evening Ledger 2024-13-15.mkv").map(|e| e.season),
-            None,
-            "there's no month 13"
+            parse_episode("Evening Ledger/Evening Ledger 2024-02-29.mkv").and_then(|e| e.date),
+            Some(NameDate::Known("2024-02-29".into())),
+            "a leap day"
         );
+        // Day and month both 12 or under: it could be either, so it isn't guessed.
+        let e = parse_episode("Evening Ledger/Evening Ledger 03.04.2024.mkv").unwrap();
+        assert_eq!(
+            e.date,
+            Some(NameDate::Unclear {
+                year: 2024,
+                written: "03.04.2024".into()
+            })
+        );
+        assert_eq!(e.title.as_deref(), Some("03.04.2024"));
+        // Two digits each, so sound channels before a year aren't a date.
+        assert!(!looks_like_episode("Quiet Hill DTS 5.1 2019.mkv"));
     }
 
     #[test]
@@ -1033,7 +1172,7 @@ mod tests {
             let e = parse_episode(path).unwrap_or_else(|| panic!("{path}"));
             assert_eq!(
                 (e.show.title.as_str(), e.season, e.episode, e.season_guessed),
-                (show, season, episode, guessed),
+                (show, Some(season), Some(episode), guessed),
                 "{path}"
             );
         }
@@ -1082,7 +1221,11 @@ mod tests {
             ),
         ] {
             let e = parse_episode(path).unwrap_or_else(|| panic!("{path}"));
-            assert_eq!((e.show.title.as_str(), e.season), (show, season), "{path}");
+            assert_eq!(
+                (e.show.title.as_str(), e.season),
+                (show, Some(season)),
+                "{path}"
+            );
         }
         assert!(is_season_folder("S01"));
         assert!(!is_season_folder("Harbour Lights"));

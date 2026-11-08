@@ -120,6 +120,16 @@ export async function listLibraries(client: ApiClient): Promise<Library[]> {
 }
 
 /** Every file in a library, page by page. */
+/** One library's name, for a scan of a library this browser hasn't listed yet. Undefined when it can't be read. */
+export async function libraryName(client: ApiClient, libraryId: string): Promise<string | undefined> {
+  try {
+    const { data } = await client.GET('/api/v1/libraries/{library_id}', { params: { path: { library_id: libraryId } } });
+    return data?.name || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function listFiles(client: ApiClient, libraryId: string): Promise<MediaFile[]> {
   const files: MediaFile[] = [];
   let cursor: string | undefined;

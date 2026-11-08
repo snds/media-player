@@ -95,11 +95,13 @@ impl Db {
     }
 
     /// Applies any migrations not yet applied, then makes the full-text index if it's missing and
-    /// writes a search document for any item that has none (see `search.rs`).
+    /// writes a search document for any item that has none (see `search.rs`), and moves daily-show
+    /// episodes stored the old way to their air date (see `items.rs`).
     pub async fn migrate(&self) -> Result<(), DbError> {
         MIGRATOR.run(&self.pool).await?;
         self.create_search_index().await?;
         self.index_unsearchable_items().await?;
+        self.move_dated_episodes_to_air_dates().await?;
         Ok(())
     }
 

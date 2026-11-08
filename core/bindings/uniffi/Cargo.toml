@@ -9,13 +9,12 @@ publish.workspace = true
 [lib]
 crate-type = ["lib", "staticlib", "cdylib"]
 
-[[bin]]
-name = "uniffi-bindgen"
-path = "src/bin/uniffi-bindgen.rs"
-
+# The bindgen tool lives in its own crate, core-uniffi-bindgen. This library is what apps
+# ship, so it takes uniffi without the `cli` feature: none of uniffi_bindgen, clap, goblin,
+# askama or toml ends up in the static library or the Android .so.
 [dependencies]
 core-api = { workspace = true, features = ["uniffi"] }
-uniffi = { workspace = true, features = ["cli"] }
+uniffi.workspace = true
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

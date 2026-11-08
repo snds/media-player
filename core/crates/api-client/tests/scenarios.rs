@@ -7,7 +7,9 @@
 mod common;
 
 use common::{TopOfRange, Waits, caps, closed_address};
-use core_api_client::generated::{self as api, PasswordSignIn, PlaybackStatus};
+use core_api_client::generated::{
+    self as api, PasswordSignIn, PlaybackProgress, PlaybackStatus, ReportedPlayState,
+};
 use core_api_client::transport::TransportErrorKind;
 use core_api_client::{ApiClient, ApiError, PlainHttp, PlaybackStart, RetryPolicy};
 use core_errors::{ErrorCode, FixAction};
@@ -129,9 +131,19 @@ fn signed_in_walks_every_call() {
         started.location.as_deref(),
         Some(format!("/api/v1/playback/sessions/{session}").as_str())
     );
+    let at = |position_ms: u64| PlaybackProgress {
+        position_ms,
+        state: ReportedPlayState::Playing,
+    };
+    c.report_playback_progress(&session, &at(5_000)).unwrap();
+    assert_eq!(sim.api.progress(&session).unwrap().position_ms, 5_000);
     c.stop_playback(&session).unwrap();
     let again = c.stop_playback(&session).unwrap_err();
     assert_eq!(code(&again), ErrorCode::PlaybackSessionNotFound);
+    let gone = c
+        .report_playback_progress(&session, &at(6_000))
+        .unwrap_err();
+    assert_eq!(code(&gone), ErrorCode::PlaybackSessionNotFound);
     let missing = c.library("lib_nope").unwrap_err();
     assert_eq!(code(&missing), ErrorCode::LibraryNotFound);
     c.sign_out().unwrap();
