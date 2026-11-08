@@ -21,6 +21,7 @@ use mp_auth::{Auth, CLEANUP_JOB_KIND, CleanupJobHandler};
 use mp_config::{ConfigHandle, ENV_CONFIG_FILE, Layers};
 use mp_db::Db;
 use mp_jobs::{Priority, Queue, Runner};
+use mp_scanner::watcher::{LibraryWatcher, WatchSettings};
 use mp_scanner::{FfprobeProbe, PlaybackGate, Probe, SCAN_JOB_KIND, ScanJobHandler};
 use mp_sync::{COMPACT_JOB_KIND, CompactJobHandler, SyncLog};
 use mp_transcode::{CacheLimits, FfmpegError, FfmpegTools, SessionConfig, SessionManager};
@@ -169,14 +170,35 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
     }
     // The event channel (SRV-022). Scans report to its bus.
     let events = Arc::new(Events::new(EventSettings::default()));
+    let gate = PlaybackGate::default();
     let scan_handler = ScanJobHandler::new(
         db.clone(),
         config_handle.clone(),
-        probe,
-        PlaybackGate::default(),
+        probe.clone(),
+        gate.clone(),
     )
     .with_events(events.bus.clone());
     let shutdown = CancellationToken::new();
+    // Watches local library folders and walks every library now and then (SRV-042). It needs the
+    // probe, like a scan job.
+    let watcher_task = probe.map(|probe| {
+        let watcher = LibraryWatcher::new(
+            db.clone(),
+            probe,
+            gate.clone(),
+            WatchSettings {
+                watch: config.watch_folders,
+                reconcile_every: Duration::from_secs(config.reconcile_interval_mins * 60),
+                ..WatchSettings::default()
+            },
+            Arc::new({
+                let config = config_handle.clone();
+                move || ScanJobHandler::settings_from(&config.get())
+            }),
+        )
+        .with_events(events.bus.clone());
+        tokio::spawn(watcher.run(shutdown.clone()))
+    });
     let auth = Auth::new(db.clone());
     let sync = SyncLog::new(db.clone());
     let runner = Runner::new(queue.clone(), config.job_workers)
@@ -272,6 +294,9 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
     shutdown.cancel();
     let _ = runner_task.await;
     let _ = maintenance_task.await;
+    if let Some(task) = watcher_task {
+        let _ = task.await;
+    }
     let _ = reaper_task.await;
     if let Some(task) = lan_task {
         // It sends its goodbye before it ends.

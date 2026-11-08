@@ -33,6 +33,12 @@ ffprobe_path = ""
 probe_workers = 4
 walk_queue_capacity = 256
 probe_timeout_secs = 30
+# Watch library folders on local disks, so a new file shows up within seconds. Folders on a network
+# share (SMB, NFS) are never watched, because their change events can't be trusted.
+watch = true
+# Every library is walked in full this often, in minutes, and once at start. It finds what watching
+# missed, and it's how changes on a network share are found.
+reconcile_interval_mins = 15
 
 [limits]
 # Request rate limits (SRV-026). Each is the most requests allowed in one window of window_secs, and a

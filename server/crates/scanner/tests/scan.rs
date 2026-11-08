@@ -83,7 +83,14 @@ struct FakeProbe {
     hang_names: Vec<&'static str>,
     progress: Mutex<Option<Arc<ScanProgress>>>,
     worst_gap: AtomicUsize,
+    /// When set, each probe waits until this many are in flight at once, the first time only,
+    /// so a test can count on the pool filling up however slow the machine is.
+    fill_to: Option<usize>,
 }
+
+/// How long a probe waits for the pool to fill. Far more than any machine needs; if it runs out,
+/// the pool never filled, and the test's count of the most at once says so.
+const FILL_DEADLINE: Duration = Duration::from_secs(30);
 
 impl FakeProbe {
     fn with_delay(delay: Duration) -> Self {
@@ -103,6 +110,12 @@ impl Probe for FakeProbe {
         self.calls.fetch_add(1, Ordering::SeqCst);
         let now = self.current.fetch_add(1, Ordering::SeqCst) + 1;
         self.peak.fetch_max(now, Ordering::SeqCst);
+        if let Some(fill_to) = self.fill_to {
+            let started = std::time::Instant::now();
+            while self.peak.load(Ordering::SeqCst) < fill_to && started.elapsed() < FILL_DEADLINE {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        }
         if let Some(progress) = self.progress.lock().unwrap().as_ref() {
             let walked = progress.walked.load(Ordering::SeqCst);
             let finished = progress.finished.load(Ordering::SeqCst);
@@ -187,9 +200,15 @@ async fn back_pressure_bounds_the_walk_and_the_probe_pool() {
     let fx = fixture_at(None).await;
     make_files(&fx.root, 200);
     let progress = Arc::new(ScanProgress::default());
-    let probe = Arc::new(FakeProbe::with_delay(Duration::from_millis(5)));
-    *probe.progress.lock().unwrap() = Some(progress.clone());
     let (workers, capacity) = (3, 5);
+    // The first probes wait for one another, so the pool is sure to fill once, even on a slow
+    // machine where a probe could otherwise end before the next one starts. That makes "used
+    // fully" certain; "never exceeded" is still up to the scanner.
+    let probe = Arc::new(FakeProbe {
+        fill_to: Some(workers),
+        ..FakeProbe::with_delay(Duration::from_millis(5))
+    });
+    *probe.progress.lock().unwrap() = Some(progress.clone());
     let summary = scan_library(
         &fx.db,
         probe.clone(),

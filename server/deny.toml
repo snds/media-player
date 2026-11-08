@@ -16,6 +16,14 @@ allow = [
     "Unlicense",
     "Zlib",
 ]
+# File watching (SRV-042). Each licence is allowed for these crates only, so nothing else slips in
+# under it. CC0-1.0 is a public-domain dedication, and ISC reads like MIT. Both are permissive; the
+# working assumption is in docs/legal-check-list.md, row 38.
+exceptions = [
+    { allow = ["CC0-1.0"], crate = "notify" },
+    { allow = ["ISC"], crate = "inotify" },
+    { allow = ["ISC"], crate = "inotify-sys" },
+]
 
 # Our own crates have no licence field yet (DR-01).
 [licenses.private]

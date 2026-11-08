@@ -17,6 +17,7 @@ mp-events.workspace = true
 mp-jobs.workspace = true
 mp-library.workspace = true
 mp-metadata.workspace = true
+notify.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -29,3 +30,8 @@ walkdir.workspace = true
 [dev-dependencies]
 sqlx.workspace = true
 tempfile.workspace = true
+
+# Asks macOS which filesystem a library folder is on, to leave network shares to reconcile (SRV-042).
+# Already in the lock file through tempfile.
+[target.'cfg(target_os = "macos")'.dependencies]
+rustix = { version = "1", features = ["fs"] }
