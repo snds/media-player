@@ -48,8 +48,8 @@ pub(crate) struct EventTicket {
 }))]
 pub(crate) struct ServerEvent {
     /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,
-    /// `library.items_changed`, `watch_state.changed`, `pairing.queue_changed` or
-    /// `playback.session_changed`. Each fills one member of `data`.
+    /// `library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`
+    /// or `playback.session_changed`. Each fills one member of `data`.
     #[serde(rename = "type")]
     pub event_type: &'static str,
     /// The version of this type's `data`. It changes only when a change would break a reader.
@@ -87,6 +87,35 @@ pub(crate) struct EventData {
     /// For `playback.session_changed`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub playback_session: Option<PlaybackSessionChanged>,
+    /// For `library.changed`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub library: Option<LibraryChanged>,
+}
+
+/// A library was made, renamed, given another type, given or relieved of a folder, or deleted. Sent
+/// to every account that may reach it: for a deleted one, those that could just before. Fetch
+/// `GET /api/v1/libraries/{library_id}` again for the rest; a deleted one answers 404.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({"library_id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ", "change": "folders_changed"}))]
+pub(crate) struct LibraryChanged {
+    /// The library.
+    pub library_id: String,
+    /// What happened to it.
+    pub change: LibraryChangeView,
+}
+
+/// What happened to a library.
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum LibraryChangeView {
+    /// It was made.
+    Created,
+    /// Its name or type changed.
+    Updated,
+    /// A folder was added to it or taken out.
+    FoldersChanged,
+    /// It was deleted, with its items. Drop it, and anything shown from it.
+    Deleted,
 }
 
 /// A playback session started, its player said it changed state or where it is, or it ended

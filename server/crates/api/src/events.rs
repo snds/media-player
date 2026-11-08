@@ -45,7 +45,8 @@ use axum::response::Response;
 use mp_auth::policy::Role;
 use mp_auth::{AuthError, Permission, Principal};
 use mp_events::{
-    Bus, CloseReason, Event, Listener, Next, PairingChange, ScanState, SessionChange, Subscription,
+    Bus, CloseReason, Event, LibraryChange, Listener, Next, PairingChange, ScanState,
+    SessionChange, Subscription,
 };
 use sha2::{Digest, Sha256};
 
@@ -53,8 +54,9 @@ use crate::AppState;
 use crate::problem::ApiError;
 use crate::routes::events::{
     ChangedItem, CloseReasonView, ConnectionClosing, ConnectionReady, EventData, ItemChangeView,
-    LibraryItemsChanged, LibraryScanProgress, PairingChangeView, PairingQueueChanged,
-    PlaybackSessionChanged, ScanStateView, ServerEvent, SessionChangeView, WatchStateChanged,
+    LibraryChangeView, LibraryChanged, LibraryItemsChanged, LibraryScanProgress, PairingChangeView,
+    PairingQueueChanged, PlaybackSessionChanged, ScanStateView, ServerEvent, SessionChangeView,
+    WatchStateChanged,
 };
 use crate::routes::items::kind_view;
 use crate::routes::playback::play_state_view;
@@ -381,6 +383,57 @@ impl Viewer {
                                     PairingChange::Requested => PairingChangeView::Requested,
                                     PairingChange::Approved => PairingChangeView::Approved,
                                     PairingChange::Denied => PairingChangeView::Denied,
+                                },
+                            }),
+                            ..Default::default()
+                        },
+                    )
+                })
+            }
+            Event::LibraryChanged {
+                library_id,
+                change,
+                granted_profiles,
+            } => {
+                let scope = self.principal.library_scope().ok()?;
+                let visible = match change {
+                    // Its grants are gone, so who could reach it comes with the event.
+                    LibraryChange::Deleted => {
+                        self.scan_libraries.remove(library_id);
+                        self.principal.allows(Permission::ManageLibraries)
+                            || matches!(scope.filter(), mp_db::LibraryFilter::All)
+                            || granted_profiles.contains(&self.principal.profile_id)
+                    }
+                    _ => {
+                        // Grants may have changed, so this is asked afresh each time.
+                        self.scan_libraries.remove(library_id);
+                        match self
+                            .state
+                            .db
+                            .library_filtered(library_id, scope.filter())
+                            .await
+                        {
+                            Ok(found) => found.is_some(),
+                            Err(error) => {
+                                tracing::warn!(%error, "couldn't check a library for an event");
+                                false
+                            }
+                        }
+                    }
+                };
+                visible.then(|| {
+                    message(
+                        "library.changed",
+                        EventData {
+                            library: Some(LibraryChanged {
+                                library_id: library_id.clone(),
+                                change: match change {
+                                    LibraryChange::Created => LibraryChangeView::Created,
+                                    LibraryChange::Updated => LibraryChangeView::Updated,
+                                    LibraryChange::FoldersChanged => {
+                                        LibraryChangeView::FoldersChanged
+                                    }
+                                    LibraryChange::Deleted => LibraryChangeView::Deleted,
                                 },
                             }),
                             ..Default::default()

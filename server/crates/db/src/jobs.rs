@@ -1,6 +1,6 @@
 use crate::{Db, DbError, new_id, now_ms};
 
-const JOB_COLUMNS: &str = "id, kind, priority, state, payload_json, result_json, error_code, \
+pub(crate) const JOB_COLUMNS: &str = "id, kind, priority, state, payload_json, result_json, error_code, \
      attempts, max_attempts, run_after_ms, dedup_key, created_at_ms, started_at_ms, finished_at_ms";
 
 /// One row of the `jobs` table.

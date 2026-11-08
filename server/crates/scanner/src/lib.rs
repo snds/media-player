@@ -1217,9 +1217,11 @@ impl WorkerContext {
             .await?;
         for old in options {
             let (folder, relative) = (PathBuf::from(&old.folder_path), old.relative_path.clone());
-            let gone = tokio::task::spawn_blocking(move || is_gone(&folder, &relative))
-                .await
-                .unwrap_or(false);
+            // A folder taken out of the library is gone from it, whatever is still on disk there.
+            let gone = old.folder_removed_at_ms != 0
+                || tokio::task::spawn_blocking(move || is_gone(&folder, &relative))
+                    .await
+                    .unwrap_or(false);
             if !gone {
                 continue;
             }

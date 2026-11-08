@@ -54,6 +54,30 @@ pub enum Event {
     /// A playback session started, its player said it changed state or where it is, or it ended
     /// (SRV-292). Only accounts that may see that session in the admin list get it.
     PlaybackSessionChanged(SessionChanged),
+    /// A library was made, renamed, given another type, given or relieved of a folder, or deleted.
+    /// Only accounts that may reach it hear of it.
+    LibraryChanged {
+        /// The library.
+        library_id: String,
+        /// What happened to it.
+        change: LibraryChange,
+        /// For a deleted library, the profiles it had been granted to by name, since its grants
+        /// are gone by the time the event is read. Empty otherwise.
+        granted_profiles: Vec<String>,
+    },
+}
+
+/// What happened to a library.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LibraryChange {
+    /// It was made.
+    Created,
+    /// Its name or type changed.
+    Updated,
+    /// A folder was added to it or taken out.
+    FoldersChanged,
+    /// It was deleted.
+    Deleted,
 }
 
 /// What happened to a playback session.

@@ -38,7 +38,10 @@ pub use items::{
     ItemField, ItemFieldRow, ItemKind, ItemRow, MatchTarget, MatchedItem, Sourced, sort_title_of,
 };
 pub use jobs::{JobRow, NewJob};
-pub use libraries::{ContentFilter, FolderRow, LibraryFilter, LibraryRow, NewFolder, NewLibrary};
+pub use libraries::{
+    ContentFilter, DeletedLibrary, FolderRemoval, FolderRow, LibraryFilter, LibraryRow, NewFolder,
+    NewLibrary,
+};
 pub use search::{SearchKind, SearchQuery, score_item};
 pub use sync_log::{SyncHead, SyncLogRow, SyncWrite};
 pub use throttle::ThrottleOutcome;

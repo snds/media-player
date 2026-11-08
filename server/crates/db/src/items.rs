@@ -456,7 +456,10 @@ impl Db {
                 };
                 let (id, created) = match kept {
                     Some(mut ids) => (ids.remove(0), false),
-                    None => resolve(&mut tx, library, ItemKind::Movie, None, facts).await?,
+                    None => {
+                        let reuse = retired_id(&mut tx, &found.file_id, ItemKind::Movie).await?;
+                        resolve(&mut tx, library, ItemKind::Movie, None, facts, reuse).await?
+                    }
                 };
                 vec![(id, facts, ItemKind::Movie, None, created)]
             }
@@ -475,16 +478,24 @@ impl Db {
                     Some(ids) => (ids[0].clone(), ids[1].clone(), ids[2].clone(), [false; 3]),
                     None => {
                         let (show_id, show_made) =
-                            resolve(&mut tx, library, ItemKind::Show, None, show).await?;
-                        let (season_id, season_made) =
-                            resolve(&mut tx, library, ItemKind::Season, Some(&show_id), season)
-                                .await?;
+                            resolve(&mut tx, library, ItemKind::Show, None, show, None).await?;
+                        let (season_id, season_made) = resolve(
+                            &mut tx,
+                            library,
+                            ItemKind::Season,
+                            Some(&show_id),
+                            season,
+                            None,
+                        )
+                        .await?;
+                        let reuse = retired_id(&mut tx, &found.file_id, ItemKind::Episode).await?;
                         let (episode_id, created) = resolve(
                             &mut tx,
                             library,
                             ItemKind::Episode,
                             Some(&season_id),
                             episode,
+                            reuse,
                         )
                         .await?;
                         // A new episode makes its season and show recently added again.
@@ -525,9 +536,15 @@ impl Db {
                 ];
                 // The other episodes in the same file, each an item in the same season.
                 for facts in also {
-                    let (id, created) =
-                        resolve(&mut tx, library, ItemKind::Episode, Some(&season_id), facts)
-                            .await?;
+                    let (id, created) = resolve(
+                        &mut tx,
+                        library,
+                        ItemKind::Episode,
+                        Some(&season_id),
+                        facts,
+                        None,
+                    )
+                    .await?;
                     if created {
                         sqlx::query("UPDATE items SET added_at_ms = $1 WHERE id = $2 OR id = $3")
                             .bind(now_ms())
@@ -570,6 +587,9 @@ impl Db {
             .bind(found.file_id.as_str())
             .execute(&mut *tx)
             .await?;
+        // A file that left its item, because the library's type now reads it as another kind, leaves
+        // nothing empty behind.
+        let left = current.filter(|old| *old != leaf);
         // Which episodes the file holds, when it holds more than one: its own, then the others.
         let held: Vec<&str> = match &found.target {
             MatchTarget::Episode { also, .. } if !also.is_empty() => std::iter::once(leaf.as_str())
@@ -578,6 +598,9 @@ impl Db {
             _ => Vec::new(),
         };
         link_file_episodes(&mut tx, &found.file_id, &leaf, &held).await?;
+        if let Some(old) = left {
+            remove_if_empty(&mut tx, &old).await?;
+        }
         tx.commit().await?;
         Ok(chain
             .into_iter()
@@ -1122,13 +1145,15 @@ fn name_holds_date(relative_path: &str, year: i64, month: i64, day: i64) -> bool
     even.contains(&format!("{year:04}-{month:02}-{day:02}"))
 }
 
-/// Finds the item one of these keys names, or makes one. Returns its ID, and whether it's new.
+/// Finds the item one of these keys names, or makes one, under the ID `reuse` when given. Returns
+/// its ID, and whether it's new.
 async fn resolve(
     tx: &mut Transaction<'static, Any>,
     library_id: &str,
     kind: ItemKind,
     parent: Option<&str>,
     facts: &ItemFacts,
+    reuse: Option<String>,
 ) -> Result<(String, bool), DbError> {
     for key in &facts.keys {
         let found: Option<String> = sqlx::query_scalar(
@@ -1142,7 +1167,7 @@ async fn resolve(
             return Ok((id, false));
         }
     }
-    let id = new_id("itm");
+    let id = reuse.unwrap_or_else(|| new_id("itm"));
     let now = now_ms();
     let title = facts.title.value.as_str();
     sqlx::query(
@@ -1186,13 +1211,73 @@ async fn resolve(
     .fetch_one(&mut **tx)
     .await?;
     let created = winner == id;
-    if !created {
+    if created {
+        // A retired ID is back in use, so it can't come back a second time.
+        sqlx::query("DELETE FROM retired_files WHERE item_id = $1")
+            .bind(id.as_str())
+            .execute(&mut **tx)
+            .await?;
+    } else {
         sqlx::query("DELETE FROM items WHERE id = $1")
             .bind(id.as_str())
             .execute(&mut **tx)
             .await?;
     }
     Ok((winner, created))
+}
+
+/// The ID a film or episode had when a file with this one's fingerprint and size was last in a
+/// deleted library, if that ID is free. Its watch history, kept by ID, then belongs to it again.
+async fn retired_id(
+    tx: &mut Transaction<'static, Any>,
+    file_id: &str,
+    kind: ItemKind,
+) -> Result<Option<String>, DbError> {
+    Ok(sqlx::query_scalar(
+        "SELECT r.item_id FROM retired_files r
+         JOIN media_files f ON f.fingerprint = r.fingerprint AND f.size_bytes = r.size_bytes
+         WHERE f.id = $1 AND r.item_kind = $2
+           AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = r.item_id)
+         ORDER BY r.retired_at_ms DESC, r.item_id ASC LIMIT 1",
+    )
+    .bind(file_id)
+    .bind(kind.as_str())
+    .fetch_optional(&mut **tx)
+    .await?)
+}
+
+/// Deletes an item that no file holds and that has no children, then does the same for its parent,
+/// and so on up. Called when a file leaves an item, so a film that a library's new type now reads as
+/// an episode doesn't stay behind empty. Its watch history, kept by ID, isn't touched.
+pub(crate) async fn remove_if_empty(
+    tx: &mut Transaction<'static, Any>,
+    item_id: &str,
+) -> Result<(), DbError> {
+    let mut next = Some(item_id.to_string());
+    while let Some(id) = next.take() {
+        let row: Option<(Option<String>, i64)> = sqlx::query_as(
+            "SELECT parent_id,
+                    (SELECT COUNT(*) FROM media_files f WHERE f.item_id = i.id)
+                  + (SELECT COUNT(*) FROM file_episodes e WHERE e.item_id = i.id)
+                  + (SELECT COUNT(*) FROM items c WHERE c.parent_id = i.id)
+             FROM items i WHERE i.id = $1",
+        )
+        .bind(id.as_str())
+        .fetch_optional(&mut **tx)
+        .await?;
+        let Some((parent, held)) = row else {
+            return Ok(());
+        };
+        if held > 0 {
+            return Ok(());
+        }
+        sqlx::query("DELETE FROM items WHERE id = $1")
+            .bind(id.as_str())
+            .execute(&mut **tx)
+            .await?;
+        next = parent;
+    }
+    Ok(())
 }
 
 /// Brings an item's fields up to date with what one file says, under the lock and source rules.

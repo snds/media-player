@@ -296,6 +296,92 @@
         ]
       }
     },
+    "/api/v1/admin/folders": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Browse the server's folders, to pick one for a library.",
+        "description": "Lists the subfolders of `path`, or with no `path` the starting places: the `library.browse_roots`\nsetting, or if that's empty the system's usual places for media (`/mnt`, `/media` and `/srv` on\nLinux, `/Volumes` on macOS, every drive but the system's on Windows, and the Movies, Videos,\nMusic, Pictures and Media folders in the server account's home). Nothing outside them is listed,\nand a path outside them, as written or once its links are resolved, is refused with\n`REQUEST.NOT_ALLOWED` whether or not it exists. Only folders are listed, never files, and hidden\nones aren't. Each says which library it already belongs to. The setting can only be changed in\nthe config file, not through this API. Admins only.",
+        "operationId": "browse_server_folders",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "description": "A folder's full path, as an earlier answer gave it. Leave out for the starting places.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The folders",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerFolderList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path is outside the starting places, isn't a full path, or isn't a readable folder; the problem says which",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/playback-sessions": {
       "get": {
         "tags": [
@@ -2216,6 +2302,187 @@
             "access_token": []
           }
         ]
+      },
+      "delete": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Delete a library.",
+        "description": "Nothing on disk is touched. The library goes, with its folders, the server's record of its files\nand their tracks, its films, shows, seasons and episodes with their details and locks, and every\nprofile's access to it. Scans of it still waiting are dropped. **Watch history is kept**: if the\nsame files are added again, to a new library or another one, each film and episode whose file is\nrecognised by its fingerprint comes back under its old ID, with its watch history and place in\nContinue watching. Files the server never fingerprinted, or that changed since, come back as new.\nDetails typed by hand and locks don't come back. Sends `library.changed` with `deleted`.",
+        "operationId": "delete_library",
+        "parameters": [
+          {
+            "name": "library_id",
+            "in": "path",
+            "description": "The library's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Rename a library, or change its type.",
+        "description": "A new name takes effect at once. A new type changes how each file is read, as a film or as an\nepisode, so every file in the library is matched again, by a scan queued at once (follow it with\n`last_scan` or `library.scan_progressed`). A film or episode the new type reads the same way keeps\nits ID, its fields and locks, and its watch history. One that now reads as another kind becomes a\nnew item, and the old one is deleted once no file holds it; its watch history stays on the server\nbut isn't shown with the new item. Sends `library.changed` with `updated`.",
+        "operationId": "update_library",
+        "parameters": [
+          {
+            "name": "library_id",
+            "in": "path",
+            "description": "The library's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLibraryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The library as it is now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Library"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is invalid, or there's nothing to change",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
       }
     },
     "/api/v1/libraries/{library_id}/files": {
@@ -2302,6 +2569,235 @@
           },
           "404": {
             "description": "No such library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/libraries/{library_id}/folders": {
+      "post": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Add a folder to a library.",
+        "description": "Reads a sample of it to detect its type, as creating a library does, then queues a scan, so its\nitems start to appear at once. A folder this library had and took out comes back with its files,\nwhich keep their items and watch history. A folder another library took out is cleared from that\nlibrary first, as if that library had been deleted, so watch history follows its films and\nepisodes here when their files are found. Sends `library.changed` with `folders_changed`.",
+        "operationId": "add_library_folder",
+        "parameters": [
+          {
+            "name": "library_id",
+            "in": "path",
+            "description": "The library's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddFolderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Added. The library as it is now",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Where to read the library"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Library"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path is invalid; the problem says why",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The folder already belongs to a library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/libraries/{library_id}/folders/{folder_id}": {
+      "delete": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Take a folder out of a library.",
+        "description": "Nothing on disk is touched. The folder's files are treated as if they'd been deleted: they're\nflagged missing (`is_missing`), and their films and episodes stay, with their details, locks and\nwatch history, though they can't be played. If those files show up in another folder of this\nlibrary, a scan recognises them by fingerprint and they keep their items. Adding the folder back\nbrings its files back. Scans and the folder watcher stop reading it. A library keeps at least one\nfolder: to remove the last, delete the library. Sends `library.changed` with `folders_changed`,\nand `library.items_changed` for the items that lost a file.",
+        "operationId": "remove_library_folder",
+        "parameters": [
+          {
+            "name": "library_id",
+            "in": "path",
+            "description": "The library's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "folder_id",
+            "in": "path",
+            "description": "The folder's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Taken out. The library as it is now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Library"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such library, or no such folder in it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It's the library's last folder: `REQUEST.NOT_ALLOWED`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4906,6 +5402,22 @@
   },
   "components": {
     "schemas": {
+      "AddFolderRequest": {
+        "type": "object",
+        "description": "A folder to add to a library.",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The folder's full path on the server, as `GET /api/v1/admin/folders` shows it."
+          }
+        },
+        "example": {
+          "path": "/mnt/media/more films"
+        }
+      },
       "ApproveDeviceCodeRequest": {
         "type": "object",
         "description": "A decision to approve a pairing.",
@@ -5661,6 +6173,17 @@
               }
             ]
           },
+          "library": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LibraryChanged",
+                "description": "For `library.changed`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "pairing": {
             "oneOf": [
               {
@@ -6385,11 +6908,30 @@
             "items": {
               "$ref": "#/components/schemas/LibraryFolder"
             },
-            "description": "Its folders."
+            "description": "Its folders. Admins only: empty for anyone else."
           },
           "id": {
             "type": "string",
             "description": "The library's ID."
+          },
+          "item_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How many films and shows it holds, the same as its item list with no `parent_id`. Admins\nonly: left out for anyone else."
+          },
+          "last_scan": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Job",
+                "description": "Its newest scan, whatever its state: queued, running or ended. Left out for a library that\nhas never been scanned, and for anyone but admins. Follow a running one with\n`library.scan_progressed` on the event channel."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "type": "string",
@@ -6401,6 +6943,7 @@
           "created_at": "2026-11-04T12:00:00Z",
           "folders": [],
           "id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "item_count": 120,
           "name": "Films"
         }
       },
@@ -6429,6 +6972,38 @@
           "library_ids": [
             "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
           ]
+        }
+      },
+      "LibraryChangeView": {
+        "type": "string",
+        "description": "What happened to a library.",
+        "enum": [
+          "created",
+          "updated",
+          "folders_changed",
+          "deleted"
+        ]
+      },
+      "LibraryChanged": {
+        "type": "object",
+        "description": "A library was made, renamed, given another type, given or relieved of a folder, or deleted. Sent\nto every account that may reach it: for a deleted one, those that could just before. Fetch\n`GET /api/v1/libraries/{library_id}` again for the rest; a deleted one answers 404.",
+        "required": [
+          "library_id",
+          "change"
+        ],
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/LibraryChangeView",
+            "description": "What happened to it."
+          },
+          "library_id": {
+            "type": "string",
+            "description": "The library."
+          }
+        },
+        "example": {
+          "change": "folders_changed",
+          "library_id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
         }
       },
       "LibraryContentType": {
@@ -8435,7 +9010,7 @@
           },
           "type": {
             "type": "string",
-            "description": "What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,\n`library.items_changed`, `watch_state.changed`, `pairing.queue_changed` or\n`playback.session_changed`. Each fills one member of `data`."
+            "description": "What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,\n`library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`\nor `playback.session_changed`. Each fills one member of `data`."
           },
           "version": {
             "type": "integer",
@@ -8462,6 +9037,82 @@
           "occurred_at_ms": 1800000000000,
           "type": "library.items_changed",
           "version": 1
+        }
+      },
+      "ServerFolder": {
+        "type": "object",
+        "description": "One folder on the server.",
+        "required": [
+          "name",
+          "path"
+        ],
+        "properties": {
+          "library_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The library it already belongs to, if any."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name, or for a starting place its full path."
+          },
+          "path": {
+            "type": "string",
+            "description": "Its full path, with links resolved. Give it to `path` here to go in, or to a library."
+          }
+        },
+        "example": {
+          "library_id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "name": "Films",
+          "path": "/mnt/media/Films"
+        }
+      },
+      "ServerFolderList": {
+        "type": "object",
+        "description": "The folders in one folder on the server.",
+        "required": [
+          "folders",
+          "truncated"
+        ],
+        "properties": {
+          "folders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServerFolder"
+            },
+            "description": "Its subfolders, by name. Files aren't listed."
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The folder above, to go up. Left out at a starting place, where up is the starting places."
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The folder listed. Left out for the starting places."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when there were more than 2,000 and the rest aren't listed. Type the path instead."
+          }
+        },
+        "example": {
+          "folders": [
+            {
+              "name": "Films",
+              "path": "/mnt/media/Films"
+            }
+          ],
+          "parent": "/mnt",
+          "path": "/mnt/media",
+          "truncated": false
         }
       },
       "ServerResources": {
@@ -9247,6 +9898,34 @@
             "scan.probe_workers": null,
             "server.name": "Living room"
           }
+        }
+      },
+      "UpdateLibraryRequest": {
+        "type": "object",
+        "description": "Changes to a library. Leave out what stays the same.",
+        "properties": {
+          "content_type": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LibraryContentType",
+                "description": "A new type. Every file is matched again under it, by a scan that starts at once."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A new display name."
+          }
+        },
+        "example": {
+          "content_type": "movies",
+          "name": "Films"
         }
       },
       "UpdateUserRequest": {
