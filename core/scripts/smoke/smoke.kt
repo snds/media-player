@@ -57,4 +57,14 @@ fun main(): Unit = runBlocking {
     val settingsJson = java.io.File("scripts/smoke/subtitle-settings.json").readText()
     val services = (core.call(DirectCall.ReadSubtitleSettings(settingsJson)) as DirectReply.SubtitleSettings).settings.services
     println("settings services=${services.size} first=${services[0].id} audio=${services[0].canSendAudio} second=${services[1].id} audio=${services[1].canSendAudio}")
+    core.dispatch(Action.Player("clip", 0u, PlayerEvent.STARTED))
+    core.dispatch(Action.Player("clip", 40u, PlayerEvent.PAUSED))
+    core.dispatch(Action.Player("clip", 40u, PlayerEvent.STOPPED))
+    val clip = core.snapshot(ScreenId.PlayState("clip")) as ViewState.PlayState
+    val logs = core.logsJsonLines()
+    val lines = logs.split("\n").filter { it.isNotEmpty() }
+    val playback = lines.count { it.contains("\"target\":\"playback\"") }
+    println("session position=${clip.positionSecs} log lines=${lines.size} playback=$playback")
+    core.restoreLogs(logs)
+    println("restored lines=${core.logsJsonLines().split("\n").filter { it.isNotEmpty() }.size}")
 }

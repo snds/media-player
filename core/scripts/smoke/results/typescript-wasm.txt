@@ -1,4 +1,4 @@
-abi=1.4
+abi=1.5
 progress position=3000 watched=null continueWatching=true
 rewind position=3000 watched=null continueWatching=true
 unwatched position=0 watched=false continueWatching=true
@@ -11,3 +11,5 @@ plan status=ready delivery=remux video=copy step=3 first=CONTAINER.UNSUPPORTED a
 subtitle error status=ready subtitles=off track=3 why=transcoding-off steps=2 flagged=true
 subtitles off status=ready subtitles=off video=copy audio=none error=false
 settings services=2 first=os audio=false second=ai audio=true
+session position=40 log lines=5 playback=4
+restored lines=10

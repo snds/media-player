@@ -99,6 +99,8 @@ Both rules are tested in [start_over_rules.rs](../crates/sync/tests/start_over_r
 
 **When playback saves progress (CORE-060).** A `PlaybackSession` in [session.rs](../crates/sync/src/session.rs) turns what the player reports into progress events. While playing it saves at least every 10 seconds. Pause and stop always save. It never sends the same position twice, and never saves after a stop. A host clock that jumps back restarts the 10-second window rather than stopping saves.
 
+Apps drive it through the facade with `Action::Player { item, positionSecs, event }`, where `event` is `started`, `tick`, `seeked`, `paused`, `resumed`, `stopped`, `stalled` or `stallEnded`. One session runs at a time: `started` for another item stops the one before and saves its last position, and reports for any other item are ignored. `Action::PlayerFailed` saves the position and ends the session. Screens hear about a change only when progress actually saved.
+
 Things the table leaves open:
 
 - **The 90% rule.** The simulator marks an item watched when a device crosses 90%. The experience plan says the server owns this. Real code for it does not exist yet.

@@ -18,6 +18,7 @@
 ./ts/FixAction.ts
 ./ts/PlanStatusView.ts
 ./ts/PlanView.ts
+./ts/PlayerEvent.ts
 ./ts/ReasonView.ts
 ./ts/ScreenChange.ts
 ./ts/ScreenId.ts

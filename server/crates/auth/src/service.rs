@@ -571,6 +571,39 @@ impl Auth {
         })
     }
 
+    /// Signs out the device a refresh token belongs to, for a browser that holds only its refresh
+    /// token, in a cookie (WEB-105). A token used already counts as reuse, exactly as in
+    /// [`Auth::refresh`]: the device is revoked and the answer is [`AuthError::RefreshReused`]. A
+    /// token past its expiry still signs its device out, since that only takes access away.
+    pub async fn sign_out_with_refresh(&self, refresh_token: &str) -> Result<(), AuthError> {
+        if !refresh_token.starts_with(REFRESH_PREFIX) {
+            return Err(AuthError::TokenInvalid);
+        }
+        let session = self
+            .db
+            .session_for_token(&hash_token(refresh_token))
+            .await?
+            .filter(|s| s.kind == "refresh")
+            .ok_or(AuthError::TokenInvalid)?;
+        if session.device_revoked_at_ms.is_some() || session.user_disabled_at_ms.is_some() {
+            return Err(AuthError::TokenRevoked);
+        }
+        if session.used_at_ms.is_some() {
+            return self.refresh_reused(&session).await.map(|_| ());
+        }
+        self.db.revoke_device(&session.device_id).await?;
+        self.db
+            .audit(NewAudit {
+                actor_user_id: Some(&session.user_id),
+                actor_device_id: Some(&session.device_id),
+                action: "device.revoked",
+                target_id: Some(&session.device_id),
+                detail_json: None,
+            })
+            .await?;
+        Ok(())
+    }
+
     async fn refresh_reused(&self, session: &SessionRow) -> Result<IssuedTokens, AuthError> {
         self.db.revoke_device(&session.device_id).await?;
         self.db

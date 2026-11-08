@@ -61,6 +61,16 @@ Task {
         let services = settings.services
         print("settings services=\(services.count) first=\(services[0].id) audio=\(services[0].canSendAudio) second=\(services[1].id) audio=\(services[1].canSendAudio)")
     }
+    core.dispatch(action: .player(item: "clip", positionSecs: 0, event: .started))
+    core.dispatch(action: .player(item: "clip", positionSecs: 40, event: .paused))
+    core.dispatch(action: .player(item: "clip", positionSecs: 40, event: .stopped))
+    guard case let .playState(_, clipPosition, _, _, _) = core.snapshot(screen: .playState(item: "clip")) else { fatalError() }
+    let logs = core.logsJsonLines()
+    let lines = logs.split(separator: "\n")
+    let playback = lines.filter { $0.contains("\"target\":\"playback\"") }.count
+    print("session position=\(clipPosition) log lines=\(lines.count) playback=\(playback)")
+    core.restoreLogs(jsonLines: logs)
+    print("restored lines=\(core.logsJsonLines().split(separator: "\n").count)")
     done.signal()
 }
 done.wait()
