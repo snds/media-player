@@ -131,6 +131,14 @@ export class SessionKeeper {
     return this.access?.token;
   }
 
+  /**
+   * A fetch with this sign-in's bearer token, swapped when needed, just as `client` sends. For requests the
+   * typed client doesn't make, such as a progress report with `keepalive` as the page goes (progress.ts).
+   */
+  authorizedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    return this.authFetch(input, init);
+  }
+
   get signedIn(): boolean {
     return this.current !== undefined;
   }

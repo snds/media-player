@@ -13,6 +13,7 @@ import { scanLine, type LiveEvent } from './live-events';
 import { LiveTabs, type BroadcastLike, type LiveMessage } from './live-tabs';
 import { NotAllowed } from './NotAllowed';
 import { ProfilePicker } from './ProfilePicker';
+import { ProgressReporter, watchPlayback } from './progress';
 import { focusFirst, ProfileMemory, shouldAsk } from './profiles';
 import {
   eventTicketUrl,
@@ -1093,6 +1094,9 @@ function Player(props: {
   let player: PlayerAdapter | undefined;
   let stopped = false;
   let video: HTMLVideoElement | undefined;
+  // Where the player is, for the admins' live list (SRV-292). Only once the server has named the session.
+  let reporter: ProgressReporter | undefined;
+  let unwatch: (() => void) | undefined;
 
   const begin = async (video: HTMLVideoElement) => {
     try {
@@ -1115,6 +1119,24 @@ function Player(props: {
         return;
       }
       setStatus('Loading…');
+      const sessionId = started.answer.session_id;
+      if (sessionId) {
+        const keeper = props.server;
+        reporter = new ProgressReporter({
+          sessionId,
+          origin: keeper.origin,
+          fetch: (input, init) => keeper.authorizedFetch(input, init),
+          now: props.deps.now ?? Date.now,
+          setTimer:
+            props.deps.setTimer ??
+            ((fn, ms) => {
+              const id = setTimeout(fn, ms);
+              return () => clearTimeout(id);
+            }),
+          online: () => globalThis.navigator?.onLine ?? true,
+        });
+        unwatch = watchPlayback(video, reporter, typeof window === 'undefined' ? undefined : window);
+      }
       // The keeper, not its current token: the header follows each refresh during the film.
       const keeper = props.server;
       await player.load(mediaRefFor(started.answer, keeper.origin, player.id, keeper.token.bind(keeper)), 0);
@@ -1131,9 +1153,13 @@ function Player(props: {
   });
   onCleanup(() => {
     stopped = true;
+    // The last position goes before the player lets go of the film, and before the session ends.
+    const at = (video?.currentTime ?? 0) * 1000;
+    unwatch?.();
+    const last = reporter?.finish(at) ?? Promise.resolve();
     player?.stop();
     const r = result();
-    if (r?.started) void stopSession(props.server.client, r.answer);
+    if (r?.started) void last.then(() => stopSession(props.server.client, r.answer));
   });
 
   return (
