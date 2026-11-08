@@ -71,7 +71,10 @@ jobs:
         run: cargo clippy -p core-wasm --target wasm32-unknown-unknown --locked -- -D warnings
       - name: Generate every binding
         run: ./scripts/generate-bindings.sh
-      # CORE-101: a surface change needs a CORE_ABI bump, MAJOR for any removal. Compares
+      - name: Test the ABI-diff gate
+        run: python3 scripts/test_abi_check.py
+      # CORE-101: a surface change needs a CORE_ABI bump, MAJOR for any removal or for an
+      # enum case that moved (enum cases are append-only, core/01 section 8.2). Compares
       # core/bindings/abi-surface.txt with the base branch's copy (none yet: it passes).
       - name: ABI-diff gate
         env:

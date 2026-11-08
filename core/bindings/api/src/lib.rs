@@ -28,7 +28,12 @@ pub use types::*;
 ///
 /// 1.5 added `Action::Player`, `Action::PlayerFailed`, `PlayerEvent`, `logs_json_lines` and
 /// `restore_logs` (CORE-060, CORE-061, CORE-082).
-pub const CORE_ABI: &str = "1.5";
+///
+/// 2.0 gave every enum of plain names fixed numbers, from 1 in the order written, and made
+/// all enum cases append-only (see `macros`). It's MAJOR because 1.5 had shifted the
+/// numbers of existing `ErrorCode` cases by adding codes in the middle. This was done
+/// before any app shipped, so no installed app reads the old numbers.
+pub const CORE_ABI: &str = "2.0";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.
