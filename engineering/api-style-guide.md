@@ -225,7 +225,7 @@ Events use one envelope:
 - **Unknown types** are ignored by clients.
 - **Schemas** live in the spec, using `components` and an AsyncAPI document or an OpenAPI 3.1 webhook-style entry. The tool choice is open.
 - **Missed events.** After reconnecting, clients refetch state. Events are hints, and the REST API stays the source of truth.
-- **As built ([SRV-022](../backlog/server.md)).** The channel is `GET /api/v1/events`. The envelope is `type`, `version`, `id`, `occurred_at_ms` (milliseconds, as everywhere else in the API) and `data`. `data` is an object with one optional member per type, and only the one its `type` names is set, because generated clients handle that better than a `oneOf`. The schema is `ServerEvent` in the spec, on the route's `101` answer. The first types are `connection.ready`, `connection.closing`, `library.scan_progressed`, `library.items_changed` and `watch_state.changed`.
+- **As built ([SRV-022](../backlog/server.md)).** The channel is `GET /api/v1/events`. The envelope is `type`, `version`, `id`, `occurred_at_ms` (milliseconds, as everywhere else in the API) and `data`. `data` is an object with one optional member per type, and only the one its `type` names is set, because generated clients handle that better than a `oneOf`. The schema is `ServerEvent` in the spec, on the route's `101` answer. The first types are `connection.ready`, `connection.closing`, `library.scan_progressed`, `library.items_changed` and `watch_state.changed`. `pairing.queue_changed` came with SRV-039 (section 17), for owners and admins only.
 
 ## 10. Media routes
 
@@ -347,3 +347,24 @@ _Added 2026-11-08 with [SRV-024](../backlog/server.md). Code: `server/crates/net
 **Shortcuts from the RFCs.** No probing (§8), because both names end in part of the ID, so two servers can't collide. No random answer delay or known-answer suppression (§6, §7.1), which only save traffic on a busy network. No IPv6.
 
 **Not verified:** a real network. Every test runs over loopback, with a plain socket standing in for the multicast group. `the_real_multicast_socket_opens` opens the real socket and is ignored by default. No app browses for it yet (CORE-025, APL-139).
+
+## 17. Asking to pair from the local network
+
+_Added 2026-11-08 with [SRV-039](../backlog/server.md). Code: `server/crates/api/src/routes/pairing_requests.rs`._
+
+**A TV that found the server with mDNS can ask to pair with no code typed.** It is the device code flow underneath ([SRV-033](../backlog/server.md)), with an admin queue in front.
+
+| Step | Route | Who |
+|---|---|---|
+| The device asks | `POST /api/v1/device-codes/local-requests` with `device_name`, `platform` and an optional `model` | Anyone on the local network, with no token |
+| It shows its short code and polls | `POST /api/v1/device-codes/token`, exactly as in the code flow | The device |
+| Admins see the queue | `GET /api/v1/pairing-requests`, paged like every list | Accounts that manage every device (owner and admins) |
+| An admin answers | `POST /api/v1/pairing-requests/{request_id}/approve` with `profile_id` and `is_unattended`, or `.../deny` | The same |
+| Admin screens update | `pairing.queue_changed` on the event channel, with `request_id` and `change` (`requested`, `approved` or `denied`) | The same |
+
+**Rules (threat model INV-9):**
+- Only loopback, private and link-local addresses may ask, and only while `discovery.advertise` is on. Anything else gets `403` with `DEVICE.LAN_PAIRING_UNAVAILABLE`, and the device should offer the code flow.
+- Each address has `limits.pairing_requests_per_address` tries a window, on top of `limits.device_codes_per_address`. The queue holds 3 requests per address and 20 in all (an IPv6 address counts as its /64 for both, SRV-262), and past that answers `429` with `DEVICE.TOO_MANY_PENDING`.
+- The queue shows the device's claims, its address, its short code and `same_name_count`. It never shows the device's secret. An admin screen should show the code and ask the person to check it matches the TV, and warn when `same_name_count` is above 0.
+- Approving binds one profile and gives the device none of the approver's rights, through the same code as approving a typed code. A queued request can also be answered by its typed code, and it leaves the queue then.
+- Requests last 10 minutes. Running out sends no event, so a screen drops a row at its `expires_at`.

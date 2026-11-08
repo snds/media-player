@@ -256,6 +256,16 @@ pub const SETTINGS: &[Setting] = &[
         is_secret: false,
     },
     Setting {
+        key: "limits.pairing_requests_per_address",
+        kind: Kind::Int {
+            min: 1,
+            max: 100_000,
+        },
+        default: DefaultValue::Int(10),
+        is_editable: true,
+        is_secret: false,
+    },
+    Setting {
         key: "limits.tracked_keys",
         kind: Kind::Int {
             min: 100,
@@ -370,6 +380,8 @@ pub struct Limits {
     pub password_per_account: u32,
     pub event_tickets_per_address: u32,
     pub event_tickets_per_account: u32,
+    /// Requests to pair from the local network (SRV-039), on top of `device_codes_per_address`.
+    pub pairing_requests_per_address: u32,
     /// The most callers the limiter remembers at once, which caps its memory.
     pub tracked_keys: usize,
 }
@@ -575,6 +587,7 @@ impl Layers {
                 password_per_account: int("limits.password_per_account") as u32,
                 event_tickets_per_address: int("limits.event_tickets_per_address") as u32,
                 event_tickets_per_account: int("limits.event_tickets_per_account") as u32,
+                pairing_requests_per_address: int("limits.pairing_requests_per_address") as u32,
                 tracked_keys: int("limits.tracked_keys") as usize,
             },
             discovery_advertise: values["discovery.advertise"].0.as_bool() == Some(true),

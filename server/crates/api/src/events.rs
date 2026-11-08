@@ -17,6 +17,8 @@
 //!   as `GET /api/v1/items/{item_id}` ([`mp_db::Db::item_filtered`]). An event left with no items isn't sent.
 //! - Scan progress: only for accounts with [`Permission::ViewJobs`], on libraries they reach.
 //! - Watch state: only the connection's own profile, and not the device that made the change.
+//! - The pairing queue (SRV-039): only accounts with [`Permission::ManageDevices`], the same ones that
+//!   may read it.
 //!
 //! Every [`EventSettings::recheck_every`] the device is looked up again. A device signed out, or an
 //! account disabled, closes the connection, and a changed ceiling or library grant applies from then.
@@ -38,14 +40,15 @@ use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::http::StatusCode;
 use axum::response::Response;
 use mp_auth::{AuthError, Permission, Principal};
-use mp_events::{Bus, CloseReason, Event, Listener, Next, ScanState, Subscription};
+use mp_events::{Bus, CloseReason, Event, Listener, Next, PairingChange, ScanState, Subscription};
 use sha2::{Digest, Sha256};
 
 use crate::AppState;
 use crate::problem::ApiError;
 use crate::routes::events::{
     ChangedItem, CloseReasonView, ConnectionClosing, ConnectionReady, EventData, ItemChangeView,
-    LibraryItemsChanged, LibraryScanProgress, ScanStateView, ServerEvent, WatchStateChanged,
+    LibraryItemsChanged, LibraryScanProgress, PairingChangeView, PairingQueueChanged,
+    ScanStateView, ServerEvent, WatchStateChanged,
 };
 use crate::routes::items::kind_view;
 
@@ -350,6 +353,24 @@ impl Viewer {
                             watch_state: Some(WatchStateChanged {
                                 profile_id: profile_id.clone(),
                                 by_device_id: by_device_id.clone(),
+                            }),
+                            ..Default::default()
+                        },
+                    )
+                })
+            }
+            Event::PairingQueueChanged { request_id, change } => {
+                self.principal.allows(Permission::ManageDevices).then(|| {
+                    message(
+                        "pairing.queue_changed",
+                        EventData {
+                            pairing: Some(PairingQueueChanged {
+                                request_id: request_id.clone(),
+                                change: match change {
+                                    PairingChange::Requested => PairingChangeView::Requested,
+                                    PairingChange::Approved => PairingChangeView::Approved,
+                                    PairingChange::Denied => PairingChangeView::Denied,
+                                },
                             }),
                             ..Default::default()
                         },

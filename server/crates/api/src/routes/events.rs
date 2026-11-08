@@ -47,7 +47,8 @@ pub(crate) struct EventTicket {
 }))]
 pub(crate) struct ServerEvent {
     /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,
-    /// `library.items_changed` or `watch_state.changed`. Each fills one member of `data`.
+    /// `library.items_changed`, `watch_state.changed` or `pairing.queue_changed`. Each fills one
+    /// member of `data`.
     #[serde(rename = "type")]
     pub event_type: &'static str,
     /// The version of this type's `data`. It changes only when a change would break a reader.
@@ -79,6 +80,9 @@ pub(crate) struct EventData {
     /// For `watch_state.changed`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub watch_state: Option<WatchStateChanged>,
+    /// For `pairing.queue_changed`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pairing: Option<PairingQueueChanged>,
 }
 
 /// The first message on a connection: it's open, and how it's kept alive.
@@ -196,6 +200,29 @@ pub(crate) struct WatchStateChanged {
     pub profile_id: String,
     /// The device that pushed the change.
     pub by_device_id: String,
+}
+
+/// The queue of devices asking to pair from the local network changed. Only accounts that manage
+/// every device get it. Fetch `GET /api/v1/pairing-requests` again: this names the request, nothing more.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({"request_id": "pair_01J9ZZZZZZZZZZZZZZZZZZZZZZ", "change": "requested"}))]
+pub(crate) struct PairingQueueChanged {
+    /// The request.
+    pub request_id: String,
+    /// What happened to it. A request that runs out sends nothing: drop it at its `expires_at`.
+    pub change: PairingChangeView,
+}
+
+/// What happened to a request in the pairing queue.
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum PairingChangeView {
+    /// A device asked.
+    Requested,
+    /// Someone approved it.
+    Approved,
+    /// Someone said no.
+    Denied,
 }
 
 /// Get a ticket to open the event channel.

@@ -46,7 +46,9 @@ pub use types::*;
 ///
 /// 2.3 added `Action::UseServer` and `Action::SyncNow`, at the end, and on the Swift and
 /// Kotlin handle `startEventChannel` and `stopEventChannel` (CORE-159).
-pub const CORE_ABI: &str = "2.3";
+///
+/// 2.4 added `ErrorCode::DeviceLanPairingUnavailable`, at the end (SRV-039).
+pub const CORE_ABI: &str = "2.4";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

@@ -1129,6 +1129,79 @@
         ]
       }
     },
+    "/api/v1/device-codes/local-requests": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Ask to pair from the local network.",
+        "description": "Open to anyone on the local network while the server announces itself (`discovery.advertise`).\nThe request waits in the admin queue. Poll `POST /api/v1/device-codes/token` with `device_code`\nuntil an admin answers, as in the code flow.",
+        "operationId": "start_local_pairing_request",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalPairingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Waiting in the admin queue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedLocalPairing"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The queue isn't open to this device: `DEVICE.LAN_PAIRING_UNAVAILABLE`. Pair with a typed code instead",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests, or too many waiting already. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
     "/api/v1/device-codes/lookup": {
       "post": {
         "tags": [
@@ -2520,6 +2593,273 @@
         },
         "security": [
           {}
+        ]
+      }
+    },
+    "/api/v1/pairing-requests": {
+      "get": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "List devices waiting to pair.",
+        "description": "Requests from the local network that nobody has answered, oldest first. For admins.",
+        "operationId": "list_pairing_requests",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Items per page. Default 50, maximum 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1
+            },
+            "example": 50
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the previous page. Leave out for the first page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of the queue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingRequestList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad `limit` or `cursor`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/pairing-requests/{request_id}/approve": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Approve a waiting device.",
+        "description": "The same as approving its typed code: the device can watch, on one profile, and gets none of the\napprover's rights. It gets its tokens at its next poll.",
+        "operationId": "approve_pairing_request",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "description": "The request's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovePairingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Approved"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such request waiting, or no such profile for this caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/pairing-requests/{request_id}/deny": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Turn a waiting device away.",
+        "description": "The device gets no tokens, and its polls say it was denied.",
+        "operationId": "deny_pairing_request",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "description": "The request's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Denied"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such request waiting",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
         ]
       }
     },
@@ -4503,6 +4843,26 @@
           "user_code": "BCDF-GHJK"
         }
       },
+      "ApprovePairingRequest": {
+        "type": "object",
+        "description": "A decision to let a waiting device in.",
+        "required": [
+          "profile_id"
+        ],
+        "properties": {
+          "is_unattended": {
+            "type": "boolean",
+            "description": "True for a kiosk or kids' room TV that plays with nobody signed in."
+          },
+          "profile_id": {
+            "type": "string",
+            "description": "The profile the device lands on. The device can reach that profile and nothing else."
+          }
+        },
+        "example": {
+          "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+        }
+      },
       "AuditEvent": {
         "type": "object",
         "description": "One recorded action.",
@@ -5091,6 +5451,17 @@
               {
                 "$ref": "#/components/schemas/LibraryItemsChanged",
                 "description": "For `library.items_changed`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pairing": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PairingQueueChanged",
+                "description": "For `pairing.queue_changed`."
               },
               {
                 "type": "null"
@@ -5933,6 +6304,36 @@
           "state": "running"
         }
       },
+      "LocalPairingRequest": {
+        "type": "object",
+        "description": "A device on the local network asking to pair.",
+        "required": [
+          "device_name",
+          "platform"
+        ],
+        "properties": {
+          "device_name": {
+            "type": "string",
+            "description": "The name to show admins. Treated as untrusted text."
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The model, if the device knows it. Treated as untrusted text."
+          },
+          "platform": {
+            "type": "string",
+            "description": "What kind of device it is."
+          }
+        },
+        "example": {
+          "device_name": "Living Room TV",
+          "model": "Apple TV 4K",
+          "platform": "tvos"
+        }
+      },
       "MediaFile": {
         "type": "object",
         "description": "A file found by a scan.",
@@ -6315,6 +6716,136 @@
         },
         "example": {
           "sync_device_id": 9
+        }
+      },
+      "PairingChangeView": {
+        "type": "string",
+        "description": "What happened to a request in the pairing queue.",
+        "enum": [
+          "requested",
+          "approved",
+          "denied"
+        ]
+      },
+      "PairingQueueChanged": {
+        "type": "object",
+        "description": "The queue of devices asking to pair from the local network changed. Only accounts that manage\nevery device get it. Fetch `GET /api/v1/pairing-requests` again: this names the request, nothing more.",
+        "required": [
+          "request_id",
+          "change"
+        ],
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/PairingChangeView",
+            "description": "What happened to it. A request that runs out sends nothing: drop it at its `expires_at`."
+          },
+          "request_id": {
+            "type": "string",
+            "description": "The request."
+          }
+        },
+        "example": {
+          "change": "requested",
+          "request_id": "pair_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+        }
+      },
+      "PairingRequest": {
+        "type": "object",
+        "description": "One device waiting to pair.",
+        "required": [
+          "id",
+          "device_name",
+          "platform",
+          "address",
+          "user_code",
+          "requested_at",
+          "expires_at",
+          "same_name_count",
+          "advice_code"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The address it asked from."
+          },
+          "advice_code": {
+            "type": "string",
+            "description": "What the screen should tell the person, from the shared message catalogue."
+          },
+          "device_name": {
+            "type": "string",
+            "description": "What the device calls itself. It could say anything, so treat it as untrusted text."
+          },
+          "expires_at": {
+            "type": "string",
+            "description": "When it runs out. Drop it from the screen then: running out sends no event."
+          },
+          "id": {
+            "type": "string",
+            "description": "The request's ID."
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The model it claims to be, if it said."
+          },
+          "platform": {
+            "type": "string",
+            "description": "What kind of device it claims to be."
+          },
+          "requested_at": {
+            "type": "string",
+            "description": "When it asked."
+          },
+          "same_name_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many signed-in devices and other waiting requests use the same name. More than 0 is worth\na warning: another device may be pretending (threat model INV-9)."
+          },
+          "user_code": {
+            "type": "string",
+            "description": "The short code on the device's screen. Show it, and approve only if it matches."
+          }
+        },
+        "example": {
+          "address": "192.168.1.40",
+          "advice_code": "DEVICE.ONLY_APPROVE_WHAT_YOU_CAN_SEE",
+          "device_name": "Living Room TV",
+          "expires_at": "2026-11-08T12:10:00Z",
+          "id": "pair_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "model": "Apple TV 4K",
+          "platform": "tvos",
+          "requested_at": "2026-11-08T12:00:00Z",
+          "same_name_count": 0,
+          "user_code": "BCDF-GHJK"
+        }
+      },
+      "PairingRequestList": {
+        "type": "object",
+        "description": "One page of the queue.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PairingRequest"
+            },
+            "description": "The requests, oldest first."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass this as `cursor` for the next page. Left out on the last page."
+          }
+        },
+        "example": {
+          "items": []
         }
       },
       "PasswordSignIn": {
@@ -7388,7 +7919,7 @@
           },
           "type": {
             "type": "string",
-            "description": "What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,\n`library.items_changed` or `watch_state.changed`. Each fills one member of `data`."
+            "description": "What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,\n`library.items_changed`, `watch_state.changed` or `pairing.queue_changed`. Each fills one\nmember of `data`."
           },
           "version": {
             "type": "integer",
@@ -7708,6 +8239,48 @@
           "user_code": "BCDF-GHJK",
           "verification_uri": "http://localhost:8096/link",
           "verification_uri_complete": "http://localhost:8096/link?code=BCDF-GHJK"
+        }
+      },
+      "StartedLocalPairing": {
+        "type": "object",
+        "description": "What the device shows and keeps while it waits.",
+        "required": [
+          "request_id",
+          "device_code",
+          "user_code",
+          "expires_in_secs",
+          "interval_secs"
+        ],
+        "properties": {
+          "device_code": {
+            "type": "string",
+            "description": "The device's secret for polling `POST /api/v1/device-codes/token`. Don't show it."
+          },
+          "expires_in_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds until the request runs out."
+          },
+          "interval_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds to wait between polls."
+          },
+          "request_id": {
+            "type": "string",
+            "description": "The request's ID in the admin queue. It isn't a secret."
+          },
+          "user_code": {
+            "type": "string",
+            "description": "The short code to show on screen. The admin sees the same code in the queue and checks they\nmatch. It also works as a typed code."
+          }
+        },
+        "example": {
+          "device_code": "mpd_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG",
+          "expires_in_secs": 600,
+          "interval_secs": 5,
+          "request_id": "pair_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "user_code": "BCDF-GHJK"
         }
       },
       "SyncAck": {

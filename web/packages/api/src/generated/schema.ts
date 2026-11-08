@@ -301,6 +301,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/device-codes/local-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask to pair from the local network.
+         * @description Open to anyone on the local network while the server announces itself (`discovery.advertise`).
+         *     The request waits in the admin queue. Poll `POST /api/v1/device-codes/token` with `device_code`
+         *     until an admin answers, as in the code flow.
+         */
+        post: operations["start_local_pairing_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/device-codes/lookup": {
         parameters: {
             query?: never;
@@ -616,6 +638,67 @@ export interface paths {
         get: operations["get_openapi_document"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pairing-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List devices waiting to pair.
+         * @description Requests from the local network that nobody has answered, oldest first. For admins.
+         */
+        get: operations["list_pairing_requests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pairing-requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a waiting device.
+         * @description The same as approving its typed code: the device can watch, on one profile, and gets none of the
+         *     approver's rights. It gets its tokens at its next poll.
+         */
+        post: operations["approve_pairing_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pairing-requests/{request_id}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn a waiting device away.
+         * @description The device gets no tokens, and its polls say it was denied.
+         */
+        post: operations["deny_pairing_request"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1068,6 +1151,18 @@ export interface components {
             user_code: string;
         };
         /**
+         * @description A decision to let a waiting device in.
+         * @example {
+         *       "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+         *     }
+         */
+        ApprovePairingRequest: {
+            /** @description True for a kiosk or kids' room TV that plays with nobody signed in. */
+            is_unattended?: boolean;
+            /** @description The profile the device lands on. The device can reach that profile and nothing else. */
+            profile_id: string;
+        };
+        /**
          * @description One recorded action.
          * @example {
          *       "action": "auth.locked_out",
@@ -1395,6 +1490,7 @@ export interface components {
         EventData: {
             closing?: components["schemas"]["ConnectionClosing"] | null;
             items?: components["schemas"]["LibraryItemsChanged"] | null;
+            pairing?: components["schemas"]["PairingQueueChanged"] | null;
             ready?: components["schemas"]["ConnectionReady"] | null;
             scan?: components["schemas"]["LibraryScanProgress"] | null;
             watch_state?: components["schemas"]["WatchStateChanged"] | null;
@@ -1848,6 +1944,22 @@ export interface components {
             state: components["schemas"]["ScanStateView"];
         };
         /**
+         * @description A device on the local network asking to pair.
+         * @example {
+         *       "device_name": "Living Room TV",
+         *       "model": "Apple TV 4K",
+         *       "platform": "tvos"
+         *     }
+         */
+        LocalPairingRequest: {
+            /** @description The name to show admins. Treated as untrusted text. */
+            device_name: string;
+            /** @description The model, if the device knows it. Treated as untrusted text. */
+            model?: string | null;
+            /** @description What kind of device it is. */
+            platform: string;
+        };
+        /**
          * @description A file found by a scan.
          * @example {
          *       "container": "matroska,webm",
@@ -2058,6 +2170,78 @@ export interface components {
              * @description The number.
              */
             sync_device_id: number;
+        };
+        /**
+         * @description What happened to a request in the pairing queue.
+         * @enum {string}
+         */
+        PairingChangeView: "requested" | "approved" | "denied";
+        /**
+         * @description The queue of devices asking to pair from the local network changed. Only accounts that manage
+         *     every device get it. Fetch `GET /api/v1/pairing-requests` again: this names the request, nothing more.
+         * @example {
+         *       "change": "requested",
+         *       "request_id": "pair_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+         *     }
+         */
+        PairingQueueChanged: {
+            /** @description What happened to it. A request that runs out sends nothing: drop it at its `expires_at`. */
+            change: components["schemas"]["PairingChangeView"];
+            /** @description The request. */
+            request_id: string;
+        };
+        /**
+         * @description One device waiting to pair.
+         * @example {
+         *       "address": "192.168.1.40",
+         *       "advice_code": "DEVICE.ONLY_APPROVE_WHAT_YOU_CAN_SEE",
+         *       "device_name": "Living Room TV",
+         *       "expires_at": "2026-11-08T12:10:00Z",
+         *       "id": "pair_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "model": "Apple TV 4K",
+         *       "platform": "tvos",
+         *       "requested_at": "2026-11-08T12:00:00Z",
+         *       "same_name_count": 0,
+         *       "user_code": "BCDF-GHJK"
+         *     }
+         */
+        PairingRequest: {
+            /** @description The address it asked from. */
+            address: string;
+            /** @description What the screen should tell the person, from the shared message catalogue. */
+            advice_code: string;
+            /** @description What the device calls itself. It could say anything, so treat it as untrusted text. */
+            device_name: string;
+            /** @description When it runs out. Drop it from the screen then: running out sends no event. */
+            expires_at: string;
+            /** @description The request's ID. */
+            id: string;
+            /** @description The model it claims to be, if it said. */
+            model?: string | null;
+            /** @description What kind of device it claims to be. */
+            platform: string;
+            /** @description When it asked. */
+            requested_at: string;
+            /**
+             * Format: int64
+             * @description How many signed-in devices and other waiting requests use the same name. More than 0 is worth
+             *     a warning: another device may be pretending (threat model INV-9).
+             */
+            same_name_count: number;
+            /** @description The short code on the device's screen. Show it, and approve only if it matches. */
+            user_code: string;
+        };
+        /**
+         * @description One page of the queue.
+         * @example {
+         *       "items": []
+         *     }
+         */
+        PairingRequestList: {
+            /** @description The requests, oldest first. */
+            items: components["schemas"]["PairingRequest"][];
+            /** @description Pass this as `cursor` for the next page. Left out on the last page. */
+            next_cursor?: string | null;
         };
         /**
          * @description A request to sign in with a password.
@@ -2692,7 +2876,8 @@ export interface components {
             occurred_at_ms: number;
             /**
              * @description What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,
-             *     `library.items_changed` or `watch_state.changed`. Each fills one member of `data`.
+             *     `library.items_changed`, `watch_state.changed` or `pairing.queue_changed`. Each fills one
+             *     member of `data`.
              */
             type: string;
             /**
@@ -2888,6 +3073,37 @@ export interface components {
             verification_uri: string;
             /** @description The same with the code filled in. Show this as the QR code. */
             verification_uri_complete: string;
+        };
+        /**
+         * @description What the device shows and keeps while it waits.
+         * @example {
+         *       "device_code": "mpd_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG",
+         *       "expires_in_secs": 600,
+         *       "interval_secs": 5,
+         *       "request_id": "pair_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "user_code": "BCDF-GHJK"
+         *     }
+         */
+        StartedLocalPairing: {
+            /** @description The device's secret for polling `POST /api/v1/device-codes/token`. Don't show it. */
+            device_code: string;
+            /**
+             * Format: int64
+             * @description Seconds until the request runs out.
+             */
+            expires_in_secs: number;
+            /**
+             * Format: int64
+             * @description Seconds to wait between polls.
+             */
+            interval_secs: number;
+            /** @description The request's ID in the admin queue. It isn't a secret. */
+            request_id: string;
+            /**
+             * @description The short code to show on screen. The admin sees the same code in the queue and checks they
+             *     match. It also works as a typed code.
+             */
+            user_code: string;
         };
         /**
          * @description The server has this event, and this is the time it stored.
@@ -3990,6 +4206,59 @@ export interface operations {
             };
         };
     };
+    start_local_pairing_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalPairingRequest"];
+            };
+        };
+        responses: {
+            /** @description Waiting in the admin queue */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedLocalPairing"];
+                };
+            };
+            /** @description A field is invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The queue isn't open to this device: `DEVICE.LAN_PAIRING_UNAVAILABLE`. Pair with a typed code instead */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests, or too many waiting already. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     look_up_device_code: {
         parameters: {
             query?: never;
@@ -4944,6 +5213,194 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_pairing_requests: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Items per page. Default 50, maximum 200.
+                 * @example 50
+                 */
+                limit?: number;
+                /** @description `next_cursor` from the previous page. Leave out for the first page. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the queue */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairingRequestList"];
+                };
+            };
+            /** @description Bad `limit` or `cursor` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    approve_pairing_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The request's ID */
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovePairingRequest"];
+            };
+        };
+        responses: {
+            /** @description Approved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such request waiting, or no such profile for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deny_pairing_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The request's ID */
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Denied */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such request waiting */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
