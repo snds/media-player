@@ -4,7 +4,9 @@ import type { DeviceCaps } from '@web/capabilities';
 import { CachedReads, noCache, type CacheStore, type From } from '@web/data';
 import type { PlayerAdapter } from '@web/player';
 import { StreamDetails, type DSMode } from '@web/ui';
-import { connect, fileName, listFiles, listLibraries, mediaRefFor, readScope, sayError, signIn, signOut, start, stopSession } from './server';
+import type { CacheScope } from '@web/data';
+import { fileName, listFiles, listLibraries, mediaRefFor, readScope, sayError, start, stopSession } from './server';
+import { SessionKeeper, type EndReason, type LocksLike, type StorageLike } from './session';
 
 /** What the app needs from the outside, so tests can stand in for the browser and the player. */
 export interface AppDeps {
@@ -18,10 +20,24 @@ export interface AppDeps {
   sleep?: (ms: number) => Promise<void>;
   /** The cache for libraries and files (WEB-011). Without one, every read goes to the network. */
   cache?: Promise<CacheStore>;
+  /** This tab's sessionStorage: it keeps the refresh token, so a reload stays signed in. */
+  storage?: StorageLike | undefined;
+  /** navigator.locks, so a duplicated tab never reuses this tab's refresh token. */
+  locks?: LocksLike | undefined;
+  now?: () => number;
+  setTimer?: (fn: () => void, ms: number) => () => void;
+}
+
+/** What the sign-in form says when a sign-in ended by itself. */
+export function endedMessage(reason: EndReason): string {
+  return reason === 'revoked'
+    ? 'This browser was signed out, perhaps from another device. Sign in again.'
+    : 'Your sign-in has run out. Sign in again.';
 }
 
 type Screen =
   | { name: 'sign-in' }
+  | { name: 'restoring' }
   | { name: 'libraries'; libraries: Library[] }
   | { name: 'files'; library: Library; files: MediaFile[] }
   | { name: 'details'; library: Library; file: MediaFile }
@@ -47,8 +63,17 @@ function streamLine(file: MediaFile, kind: 'video' | 'audio'): string {
  */
 export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   // Read once: the app talks to one server for as long as it runs.
-  const server = untrack(() => connect(props.deps.origin, props.deps.fetch));
-  const [screen, setScreen] = createSignal<Screen>({ name: 'sign-in' });
+  const deps = untrack(() => props.deps);
+  const server = new SessionKeeper({
+    origin: deps.origin,
+    fetch: deps.fetch,
+    storage: deps.storage,
+    locks: deps.locks,
+    now: deps.now,
+    setTimer: deps.setTimer,
+    onEnded: (reason, scope) => ended(reason, scope),
+  });
+  const [screen, setScreen] = createSignal<Screen>(server.hasSaved() ? { name: 'restoring' } : { name: 'sign-in' });
   const [error, setError] = createSignal<string>();
   const [busy, setBusy] = createSignal<string>();
   const cache = untrack(() => props.deps.cache) ?? Promise.resolve(noCache);
@@ -85,23 +110,72 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     try {
       await task();
     } catch (e) {
-      setError(sayError(e));
+      // A sign-in that ended mid-task has already said so on the form; the failed call adds nothing.
+      if (!(screen().name === 'sign-in' && endedNow)) setError(sayError(e));
     } finally {
       setBusy(undefined);
     }
   };
 
+  // Set while the form shows why a sign-in ended, so that message stays until the next action.
+  let endedNow = false;
+
+  /** Deletes a scope's saved answers when no CachedReads holds it, as after a reload. */
+  const forgetScope = async (scope: CacheScope | undefined) => {
+    if (scope) await new CachedReads(await cache, scope).forget();
+  };
+
+  /** The device was revoked, or its refresh token stopped working: back to the form, cache deleted. */
+  const ended = (reason: EndReason, scope: CacheScope | undefined) => {
+    const leaving = reads;
+    reads = undefined;
+    go({ name: 'sign-in' });
+    endedNow = true;
+    setError(endedMessage(reason));
+    void (leaving ? leaving.forget() : forgetScope(scope));
+  };
+
+  /**
+   * Cache-first reads for this sign-in. The scope saved with the sign-in is kept when the server's answer
+   * names the same profile, so a reload or a refresh reads the same cache without asking again.
+   */
+  const startReads = async (profileId: string) => {
+    const saved = server.scope;
+    const scope = saved && saved.profileId === profileId ? saved : await readScope(server.client);
+    server.setScope(scope);
+    reads = new CachedReads(await cache, scope);
+  };
+
   const onSignIn = (event: SubmitEvent) => {
     event.preventDefault();
+    endedNow = false;
     const form = new FormData(event.currentTarget as HTMLFormElement);
     void run('Signing in…', async () => {
-      const tokens = await signIn(server.client, String(form.get('username') ?? ''), String(form.get('password') ?? ''));
-      server.setToken(tokens.access_token);
-      const [store, scope] = await Promise.all([cache, readScope(server.client)]);
-      reads = new CachedReads(store, scope);
+      const tokens = await server.signIn(String(form.get('username') ?? ''), String(form.get('password') ?? ''));
+      await startReads(tokens.profile_id);
       await showLibraries();
     });
   };
+
+  /** After a reload: picks up this tab's saved sign-in, or shows the form. */
+  const restore = () =>
+    void run('Signing in again…', async () => {
+      const outcome = await server.resume();
+      if (outcome.result === 'none') {
+        go({ name: 'sign-in' });
+        return;
+      }
+      if (outcome.result === 'ended') {
+        ended(outcome.reason, outcome.scope);
+        return;
+      }
+      await startReads(outcome.tokens.profile_id);
+      await showLibraries();
+    });
+
+  onMount(() => {
+    if (untrack(screen).name === 'restoring') restore();
+  });
 
   const showLibraries = () =>
     cacheFirst('libraries', () => listLibraries(server.client), (libraries): Screen => ({ name: 'libraries', libraries }));
@@ -118,8 +192,8 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
       const leaving = reads;
       reads = undefined;
       go({ name: 'sign-in' });
-      await signOut(server.client);
-      server.setToken(undefined);
+      // Revokes this device on the server, and forgets the tokens here.
+      await server.signOut();
       // Nothing of this account stays in the browser.
       await leaving?.forget();
     });
@@ -136,12 +210,24 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
           {error()}
         </p>
       </Show>
-      <Show when={screen().name !== 'sign-in'}>
+      <Show when={screen().name !== 'sign-in' && screen().name !== 'restoring'}>
         <button class="app__back" type="button" onClick={onSignOut}>
           Sign out
         </button>
       </Show>
       <Switch>
+        <Match when={screen().name === 'restoring'}>
+          <section class="app__card" aria-labelledby="restoring-heading">
+            <h1 class="app__title" id="restoring-heading">
+              Signing in again
+            </h1>
+            <Show when={!busy()}>
+              <button class="app__button" type="button" onClick={restore}>
+                Try again
+              </button>
+            </Show>
+          </section>
+        </Match>
         <Match when={screen().name === 'sign-in'}>
           <section class="app__card" aria-labelledby="sign-in-heading">
             <h1 class="app__title" id="sign-in-heading">
@@ -255,7 +341,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
 function Player(props: {
   file: MediaFile;
   deps: AppDeps;
-  server: ReturnType<typeof connect>;
+  server: SessionKeeper;
   onBack: () => void;
 }): JSX.Element {
   const [result, setResult] = createSignal<StartPlaybackResult>();
@@ -286,7 +372,9 @@ function Player(props: {
         return;
       }
       setStatus('Loading…');
-      await player.load(mediaRefFor(started.answer, props.server.origin, player.id, props.server.token()), 0);
+      // The keeper, not its current token: the header follows each refresh during the film.
+      const keeper = props.server;
+      await player.load(mediaRefFor(started.answer, keeper.origin, player.id, keeper.token.bind(keeper)), 0);
       await player.play();
       setStatus('');
     } catch (e) {

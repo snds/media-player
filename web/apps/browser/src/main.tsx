@@ -9,10 +9,22 @@ import { App, type AppDeps } from './App';
 const root = document.getElementById('root');
 if (!root) throw new Error('The page has no #root element.');
 
+/** Some private windows and locked-down browsers refuse storage; then a reload signs out. */
+function sessionStorageOrNothing(): Storage | undefined {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 const deps: AppDeps = {
   origin: window.location.origin,
   // Opened at once, so it's ready by the time sign-in finishes.
   cache: openCache(),
+  // This tab only, so closing it ends the sign-in (see session.ts for why not localStorage or a cookie).
+  storage: sessionStorageOrNothing(),
+  locks: 'locks' in navigator ? navigator.locks : undefined,
   // Loaded on the first Play, not in the first download (WEB-007). HlsAdapter loads it the same way.
   probe: async () => {
     const { browserEnv, probeBrowser } = await import('@web/capabilities');

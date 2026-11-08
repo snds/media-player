@@ -299,7 +299,7 @@ describe('Browse to play in the app', () => {
     await page.close();
   });
 
-  it('WEB-011: after a reload, shows the saved libraries before the server answers, and sign-out deletes them', async () => {
+  it('WEB-011, WEB-105: a reload stays signed in and shows the saved libraries before the server answers; sign-out deletes them', async () => {
     const page = await browser.newPage();
     const signInHere = async () => {
       await page.getByLabel('Username').fill(OWNER.username);
@@ -312,7 +312,8 @@ describe('Browse to play in the app', () => {
     // Saved once the status line goes: the read finishes after the cache write.
     await page.getByRole('status').waitFor({ state: 'detached' });
 
-    // The token is in memory only, so a reload signs out. The libraries answer is held back this time.
+    // A reload keeps the sign-in: the tab's refresh token is swapped for a new pair, and the libraries
+    // show from the cache with no sign-in form. The libraries answer is held back this time.
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
     let held = 0;
@@ -321,14 +322,23 @@ describe('Browse to play in the app', () => {
       await gate;
       await route.continue();
     });
+    const from = front.seen.length;
     await page.reload();
-    await signInHere();
     await page.getByRole('button', { name: 'Films' }).waitFor();
+    expect(await page.getByLabel('Username').count()).toBe(0);
     expect(held).toBe(1);
     expect(await page.getByRole('status').innerText()).toContain('Showing what was saved');
     release();
     await page.getByRole('status').waitFor({ state: 'detached' });
     await page.unroute('**/api/v1/libraries');
+    const refreshes = front.seen.slice(from).filter((s) => s.url === '/api/v1/auth/refresh');
+    expect(refreshes.map((s) => s.status)).toEqual([200]);
+    expect(front.seen.slice(from).some((s) => s.url === '/api/v1/auth/password')).toBe(false);
+    // Only the refresh token is kept, in this tab; the access token stays in memory, and no token is in a URL.
+    const kept = await page.evaluate(() => JSON.stringify(Object.entries(sessionStorage)));
+    expect(kept).toMatch(/mpr_/);
+    expect(kept).not.toMatch(/mpa_/);
+    for (const s of front.seen.slice(from)) expect(s.url).not.toMatch(/mp[ar]_|token=|Bearer/i);
 
     // Sign out, and nothing of this account is left in the browser's cache.
     await page.getByRole('button', { name: 'Sign out' }).click();
@@ -346,6 +356,11 @@ describe('Browse to play in the app', () => {
         }),
     );
     expect(left).toBe(0);
+    // Signed out on the server too, and nothing to pick up after another reload.
+    expect(front.seen.filter((s) => s.url === '/api/v1/auth/sign-out').at(-1)?.status).toBe(204);
+    expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+    await page.reload();
+    await page.getByRole('heading', { name: 'Sign in' }).waitFor();
     await page.close();
   });
 });

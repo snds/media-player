@@ -16,6 +16,14 @@ describe('mediaRefFor', () => {
     });
   });
 
+  it('with the token as a function, the header follows each refresh: hls.js reads it at every request', () => {
+    let token = 'tok-1';
+    const ref = mediaRefFor(answer(), ORIGIN, 'mse', () => token);
+    expect(Object.entries(ref.headers!)).toEqual([['authorization', 'Bearer tok-1']]);
+    token = 'tok-2';
+    expect(Object.entries(ref.headers!)).toEqual([['authorization', 'Bearer tok-2']]);
+  });
+
   it('gives native HLS the signed link, since the element sends no header', () => {
     expect(mediaRefFor(answer(), ORIGIN, 'native-hls', 'tok-1')).toEqual({
       url: `${ORIGIN}/media/sessions/ses_1/master.m3u8?sig=mps_A.B.C`,

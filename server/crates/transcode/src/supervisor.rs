@@ -312,20 +312,30 @@ async fn run<F>(
         };
         // A clean exit can race the feed's refusal, because a refused feed closes stdin too, and the
         // program then finishes normally on what it had. So look before calling it finished.
+        // A stop asked for meanwhile still stops it at once: a feed may be holding back on purpose,
+        // with the program's last output still in the pipe, and it isn't finished until it's read.
         let outcome = match (outcome, feed_task.take()) {
             (Exit::Clean, Some(mut task)) => {
-                match tokio::time::timeout(FEED_FINISH, &mut task).await {
-                    Ok(Ok(Ok(()) | Err(FeedError::ReaderGone))) => Exit::Clean,
-                    Ok(Ok(Err(FeedError::Refused(why)))) => Exit::Refused(why),
-                    Ok(Ok(Err(FeedError::Crashed(why)))) => {
+                let finished = tokio::select! {
+                    () = stop.cancelled() => None,
+                    ended = tokio::time::timeout(FEED_FINISH, &mut task) => Some(ended),
+                };
+                match finished {
+                    None => {
+                        task.abort();
+                        Exit::Asked
+                    }
+                    Some(Ok(Ok(Ok(()) | Err(FeedError::ReaderGone)))) => Exit::Clean,
+                    Some(Ok(Ok(Err(FeedError::Refused(why))))) => Exit::Refused(why),
+                    Some(Ok(Ok(Err(FeedError::Crashed(why))))) => {
                         feed_said = why;
                         Exit::Crashed
                     }
-                    Ok(Err(e)) => {
+                    Some(Ok(Err(e))) => {
                         feed_said = format!("the feed stopped: {e}");
                         Exit::Crashed
                     }
-                    Err(_) => {
+                    Some(Err(_)) => {
                         task.abort();
                         feed_said = "the feed didn't finish after the program did".to_owned();
                         Exit::Crashed
@@ -582,6 +592,50 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    /// The program has ended well and its feed is holding back on purpose, with output left unread.
+    /// A stop then stops it at once. It doesn't wait out the feed, and it isn't a crash.
+    #[tokio::test]
+    async fn a_stop_while_a_finished_programs_feed_holds_back_is_prompt() {
+        // A system program, not a script written just now: running a file another test thread has
+        // open for writing can fail with "text file busy".
+        let p = PathBuf::from("/bin/echo");
+        let (ended_tx, ended) = tokio::sync::oneshot::channel();
+        let mut ended_tx = Some(ended_tx);
+        let feed: FeedStarter = Box::new(move |_, stdin, mut stdout| {
+            let (tx, alive) = watch::channel(());
+            let ended_tx = ended_tx.take();
+            Feed {
+                task: tokio::spawn(async move {
+                    drop(stdin);
+                    let mut out = String::new();
+                    let _ = stdout.read_to_string(&mut out).await;
+                    if let Some(t) = ended_tx {
+                        let _ = t.send(());
+                    }
+                    loop {
+                        let _ = tx.send(());
+                        tokio::time::sleep(Duration::from_millis(10)).await;
+                    }
+                }),
+                alive,
+            }
+        });
+        let s = Supervised::start_fed(
+            p,
+            fast(Some(Duration::from_millis(200))),
+            |_| vec!["left-over".into()],
+            feed,
+        );
+        assert!(ended.await.is_ok(), "the feed never ran: {:?}", s.state());
+        // Its output has closed, so it has exited or is about to. Either order has to end the same.
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(matches!(s.state(), ProcessState::Running { .. }));
+        let t = Instant::now();
+        s.stop().await;
+        assert_eq!(s.state(), ProcessState::Stopped);
+        assert!(t.elapsed() < Duration::from_secs(5), "{:?}", t.elapsed());
     }
 
     #[tokio::test]

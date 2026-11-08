@@ -212,20 +212,30 @@ async fn a_folder_can_belong_to_only_one_library() {
 #[tokio::test]
 async fn lists_page_with_cursors() {
     let app = app().await;
+    let mut created = Vec::new();
     for i in 0..5 {
         let folder = app.media.join(format!("f{i}"));
         std::fs::create_dir_all(&folder).unwrap();
-        app.create_library(&format!("L{i}"), &folder).await;
+        let library = app.create_library(&format!("L{i}"), &folder).await;
+        created.push((library["id"].as_str().unwrap().to_string(), format!("L{i}")));
     }
+    // Pages come in ID order, which is what the cursor follows. IDs made in the same millisecond
+    // don't sort in the order they were made, so creation order isn't promised, and on a fast
+    // machine it often isn't what comes back.
+    created.sort();
     let mut seen = Vec::new();
-    let mut ids: Vec<String> = Vec::new();
+    let mut pages = 0;
     let mut uri = "/api/v1/libraries?limit=2".to_string();
     loop {
         let (status, _, body) = app.get(&uri).await;
         assert_eq!(status, StatusCode::OK);
+        pages += 1;
+        assert!(body["items"].as_array().unwrap().len() <= 2, "{body}");
         for item in body["items"].as_array().unwrap() {
-            seen.push(item["name"].as_str().unwrap().to_string());
-            ids.push(item["id"].as_str().unwrap().to_string());
+            seen.push((
+                item["id"].as_str().unwrap().to_string(),
+                item["name"].as_str().unwrap().to_string(),
+            ));
             assert_eq!(
                 item["folders"].as_array().unwrap().len(),
                 1,
@@ -242,13 +252,9 @@ async fn lists_page_with_cursors() {
             None => break,
         }
     }
-    // Pages run in ID order. IDs made in the same millisecond can sort either way, so the names
-    // are checked as a set, and the order by the IDs themselves.
-    let mut sorted = ids.clone();
-    sorted.sort();
-    assert_eq!(ids, sorted, "pages run in ID order");
-    seen.sort();
-    assert_eq!(seen, ["L0", "L1", "L2", "L3", "L4"], "each library once");
+    // Every library once, none twice, in order, over three pages.
+    assert_eq!(seen, created);
+    assert_eq!(pages, 3);
 }
 
 #[tokio::test]
