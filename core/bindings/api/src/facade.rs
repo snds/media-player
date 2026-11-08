@@ -43,16 +43,13 @@ impl std::fmt::Debug for Core {
 }
 
 fn store_problem(e: &StoreError) -> CoreError {
-    CoreError::Failed {
-        code: ErrorCode::StoreFailed,
-        severity: Severity::Blocking,
-        retryable: true,
-        user_text: format!(
+    CoreError::from_catalogue(
+        core_errors::ErrorCode::StoreFailed,
+        format!(
             "Your progress could not be saved on this device. ({})",
             e.detail
         ),
-        fix: Some(FixAction::Restart),
-    }
+    )
 }
 
 fn screen_key(screen: &ScreenId) -> String {
@@ -154,6 +151,7 @@ impl Core {
             DirectCall::ReadSubtitleSettings { settings_json } => {
                 read_subtitle_settings(&settings_json)
             }
+            DirectCall::DescribeError { code } => Ok(describe_error(&code)),
         }
     }
 
@@ -164,12 +162,17 @@ impl Core {
 }
 
 fn bad_request(e: &serde_json::Error) -> CoreError {
-    CoreError::Failed {
-        code: ErrorCode::BadRequest,
-        severity: Severity::Blocking,
-        retryable: false,
-        user_text: format!("The app and its core do not match. ({e})"),
-        fix: Some(FixAction::Restart),
+    CoreError::from_catalogue(
+        core_errors::ErrorCode::BadRequest,
+        format!("The app and its core do not match. ({e})"),
+    )
+}
+
+fn describe_error(code: &str) -> DirectReply {
+    let code = core_errors::ErrorCode::from_id(code.trim())
+        .unwrap_or(core_errors::ErrorCode::ApiUnknownProblem);
+    DirectReply::ErrorEntry {
+        entry: code.entry().into(),
     }
 }
 
@@ -332,14 +335,12 @@ fn plan_view(plan: &core_decision::PlaybackPlan) -> PlanView {
 }
 
 fn validate_address(address: &str) -> Result<DirectReply, CoreError> {
-    let bad = || CoreError::Failed {
-        code: ErrorCode::BadServerAddress,
-        severity: Severity::Warn,
-        retryable: false,
-        user_text:
+    let bad = || {
+        CoreError::from_catalogue(
+            core_errors::ErrorCode::BadServerAddress,
             "That doesn't look like a server address. Try a name and port, like media.local:8096."
                 .to_owned(),
-        fix: Some(FixAction::CheckAddress),
+        )
     };
     let (host, port) = address.trim().rsplit_once(':').ok_or_else(bad)?;
     let port: u16 = port.parse().map_err(|_| bad())?;
@@ -462,6 +463,81 @@ mod tests {
         for bad in ["", "no port", "host:", ":8096", "host:0", "host:99999"] {
             assert!(validate_address(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn errors_the_facade_makes_follow_the_catalogue() {
+        let made = [
+            (
+                validate_address("nope").unwrap_err(),
+                core_errors::ErrorCode::BadServerAddress,
+            ),
+            (
+                plan_playback("{").unwrap_err(),
+                core_errors::ErrorCode::BadRequest,
+            ),
+            (
+                store_problem(&StoreError {
+                    detail: "test".to_owned(),
+                }),
+                core_errors::ErrorCode::StoreFailed,
+            ),
+        ];
+        for (error, want) in made {
+            let CoreError::Failed {
+                code,
+                severity,
+                retryable,
+                fix,
+                ..
+            } = error;
+            let entry = want.entry();
+            assert_eq!(core_errors::ErrorCode::from(code), want);
+            assert_eq!(severity, Severity::from(entry.severity));
+            assert_eq!(retryable, entry.retryable);
+            assert_eq!(fix, entry.fix.map(FixAction::from));
+        }
+    }
+
+    #[test]
+    fn every_catalogue_code_crosses_the_boundary() {
+        let mut names = std::collections::BTreeSet::new();
+        for entry in core_errors::CATALOGUE {
+            let code = ErrorCode::from(entry.code);
+            assert_eq!(core_errors::ErrorCode::from(code), entry.code);
+            let name = serde_json::to_string(&code).unwrap();
+            assert!(names.insert(name.clone()), "{name} twice");
+            let DirectReply::ErrorEntry { entry: view } = describe_error(entry.id) else {
+                panic!("wrong reply");
+            };
+            assert_eq!(view.id, entry.id);
+            assert_eq!(view.code, code);
+            if view.severity == Severity::Blocking {
+                assert!(view.fix.is_some(), "{}", entry.id);
+            }
+        }
+        assert_eq!(names.len(), core_errors::CATALOGUE.len());
+    }
+
+    #[test]
+    fn describing_an_unknown_code_still_gives_an_entry() {
+        let DirectReply::ErrorEntry { entry } = describe_error("AUTH.TOKEN_REVOKED") else {
+            panic!("wrong reply");
+        };
+        assert_eq!(
+            (
+                entry.severity,
+                entry.fix,
+                entry.admin_only,
+                entry.from_server
+            ),
+            (Severity::Blocking, Some(FixAction::SignIn), false, true)
+        );
+        let DirectReply::ErrorEntry { entry } = describe_error("NOT.A_CODE") else {
+            panic!("wrong reply");
+        };
+        assert_eq!(entry.id, "API.UNKNOWN_PROBLEM");
+        assert!(entry.fix.is_some());
     }
 
     #[test]

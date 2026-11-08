@@ -35,6 +35,11 @@ async function main() {
   } catch (e) {
     if (e instanceof CoreFailure) console.log(`error code=${e.detail.code} fix=${e.detail.fix}`);
   }
+  const described = await core.call({ type: "describeError", code: "AUTH.TOKEN_REVOKED" });
+  if (described.type === "errorEntry") {
+    const d = described.entry;
+    console.log(`catalogue id=${d.id} severity=${d.severity} fix=${d.fix} adminOnly=${d.adminOnly} fromServer=${d.fromServer}`);
+  }
   const requestJson: string = (require("fs") as unknown as { readFileSync: typeof readFile }).readFileSync("scripts/smoke/plan-request.json", "utf8");
   const planned = await core.call({ type: "planPlayback", requestJson });
   if (planned.type === "playbackPlan") {

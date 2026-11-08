@@ -76,6 +76,10 @@ api_enum! {
         /// `core_decision::SubtitleSettings`'s form, the same as `subtitle_settings` in a plan
         /// request. Reads only: connecting a service is SRV-269 and SRV-270.
         ReadSubtitleSettings { settings_json: String },
+        /// Look up one code in the error catalogue, such as a problem `code` the server sent.
+        /// A code this build doesn't know gives the `API.UNKNOWN_PROBLEM` entry, so there is
+        /// always something to show.
+        DescribeError { code: String },
     }
 }
 
@@ -86,6 +90,7 @@ api_enum! {
         ServerAddress { host: String, port: u16 },
         PlaybackPlan { plan: PlanView },
         SubtitleSettings { settings: SubtitleSettingsView },
+        ErrorEntry { entry: ErrorEntryView },
     }
 }
 
@@ -234,13 +239,33 @@ api_record! {
     }
 }
 
-api_names! {
-    pub enum ErrorCode {
-        BadServerAddress,
-        StoreFailed,
-        BadRequest,
-    }
+/// Declares the boundary's `ErrorCode` from the shared catalogue, so the two lists can't differ.
+macro_rules! binding_error_codes {
+    ($(
+        $(#[$meta:meta])*
+        $name:ident = $id:literal, $source:ident, $severity:ident, $retryable:literal, $fix:ident, $audience:ident;
+    )*) => {
+        api_names! {
+            /// Every error code, from the shared catalogue in `core_errors` (CORE-080). The
+            /// stable string form, such as `AUTH.TOKEN_REVOKED`, comes from `describeError`.
+            pub enum ErrorCode { $($(#[$meta])* $name,)* }
+        }
+
+        impl From<core_errors::ErrorCode> for ErrorCode {
+            fn from(code: core_errors::ErrorCode) -> ErrorCode {
+                match code { $(core_errors::ErrorCode::$name => ErrorCode::$name,)* }
+            }
+        }
+
+        impl From<ErrorCode> for core_errors::ErrorCode {
+            fn from(code: ErrorCode) -> core_errors::ErrorCode {
+                match code { $(ErrorCode::$name => core_errors::ErrorCode::$name,)* }
+            }
+        }
+    };
 }
+
+core_errors::error_catalogue!(binding_error_codes);
 
 api_names! {
     pub enum Severity {
@@ -250,11 +275,64 @@ api_names! {
     }
 }
 
-api_names! {
-    pub enum FixAction {
-        Retry,
-        CheckAddress,
-        Restart,
+impl From<core_errors::Severity> for Severity {
+    fn from(severity: core_errors::Severity) -> Severity {
+        match severity {
+            core_errors::Severity::Info => Severity::Info,
+            core_errors::Severity::Warn => Severity::Warn,
+            core_errors::Severity::Blocking => Severity::Blocking,
+        }
+    }
+}
+
+/// Declares the boundary's `FixAction` from the shared catalogue.
+macro_rules! binding_fix_actions {
+    ($($(#[$meta:meta])* $name:ident,)*) => {
+        api_names! {
+            /// The one next step for an error (core/01 section 8.1), from `core_errors`.
+            pub enum FixAction { $($(#[$meta])* $name,)* }
+        }
+
+        impl From<core_errors::FixAction> for FixAction {
+            fn from(fix: core_errors::FixAction) -> FixAction {
+                match fix { $(core_errors::FixAction::$name => FixAction::$name,)* }
+            }
+        }
+    };
+}
+
+core_errors::fix_actions!(binding_fix_actions);
+
+api_record! {
+    /// One entry of the error catalogue (CORE-080). The words for each code come from design
+    /// (CORE-081), so there is no text here.
+    pub struct ErrorEntryView {
+        pub code: ErrorCode,
+        /// The stable string form, such as `AUTH.TOKEN_REVOKED`.
+        pub id: String,
+        pub severity: Severity,
+        /// Whether trying again can help. A server problem's own `retryable` wins over this.
+        pub retryable: bool,
+        /// Always set when `severity` is `Blocking`.
+        pub fix: Option<FixAction>,
+        /// Only admins see this one, such as a server setting or a background job.
+        pub admin_only: bool,
+        /// The server sends this code, rather than the core making it.
+        pub from_server: bool,
+    }
+}
+
+impl From<&core_errors::Entry> for ErrorEntryView {
+    fn from(e: &core_errors::Entry) -> ErrorEntryView {
+        ErrorEntryView {
+            code: e.code.into(),
+            id: e.id.to_owned(),
+            severity: e.severity.into(),
+            retryable: e.retryable,
+            fix: e.fix.map(Into::into),
+            admin_only: e.audience == core_errors::Audience::Admin,
+            from_server: e.source.from_server(),
+        }
     }
 }
 
@@ -271,6 +349,21 @@ api_error! {
             /// Required when severity is Blocking.
             fix: Option<FixAction>,
         },
+    }
+}
+
+impl CoreError {
+    /// An error with its severity, retry flag and fix taken from the catalogue, so every
+    /// error the facade surfaces maps to one entry (CORE-080).
+    pub fn from_catalogue(code: core_errors::ErrorCode, user_text: String) -> CoreError {
+        let entry = code.entry();
+        CoreError::Failed {
+            code: code.into(),
+            severity: entry.severity.into(),
+            retryable: entry.retryable,
+            user_text,
+            fix: entry.fix.map(Into::into),
+        }
     }
 }
 
