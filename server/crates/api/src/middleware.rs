@@ -88,9 +88,11 @@ pub(crate) async fn require_setup_done(
     next: Next,
 ) -> Response {
     let path = request.uri().path();
+    // The web app is open too, so a browser on this computer can load the setup page (SRV-228).
     let open_before_setup = path == "/.well-known/server"
         || path == "/api/v1/openapi.json"
-        || path.starts_with("/api/v1/setup/");
+        || path.starts_with("/api/v1/setup/")
+        || crate::web_app::is_app_request(request.method(), path);
     if state.setup.has_owner() || open_before_setup {
         next.run(request).await
     } else {

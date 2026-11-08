@@ -37,6 +37,7 @@ pub mod rate_limit;
 mod refresh_cookie;
 mod resources;
 mod routes;
+mod web_app;
 
 pub use authn::SetupGate;
 pub use events::{EventSettings, Events};
@@ -47,6 +48,7 @@ pub use playback::{
 pub use rate_limit::RateLimiter;
 pub use resources::Resources;
 pub use routes::discovery::lan_advert;
+pub use web_app::WebApp;
 
 /// The exact API spec version. Discovery reports it, and it is `info.version` in the document.
 pub const SPEC_VERSION: &str = "1.0.0-alpha.3";
@@ -90,6 +92,8 @@ pub struct AppState {
     pub events: Arc<Events>,
     /// Request counts for the rate limits (SRV-026). Size it with `limits.tracked_keys`.
     pub limiter: Arc<RateLimiter>,
+    /// The browser app's build, served on every path that isn't the server's own (SRV-228).
+    pub web: Arc<WebApp>,
     /// Processor and graphics use, for the admin overview (SRV-293).
     pub resources: Resources,
 }
@@ -333,7 +337,8 @@ pub fn router(state: AppState) -> Router {
     state.playback.connect_events(state.events.bus.clone());
     let (routes, _) = collected_routes();
     routes
-        .fallback(problem::not_found)
+        // Paths no route matched: the web app, or the API's 404 (SRV-228).
+        .fallback(web_app::fallback)
         .method_not_allowed_fallback(problem::method_not_allowed)
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(axum::middleware::from_fn_with_state(

@@ -29,7 +29,7 @@ It must be honest: it plays fewer formats than native apps, so it always says wh
 
 ## 3. Store & distribution
 
-- **Delivery: the server serves the web app** over HTTPS on its own origin (recommendation; §5 NetworkAccess explains why). Each server ships the web app version that matches its API, so client and server never drift.
+- **Delivery: the server serves the web app** over HTTPS on its own origin (recommendation; §5 NetworkAccess explains why). Each server ships the web app version that matches its API, so client and server never drift. **Built over plain HTTP (SRV-228 first slice, 2026-11-08):** the build is read from `web.root` at start, with a Content-Security-Policy, `nosniff`, no referrer and no framing on every app answer; HTTPS and the DNS name are still to come.
 - **Guest links.** Invite smart links (`go.<domain>/i/<code>`, [CLD-055](../../backlog/cloud.md)) land on a small cloud page that redirects to the server's HTTPS address, or offers the native app ([WEB-040](../../backlog/web.md)). The cloud page holds no media and no library data (A4).
 - **PWA install** ([desktop-console-web-server.md §8.7](../../research/surfaces/desktop-console-web-server.md)):
   - Chrome and Edge: installable on Windows, macOS, Linux, ChromeOS, Android.

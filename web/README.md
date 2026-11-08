@@ -29,7 +29,7 @@ Run these from this folder. `pnpm install` also installs `../tokens`.
 | `pnpm --filter @web/api run generate` | Rewrites the API client types after the server's `openapi.json` changes |
 | `pnpm --filter @web/player run test:browser` | Runs the HLS adapter's contract in headless Chromium, on a checked-in synthetic clip. Uses the same Chromium |
 | `pnpm --filter @web/capabilities run test:browser` | Runs the probe in headless Chromium. Install it first with `pnpm --filter @web/capabilities exec playwright-core install chromium-headless-shell` |
-| `pnpm --filter @web/e2e run test:e2e` | Starts the server binary on a temporary folder with a synthetic library, then signs in, browses and plays in the app in headless Chromium. Needs `cargo build -p mp-server` and `scripts/build-ffmpeg-lgpl.sh` in `../server` first, or `MP_SERVER_BIN` and `MP_TEST_FFMPEG`. `E2E_CHROMIUM` names a Chromium already on the computer. It also runs the scroll test below |
+| `pnpm --filter @web/e2e run test:e2e` | Builds the app, starts the server binary serving it (`web.root`, SRV-228) on a temporary folder with a synthetic library, then signs in, browses and plays in the app in headless Chromium. Needs `cargo build -p mp-server` and `scripts/build-ffmpeg-lgpl.sh` in `../server` first, or `MP_SERVER_BIN` and `MP_TEST_FFMPEG`. `E2E_CHROMIUM` names a Chromium already on the computer. It also runs the scroll test below |
 | `pnpm --filter @web/e2e run test:scroll` | Only the library scroll test (WEB-033): the app against a stand-in API with 10,000 synthetic titles, scrolled end to end in headless Chromium, with the frame times printed. Needs no server binary or FFmpeg |
 
 ## Rules

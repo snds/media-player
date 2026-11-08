@@ -3,20 +3,14 @@
 //
 // Needs what browse-to-play.e2e.test.ts needs: the server binary, the LGPL FFmpeg and Playwright's Chromium.
 //   pnpm --filter @web/e2e exec vitest run --config vitest.e2e.config.ts src/live-updates.e2e.test.ts
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
-import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ApiClient, components, Library } from '@web/api';
 import { connect, signIn } from '../../apps/browser/src/server';
 import { startFront, type Front } from './front';
-import { addLibrary, claim, ffmpegTools, makeClip, OWNER, serverBinary, startServer, type RunningServer } from './server';
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-const appRoot = path.resolve(here, '../../apps/browser');
+import { addLibrary, buildApp, claim, ffmpegTools, makeClip, OWNER, serverBinary, startServer, type RunningServer } from './server';
 
 /** Synthetic member account with a kids profile. Not a real account anywhere. */
 const SAM = { username: 'sam', password: 'e2e member passphrase' };
@@ -42,7 +36,8 @@ beforeAll(async () => {
   const bin = serverBinary();
   const { ffmpeg, ffprobe } = ffmpegTools();
   ffmpegPath = ffmpeg;
-  server = await startServer(bin, ffprobe);
+  appDir = await buildApp('mp-e2e-live-');
+  server = await startServer(bin, ffprobe, appDir);
   try {
     ownerClient = (await claim(server)).client;
     // Five minutes, so part of it counts for Continue watching (60 s in, under 90 %).
@@ -70,10 +65,7 @@ beforeAll(async () => {
       body: { all_libraries: false, library_ids: [family.id] },
     });
     if (access.response.status >= 300) throw new Error(`Could not give Mia the library: ${JSON.stringify(access.error)}`);
-
-    appDir = mkdtempSync(path.join(tmpdir(), 'mp-e2e-live-'));
-    await build({ root: appRoot, configFile: path.join(appRoot, 'vite.config.ts'), logLevel: 'silent', build: { outDir: appDir, emptyOutDir: true } });
-    front = await startFront(server.origin, appDir, {});
+    front = await startFront(server.origin);
     const executablePath = process.env['E2E_CHROMIUM'];
     browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
   } catch (error) {

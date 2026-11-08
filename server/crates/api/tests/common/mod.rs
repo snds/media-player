@@ -10,7 +10,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode, header};
-use mp_api::{AppState, EventSettings, Events, Playback, RateLimiter, SetupGate, router};
+use mp_api::{AppState, EventSettings, Events, Playback, RateLimiter, SetupGate, WebApp, router};
 use mp_auth::Auth;
 use mp_config::{ConfigHandle, Layers};
 use mp_db::Db;
@@ -66,6 +66,7 @@ pub async fn unclaimed_full(layers: Layers, playback: Playback, settings: EventS
     let playback = Arc::new(playback);
     let config = ConfigHandle::new(layers).unwrap();
     let limiter = Arc::new(RateLimiter::new(config.get().limits.tracked_keys));
+    let web = Arc::new(WebApp::from_config(&config.get()));
     let state = AppState {
         db: db.clone(),
         config,
@@ -80,6 +81,7 @@ pub async fn unclaimed_full(layers: Layers, playback: Playback, settings: EventS
         playback: playback.clone(),
         events: events.clone(),
         limiter: limiter.clone(),
+        web,
         resources: mp_api::Resources::default(),
     };
     let media = dir.path().join("media");
