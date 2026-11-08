@@ -628,3 +628,266 @@ async fn real_ffprobe_reads_the_reference_clips() {
         .unwrap();
     assert_eq!(again.probed, 0, "{again:?}");
 }
+
+// Moves and renames (SRV-043).
+
+/// Writes a file whose content is its own, so its fingerprint is too.
+fn write_unique(root: &Path, relative: &str) {
+    let path = root.join(relative);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, format!("content of {relative}")).unwrap();
+}
+
+/// The stored file at a path, in the library folder at `folder`.
+async fn file_in(fx: &Fixture, folder: &Path, relative: &Path) -> Option<mp_db::FileState> {
+    let folders = fx.db.library_folders(&fx.library_id).await.unwrap();
+    let folder = folders
+        .iter()
+        .find(|f| Path::new(&f.path) == folder)
+        .unwrap();
+    fx.db
+        .file_state(&folder.id, relative.to_str().unwrap())
+        .await
+        .unwrap()
+}
+
+async fn file_at(fx: &Fixture, relative: &str) -> Option<mp_db::FileState> {
+    file_in(fx, &fx.root, Path::new(relative)).await
+}
+
+#[tokio::test]
+async fn a_renamed_or_moved_file_keeps_its_id_probe_and_streams_without_a_new_probe() {
+    let fx = fixture_at(None).await;
+    for name in ["a.mkv", "b.mkv", "c.mkv"] {
+        write_unique(&fx.root, name);
+    }
+    run(&fx, Arc::new(FakeProbe::default()), &settings(2, 2))
+        .await
+        .unwrap();
+    let a = file_at(&fx, "a.mkv").await.unwrap();
+    let b = file_at(&fx, "b.mkv").await.unwrap();
+    assert!(a.fingerprint.as_deref().unwrap().starts_with("fp1:"));
+
+    // One rename in place, and one move into a new folder.
+    std::fs::rename(fx.root.join("a.mkv"), fx.root.join("A renamed.mkv")).unwrap();
+    std::fs::create_dir_all(fx.root.join("Films/B")).unwrap();
+    std::fs::rename(fx.root.join("b.mkv"), fx.root.join("Films/B/b.mkv")).unwrap();
+    let probe = Arc::new(FakeProbe::default());
+    let summary = run(&fx, probe.clone(), &settings(2, 2)).await.unwrap();
+    assert_eq!(
+        (summary.moved, summary.unchanged, summary.probed),
+        (2, 1, 0),
+        "{summary:?}"
+    );
+    assert_eq!(summary.newly_missing, 0, "a moved file isn't missing");
+    assert_eq!(
+        probe.calls.load(Ordering::SeqCst),
+        0,
+        "nothing probed again"
+    );
+
+    assert_eq!(file_at(&fx, "A renamed.mkv").await.unwrap().id, a.id);
+    let b_path = Path::new("Films").join("B").join("b.mkv");
+    assert_eq!(file_in(&fx, &fx.root, &b_path).await.unwrap().id, b.id);
+    assert!(file_at(&fx, "a.mkv").await.is_none());
+    assert_eq!(
+        fx.db.library_file_counts(&fx.library_id).await.unwrap(),
+        (3, 3),
+        "no extra rows, and the probe results stayed"
+    );
+    let streams = fx
+        .db
+        .streams_for_file_range(&fx.library_id, &a.id, &a.id)
+        .await
+        .unwrap();
+    assert_eq!(streams.len(), 1, "the streams moved with the file");
+
+    // Nothing changes on the next scan.
+    let summary = run(&fx, Arc::new(FakeProbe::default()), &settings(2, 2))
+        .await
+        .unwrap();
+    assert_eq!((summary.moved, summary.unchanged), (0, 3));
+}
+
+#[tokio::test]
+async fn a_copy_is_a_new_file_and_the_original_keeps_its_id() {
+    let fx = fixture_at(None).await;
+    write_unique(&fx.root, "a.mkv");
+    run(&fx, Arc::new(FakeProbe::default()), &settings(1, 1))
+        .await
+        .unwrap();
+    let a = file_at(&fx, "a.mkv").await.unwrap();
+
+    std::fs::copy(fx.root.join("a.mkv"), fx.root.join("copy.mkv")).unwrap();
+    let summary = run(&fx, Arc::new(FakeProbe::default()), &settings(1, 1))
+        .await
+        .unwrap();
+    assert_eq!((summary.moved, summary.probed), (0, 1), "{summary:?}");
+    assert_eq!(file_at(&fx, "a.mkv").await.unwrap().id, a.id);
+    let copy = file_at(&fx, "copy.mkv").await.unwrap();
+    assert_ne!(copy.id, a.id);
+    assert_eq!(
+        copy.fingerprint, a.fingerprint,
+        "same content, same fingerprint"
+    );
+}
+
+#[tokio::test]
+async fn a_changed_file_at_a_new_path_is_new_and_the_old_one_is_flagged_missing() {
+    let fx = fixture_at(None).await;
+    write_unique(&fx.root, "a.mkv");
+    run(&fx, Arc::new(FakeProbe::default()), &settings(1, 1))
+        .await
+        .unwrap();
+    let a = file_at(&fx, "a.mkv").await.unwrap();
+
+    std::fs::remove_file(fx.root.join("a.mkv")).unwrap();
+    std::fs::write(fx.root.join("b.mkv"), "different content").unwrap();
+    let summary = run(&fx, Arc::new(FakeProbe::default()), &settings(1, 1))
+        .await
+        .unwrap();
+    assert_eq!(
+        (summary.moved, summary.probed, summary.newly_missing),
+        (0, 1, 1)
+    );
+    assert_ne!(file_at(&fx, "b.mkv").await.unwrap().id, a.id);
+}
+
+#[tokio::test]
+async fn a_file_that_went_missing_and_turns_up_elsewhere_is_found_again() {
+    let fx = fixture_at(None).await;
+    write_unique(&fx.root, "a.mkv");
+    run(&fx, Arc::new(FakeProbe::default()), &settings(1, 1))
+        .await
+        .unwrap();
+    let a = file_at(&fx, "a.mkv").await.unwrap();
+
+    let aside = fx.root.with_extension("aside.mkv");
+    std::fs::rename(fx.root.join("a.mkv"), &aside).unwrap();
+    let summary = run(&fx, Arc::new(FakeProbe::default()), &settings(1, 1))
+        .await
+        .unwrap();
+    assert_eq!(summary.newly_missing, 1);
+
+    std::fs::create_dir_all(fx.root.join("later")).unwrap();
+    std::fs::rename(&aside, fx.root.join("later/a.mkv")).unwrap();
+    let summary = run(&fx, Arc::new(FakeProbe::default()), &settings(1, 1))
+        .await
+        .unwrap();
+    assert_eq!((summary.moved, summary.probed), (1, 0), "{summary:?}");
+    let later = Path::new("later").join("a.mkv");
+    let page = fx.db.files_page(&fx.library_id, None, 50).await.unwrap();
+    assert_eq!(page.len(), 1);
+    assert_eq!(page[0].id, a.id);
+    assert_eq!(page[0].relative_path, later.to_str().unwrap());
+    assert!(page[0].missing_since_ms.is_none(), "the flag clears");
+}
+
+#[tokio::test]
+async fn two_copies_of_one_moved_file_give_one_move_and_one_new_file() {
+    let fx = fixture_at(None).await;
+    write_unique(&fx.root, "a.mkv");
+    run(&fx, Arc::new(FakeProbe::default()), &settings(1, 1))
+        .await
+        .unwrap();
+    let a = file_at(&fx, "a.mkv").await.unwrap();
+
+    std::fs::copy(fx.root.join("a.mkv"), fx.root.join("one.mkv")).unwrap();
+    std::fs::rename(fx.root.join("a.mkv"), fx.root.join("two.mkv")).unwrap();
+    let summary = run(&fx, Arc::new(FakeProbe::default()), &settings(2, 2))
+        .await
+        .unwrap();
+    assert_eq!((summary.moved, summary.probed), (1, 1), "{summary:?}");
+    let ids = [
+        file_at(&fx, "one.mkv").await.unwrap().id,
+        file_at(&fx, "two.mkv").await.unwrap().id,
+    ];
+    assert_eq!(ids.iter().filter(|id| **id == a.id).count(), 1);
+    assert_eq!(
+        fx.db.library_file_counts(&fx.library_id).await.unwrap().0,
+        2
+    );
+}
+
+#[tokio::test]
+async fn files_scanned_before_fingerprints_get_one_and_a_later_move_is_caught() {
+    let fx = fixture_at(None).await;
+    write_unique(&fx.root, "a.mkv");
+    run(&fx, Arc::new(FakeProbe::default()), &settings(1, 1))
+        .await
+        .unwrap();
+    // As a database from before migration 0004 would be.
+    sqlx::query("UPDATE media_files SET fingerprint = NULL")
+        .execute(fx.db.pool())
+        .await
+        .unwrap();
+    let a = file_at(&fx, "a.mkv").await.unwrap();
+    assert!(a.fingerprint.is_none());
+
+    let probe = Arc::new(FakeProbe::default());
+    let summary = run(&fx, probe.clone(), &settings(1, 1)).await.unwrap();
+    assert_eq!(summary.unchanged, 1);
+    assert_eq!(
+        probe.calls.load(Ordering::SeqCst),
+        0,
+        "filled in without a probe"
+    );
+    assert!(file_at(&fx, "a.mkv").await.unwrap().fingerprint.is_some());
+
+    std::fs::rename(fx.root.join("a.mkv"), fx.root.join("b.mkv")).unwrap();
+    let summary = run(&fx, Arc::new(FakeProbe::default()), &settings(1, 1))
+        .await
+        .unwrap();
+    assert_eq!(summary.moved, 1);
+    assert_eq!(file_at(&fx, "b.mkv").await.unwrap().id, a.id);
+}
+
+#[tokio::test]
+async fn an_unplugged_folder_does_not_hand_its_files_to_another_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let (first, second) = (dir.path().join("first"), dir.path().join("second"));
+    std::fs::create_dir_all(&first).unwrap();
+    std::fs::create_dir_all(&second).unwrap();
+    let db = Db::connect(&mp_db::sqlite_url(&dir.path().join("scan.db")), 8)
+        .await
+        .unwrap();
+    db.migrate().await.unwrap();
+    let folder = |path: &Path| NewFolder {
+        path: path.to_str().unwrap().into(),
+        detected_content_type: "movies".into(),
+        detected_confidence_pct: 100,
+        is_mixed: false,
+    };
+    let library = db
+        .create_library(NewLibrary {
+            name: "Two folders".into(),
+            content_type: "movies".into(),
+            folders: vec![folder(&first), folder(&second)],
+        })
+        .await
+        .unwrap();
+    let fx = Fixture {
+        _dir: dir,
+        root: first.clone(),
+        db,
+        library_id: library.id,
+    };
+    write_unique(&first, "a.mkv");
+    run(&fx, Arc::new(FakeProbe::default()), &settings(1, 1))
+        .await
+        .unwrap();
+    let a = file_at(&fx, "a.mkv").await.unwrap();
+
+    // The first folder's disk goes away, and a copy of its file sits in the second folder.
+    std::fs::copy(first.join("a.mkv"), second.join("a.mkv")).unwrap();
+    let unplugged = first.with_extension("unplugged");
+    std::fs::rename(&first, &unplugged).unwrap();
+    let summary = run(&fx, Arc::new(FakeProbe::default()), &settings(1, 1))
+        .await
+        .unwrap();
+    assert_eq!((summary.moved, summary.folders_unreachable), (0, 1));
+    std::fs::rename(&unplugged, &first).unwrap();
+    assert_eq!(file_at(&fx, "a.mkv").await.unwrap().id, a.id);
+    let in_second = file_in(&fx, &second, Path::new("a.mkv")).await.unwrap();
+    assert_ne!(in_second.id, a.id);
+}

@@ -5,24 +5,35 @@
 //! files whose size and time are unchanged, which also makes it cheap to restart a scan that gave
 //! way to other work. A scan logs IDs and counts, never file names.
 //!
-//! File watching, fingerprints and matching come with SRV-042, SRV-043 and later tickets.
+//! A file at a path the database doesn't know might be a known file, moved or renamed (SRV-043).
+//! The scan fingerprints it ([`fingerprint`]) and looks for a stored file in the same library with
+//! the same fingerprint and size whose old path is gone. If there is one, that row moves to the new
+//! path and keeps its ID, its probe results and its streams, so whatever points at the ID still
+//! works. If the old path is still there, the new file is a copy, and gets a row of its own.
+//!
+//! File watching and matching come with SRV-042 and later tickets.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use mp_db::{Db, DbError, NewStream, ProbedFile, new_id, now_ms};
+use mp_db::{Db, DbError, FileMove, NewStream, ProbedFile, new_id, now_ms};
 use mp_jobs::{JobContext, JobError, JobHandler, Priority, Queue};
 use serde::{Deserialize, Serialize};
 use tokio::sync::{Mutex, mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 mod ffprobe;
+pub mod fingerprint;
 pub use ffprobe::FfprobeProbe;
 
 /// The job kind for a library scan.
 pub const SCAN_JOB_KIND: &str = "library.scan";
+
+/// How many stored files with one fingerprint a scan checks for a move. More than this are copies
+/// of one file, and the rest are treated as new.
+const MOVE_CANDIDATE_LIMIT: i64 = 16;
 
 /// Facts about one media file. The shared `mediainfo` crate will replace these types when the
 /// core workspace provides it, so that server and apps read tracks the same way.
@@ -119,6 +130,10 @@ pub struct ScanSummary {
     pub probed: u64,
     /// Files skipped because they hadn't changed.
     pub unchanged: u64,
+    /// Known files found at a new path, moved or renamed, that kept their ID. Not counted as
+    /// unchanged. One that also needed probing again is counted as probed too.
+    #[serde(default)]
+    pub moved: u64,
     /// Files whose probe failed. They are recorded with a code.
     pub probe_failures: u64,
     /// Files in the database no longer on disk, flagged and not deleted.
@@ -165,6 +180,7 @@ struct FolderWalk {
 struct Counters {
     probed: AtomicU64,
     unchanged: AtomicU64,
+    moved: AtomicU64,
     probe_failures: AtomicU64,
     unsupported_names: AtomicU64,
     walk_errors: AtomicU64,
@@ -258,6 +274,7 @@ pub async fn scan_library(
         files_seen: progress.walked.load(Ordering::Relaxed),
         probed: counters.probed.load(Ordering::Relaxed),
         unchanged: counters.unchanged.load(Ordering::Relaxed),
+        moved: counters.moved.load(Ordering::Relaxed),
         probe_failures: counters.probe_failures.load(Ordering::Relaxed),
         newly_missing,
         unsupported_names: counters.unsupported_names.load(Ordering::Relaxed),
@@ -405,19 +422,46 @@ impl WorkerContext {
     }
 
     async fn handle(&self, candidate: Candidate) -> Result<(), ScanError> {
-        let known = self
+        let mut known = self
             .db
             .file_state(&candidate.folder_id, &candidate.relative)
             .await?;
+        let mut fingerprint = None;
+        let mut moved = false;
+        if known.is_none() {
+            // A path we haven't seen. It might be a known file that moved or was renamed.
+            fingerprint = self.fingerprint_of(&candidate.absolute).await;
+            if let Some(fp) = fingerprint.as_deref()
+                && self.claim_move(&candidate, fp).await?
+            {
+                moved = true;
+                self.counters.moved.fetch_add(1, Ordering::Relaxed);
+                known = self
+                    .db
+                    .file_state(&candidate.folder_id, &candidate.relative)
+                    .await?;
+            }
+        }
         if let Some(known) = &known {
             let is_same = known.size_bytes == candidate.size_bytes
                 && known.modified_at_ms == candidate.modified_at_ms;
             // A timeout might be the machine being busy, so that one earns another try.
             let is_settled = known.probe_error_code.as_deref() != Some(ffprobe::TIMEOUT_CODE);
             if is_same && is_settled {
+                // Files scanned before fingerprints existed get one, so a later move is caught.
+                if known.fingerprint.is_none()
+                    && let Some(fp) = self.fingerprint_of(&candidate.absolute).await
+                {
+                    self.db.set_file_fingerprint(&known.id, &fp).await?;
+                }
                 self.db.mark_file_seen(&known.id, &self.scan_id).await?;
-                self.counters.unchanged.fetch_add(1, Ordering::Relaxed);
+                if !moved {
+                    self.counters.unchanged.fetch_add(1, Ordering::Relaxed);
+                }
                 return Ok(());
+            }
+            if fingerprint.is_none() {
+                fingerprint = self.fingerprint_of(&candidate.absolute).await;
             }
         }
         let probed =
@@ -443,6 +487,7 @@ impl WorkerContext {
                 scan_id: self.scan_id.clone(),
                 probed_at_ms: now_ms(),
                 probe_error_code: error_code,
+                fingerprint,
                 container: report.container,
                 duration_ms: report.duration_ms,
                 bit_rate_kbps: report.bit_rate_kbps,
@@ -458,6 +503,72 @@ impl WorkerContext {
         }
         Ok(())
     }
+
+    /// The file's fingerprint, or `None` if it couldn't be read in time. A file without one is
+    /// still scanned, it just can't be recognised after a move.
+    async fn fingerprint_of(&self, path: &Path) -> Option<String> {
+        let path = path.to_path_buf();
+        let read = tokio::task::spawn_blocking(move || fingerprint::of_file(&path));
+        match tokio::time::timeout(self.probe_timeout, read).await {
+            Ok(Ok(Ok(value))) => Some(value),
+            _ => None,
+        }
+    }
+
+    /// Moves a stored file with this fingerprint to the candidate's path, if its old path is gone.
+    /// Returns whether one moved.
+    async fn claim_move(
+        &self,
+        candidate: &Candidate,
+        fingerprint: &str,
+    ) -> Result<bool, ScanError> {
+        let options = self
+            .db
+            .move_candidates(
+                &self.library_id,
+                fingerprint,
+                candidate.size_bytes,
+                MOVE_CANDIDATE_LIMIT,
+            )
+            .await?;
+        for old in options {
+            let (folder, relative) = (PathBuf::from(&old.folder_path), old.relative_path.clone());
+            let gone = tokio::task::spawn_blocking(move || is_gone(&folder, &relative))
+                .await
+                .unwrap_or(false);
+            if !gone {
+                continue;
+            }
+            let change = FileMove {
+                file_id: &old.id,
+                from_folder_id: &old.folder_id,
+                from_relative_path: &old.relative_path,
+                to_folder_id: &candidate.folder_id,
+                to_relative_path: &candidate.relative,
+                modified_at_ms: candidate.modified_at_ms,
+                scan_id: &self.scan_id,
+            };
+            // Another worker may have claimed it first. Then the next option is tried.
+            if self.db.relocate_file(change).await? {
+                tracing::info!(file_id = %old.id, "known file found at a new path");
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+}
+
+/// True only when the file's folder is there and the file isn't. An unplugged disk or a folder
+/// that can't be read says nothing, so its files can't be handed to another path. Any error other
+/// than "not found" counts as still there.
+fn is_gone(folder: &Path, relative: &str) -> bool {
+    if !folder.is_dir() {
+        return false;
+    }
+    matches!(
+        std::fs::symlink_metadata(folder.join(relative)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound
+    )
 }
 
 #[derive(Serialize, Deserialize)]
@@ -545,6 +656,7 @@ impl JobHandler for ScanJobHandler {
             files_seen = summary.files_seen,
             probed = summary.probed,
             unchanged = summary.unchanged,
+            moved = summary.moved,
             probe_failures = summary.probe_failures,
             newly_missing = summary.newly_missing,
             "scan finished"

@@ -326,6 +326,7 @@ async fn files_list_shows_what_a_scan_stored() {
                 scan_id: "s".into(),
                 probed_at_ms: 0,
                 probe_error_code: None,
+                fingerprint: None,
                 container: Some("matroska".into()),
                 duration_ms: Some(1000),
                 bit_rate_kbps: None,
