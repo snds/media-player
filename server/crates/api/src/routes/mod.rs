@@ -13,6 +13,7 @@ pub(crate) mod jobs;
 pub(crate) mod libraries;
 pub(crate) mod media;
 pub(crate) mod pairing_requests;
+pub(crate) mod passkeys;
 pub(crate) mod playback;
 pub(crate) mod search;
 pub(crate) mod setup;

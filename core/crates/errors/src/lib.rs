@@ -301,6 +301,16 @@ macro_rules! error_catalogue {
             // so the core set it aside and started fresh. Unsent changes may be gone; the rest
             // comes back from the server on the next sync. Nothing for the person to do.
             StoreReset = 92, "CORE.STORE_RESET", Core, Warn, false, None, Everyone;
+
+            // Passkeys (SRV-031). The server has no address a browser would allow passkeys on
+            // (`server.public_url` unset, an IP address, or plain HTTP off localhost); `detail` says
+            // which. The ceremony ran out, was used, or was begun elsewhere: start again. The
+            // passkey's answer failed a check, such as the origin or the signature counter. The
+            // account's last way to sign in can't be removed.
+            AuthPasskeysUnavailable = 93, "AUTH.PASSKEYS_UNAVAILABLE", ServerProblem, Blocking, false, AskAdmin, Everyone;
+            AuthPasskeyCeremonyUnknown = 94, "AUTH.PASSKEY_CEREMONY_UNKNOWN", ServerProblem, Blocking, true, Retry, Everyone;
+            AuthPasskeyRejected = 95, "AUTH.PASSKEY_REJECTED", ServerProblem, Blocking, false, Retry, Everyone;
+            AuthLastSignInMethod = 96, "AUTH.LAST_SIGN_IN_METHOD", ServerProblem, Warn, false, None, Everyone;
         }
     };
 }

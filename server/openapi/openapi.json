@@ -614,6 +614,515 @@
         ]
       }
     },
+    "/api/v1/auth/passkey/begin": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Start signing in with a passkey.",
+        "description": "Anyone may call it. The options suit both a button and the browser's passkey autofill\n(`mediation: \"conditional\"`). Passkey sign-in stays open while a password lockout is on.",
+        "operationId": "begin_passkey_sign_in",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BeginPasskeySignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Options for `navigator.credentials.get()`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyCeremony"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This server has no owner yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Passkeys aren't available on this server: `AUTH.PASSKEYS_UNAVAILABLE`, and `detail` says why",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/auth/passkey/finish": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Finish signing in with a passkey.",
+        "description": "Gives the same tokens as a password sign-in, and takes `X-Token-Transport` the same way: `cookie`\nputs the refresh token in the `refresh_cookie`, and `session-cookie` on a shared computer makes\nthat cookie end when the browser closes. The ceremony must be finished from the address group that\nbegan it, and is used up whatever the outcome. A refused passkey answers `400` with\n`AUTH.PASSKEY_REJECTED`; a passkey whose signature counter went backwards is refused, as it may\nhave been copied, and the audit log records it.",
+        "operationId": "finish_passkey_sign_in",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishPasskeySignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenSet"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The passkey was refused, the ceremony is unknown or used, or a field is invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This server has no owner yet, or a cookie was asked for from another site",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such profile on that account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Passkeys aren't available on this server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/auth/passkeys": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "List the caller's passkeys.",
+        "operationId": "list_passkeys",
+        "responses": {
+          "200": {
+            "description": "The caller's passkeys",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This device can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/passkeys/begin-registration": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Start adding a passkey to the caller's account.",
+        "description": "Needs a password or passkey check on this device in the last 10 minutes, as changing the password\ndoes: otherwise `403` with `AUTH.FRESH_CHECK_REQUIRED`. The options leave out the account's other\npasskeys, so a browser doesn't make a second one on the same device.",
+        "operationId": "begin_passkey_registration",
+        "responses": {
+          "200": {
+            "description": "Options for `navigator.credentials.create()`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyCeremony"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The account has 20 passkeys already",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This device can't do that, or it needs a fresh password or passkey check",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Passkeys aren't available on this server: `AUTH.PASSKEYS_UNAVAILABLE`, and `detail` says why",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/passkeys/finish-registration": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Finish adding a passkey.",
+        "description": "The ceremony is used up whatever the outcome. A refused passkey answers `400` with\n`AUTH.PASSKEY_REJECTED`, and `detail` names the check that failed, such as `origin_mismatch`.",
+        "operationId": "finish_passkey_registration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishPasskeyRegistration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Passkey"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The passkey was refused, the ceremony is unknown or used, or a field is invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This device can't do that, or it needs a fresh password or passkey check",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Passkeys aren't available on this server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/passkeys/{passkey_id}": {
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Remove one of the caller's passkeys.",
+        "description": "Needs a fresh check, as adding one does. Refused with `409` and `AUTH.LAST_SIGN_IN_METHOD` when the\naccount has no password and this is its last passkey.",
+        "operationId": "remove_passkey",
+        "parameters": [
+          {
+            "name": "passkey_id",
+            "in": "path",
+            "description": "The passkey's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This device can't do that, or it needs a fresh password or passkey check",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller has no such passkey",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It's the account's last way to sign in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/password": {
       "post": {
         "tags": [
@@ -5086,6 +5595,20 @@
           "next_cursor": "YXVkaXR8YXVkXzAxSg"
         }
       },
+      "BeginPasskeySignIn": {
+        "type": "object",
+        "description": "A request to start signing in with a passkey.",
+        "properties": {
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Leave out to let any of this server's passkeys answer: the browser lists them, and the one\nchosen names its account. With a username, only that account's passkeys are offered. The\nanswer looks the same whether or not the account exists."
+          }
+        },
+        "example": {}
+      },
       "ChangePasswordRequest": {
         "type": "object",
         "description": "A request to change a password.",
@@ -5771,6 +6294,101 @@
         "example": {
           "code": "REQUEST.OUT_OF_RANGE",
           "field": "limit"
+        }
+      },
+      "FinishPasskeyRegistration": {
+        "type": "object",
+        "description": "A new passkey, as the browser made it.",
+        "required": [
+          "ceremony_id",
+          "name",
+          "credential"
+        ],
+        "properties": {
+          "ceremony_id": {
+            "type": "string",
+            "description": "From the begin."
+          },
+          "credential": {
+            "type": "object",
+            "description": "The `PublicKeyCredential` from `navigator.credentials.create()`, as its `toJSON()` gives it."
+          },
+          "name": {
+            "type": "string",
+            "description": "A name for it, such as the device it's on, of 1 to 100 characters."
+          }
+        },
+        "example": {
+          "ceremony_id": "mpk_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG",
+          "credential": {
+            "authenticatorAttachment": "platform",
+            "clientExtensionResults": {},
+            "id": "wRtFA2yEcZJfx9JlhL4aqw",
+            "rawId": "wRtFA2yEcZJfx9JlhL4aqw",
+            "response": {
+              "attestationObject": "o2NmbXRkbm9uZQ",
+              "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIn0",
+              "transports": [
+                "internal",
+                "hybrid"
+              ]
+            },
+            "type": "public-key"
+          },
+          "name": "Sam's iPhone"
+        }
+      },
+      "FinishPasskeySignIn": {
+        "type": "object",
+        "description": "A passkey's answer, to sign in.",
+        "required": [
+          "ceremony_id",
+          "credential",
+          "device_name",
+          "platform"
+        ],
+        "properties": {
+          "ceremony_id": {
+            "type": "string",
+            "description": "From the begin."
+          },
+          "credential": {
+            "type": "object",
+            "description": "The `PublicKeyCredential` from `navigator.credentials.get()`, as its `toJSON()` gives it."
+          },
+          "device_name": {
+            "type": "string",
+            "description": "A name for this device."
+          },
+          "platform": {
+            "type": "string",
+            "description": "What kind of device it is."
+          },
+          "profile_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Which of the account's profiles to bind. Defaults to its main profile."
+          }
+        },
+        "example": {
+          "ceremony_id": "mpk_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG",
+          "credential": {
+            "authenticatorAttachment": "platform",
+            "clientExtensionResults": {},
+            "id": "ubDFW_WToGHvtngE86jEsw",
+            "rawId": "ubDFW_WToGHvtngE86jEsw",
+            "response": {
+              "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MdAAAAAQ",
+              "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0In0",
+              "signature": "q1HdE2KejWwgMXITCI2rBzAt7XW0e9dcE",
+              "userHandle": "3q2-7wABAgMEBQYHCAkKCw"
+            },
+            "type": "public-key"
+          },
+          "device_name": "Sam's laptop",
+          "platform": "web"
         }
       },
       "GpuUse": {
@@ -7090,6 +7708,111 @@
           "items": []
         }
       },
+      "Passkey": {
+        "type": "object",
+        "description": "One of the caller's passkeys.",
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "is_synced"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "description": "When it was added."
+          },
+          "id": {
+            "type": "string",
+            "description": "The passkey's ID on this server."
+          },
+          "is_synced": {
+            "type": "boolean",
+            "description": "Whether the authenticator says it's backed up, so it syncs to its owner's other devices."
+          },
+          "last_used_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it last signed in. Left out if it never has."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name its owner gave it."
+          }
+        },
+        "example": {
+          "created_at": "2026-11-04T12:00:00Z",
+          "id": "pky_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "is_synced": true,
+          "last_used_at": "2026-11-08T09:30:00Z",
+          "name": "Sam's iPhone"
+        }
+      },
+      "PasskeyCeremony": {
+        "type": "object",
+        "description": "A begun passkey ceremony.",
+        "required": [
+          "ceremony_id",
+          "public_key",
+          "expires_in_secs"
+        ],
+        "properties": {
+          "ceremony_id": {
+            "type": "string",
+            "description": "Send this back with the finish. It works once."
+          },
+          "expires_in_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds until the ceremony runs out.",
+            "minimum": 0
+          },
+          "public_key": {
+            "type": "object",
+            "description": "The `publicKey` options in the WebAuthn JSON form. Pass them to\n`PublicKeyCredential.parseCreationOptionsFromJSON()` when adding a passkey, or\n`parseRequestOptionsFromJSON()` when signing in."
+          }
+        },
+        "example": {
+          "ceremony_id": "mpk_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG",
+          "expires_in_secs": 120,
+          "public_key": {
+            "allowCredentials": [],
+            "challenge": "9wjN2TPUrFKNcygaG8uw7w",
+            "extensions": {},
+            "hints": [],
+            "rpId": "media.example.com",
+            "timeout": 120000,
+            "userVerification": "required"
+          }
+        }
+      },
+      "PasskeyList": {
+        "type": "object",
+        "description": "The caller's passkeys.",
+        "required": [
+          "items",
+          "is_available"
+        ],
+        "properties": {
+          "is_available": {
+            "type": "boolean",
+            "description": "Whether passkeys can be added and used on this server now. False when `server.public_url`\nisn't HTTPS on a name, or `http://localhost`."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Passkey"
+            },
+            "description": "Oldest first. There are at most 20."
+          }
+        },
+        "example": {
+          "is_available": true,
+          "items": []
+        }
+      },
       "PasswordSignIn": {
         "type": "object",
         "description": "A request to sign in with a password.",
@@ -8316,7 +9039,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Sign-in methods on offer. Empty until the server has an owner. Clients must ignore unknown\nvalues."
+            "description": "Sign-in methods on offer: `password`, `device_code`, and `passkey` when `server.public_url`\nlets a browser use one. Empty until the server has an owner. Clients must ignore unknown\nvalues."
           },
           "name": {
             "type": "string",

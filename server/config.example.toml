@@ -12,6 +12,12 @@ data_dir = "server-data"
 # ranges like "10.0.0.0/8, 192.0.2.7". Empty means none: the address a request is counted against is
 # always the socket's own. Only list proxies you run. Not changeable through the admin API.
 trusted_proxies = ""
+# The address people open the server at, such as "https://media.example.com". Passkeys are tied to its
+# host name, so they work only with HTTPS on a name, or with "http://localhost" on this computer. A
+# plain IP address, or plain HTTP on any other name, leaves passkeys off, because browsers refuse them
+# there. Empty means unknown, and passkeys are off. Read once at startup: changing it later strands
+# every passkey made under the old name.
+public_url = ""
 
 [database]
 # Empty means a SQLite file in data_dir. Postgres looks like postgres://user:pass@host/name.
@@ -64,6 +70,10 @@ event_tickets_per_address = 120
 event_tickets_per_account = 60
 # Asking to pair from the local network (SRV-039), on top of device_codes_per_address.
 pairing_requests_per_address = 10
+# Passkey sign-ins and registrations (each attempt is a begin and a finish), per address, and
+# registrations or sign-ins by username, per account.
+passkeys_per_address = 60
+passkeys_per_account = 30
 # The most callers remembered at once. When full, finished windows are forgotten first, then the
 # oldest. Read once at startup.
 tracked_keys = 10000

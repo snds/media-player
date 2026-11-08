@@ -53,7 +53,10 @@ pub use types::*;
 /// 2.5 added the Swift and Kotlin constructor `startWithDataDir`, which keeps the sync state
 /// in a folder the app gives, and `ErrorCode::StoreReset`, at the end (CORE-161). `Action`'s
 /// Rust `Debug` now blanks the access token, which no binding sees.
-pub const CORE_ABI: &str = "2.5";
+///
+/// 2.6 added `ErrorCode::AuthPasskeysUnavailable`, `AuthPasskeyCeremonyUnknown`,
+/// `AuthPasskeyRejected` and `AuthLastSignInMethod`, at the end (SRV-031).
+pub const CORE_ABI: &str = "2.6";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

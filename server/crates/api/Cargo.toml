@@ -42,6 +42,8 @@ utoipa-axum.workspace = true
 
 [dev-dependencies]
 mp-dovi.workspace = true
+getrandom.workspace = true
+p256.workspace = true
 sqlx.workspace = true
 tempfile.workspace = true
 tokio-tungstenite.workspace = true
