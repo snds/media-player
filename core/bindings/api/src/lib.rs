@@ -25,7 +25,10 @@ pub use types::*;
 
 /// `core-abi` from core/01 section 8.2. MAJOR for a removal or rename, MINOR for an
 /// addition. A JavaScript host refuses to start if this differs from what it expects.
-pub const CORE_ABI: &str = "1.4";
+///
+/// 1.5 added `Action::Player`, `Action::PlayerFailed`, `PlayerEvent`, `logs_json_lines` and
+/// `restore_logs` (CORE-060, CORE-061, CORE-082).
+pub const CORE_ABI: &str = "1.5";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.
@@ -47,6 +50,10 @@ macro_rules! core_facade {
                 fn snapshot(screen: ScreenId) -> ViewState;
                 /// The `core-abi` version of this build.
                 fn abi_version() -> String;
+                /// The local log as JSON lines, oldest first, for the host to keep across restarts.
+                fn logs_json_lines() -> String;
+                /// Put back what `logs_json_lines` gave before a restart. A damaged line is skipped.
+                fn restore_logs(json_lines: String) -> ();
             }
             async_fallible {
                 /// The rare request that needs its own answer.

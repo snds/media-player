@@ -6,14 +6,31 @@
 //!
 //! Every `CoreError` the facade hands a surface is also written to the local log ring
 //! (CORE-082), with its catalogue code, so a diagnostics bundle (CORE-083) can show it later.
-//! Nothing is sent anywhere. Hosts keep the ring across restarts with
-//! [`Core::logs_json_lines`] and [`Core::restore_logs`]. Those are Rust-side hooks for now;
-//! they cross the boundary with CORE-083.
+//! Nothing is sent anywhere. Hosts keep the ring across restarts with the facade calls
+//! `logs_json_lines` and `restore_logs`.
+//!
+//! **Playback sessions (CORE-060, CORE-061).** A host reports what its player does with
+//! `Action::Player`. A [`PlaybackSession`] decides when progress saves, and each save goes
+//! through the sync engine like `ReportProgress`. Rules:
+//!
+//! - One session at a time. `started` for any item stops the session before it, saving its
+//!   last reported position. Reports for an item with no session are ignored.
+//! - A screen change is sent only when progress saved, so 1 to 4 ticks a second don't wake
+//!   every screen.
+//! - `PlayerFailed` logs the error with its catalogue code, saves the position and ends the
+//!   session.
+//! - Each session writes its own lines to the log ring (see `core_diagnostics::session`):
+//!   start, the plan, switches, seeks, pauses, stalls with how long they took, errors and the
+//!   stop. Ticks write nothing. The plan is the latest one `PlanPlayback` made: before the
+//!   session starts it is the session's `decision`; while the session runs, a new plan is a
+//!   `switch`. No line names the item, so no title or address reaches the log.
 
 use crate::types::*;
+use core_diagnostics::session::{PlanNote, SessionEvent};
 use core_diagnostics::{Level, LogEntry, LogLimits, LogRing};
 use core_sync::{
-    DeviceId, EngineConfig, ItemId, MemoryStore, ProfileId, StoreError, SyncEngine, UserAction,
+    DeviceId, EngineConfig, ItemId, MemoryStore, PlaybackSession, PlayerReport, ProfileId,
+    StoreError, SyncEngine, UserAction,
 };
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -36,6 +53,20 @@ struct Inner {
     versions: BTreeMap<String, u32>,
     problem: Option<CoreError>,
     pending: Vec<ScreenChange>,
+    /// The playback session running now, if any.
+    session: Option<ActiveSession>,
+    /// The latest plan made with no session running. The next session logs it.
+    next_plan: Option<PlanNote>,
+    sessions_started: u32,
+}
+
+struct ActiveSession {
+    item: String,
+    /// The `correlation_id` of every log line this session writes.
+    id: String,
+    tracker: PlaybackSession,
+    plan: Option<PlanNote>,
+    stalled_since_ms: Option<u64>,
 }
 
 pub struct Core {
@@ -67,12 +98,214 @@ fn screen_key(screen: &ScreenId) -> String {
     }
 }
 
+/// The log line for an error the facade hands a surface, with its catalogue code.
+fn problem_entry(error: &CoreError, now_ms: u64) -> LogEntry {
+    let CoreError::Failed {
+        code,
+        severity,
+        user_text,
+        ..
+    } = error;
+    let id = core_errors::ErrorCode::from(*code).id();
+    LogEntry::new(now_ms, log_level(*severity), "core", user_text).with_code(id)
+}
+
+fn log_level(severity: Severity) -> Level {
+    match severity {
+        Severity::Info => Level::Info,
+        Severity::Warn => Level::Warn,
+        Severity::Blocking => Level::Error,
+    }
+}
+
+fn user_action(action: Action) -> Option<(String, UserAction)> {
+    Some(match action {
+        Action::ReportProgress {
+            item,
+            position_secs,
+        } => (item, UserAction::ReportProgress { position_secs }),
+        Action::StartOver { item } => (item, UserAction::StartOver),
+        Action::PlayAgain { item } => (item, UserAction::PlayAgain),
+        Action::MarkUnwatched { item } => (item, UserAction::MarkUnwatched),
+        Action::MarkWatched { item } => (item, UserAction::MarkWatched),
+        Action::SetRating { item, rating } => (item, UserAction::SetRating(rating)),
+        Action::RemoveFromContinueWatching { item } => {
+            (item, UserAction::RemoveFromContinueWatching)
+        }
+        Action::Player { .. } | Action::PlayerFailed { .. } => return None,
+    })
+}
+
+/// What a plan said, for the session log: labels and reason codes only.
+fn plan_note(plan: &PlanView) -> PlanNote {
+    PlanNote {
+        status: match plan.status {
+            PlanStatusView::Ready => "ready",
+            PlanStatusView::Unplayable => "unplayable",
+        }
+        .to_owned(),
+        delivery: plan.delivery.clone(),
+        container: plan.delivery_container.clone(),
+        engine: plan.engine.clone(),
+        video: plan.video.clone(),
+        audio: plan.audio.clone(),
+        subtitles: plan.subtitles.clone(),
+        picture: plan.picture.clone(),
+        ladder_step: plan.ladder_step,
+        rules_version: plan.decision_rules_version,
+        reasons: plan.reasons.iter().map(|r| r.code.clone()).collect(),
+    }
+}
+
 impl Inner {
     fn touch(&mut self, screen: ScreenId) {
         let version = self.versions.entry(screen_key(&screen)).or_insert(0);
         *version += 1;
         let version = *version;
         self.pending.push(ScreenChange { screen, version });
+    }
+
+    /// Saves one user action through the sync engine, and names the screens it changed.
+    fn act(&mut self, item: String, action: UserAction, now: u64, log: &mut Vec<LogEntry>) {
+        let outcome = self.engine.act(&ItemId(item.clone()), action, now);
+        self.problem = outcome.err().map(|e| store_problem(&e));
+        self.touch(ScreenId::PlayState { item });
+        self.touch(ScreenId::SyncStatus);
+        if let Some(problem) = &self.problem {
+            log.push(problem_entry(problem, now));
+        }
+    }
+
+    /// Ends the running session, if any, at the last position its player reported.
+    fn end_session(&mut self, now: u64, log: &mut Vec<LogEntry>) {
+        let Some(mut session) = self.session.take() else {
+            return;
+        };
+        let position_secs = session.tracker.position_secs();
+        log.push(SessionEvent::Stop { position_secs }.entry(now, &session.id));
+        if let Some(save) = session
+            .tracker
+            .report(PlayerReport::Stopped { position_secs }, now)
+        {
+            self.act(session.item, save, now, log);
+        }
+    }
+
+    fn player(
+        &mut self,
+        item: String,
+        position_secs: u32,
+        event: PlayerEvent,
+        now: u64,
+        log: &mut Vec<LogEntry>,
+    ) {
+        if event == PlayerEvent::Started {
+            self.end_session(now, log);
+            self.sessions_started = self.sessions_started.wrapping_add(1);
+            let id = format!("ps-{now:x}-{}", self.sessions_started);
+            log.push(SessionEvent::Start { position_secs }.entry(now, &id));
+            let plan = self.next_plan.take();
+            if let Some(plan) = &plan {
+                log.push(SessionEvent::Decision { plan: plan.clone() }.entry(now, &id));
+            }
+            self.session = Some(ActiveSession {
+                item,
+                id,
+                tracker: PlaybackSession::start(position_secs, now),
+                plan,
+                stalled_since_ms: None,
+            });
+            return;
+        }
+        let Some(session) = self.session.as_mut().filter(|s| s.item == item) else {
+            return;
+        };
+        let id = session.id.clone();
+        let mut line = |event: SessionEvent| log.push(event.entry(now, &id));
+        let report = match event {
+            PlayerEvent::Started | PlayerEvent::Tick => PlayerReport::Tick { position_secs },
+            PlayerEvent::Seeked => {
+                line(SessionEvent::Seek { position_secs });
+                PlayerReport::Seeked { position_secs }
+            }
+            PlayerEvent::Paused => {
+                line(SessionEvent::Pause { position_secs });
+                PlayerReport::Paused { position_secs }
+            }
+            PlayerEvent::Resumed => {
+                line(SessionEvent::Resume { position_secs });
+                PlayerReport::Playing { position_secs }
+            }
+            PlayerEvent::Stopped => {
+                line(SessionEvent::Stop { position_secs });
+                PlayerReport::Stopped { position_secs }
+            }
+            PlayerEvent::Stalled => {
+                if session.stalled_since_ms.is_none() {
+                    session.stalled_since_ms = Some(now);
+                    line(SessionEvent::Stall { position_secs });
+                }
+                PlayerReport::Tick { position_secs }
+            }
+            PlayerEvent::StallEnded => {
+                let took_ms = session
+                    .stalled_since_ms
+                    .take()
+                    .map_or(0, |since| now.saturating_sub(since));
+                line(SessionEvent::StallEnd {
+                    position_secs,
+                    took_ms,
+                });
+                PlayerReport::Tick { position_secs }
+            }
+        };
+        let save = session.tracker.report(report, now);
+        if event == PlayerEvent::Stopped {
+            self.session = None;
+        }
+        if let Some(save) = save {
+            self.act(item, save, now, log);
+        }
+    }
+
+    fn player_failed(
+        &mut self,
+        item: String,
+        position_secs: u32,
+        code: &str,
+        now: u64,
+        log: &mut Vec<LogEntry>,
+    ) {
+        // Only a catalogue code reaches the log, never the host's own text.
+        let code = core_errors::ErrorCode::from_id(code.trim())
+            .unwrap_or(core_errors::ErrorCode::ApiUnknownProblem);
+        let level = log_level(code.entry().severity.into());
+        let session = self.session.take_if(|s| s.item == item);
+        log.push(SessionEvent::error_entry(
+            now,
+            session.as_ref().map(|s| s.id.as_str()),
+            position_secs,
+            code.id(),
+            level,
+        ));
+        if let Some(mut session) = session
+            && let Some(save) = session
+                .tracker
+                .report(PlayerReport::Stopped { position_secs }, now)
+        {
+            self.act(item, save, now, log);
+        }
+    }
+
+    /// A plan was made. While a session runs it is a switch; otherwise the next session's.
+    fn plan_made(&mut self, plan: PlanNote, now: u64, log: &mut Vec<LogEntry>) {
+        match &mut self.session {
+            Some(session) => {
+                let from = session.plan.replace(plan.clone());
+                log.push(SessionEvent::Switch { from, to: plan }.entry(now, &session.id));
+            }
+            None => self.next_plan = Some(plan),
+        }
     }
 }
 
@@ -88,6 +321,9 @@ impl Core {
                 versions: BTreeMap::new(),
                 problem: None,
                 pending: Vec::new(),
+                session: None,
+                next_plan: None,
+                sessions_started: 0,
             }),
             log: Mutex::new(LogRing::default()),
             time,
@@ -102,20 +338,18 @@ impl Core {
 
     /// Writes one error to the log ring, with its catalogue code.
     fn note(&self, error: &CoreError) {
-        let CoreError::Failed {
-            code,
-            severity,
-            user_text,
-            ..
-        } = error;
-        let level = match severity {
-            Severity::Info => Level::Info,
-            Severity::Warn => Level::Warn,
-            Severity::Blocking => Level::Error,
-        };
-        let id = core_errors::ErrorCode::from(*code).id();
-        let entry = LogEntry::new(self.time.now_ms(), level, "core", user_text).with_code(id);
+        let entry = problem_entry(error, self.time.now_ms());
         self.log().push(entry);
+    }
+
+    fn write_log(&self, lines: Vec<LogEntry>) {
+        if lines.is_empty() {
+            return;
+        }
+        let mut log = self.log();
+        for line in lines {
+            log.push(line);
+        }
     }
 
     /// The log ring as JSON lines, oldest first, for the host to keep in its own storage.
@@ -127,9 +361,9 @@ impl Core {
 
     /// Puts back what [`Core::logs_json_lines`] wrote before a restart, ahead of anything
     /// logged since. A damaged line is skipped, never fatal.
-    pub fn restore_logs(&self, json_lines: &str) {
+    pub fn restore_logs(&self, json_lines: String) {
         let mut log = self.log();
-        let mut ring = LogRing::from_json_lines(json_lines, LogLimits::default());
+        let mut ring = LogRing::from_json_lines(&json_lines, LogLimits::default());
         for entry in log.entries() {
             ring.push(entry.clone());
         }
@@ -145,31 +379,28 @@ impl Core {
     }
 
     pub fn dispatch(&self, action: Action) {
-        let (item, user_action) = match action {
-            Action::ReportProgress {
+        let now = self.time.now_ms();
+        let mut lines = Vec::new();
+        let mut inner = self.lock();
+        match action {
+            Action::Player {
                 item,
                 position_secs,
-            } => (item, UserAction::ReportProgress { position_secs }),
-            Action::StartOver { item } => (item, UserAction::StartOver),
-            Action::PlayAgain { item } => (item, UserAction::PlayAgain),
-            Action::MarkUnwatched { item } => (item, UserAction::MarkUnwatched),
-            Action::MarkWatched { item } => (item, UserAction::MarkWatched),
-            Action::SetRating { item, rating } => (item, UserAction::SetRating(rating)),
-            Action::RemoveFromContinueWatching { item } => {
-                (item, UserAction::RemoveFromContinueWatching)
+                event,
+            } => inner.player(item, position_secs, event, now, &mut lines),
+            Action::PlayerFailed {
+                item,
+                position_secs,
+                code,
+            } => inner.player_failed(item, position_secs, &code, now, &mut lines),
+            other => {
+                if let Some((item, action)) = user_action(other) {
+                    inner.act(item, action, now, &mut lines);
+                }
             }
-        };
-        let now = self.time.now_ms();
-        let mut inner = self.lock();
-        let outcome = inner.engine.act(&ItemId(item.clone()), user_action, now);
-        inner.problem = outcome.err().map(|e| store_problem(&e));
-        inner.touch(ScreenId::PlayState { item });
-        inner.touch(ScreenId::SyncStatus);
-        let problem = inner.problem.clone();
-        drop(inner);
-        if let Some(problem) = problem {
-            self.note(&problem);
         }
+        drop(inner);
+        self.write_log(lines);
     }
 
     pub fn snapshot(&self, screen: ScreenId) -> ViewState {
@@ -210,8 +441,15 @@ impl Core {
             }
             DirectCall::DescribeError { code } => Ok(describe_error(&code)),
         };
-        if let Err(e) = &reply {
-            self.note(e);
+        match &reply {
+            Err(e) => self.note(e),
+            Ok(DirectReply::PlaybackPlan { plan }) => {
+                let mut lines = Vec::new();
+                let now = self.time.now_ms();
+                self.lock().plan_made(plan_note(plan), now, &mut lines);
+                self.write_log(lines);
+            }
+            Ok(_) => {}
         }
         reply
     }
@@ -842,11 +1080,329 @@ mod tests {
             core_errors::ErrorCode::BadServerAddress,
             "after the restart".to_owned(),
         ));
-        restarted.restore_logs(&format!("{kept}not json\n"));
+        restarted.restore_logs(format!("{kept}not json\n"));
         let codes: Vec<_> = logged(&restarted)
             .into_iter()
             .map(|e| e.code.unwrap())
             .collect();
         assert_eq!(codes, ["CORE.STORE_FAILED", "CORE.BAD_SERVER_ADDRESS"]);
+    }
+
+    /// A clock the test moves by hand.
+    #[derive(Clone)]
+    struct Clock(std::sync::Arc<std::sync::atomic::AtomicU64>);
+
+    impl Clock {
+        fn set(&self, ms: u64) {
+            self.0.store(ms, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+
+    impl TimeSource for Clock {
+        fn now_ms(&self) -> u64 {
+            self.0.load(std::sync::atomic::Ordering::SeqCst)
+        }
+    }
+
+    const T0: u64 = 1_800_000_000_000;
+
+    fn clocked_core() -> (Core, Clock) {
+        let clock = Clock(std::sync::Arc::new(std::sync::atomic::AtomicU64::new(T0)));
+        let config = CoreConfig {
+            install_id: "install".to_owned(),
+            profile_id: "profile".to_owned(),
+            app_version: "0.0.1".to_owned(),
+            surface: "test".to_owned(),
+        };
+        let core = Core::start(config, Box::new(clock.clone())).unwrap();
+        (core, clock)
+    }
+
+    fn player(core: &Core, item: &str, position_secs: u32, event: PlayerEvent) {
+        core.dispatch(Action::Player {
+            item: item.to_owned(),
+            position_secs,
+            event,
+        });
+    }
+
+    fn position(core: &Core, item: &str) -> u32 {
+        let ViewState::PlayState { position_secs, .. } = core.snapshot(ScreenId::PlayState {
+            item: item.to_owned(),
+        }) else {
+            panic!("wrong screen");
+        };
+        position_secs
+    }
+
+    fn queued(core: &Core) -> u32 {
+        let ViewState::SyncStatus { queued_events, .. } = core.snapshot(ScreenId::SyncStatus)
+        else {
+            panic!("wrong screen");
+        };
+        queued_events
+    }
+
+    /// The playback lines in the log, as their events.
+    fn session_lines(core: &Core) -> Vec<(core_diagnostics::LogEntry, SessionEvent)> {
+        logged(core)
+            .into_iter()
+            .filter(|e| e.target == core_diagnostics::session::TARGET)
+            .map(|e| {
+                let event = serde_json::from_str(&e.message).unwrap();
+                (e, event)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn player_ticks_save_progress_every_ten_seconds_through_the_sync_engine() {
+        let (core, clock) = clocked_core();
+        player(&core, "film", 0, PlayerEvent::Started);
+        assert!(core.take_changes().is_empty(), "starting saves nothing");
+        let mut saved_at = Vec::new();
+        for s in 1..=25u32 {
+            clock.set(T0 + u64::from(s) * 1000);
+            player(&core, "film", s, PlayerEvent::Tick);
+            let changes = core.take_changes();
+            if !changes.is_empty() {
+                // A save names the item's screen and the sync status, nothing else.
+                assert_eq!(changes.len(), 2, "{changes:?}");
+                saved_at.push(position(&core, "film"));
+            }
+        }
+        assert_eq!(saved_at, [10, 20]);
+        assert_eq!(position(&core, "film"), 20);
+        assert_eq!(queued(&core), 2);
+        assert_eq!(session_lines(&core).len(), 1, "ticks write no log lines");
+    }
+
+    #[test]
+    fn pause_and_stop_save_at_once_and_nothing_saves_after_a_stop() {
+        let (core, clock) = clocked_core();
+        player(&core, "film", 100, PlayerEvent::Started);
+        clock.set(T0 + 3000);
+        player(&core, "film", 103, PlayerEvent::Paused);
+        assert_eq!(position(&core, "film"), 103);
+        clock.set(T0 + 60_000);
+        player(&core, "film", 103, PlayerEvent::Resumed);
+        clock.set(T0 + 62_000);
+        player(&core, "film", 105, PlayerEvent::Stopped);
+        assert_eq!(position(&core, "film"), 105);
+        core.take_changes();
+        clock.set(T0 + 90_000);
+        player(&core, "film", 130, PlayerEvent::Tick);
+        player(&core, "film", 131, PlayerEvent::Paused);
+        assert_eq!(position(&core, "film"), 105, "nothing saves after a stop");
+        assert!(core.take_changes().is_empty());
+    }
+
+    #[test]
+    fn reports_for_another_item_are_ignored() {
+        let (core, clock) = clocked_core();
+        player(&core, "film", 0, PlayerEvent::Started);
+        clock.set(T0 + 30_000);
+        player(&core, "other", 500, PlayerEvent::Paused);
+        player(&core, "other", 600, PlayerEvent::Stopped);
+        assert_eq!(position(&core, "other"), 0);
+        assert!(core.take_changes().is_empty());
+        // The film's session still runs.
+        player(&core, "film", 30, PlayerEvent::Tick);
+        assert_eq!(position(&core, "film"), 30);
+    }
+
+    #[test]
+    fn starting_another_item_stops_the_first_and_saves_where_it_was() {
+        let (core, clock) = clocked_core();
+        player(&core, "film", 0, PlayerEvent::Started);
+        clock.set(T0 + 4000);
+        player(&core, "film", 4, PlayerEvent::Tick);
+        clock.set(T0 + 5000);
+        player(&core, "next", 0, PlayerEvent::Started);
+        assert_eq!(position(&core, "film"), 4);
+        clock.set(T0 + 6000);
+        player(&core, "film", 6, PlayerEvent::Paused);
+        assert_eq!(position(&core, "film"), 4, "the old session is over");
+        let events: Vec<_> = session_lines(&core).into_iter().map(|(_, e)| e).collect();
+        assert_eq!(
+            events,
+            [
+                SessionEvent::Start { position_secs: 0 },
+                SessionEvent::Stop { position_secs: 4 },
+                SessionEvent::Start { position_secs: 0 },
+            ]
+        );
+    }
+
+    #[test]
+    fn a_failure_saves_the_position_and_logs_only_a_catalogue_code() {
+        let (core, clock) = clocked_core();
+        let title = "A Very Private Film Title";
+        player(&core, title, 50, PlayerEvent::Started);
+        clock.set(T0 + 2000);
+        core.dispatch(Action::PlayerFailed {
+            item: title.to_owned(),
+            position_secs: 52,
+            code: "PLAYBACK.FILE_MISSING".to_owned(),
+        });
+        assert_eq!(position(&core, title), 52);
+        player(&core, title, 60, PlayerEvent::Paused);
+        assert_eq!(position(&core, title), 52, "a failure ends the session");
+
+        // Before any session, and with a code this build doesn't know.
+        core.dispatch(Action::PlayerFailed {
+            item: "x".to_owned(),
+            position_secs: 0,
+            code: "Bearer mpa_secret_value at /films/A Very Private Film Title.mkv".to_owned(),
+        });
+        let lines = session_lines(&core);
+        let errors: Vec<_> = lines
+            .iter()
+            .filter(|(_, e)| matches!(e, SessionEvent::Error { .. }))
+            .collect();
+        assert_eq!(errors.len(), 2);
+        assert_eq!(errors[0].0.code.as_deref(), Some("PLAYBACK.FILE_MISSING"));
+        assert_eq!(errors[0].0.correlation_id, lines[0].0.correlation_id);
+        assert_eq!(errors[1].0.code.as_deref(), Some("API.UNKNOWN_PROBLEM"));
+        assert_eq!(errors[1].0.correlation_id, None);
+        let all = core.logs_json_lines();
+        for secret in ["Private", "mpa_secret", "films", ".mkv"] {
+            assert!(!all.contains(secret), "{secret} reached the log: {all}");
+        }
+    }
+
+    #[test]
+    fn a_failure_is_logged_at_the_catalogue_level() {
+        let (core, _) = clocked_core();
+        player(&core, "film", 0, PlayerEvent::Started);
+        core.dispatch(Action::PlayerFailed {
+            item: "film".to_owned(),
+            position_secs: 0,
+            code: "CORE.STORE_FAILED".to_owned(),
+        });
+        let lines = session_lines(&core);
+        let (entry, _) = lines.last().unwrap();
+        assert_eq!(entry.code.as_deref(), Some("CORE.STORE_FAILED"));
+        assert_eq!(entry.level, Level::Error);
+    }
+
+    #[test]
+    fn the_session_log_tells_the_whole_story_under_one_id() {
+        let (core, clock) = clocked_core();
+        let request = include_str!("../../../scripts/smoke/plan-request.json").to_owned();
+        let plan = |core: &Core| {
+            let Ok(DirectReply::PlaybackPlan { plan }) = now(core.call(DirectCall::PlanPlayback {
+                request_json: request.clone(),
+            })) else {
+                panic!("no plan");
+            };
+            plan
+        };
+        let first = plan(&core);
+        assert!(
+            session_lines(&core).is_empty(),
+            "a plan alone writes nothing"
+        );
+        player(&core, "film", 0, PlayerEvent::Started);
+        clock.set(T0 + 1000);
+        player(&core, "film", 1, PlayerEvent::Stalled);
+        clock.set(T0 + 1500);
+        player(&core, "film", 1, PlayerEvent::Stalled);
+        clock.set(T0 + 3500);
+        player(&core, "film", 1, PlayerEvent::StallEnded);
+        clock.set(T0 + 4000);
+        player(&core, "film", 600, PlayerEvent::Seeked);
+        let again = plan(&core);
+        clock.set(T0 + 5000);
+        player(&core, "film", 601, PlayerEvent::Paused);
+        player(&core, "film", 601, PlayerEvent::Resumed);
+        clock.set(T0 + 9000);
+        player(&core, "film", 605, PlayerEvent::Stopped);
+
+        let lines = session_lines(&core);
+        let id = lines[0].0.correlation_id.clone().expect("a session id");
+        assert!(id.starts_with("ps-"), "{id}");
+        assert!(
+            lines
+                .iter()
+                .all(|(e, _)| e.correlation_id.as_ref() == Some(&id))
+        );
+        let events: Vec<_> = lines.iter().map(|(_, e)| e.clone()).collect();
+        let note = plan_note(&first);
+        assert_eq!(note.reasons[0], first.reasons[0].code);
+        assert_eq!(
+            events,
+            [
+                SessionEvent::Start { position_secs: 0 },
+                SessionEvent::Decision { plan: note.clone() },
+                SessionEvent::Stall { position_secs: 1 },
+                SessionEvent::StallEnd {
+                    position_secs: 1,
+                    took_ms: 2500
+                },
+                SessionEvent::Seek { position_secs: 600 },
+                SessionEvent::Switch {
+                    from: Some(note),
+                    to: plan_note(&again)
+                },
+                SessionEvent::Pause { position_secs: 601 },
+                SessionEvent::Resume { position_secs: 601 },
+                SessionEvent::Stop { position_secs: 605 },
+            ]
+        );
+        assert_eq!(lines[2].0.level, Level::Warn, "a stall is a warning");
+        assert_eq!(position(&core, "film"), 605);
+
+        // The next session has its own id, and no plan of its own yet.
+        player(&core, "film", 605, PlayerEvent::Started);
+        let lines = session_lines(&core);
+        let (last, event) = lines.last().unwrap();
+        assert_eq!(*event, SessionEvent::Start { position_secs: 605 });
+        assert_ne!(last.correlation_id.as_ref(), Some(&id));
+    }
+
+    #[test]
+    fn a_stall_end_with_no_stall_seen_took_no_time() {
+        let (core, clock) = clocked_core();
+        player(&core, "film", 0, PlayerEvent::Started);
+        clock.set(T0 + 7000);
+        player(&core, "film", 7, PlayerEvent::StallEnded);
+        let (_, event) = session_lines(&core).pop().unwrap();
+        assert_eq!(
+            event,
+            SessionEvent::StallEnd {
+                position_secs: 7,
+                took_ms: 0
+            }
+        );
+    }
+
+    #[test]
+    fn player_actions_and_the_log_cross_the_json_boundary() {
+        let (core, clock) = clocked_core();
+        let started = r#"[{"type":"player","item":"film","positionSecs":0,"event":"started"}]"#;
+        assert_eq!(
+            now(crate::router::invoke(&core, "dispatch", started)),
+            r#"{"ok":null}"#
+        );
+        clock.set(T0 + 2000);
+        let paused = r#"[{"type":"player","item":"film","positionSecs":42,"event":"paused"}]"#;
+        now(crate::router::invoke(&core, "dispatch", paused));
+        assert_eq!(position(&core, "film"), 42);
+        let failed = r#"[{"type":"playerFailed","item":"film","positionSecs":42,"code":"x"}]"#;
+        now(crate::router::invoke(&core, "dispatch", failed));
+
+        let reply = now(crate::router::invoke(&core, "logs_json_lines", "null"));
+        let reply: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        let kept = reply["ok"].as_str().unwrap().to_owned();
+        assert_eq!(kept.lines().count(), 3, "{kept}");
+
+        let (restarted, _) = clocked_core();
+        let args = serde_json::to_string(&[&kept]).unwrap();
+        assert_eq!(
+            now(crate::router::invoke(&restarted, "restore_logs", &args)),
+            r#"{"ok":null}"#
+        );
+        assert_eq!(restarted.logs_json_lines(), kept);
     }
 }

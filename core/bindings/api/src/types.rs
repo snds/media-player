@@ -28,6 +28,36 @@ api_enum! {
         MarkWatched { item: String },
         SetRating { item: String, rating: u8 },
         RemoveFromContinueWatching { item: String },
+        /// What the player did, at 1 to 4 a second at most (CORE-060). The core decides when
+        /// progress saves: at least every 10 s while playing, and on pause and stop. Each save
+        /// goes through the sync engine, like `ReportProgress`. One session runs at a time:
+        /// `started` for another item stops the one before, and reports for any other item
+        /// are ignored.
+        Player { item: String, position_secs: u32, event: PlayerEvent },
+        /// Playback failed with this error catalogue code, such as one the server sent. Saves
+        /// the position and ends the session. A code this build doesn't know is logged as
+        /// `API.UNKNOWN_PROBLEM`.
+        PlayerFailed { item: String, position_secs: u32, code: String },
+    }
+}
+
+api_names! {
+    /// What a player reports with `Action::Player`.
+    pub enum PlayerEvent {
+        /// Playback began. This position counts as saved already.
+        Started,
+        /// A regular update while playing.
+        Tick,
+        /// The person jumped. The next save sends the new position.
+        Seeked,
+        Paused,
+        Resumed,
+        /// Playback ended, or the person left the player.
+        Stopped,
+        /// The player stopped to buffer.
+        Stalled,
+        /// Buffering ended.
+        StallEnded,
     }
 }
 
