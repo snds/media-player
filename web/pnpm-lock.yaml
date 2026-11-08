@@ -32,6 +32,15 @@ importers:
       '@ds/tokens':
         specifier: link:../../../tokens
         version: link:../../../tokens
+      '@web/api':
+        specifier: workspace:*
+        version: link:../../packages/api
+      '@web/capabilities':
+        specifier: workspace:*
+        version: link:../../packages/capabilities
+      '@web/player':
+        specifier: workspace:*
+        version: link:../../packages/player
       '@web/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -51,6 +60,28 @@ importers:
       vite-plugin-solid:
         specifier: 2.11.15
         version: 2.11.15(solid-js@1.9.18)(vite@8.3.5(@types/node@24.19.2))
+
+  e2e:
+    dependencies:
+      '@web/api':
+        specifier: workspace:*
+        version: link:../packages/api
+      '@web/capabilities':
+        specifier: workspace:*
+        version: link:../packages/capabilities
+      '@web/player':
+        specifier: workspace:*
+        version: link:../packages/player
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      playwright-core:
+        specifier: 1.64.1
+        version: 1.64.1
+      vite:
+        specifier: 8.3.5
+        version: 8.3.5(@types/node@24.19.2)
 
   packages/api:
     dependencies:
