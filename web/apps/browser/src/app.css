@@ -70,6 +70,15 @@ body {
   font: var(--type-body);
 }
 
+.app__check {
+  display: flex;
+  gap: var(--size-space-sm);
+  align-items: center;
+  min-block-size: var(--size-hit-min);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-letter-spacing);
+}
+
 .app__list {
   display: grid;
   gap: var(--size-space-xs);

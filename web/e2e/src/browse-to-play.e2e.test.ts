@@ -299,21 +299,62 @@ describe('Browse to play in the app', () => {
     await page.close();
   });
 
-  it('WEB-011, WEB-105: a reload stays signed in and shows the saved libraries before the server answers; sign-out deletes them', async () => {
-    const page = await browser.newPage();
-    const signInHere = async () => {
-      await page.getByLabel('Username').fill(OWNER.username);
-      await page.getByLabel('Password').fill(OWNER.password);
-      await page.getByRole('button', { name: 'Sign in' }).click();
-    };
+  /** Everything this page's script can read of storage: sessionStorage, localStorage and every IndexedDB value. */
+  const readableStorage = (page: Page) =>
+    page.evaluate(async () => {
+      const all: unknown[] = [Object.entries(sessionStorage), Object.entries(localStorage)];
+      for (const info of await indexedDB.databases()) {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const open = indexedDB.open(info.name!);
+          open.onsuccess = () => resolve(open.result);
+          open.onerror = () => reject(open.error);
+        });
+        for (const name of Array.from(db.objectStoreNames)) {
+          all.push(
+            await new Promise((resolve, reject) => {
+              const r = db.transaction(name).objectStore(name).getAll();
+              r.onsuccess = () => resolve(r.result);
+              r.onerror = () => reject(r.error);
+            }),
+          );
+        }
+        db.close();
+      }
+      return JSON.stringify(all);
+    });
+
+  const signInOn = async (page: Page, shared = false) => {
+    await page.getByLabel('Username').fill(OWNER.username);
+    await page.getByLabel('Password').fill(OWNER.password);
+    if (shared) await page.getByLabel('This is a shared computer').check();
+    await page.getByRole('button', { name: 'Sign in' }).click();
+  };
+
+  it('WEB-011, WEB-105: a reload stays signed in from the HttpOnly cookie and shows the saved libraries before the server answers; sign-out deletes them', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
     await page.goto(`${front.origin}/`);
-    await signInHere();
+    await signInOn(page);
     await page.getByRole('button', { name: 'Films' }).waitFor();
     // Saved once the status line goes: the read finishes after the cache write.
     await page.getByRole('status').waitFor({ state: 'detached' });
 
-    // A reload keeps the sign-in: the tab's refresh token is swapped for a new pair, and the libraries
-    // show from the cache with no sign-in form. The libraries answer is held back this time.
+    // The refresh token is a cookie script can't see: HttpOnly, Secure, SameSite=Strict, sent only to
+    // the refresh and sign-out paths. The sign-in answer had no refresh token in it.
+    const signInCall = front.seen.filter((s) => s.url === '/api/v1/auth/password').at(-1)!;
+    expect(signInCall.headers['x-token-transport']).toBe('cookie');
+    const cookies = (await context.cookies()).filter((c) => c.name === 'mp_refresh');
+    expect(cookies.map((c) => c.path).sort()).toEqual(['/api/v1/auth/refresh', '/api/v1/auth/sign-out']);
+    for (const c of cookies) {
+      expect(c).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Strict' });
+      expect(c.value).toMatch(/^mpr_/);
+      // Kept for the refresh token's life, not just this browser session.
+      expect(c.expires).toBeGreaterThan(Date.now() / 1000 + 86_400);
+    }
+    expect(await page.evaluate(() => document.cookie)).not.toContain('mp_refresh');
+
+    // A reload keeps the sign-in: the cookie is swapped for a new pair, and the libraries show from the
+    // cache with no sign-in form. The libraries answer is held back this time.
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
     let held = 0;
@@ -333,14 +374,31 @@ describe('Browse to play in the app', () => {
     await page.unroute('**/api/v1/libraries');
     const refreshes = front.seen.slice(from).filter((s) => s.url === '/api/v1/auth/refresh');
     expect(refreshes.map((s) => s.status)).toEqual([200]);
+    expect(refreshes[0]!.headers['x-token-transport']).toBe('cookie');
+    expect(refreshes[0]!.headers.cookie).toMatch(/mp_refresh=mpr_/);
+    expect(refreshes[0]!.body).toBe('');
     expect(front.seen.slice(from).some((s) => s.url === '/api/v1/auth/password')).toBe(false);
-    // Only the refresh token is kept, in this tab; the access token stays in memory, and no token is in a URL.
-    const kept = await page.evaluate(() => JSON.stringify(Object.entries(sessionStorage)));
-    expect(kept).toMatch(/mpr_/);
-    expect(kept).not.toMatch(/mpa_/);
+    // The cookie goes only where it's needed.
+    for (const s of front.seen.slice(from).filter((s) => s.url !== '/api/v1/auth/refresh')) expect(s.headers.cookie ?? '').not.toContain('mp_refresh');
+    // No token anywhere script can read: no storage, no IndexedDB, no document.cookie, no URL.
+    const readable = await readableStorage(page);
+    expect(readable).not.toMatch(/mp[ar]_/);
+    expect(await page.evaluate(() => document.cookie)).not.toContain('mp_refresh');
     for (const s of front.seen.slice(from)) expect(s.url).not.toMatch(/mp[ar]_|token=|Bearer/i);
 
-    // Sign out, and nothing of this account is left in the browser's cache.
+    // A second tab is signed in too, from the same cookie. Then the first tab reloads on the cookie the
+    // second one swapped, and nothing looks like a reused token.
+    const second = await context.newPage();
+    await second.goto(`${front.origin}/`);
+    await second.getByRole('button', { name: 'Films' }).waitFor();
+    expect(await second.getByLabel('Username').count()).toBe(0);
+    await page.reload();
+    await page.getByRole('button', { name: 'Films' }).waitFor();
+    await second.close();
+    expect(front.seen.slice(from).filter((s) => s.url === '/api/v1/auth/refresh').map((s) => s.status)).toEqual([200, 200, 200]);
+
+    // Sign out, and nothing of this account is left in the browser's cache, nor the cookie.
+    await page.getByRole('status').waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Sign out' }).click();
     await page.getByRole('heading', { name: 'Sign in' }).waitFor();
     await page.getByRole('status').waitFor({ state: 'detached' });
@@ -356,12 +414,33 @@ describe('Browse to play in the app', () => {
         }),
     );
     expect(left).toBe(0);
-    // Signed out on the server too, and nothing to pick up after another reload.
-    expect(front.seen.filter((s) => s.url === '/api/v1/auth/sign-out').at(-1)?.status).toBe(204);
-    expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+    // Signed out on the server, which cleared the cookie, and nothing to pick up after another reload.
+    const out = front.seen.filter((s) => s.url === '/api/v1/auth/sign-out').at(-1)!;
+    expect(out.status).toBe(204);
+    expect(out.headers.authorization).toBeUndefined();
+    expect((await context.cookies()).filter((c) => c.name === 'mp_refresh')).toEqual([]);
+    expect(await page.evaluate(() => sessionStorage.length + localStorage.length)).toBe(0);
     await page.reload();
     await page.getByRole('heading', { name: 'Sign in' }).waitFor();
-    await page.close();
+    await context.close();
+  });
+
+  it('WEB-105: on a shared computer the cookie ends with the browser, and a reload still stays signed in', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto(`${front.origin}/`);
+    await signInOn(page, true);
+    await page.getByRole('button', { name: 'Films' }).waitFor();
+    expect(front.seen.filter((s) => s.url === '/api/v1/auth/password').at(-1)!.headers['x-token-transport']).toBe('session-cookie');
+    const cookies = (await context.cookies()).filter((c) => c.name === 'mp_refresh');
+    expect(cookies).toHaveLength(2);
+    // -1: a session cookie, which the browser drops when it closes.
+    for (const c of cookies) expect(c).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Strict', expires: -1 });
+    await page.reload();
+    await page.getByRole('button', { name: 'Films' }).waitFor();
+    for (const c of (await context.cookies()).filter((c) => c.name === 'mp_refresh')) expect(c.expires).toBe(-1);
+    expect(await readableStorage(page)).not.toMatch(/mp[ar]_/);
+    await context.close();
   });
 });
 

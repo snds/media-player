@@ -65,6 +65,28 @@ export interface paths {
         patch: operations["update_config"];
         trace?: never;
     };
+    "/api/v1/admin/playback-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the playback sessions running now.
+         * @description Needs the right to manage playback (SRV-286). It lists the caller's own sessions and those it may
+         *     stop: everyone's for the owner, and for an admin their own account's and those of accounts below
+         *     admin. Sessions live in memory, so a restart empties this list.
+         */
+        get: operations["list_playback_sessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/sync/compaction": {
         parameters: {
             query?: never;
@@ -586,8 +608,13 @@ export interface paths {
         /**
          * Stop a playback session.
          * @description Stops its FFmpeg, deletes what it made, and cuts any stream it's sending. A direct-play session has
-         *     nothing running, so stopping it frees its place in the profile's streams and cuts any read of its file. Only the account and
-         *     profile it belongs to can do this. No role has a permission that covers other people's playback yet.
+         *     nothing running, so stopping it frees its place in the profile's streams and cuts any read of its
+         *     file. A cut stream's connection is closed too, even if its player has stopped reading.
+         *
+         *     The session's own account and profile can always stop it. Someone with the right to manage playback
+         *     can stop other people's (SRV-286): the owner anyone's, an admin their own account's and those of
+         *     accounts below admin. That stop is written to the audit log. To anyone else, a session that isn't
+         *     theirs answers just as one that doesn't exist.
          */
         delete: operations["stop_playback_session"];
         options?: never;
@@ -2042,6 +2069,47 @@ export interface components {
             severity: components["schemas"]["PlaybackSeverity"];
         };
         /**
+         * @description One page of playback sessions.
+         * @example {
+         *       "items": [],
+         *       "next_cursor": "c2Vzc2lvbnN8MDFK"
+         *     }
+         */
+        PlaybackSessionList: {
+            /** @description The sessions, in ID order. */
+            items: components["schemas"]["PlaybackSessionSummary"][];
+            /** @description Pass this as `cursor` for the next page. Left out on the last page. */
+            next_cursor?: string | null;
+        };
+        /**
+         * @description One playback session, as an admin sees it.
+         * @example {
+         *       "device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "file_id": "fil_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "id": "01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "runs_ffmpeg": false,
+         *       "started_at": "2026-11-07T20:00:00Z",
+         *       "user_id": "usr_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+         *     }
+         */
+        PlaybackSessionSummary: {
+            /** @description The device that started it. */
+            device_id: string;
+            /** @description The library file it plays. */
+            file_id?: string | null;
+            /** @description The session. Stop it with `DELETE /api/v1/playback/sessions/{session_id}`. */
+            id: string;
+            /** @description The profile it plays for. */
+            profile_id: string;
+            /** @description Whether the server runs FFmpeg for it. If not, it's direct play of the original file. */
+            runs_ffmpeg: boolean;
+            /** @description When it started. */
+            started_at: string;
+            /** @description The account it belongs to. */
+            user_id: string;
+        };
+        /**
          * @description Who a reason is for.
          * @enum {string}
          */
@@ -2940,6 +3008,61 @@ export interface operations {
                 };
             };
             /** @description A setting is unknown, fixed or invalid; the problem names it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_playback_sessions: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Items per page. Default 50, maximum 200.
+                 * @example 50
+                 */
+                limit?: number;
+                /** @description `next_cursor` from the previous page. Leave out for the first page. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of sessions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackSessionList"];
+                };
+            };
+            /** @description Bad `limit` or `cursor` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4302,7 +4425,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description This profile has no such session */
+            /** @description This caller has no such session, or no say over it */
             404: {
                 headers: {
                     [name: string]: unknown;

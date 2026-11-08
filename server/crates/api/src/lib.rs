@@ -24,6 +24,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 mod authn;
+pub mod connection;
 mod extract;
 mod media_files;
 mod middleware;
@@ -199,6 +200,7 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(routes::media::get_media_session_file))
         .routes(routes!(routes::media::get_media_file))
         .routes(routes!(routes::media::stop_playback_session))
+        .routes(routes!(routes::media::list_playback_sessions))
         .routes(routes!(routes::playback::start_playback_session))
         .split_for_parts();
     (router, refresh_body_is_optional(doc))

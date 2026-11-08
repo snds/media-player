@@ -48,9 +48,11 @@ function fail(response: Response, error: unknown): never {
   throw new ApiProblem(response.status, problem);
 }
 
-export async function signIn(client: ApiClient, username: string, password: string): Promise<TokenSet> {
+/** Signs in with a password. `headers` is for the app's `X-Token-Transport` (see session.ts). */
+export async function signIn(client: ApiClient, username: string, password: string, headers: Record<string, string> = {}): Promise<TokenSet> {
   const { data, error, response } = await client.POST('/api/v1/auth/password', {
     body: { username, password, device_name: DEVICE_NAME, platform: PLATFORM },
+    headers,
   });
   if (data) return data;
   return fail(response, error);

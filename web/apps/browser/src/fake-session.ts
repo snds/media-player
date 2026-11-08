@@ -1,5 +1,5 @@
-// Stand-ins for the browser pieces a sign-in uses, for tests: sessionStorage, the clock and timers, and
-// Web Locks shared between "tabs".
+// Stand-ins for the browser pieces a sign-in uses, for tests: sessionStorage (where the old stopgap kept a
+// refresh token), the clock and timers, and Web Locks shared between "tabs".
 import type { LocksLike, StorageLike } from './session';
 
 /** sessionStorage as a Map, readable by the test. */
@@ -39,8 +39,11 @@ export function manualTime() {
 export function fakeLocks(): LocksLike & { held: Set<string> } {
   const held = new Set<string>();
   const queues = new Map<string, (() => void)[]>();
-  const request = ((name: string, options: LockOptions, callback: LockGrantedCallback<unknown>) =>
+  const request = ((name: string, second: LockOptions | LockGrantedCallback<unknown>, third?: LockGrantedCallback<unknown>) =>
     new Promise<unknown>((resolve, reject) => {
+      // Like the real one: (name, callback) or (name, options, callback).
+      const options: LockOptions = typeof second === 'function' ? {} : second;
+      const callback = (typeof second === 'function' ? second : third)!;
       const grant = () => {
         held.add(name);
         Promise.resolve(callback({ name, mode: 'exclusive' } as Lock))

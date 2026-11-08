@@ -2,13 +2,14 @@
 
 use std::time::Instant;
 
-use axum::extract::{MatchedPath, Request, State};
+use axum::extract::{ConnectInfo, MatchedPath, Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use tracing::Instrument;
 
 use crate::AppState;
+use crate::connection::Peer;
 use crate::problem::ApiError;
 
 tokio::task_local! {
@@ -24,7 +25,14 @@ pub(crate) fn current_correlation_id() -> String {
 ///
 /// The line carries the route pattern, never the real URI, whose query could hold a secret and
 /// whose path could name a file. The ID is always ours, so a client can't write into the log.
-pub(crate) async fn request_context(request: Request, next: Next) -> Response {
+///
+/// A connection accepted through [`crate::connection::Listener`] also gives each request its peer's
+/// address, as the rest of the server reads it, and what closes the connection.
+pub(crate) async fn request_context(mut request: Request, next: Next) -> Response {
+    if let Some(ConnectInfo(peer)) = request.extensions().get::<ConnectInfo<Peer>>().cloned() {
+        request.extensions_mut().insert(ConnectInfo(peer.addr()));
+        request.extensions_mut().insert(peer.closer());
+    }
     let id = format!("req_{}", ulid::Ulid::generate());
     let method = request.method().clone();
     let route = request

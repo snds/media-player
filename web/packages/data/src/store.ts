@@ -60,6 +60,8 @@ export interface CacheStore {
   put(scope: string, key: string, value: unknown): Promise<void>;
   /** Deletes every entry in a scope, as at sign-out. Never throws. */
   clearScope(scope: string): Promise<void>;
+  /** Deletes every entry, for a sign-in that ended when nobody knows whose it was. Never throws. */
+  clearAll(): Promise<void>;
   /** Whether this store really keeps anything. False when IndexedDB is missing or refused. */
   readonly persistent: boolean;
   close(): void;
@@ -70,6 +72,7 @@ export const noCache: CacheStore = {
   get: async () => undefined,
   put: async () => {},
   clearScope: async () => {},
+  clearAll: async () => {},
   persistent: false,
   close: () => {},
 };
@@ -228,6 +231,17 @@ export async function openCache(options: OpenOptions = {}): Promise<CacheStore> 
         await done(t);
       } catch {
         // Nothing more to do: a scope that can't be cleared also can't be read without signing in.
+      }
+    },
+
+    async clearAll(): Promise<void> {
+      const t = tx('readwrite');
+      if (!t) return;
+      try {
+        t.objectStore(STORE).clear();
+        await done(t);
+      } catch {
+        // As for clearScope.
       }
     },
 

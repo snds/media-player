@@ -31,8 +31,11 @@ use tokio_util::sync::CancellationToken;
 const SESSION_IDLE_LIMIT: Duration = Duration::from_secs(10 * 60);
 /// How often idle sessions are looked for.
 const SESSION_REAP_EVERY: Duration = Duration::from_secs(60);
-/// How long connections get to finish once the server is stopping. A client that has stopped reading
-/// would otherwise hold the server open for as long as it stayed connected.
+/// How long connections get to finish once the server is stopping. Streams, direct-play reads and
+/// downloads are cut by `stop_all`, and their connections close even when nobody is reading them
+/// (SRV-287), so they don't wait for this. It's left for a client that stopped reading partway through
+/// a short answer, such as one segment, which would otherwise hold the server open for as long as it
+/// stayed connected.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(10);
 
 fn main() -> ExitCode {
@@ -234,8 +237,11 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
 
     let stop = shutdown.clone();
     let stopping_sessions = playback.clone();
-    // The peer address is what sign-in limits count against. Forwarded headers are never read.
-    let app = mp_api::router(state).into_make_service_with_connect_info::<std::net::SocketAddr>();
+    // The peer address is what sign-in limits count against. Forwarded headers are never read. A cut
+    // response closes its connection through the listener (SRV-287).
+    let app =
+        mp_api::router(state).into_make_service_with_connect_info::<mp_api::connection::Peer>();
+    let listener = mp_api::connection::Listener::new(listener);
     let served = axum::serve(listener, app).with_graceful_shutdown(async move {
         wait_for_signal().await;
         stop.cancel();

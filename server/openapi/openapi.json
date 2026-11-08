@@ -224,6 +224,87 @@
         ]
       }
     },
+    "/api/v1/admin/playback-sessions": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List the playback sessions running now.",
+        "description": "Needs the right to manage playback (SRV-286). It lists the caller's own sessions and those it may\nstop: everyone's for the owner, and for an admin their own account's and those of accounts below\nadmin. Sessions live in memory, so a restart empties this list.",
+        "operationId": "list_playback_sessions",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Items per page. Default 50, maximum 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1
+            },
+            "example": 50
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the previous page. Leave out for the first page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of sessions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackSessionList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad `limit` or `cursor`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/sync/compaction": {
       "post": {
         "tags": [
@@ -1978,7 +2059,7 @@
           "playback"
         ],
         "summary": "Stop a playback session.",
-        "description": "Stops its FFmpeg, deletes what it made, and cuts any stream it's sending. A direct-play session has\nnothing running, so stopping it frees its place in the profile's streams and cuts any read of its file. Only the account and\nprofile it belongs to can do this. No role has a permission that covers other people's playback yet.",
+        "description": "Stops its FFmpeg, deletes what it made, and cuts any stream it's sending. A direct-play session has\nnothing running, so stopping it frees its place in the profile's streams and cuts any read of its\nfile. A cut stream's connection is closed too, even if its player has stopped reading.\n\nThe session's own account and profile can always stop it. Someone with the right to manage playback\ncan stop other people's (SRV-286): the owner anyone's, an admin their own account's and those of\naccounts below admin. That stop is written to the audit log. To anyone else, a session that isn't\ntheirs answers just as one that doesn't exist.",
         "operationId": "stop_playback_session",
         "parameters": [
           {
@@ -2006,7 +2087,7 @@
             }
           },
           "404": {
-            "description": "This profile has no such session",
+            "description": "This caller has no such session, or no say over it",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5475,6 +5556,87 @@
           "message": "This Dolby Vision file was converted to a form this device can play.",
           "params": {},
           "severity": "diagnostic"
+        }
+      },
+      "PlaybackSessionList": {
+        "type": "object",
+        "description": "One page of playback sessions.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlaybackSessionSummary"
+            },
+            "description": "The sessions, in ID order."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass this as `cursor` for the next page. Left out on the last page."
+          }
+        },
+        "example": {
+          "items": [],
+          "next_cursor": "c2Vzc2lvbnN8MDFK"
+        }
+      },
+      "PlaybackSessionSummary": {
+        "type": "object",
+        "description": "One playback session, as an admin sees it.",
+        "required": [
+          "id",
+          "user_id",
+          "profile_id",
+          "device_id",
+          "started_at",
+          "runs_ffmpeg"
+        ],
+        "properties": {
+          "device_id": {
+            "type": "string",
+            "description": "The device that started it."
+          },
+          "file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The library file it plays."
+          },
+          "id": {
+            "type": "string",
+            "description": "The session. Stop it with `DELETE /api/v1/playback/sessions/{session_id}`."
+          },
+          "profile_id": {
+            "type": "string",
+            "description": "The profile it plays for."
+          },
+          "runs_ffmpeg": {
+            "type": "boolean",
+            "description": "Whether the server runs FFmpeg for it. If not, it's direct play of the original file."
+          },
+          "started_at": {
+            "type": "string",
+            "description": "When it started."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The account it belongs to."
+          }
+        },
+        "example": {
+          "device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "file_id": "fil_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "id": "01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "runs_ffmpeg": false,
+          "started_at": "2026-11-07T20:00:00Z",
+          "user_id": "usr_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
         }
       },
       "PlaybackSeverity": {

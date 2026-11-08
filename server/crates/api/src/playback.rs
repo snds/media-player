@@ -192,7 +192,56 @@ struct FactsKey {
 struct Entry {
     owner: Owner,
     device_id: String,
+    started_at_ms: i64,
     kind: EntryKind,
+}
+
+impl Entry {
+    fn new(owner: &Principal, kind: EntryKind) -> Entry {
+        Entry {
+            owner: Owner::of(owner),
+            device_id: owner.device_id.clone(),
+            started_at_ms: mp_db::now_ms(),
+            kind,
+        }
+    }
+
+    fn summary(&self, id: &str) -> SessionSummary {
+        let (runs_ffmpeg, file_id) = match &self.kind {
+            EntryKind::Ffmpeg { file_id } => (true, file_id.clone()),
+            EntryKind::Direct { file_id, .. } => (false, Some(file_id.clone())),
+        };
+        SessionSummary {
+            id: id.to_owned(),
+            user_id: self.owner.user_id.clone(),
+            profile_id: self.owner.profile_id.clone(),
+            device_id: self.device_id.clone(),
+            started_at_ms: self.started_at_ms,
+            runs_ffmpeg,
+            file_id,
+        }
+    }
+}
+
+/// Who a session belongs to and what it plays, for an admin's list (SRV-286).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SessionSummary {
+    pub id: String,
+    pub user_id: String,
+    pub profile_id: String,
+    pub device_id: String,
+    pub started_at_ms: i64,
+    /// FFmpeg makes what it sends. Otherwise it's direct play of the original file.
+    pub runs_ffmpeg: bool,
+    /// The library file. `None` only for a session registered by hand, as tests do.
+    pub file_id: Option<String>,
+}
+
+impl SessionSummary {
+    /// Whether it belongs to this caller's own account and profile.
+    pub fn is_of(&self, caller: &Principal) -> bool {
+        self.user_id == caller.user_id && self.profile_id == caller.profile_id
+    }
 }
 
 enum EntryKind {
@@ -294,6 +343,8 @@ pub struct Playback {
     abilities: RwLock<Option<Arc<KnownAbilities>>>,
     probe: Option<Arc<dyn MediaProbe>>,
     facts: Mutex<HashMap<FactsKey, MediaFacts>>,
+    /// Cancelled by [`Playback::stop_all`], which cuts every download, then replaced.
+    downloads: Mutex<CancellationToken>,
 }
 
 impl Playback {
@@ -324,6 +375,7 @@ impl Playback {
             abilities: RwLock::new(abilities.map(Arc::new)),
             probe,
             facts: Mutex::default(),
+            downloads: Mutex::default(),
         }
     }
 
@@ -482,13 +534,12 @@ impl Playback {
         }
         book.entries.insert(
             session_id.to_owned(),
-            Entry {
-                owner: Owner::of(owner),
-                device_id: owner.device_id.clone(),
-                kind: EntryKind::Ffmpeg {
+            Entry::new(
+                owner,
+                EntryKind::Ffmpeg {
                     file_id: file_id.map(str::to_owned),
                 },
-            },
+            ),
         );
         Ok(())
     }
@@ -542,23 +593,58 @@ impl Playback {
         }
     }
 
-    /// Whether this caller has a direct-play session with this ID, and if so forgets it and cuts its
-    /// reads. Nothing is running, so there's nothing else to stop.
-    pub(crate) fn stop_direct(&self, session_id: &str, caller: &Principal) -> bool {
-        let Ok(mut book) = self.book.lock() else {
-            return false;
+    /// Who a session belongs to and what it plays, whoever asks. Callers decide who may see it.
+    pub(crate) fn summary(&self, session_id: &str) -> Option<SessionSummary> {
+        let book = self.book.lock().ok()?;
+        book.entries.get(session_id).map(|e| e.summary(session_id))
+    }
+
+    /// Every session on the books, in ID order. Callers decide who may see which.
+    pub(crate) fn summaries(&self) -> Vec<SessionSummary> {
+        let Ok(book) = self.book.lock() else {
+            return Vec::new();
         };
-        let theirs = book.entries.get(session_id).is_some_and(|e| {
-            e.owner == Owner::of(caller) && matches!(e.kind, EntryKind::Direct { .. })
-        });
-        if theirs && let Some(entry) = book.entries.remove(session_id) {
-            entry.ending();
+        let mut all: Vec<SessionSummary> =
+            book.entries.iter().map(|(id, e)| e.summary(id)).collect();
+        all.sort_by(|a, b| a.id.cmp(&b.id));
+        all
+    }
+
+    /// Stops a session, whoever it belongs to: callers check who may first. A direct-play session is
+    /// forgotten and its reads are cut. One with FFmpeg is stopped, and what it's sending is cut.
+    /// `Ok(false)` means there was none by then.
+    pub(crate) async fn stop_session(
+        &self,
+        session_id: &str,
+    ) -> Result<bool, mp_transcode::SessionError> {
+        let direct = {
+            let Ok(mut book) = self.book.lock() else {
+                return Ok(false);
+            };
+            match book.entries.get(session_id).map(|e| &e.kind) {
+                None => return Ok(false),
+                Some(EntryKind::Direct { .. }) => {
+                    if let Some(entry) = book.entries.remove(session_id) {
+                        entry.ending();
+                    }
+                    true
+                }
+                Some(EntryKind::Ffmpeg { .. }) => false,
+            }
+        };
+        if direct {
+            return Ok(true);
         }
-        theirs
+        let Some(manager) = &self.manager else {
+            return Ok(false);
+        };
+        let stopped = manager.stop(session_id).await;
+        self.forget_gone();
+        stopped
     }
 
     /// A read of a direct-play session's file, if this caller may reach that session. Being refused and
-    /// there being no session come out the same, as with [`Playback::reachable_by`]. While what comes back
+    /// there being no session come out the same, as with [`Playback::owned_by`]. While what comes back
     /// lives, the session isn't idle.
     pub(crate) fn direct_read(
         self: &Arc<Self>,
@@ -591,18 +677,8 @@ impl Playback {
         })
     }
 
-    /// The manager, if this caller may reach this session. Being refused and there being no session
-    /// come out the same, on purpose.
-    pub(crate) fn reachable_by(
-        &self,
-        session_id: &str,
-        caller: &Principal,
-    ) -> Option<Arc<SessionManager>> {
-        self.owned_by(session_id, caller)
-            .map(|(manager, _)| manager)
-    }
-
-    /// The same, with the library file the session plays, if it names one. The media routes check
+    /// The manager and the library file the session plays, if this caller may reach this session.
+    /// Being refused and there being no session come out the same, on purpose. The media routes check
     /// the caller may still reach that file before they answer (SRV-291).
     pub(crate) fn owned_by(
         &self,
@@ -666,8 +742,20 @@ impl Playback {
         reaped
     }
 
-    /// Stops everything, for shutdown. Running streams end as incomplete responses.
+    /// What cuts a download. Downloads aren't sessions, so only [`Playback::stop_all`] cuts them all.
+    pub(crate) fn download_cut(&self) -> CancellationToken {
+        self.downloads
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .child_token()
+    }
+
+    /// Stops everything, for shutdown. Running streams, direct-play reads and downloads end as
+    /// incomplete responses, and their connections close even if nobody is reading them (SRV-287).
     pub async fn stop_all(&self) {
+        let downloads =
+            std::mem::take(&mut *self.downloads.lock().unwrap_or_else(|e| e.into_inner()));
+        downloads.cancel();
         if let Some(manager) = &self.manager {
             manager.stop_all().await;
         }
@@ -725,16 +813,15 @@ impl Slot {
         let to_stop = book.take_device(&owner.device_id, None);
         book.entries.insert(
             id.clone(),
-            Entry {
-                owner: Owner::of(owner),
-                device_id: owner.device_id.clone(),
-                kind: EntryKind::Direct {
+            Entry::new(
+                owner,
+                EntryKind::Direct {
                     file_id: file_id.to_owned(),
                     last_touch: Instant::now(),
                     transfers: 0,
                     ended: CancellationToken::new(),
                 },
-            },
+            ),
         );
         (id, to_stop)
     }
