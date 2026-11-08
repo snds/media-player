@@ -49,6 +49,8 @@ fn shipped_rules_converge_and_lose_nothing_in_every_scenario() {
             "{}",
             cfg.name
         );
+        // Only the sign-out row signs out (CORE-119), and it does.
+        assert_eq!(t.sign_outs > 0, cfg.sign_out_pct > 0, "{}", cfg.name);
     }
 }
 
@@ -229,55 +231,4 @@ fn attacks_reproduce() {
     }
 }
 
-mod on_sqlite {
-    use super::*;
-    use core_store::SqliteStore;
-    use std::sync::atomic::{AtomicU64, Ordering};
-
-    fn without_trace(mut o: world::Outcome) -> String {
-        o.trace.clear();
-        format!("{o:?}")
-    }
-
-    /// The store must make no difference at all: not one count, for any seed, in any row that
-    /// ships. Each outcome carries the convergence, loss and replay checks, so this also says
-    /// they hold on SQLite. The full 10,000 runs are in sim/results/matrix-sqlite-10000.txt.
-    #[test]
-    fn sqlite_gives_the_same_outcome_as_memory_seed_for_seed() {
-        for cfg in scenario::matrix()
-            .iter()
-            .filter(|c| c.name.starts_with('p'))
-        {
-            for seed in 0..100 {
-                let memory = world::run(cfg, seed, false);
-                let sqlite =
-                    world::run_on(cfg, seed, false, &|| SqliteStore::open_in_memory().unwrap());
-                assert_eq!(
-                    without_trace(memory),
-                    without_trace(sqlite),
-                    "{} seed {seed}",
-                    cfg.name
-                );
-            }
-        }
-    }
-
-    /// The same on real files, where every restart closes and reopens the database.
-    #[test]
-    fn sqlite_files_give_the_same_outcome_and_really_reopen() {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        let dir = std::env::temp_dir().join(format!("core-sim-disk-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let make = || {
-            let n = NEXT.fetch_add(1, Ordering::Relaxed);
-            SqliteStore::open(dir.join(format!("{n}.db"))).unwrap()
-        };
-        let cfg = find("p1-shipped-10min").unwrap();
-        for seed in 0..10 {
-            let memory = world::run(&cfg, seed, false);
-            let disk = world::run_on(&cfg, seed, false, &make);
-            assert_eq!(without_trace(memory), without_trace(disk), "seed {seed}");
-        }
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-}
+// Memory, SQLite and the browser's key-value store giving the same runs: tests/stores.rs (CORE-119).
