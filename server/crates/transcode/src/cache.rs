@@ -524,7 +524,8 @@ mod tests {
         let a = fake(root.path(), "a", 50, Duration::ZERO);
         write(&a, &[0, 1, 2], long_ago());
         a.uses.served(0);
-        let cache = cache(100);
+        // With no room at all, being the newest wouldn't save it. Only having just been served does.
+        let cache = cache(0);
         join(&cache, &a);
         cache.enforce();
         assert_eq!(present(&a), vec![0]);
