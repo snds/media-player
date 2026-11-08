@@ -148,19 +148,25 @@ fn store_problem(e: &StoreError) -> CoreError {
 
 /// What `SyncStatus` shows when the saved state couldn't be used at start (CORE-161).
 fn open_problem(problem: &OpenProblem) -> CoreError {
-    let text = match problem {
-        OpenProblem::StartedFresh(e) => format!(
-            "Your saved watch progress on this device couldn't be read, so it started again. \
-             Changes this device hadn't synced yet are lost. ({})",
-            e.detail
+    // A damaged file is a warning: the core has already started fresh, and the server has the
+    // rest. Nothing kept at all is the real failure.
+    match problem {
+        OpenProblem::StartedFresh(e) => CoreError::from_catalogue(
+            core_errors::ErrorCode::StoreReset,
+            format!(
+                "Your unsent changes on this device may have been lost; syncing again. ({})",
+                e.detail
+            ),
         ),
-        OpenProblem::MemoryOnly(e) => format!(
-            "Your progress can't be kept on this device, so changes last only until the app \
-             closes. ({})",
-            e.detail
+        OpenProblem::MemoryOnly(e) => CoreError::from_catalogue(
+            core_errors::ErrorCode::StoreFailed,
+            format!(
+                "Your progress can't be kept on this device, so changes last only until the \
+                 app closes. ({})",
+                e.detail
+            ),
         ),
-    };
-    CoreError::from_catalogue(core_errors::ErrorCode::StoreFailed, text)
+    }
 }
 
 fn screen_key(screen: &ScreenId) -> String {

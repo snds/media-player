@@ -167,11 +167,27 @@ fn an_unreadable_file_starts_fresh_with_a_new_number_and_the_app_still_runs() {
     let garbage = vec![0x5a_u8; 8192];
     std::fs::write(dir.0.join(STORE_FILE), &garbage).unwrap();
     let phone = device_in("phone", &dir.0);
-    assert_eq!(problem_code(&phone), Some("CORE.STORE_FAILED"));
+    // A warning that it started fresh, not the blocking "can't save" failure.
+    assert_eq!(problem_code(&phone), Some("CORE.STORE_RESET"));
+    let Some(core_api::CoreError::Failed {
+        severity,
+        fix,
+        user_text,
+        ..
+    }) = status(&phone).1
+    else {
+        panic!("a problem shows");
+    };
+    assert_eq!(severity, core_api::Severity::Warn);
+    assert_eq!(fix, None);
     assert!(
-        phone.logs_json_lines().contains("CORE.STORE_FAILED"),
-        "and it's in the log"
+        user_text
+            .starts_with("Your unsent changes on this device may have been lost; syncing again."),
+        "{user_text}"
     );
+    let log = phone.logs_json_lines();
+    assert!(log.contains("CORE.STORE_RESET"), "and it's in the log");
+    assert!(!log.contains("CORE.STORE_FAILED"), "{log}");
     // The damaged file is kept for a look, not deleted.
     let kept: Vec<_> = std::fs::read_dir(&dir.0)
         .unwrap()
@@ -218,7 +234,7 @@ fn a_store_that_lost_its_clock_never_reuses_a_number() {
     drop(store);
 
     let phone = device_in("phone", &dir.0);
-    assert_eq!(problem_code(&phone), Some("CORE.STORE_FAILED"));
+    assert_eq!(problem_code(&phone), Some("CORE.STORE_RESET"));
     progress(&phone, "film", 400);
     use_server(&phone, sim.url(), &token);
     phone.dispatch(Action::SyncNow);

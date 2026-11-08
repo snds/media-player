@@ -554,3 +554,16 @@ fn binding_to_a_server_is_all_or_nothing_and_survives_a_reopen() {
         Some((url.to_owned(), ProfileId(4)))
     );
 }
+
+/// Apple builds use the system's SQLite, not one compiled in (CORE-161). The store needs 3.14
+/// or newer: rusqlite's floor, above WAL (3.7.0) and `WITHOUT ROWID` (3.8.2).
+#[test]
+fn the_sqlite_in_use_is_new_enough() {
+    let version = rusqlite::version_number();
+    eprintln!("SQLite {}", rusqlite::version());
+    assert!(
+        version >= 3_014_000,
+        "SQLite {} is too old",
+        rusqlite::version()
+    );
+}

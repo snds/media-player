@@ -51,8 +51,8 @@ pub use types::*;
 /// 2.4 added `ErrorCode::DeviceLanPairingUnavailable`, at the end (SRV-039).
 ///
 /// 2.5 added the Swift and Kotlin constructor `startWithDataDir`, which keeps the sync state
-/// in a folder the app gives (CORE-161). Nothing else in the surface changed: `Action`'s Rust
-/// `Debug` now blanks the access token, which no binding sees.
+/// in a folder the app gives, and `ErrorCode::StoreReset`, at the end (CORE-161). `Action`'s
+/// Rust `Debug` now blanks the access token, which no binding sees.
 pub const CORE_ABI: &str = "2.5";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
