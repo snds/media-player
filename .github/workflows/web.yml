@@ -2,12 +2,25 @@
 # Not yet run on GitHub: the repo hasn't been pushed with this file. See web/README.md.
 name: web
 
+# The server's OpenAPI document and the core's capability types are here too: web tests fail when they drift.
 on:
   push:
     branches: [main]
-    paths: ['web/**', 'tokens/**', '.github/workflows/web.yml']
+    paths:
+      - 'web/**'
+      - 'tokens/**'
+      - 'server/openapi/**'
+      - 'core/crates/capabilities/**'
+      - 'core/crates/mediainfo/src/lib.rs'
+      - '.github/workflows/web.yml'
   pull_request:
-    paths: ['web/**', 'tokens/**', '.github/workflows/web.yml']
+    paths:
+      - 'web/**'
+      - 'tokens/**'
+      - 'server/openapi/**'
+      - 'core/crates/capabilities/**'
+      - 'core/crates/mediainfo/src/lib.rs'
+      - '.github/workflows/web.yml'
 
 permissions:
   contents: read
@@ -39,6 +52,10 @@ jobs:
       - name: Lint, including the ban on other UI frameworks (WEB-005)
         run: pnpm lint
       - run: pnpm typecheck
-      - name: Tests, including token drift and token flow (WEB-006)
+      - name: Tests, including token drift (WEB-006), API client drift (WEB-010) and caps drift (WEB-014)
         run: pnpm test
+      - name: Headless Chromium for the probe test
+        run: pnpm --filter @web/capabilities exec playwright-core install --with-deps chromium-headless-shell
+      - name: Capability probe in headless Chromium (WEB-014)
+        run: pnpm --filter @web/capabilities run test:browser
       - run: pnpm build

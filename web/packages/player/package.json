@@ -1,0 +1,15 @@
+{
+  "name": "@web/player",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "exports": {
+    ".": "./src/index.ts",
+    "./contract": "./src/contract.ts"
+  },
+  "scripts": { "typecheck": "tsc -p ." },
+  "dependencies": {
+    "@web/capabilities": "workspace:*"
+  }
+}
