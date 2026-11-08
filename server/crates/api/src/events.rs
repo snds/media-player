@@ -22,6 +22,8 @@
 //! - Playback sessions (SRV-292): only accounts with [`Permission::ManagePlayback`], and of those
 //!   only for sessions the admin list shows them: their own profile's, and those of accounts they
 //!   may stop. Each account's role is looked up once per check of the device.
+//! - Health checks (SRV-048): only accounts with [`Permission::ManageServer`], the same ones that
+//!   may read `GET /api/v1/admin/health`.
 //!
 //! Every [`EventSettings::recheck_every`] the device is looked up again. A device signed out, or an
 //! account disabled, closes the connection, and a changed ceiling or library grant applies from then.
@@ -45,7 +47,7 @@ use axum::response::Response;
 use mp_auth::policy::Role;
 use mp_auth::{AuthError, Permission, Principal};
 use mp_events::{
-    Bus, CloseReason, Event, LibraryChange, Listener, Next, PairingChange, ScanState,
+    Bus, CloseReason, Event, HealthCheck, LibraryChange, Listener, Next, PairingChange, ScanState,
     SessionChange, Subscription,
 };
 use sha2::{Digest, Sha256};
@@ -53,10 +55,10 @@ use sha2::{Digest, Sha256};
 use crate::AppState;
 use crate::problem::ApiError;
 use crate::routes::events::{
-    ChangedItem, CloseReasonView, ConnectionClosing, ConnectionReady, EventData, ItemChangeView,
-    LibraryChangeView, LibraryChanged, LibraryItemsChanged, LibraryScanProgress, PairingChangeView,
-    PairingQueueChanged, PlaybackSessionChanged, ScanStateView, ServerEvent, SessionChangeView,
-    WatchStateChanged,
+    ChangedItem, CloseReasonView, ConnectionClosing, ConnectionReady, EventData, HealthCheckView,
+    ItemChangeView, LibraryChangeView, LibraryChanged, LibraryItemsChanged, LibraryScanProgress,
+    PairingChangeView, PairingQueueChanged, PlaybackSessionChanged, ScanStateView, ServerEvent,
+    ServerHealthChanged, SessionChangeView, WatchStateChanged,
 };
 use crate::routes::items::kind_view;
 use crate::routes::playback::play_state_view;
@@ -468,6 +470,22 @@ impl Viewer {
                         ..Default::default()
                     },
                 ))
+            }
+            Event::HealthChanged { check, status } => {
+                self.principal.allows(Permission::ManageServer).then(|| {
+                    message(
+                        "server.health_changed",
+                        EventData {
+                            health: Some(ServerHealthChanged {
+                                check: match check {
+                                    HealthCheck::FileWatching => HealthCheckView::FileWatching,
+                                },
+                                status: (*status).to_string(),
+                            }),
+                            ..Default::default()
+                        },
+                    )
+                })
             }
         }
     }

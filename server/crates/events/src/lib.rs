@@ -65,6 +65,21 @@ pub enum Event {
         /// are gone by the time the event is read. Empty otherwise.
         granted_profiles: Vec<String>,
     },
+    /// A server health check changed status (SRV-048), such as file watching finding Linux's watch
+    /// limit too low. Only accounts that manage the server hear of it.
+    HealthChanged {
+        /// Which check.
+        check: HealthCheck,
+        /// Its new status, in the API's words for that check.
+        status: &'static str,
+    },
+}
+
+/// A server health check, one card on the admin overview.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HealthCheck {
+    /// Whether the system lets the server watch every library folder (SRV-048).
+    FileWatching,
 }
 
 /// What happened to a library.

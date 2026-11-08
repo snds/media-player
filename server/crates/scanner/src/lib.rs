@@ -45,6 +45,7 @@ use tokio_util::sync::CancellationToken;
 mod ffprobe;
 pub mod fingerprint;
 mod netfs;
+pub mod watch_limit;
 pub mod watcher;
 pub use ffprobe::FfprobeProbe;
 

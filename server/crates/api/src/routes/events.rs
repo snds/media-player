@@ -48,8 +48,8 @@ pub(crate) struct EventTicket {
 }))]
 pub(crate) struct ServerEvent {
     /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,
-    /// `library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`
-    /// or `playback.session_changed`. Each fills one member of `data`.
+    /// `library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`,
+    /// `playback.session_changed` or `server.health_changed`. Each fills one member of `data`.
     #[serde(rename = "type")]
     pub event_type: &'static str,
     /// The version of this type's `data`. It changes only when a change would break a reader.
@@ -90,6 +90,30 @@ pub(crate) struct EventData {
     /// For `library.changed`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub library: Option<LibraryChanged>,
+    /// For `server.health_changed`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub health: Option<ServerHealthChanged>,
+}
+
+/// A server health check changed status (SRV-048). Only accounts that manage the server get it,
+/// the same ones that may read `GET /api/v1/admin/health`. Read that again for the details and
+/// any fix.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({"check": "file_watching", "status": "refused"}))]
+pub(crate) struct ServerHealthChanged {
+    /// Which check: its member's name in `GET /api/v1/admin/health`.
+    pub check: HealthCheckView,
+    /// Its new status, in that check's own words: for `file_watching`, one of `not_checked`, `ok`,
+    /// `low`, `refused`, `not_applicable` or `off`.
+    pub status: String,
+}
+
+/// A server health check.
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum HealthCheckView {
+    /// Whether the system lets the server watch every library folder.
+    FileWatching,
 }
 
 /// A library was made, renamed, given another type, given or relieved of a folder, or deleted. Sent

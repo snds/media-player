@@ -83,6 +83,7 @@ pub async fn unclaimed_full(layers: Layers, playback: Playback, settings: EventS
         limiter: limiter.clone(),
         web,
         resources: mp_api::Resources::default(),
+        watch_health: Default::default(),
     };
     let media = dir.path().join("media");
     std::fs::create_dir_all(&media).unwrap();

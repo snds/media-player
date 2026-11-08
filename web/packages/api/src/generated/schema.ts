@@ -92,6 +92,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the server's health checks.
+         * @description Needs the right to manage the server. Each check is one card on the admin overview. A
+         *     `server.health_changed` event on the event channel says when a check's status changes, so read
+         *     this again then.
+         */
+        get: operations["get_server_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/playback-sessions": {
         parameters: {
             query?: never;
@@ -1695,6 +1717,7 @@ export interface components {
          */
         EventData: {
             closing?: components["schemas"]["ConnectionClosing"] | null;
+            health?: components["schemas"]["ServerHealthChanged"] | null;
             items?: components["schemas"]["LibraryItemsChanged"] | null;
             library?: components["schemas"]["LibraryChanged"] | null;
             pairing?: components["schemas"]["PairingQueueChanged"] | null;
@@ -1749,6 +1772,90 @@ export interface components {
             field: string;
         };
         /**
+         * @description Whether the system lets the server watch every library folder for changes. On Linux each folder
+         *     takes one of a limited number of watches; elsewhere there's no limit to check.
+         * @example {
+         *       "backend": "inotify",
+         *       "checked_at_ms": 1800000000000,
+         *       "fix": {
+         *         "apply_command": "sudo sysctl -p /etc/sysctl.d/60-media-server-inotify.conf",
+         *         "file_lines": [
+         *           "fs.inotify.max_user_watches = 524288"
+         *         ],
+         *         "file_path": "/etc/sysctl.d/60-media-server-inotify.conf",
+         *         "on_host": true,
+         *         "steps": [
+         *           "…"
+         *         ]
+         *       },
+         *       "folders": 9100,
+         *       "in_container": true,
+         *       "max_user_instances": 128,
+         *       "max_user_watches": 8192,
+         *       "reconcile": {
+         *         "covering": true,
+         *         "every_secs": 900
+         *       },
+         *       "refusal": "watches",
+         *       "refused_folders": 1,
+         *       "status": "refused",
+         *       "summary": "Linux refused to watch 1 library folder, because its watch limit was reached. Changes there are found by the full scan every 15 minutes until it's raised.",
+         *       "watches_needed": 11375
+         *     }
+         */
+        FileWatchingHealth: {
+            /**
+             * @description How the system watches: `inotify` (Linux), `fsevents` (macOS), `read_directory_changes`
+             *     (Windows), `kqueue` or `poll`.
+             */
+            backend: string;
+            /**
+             * Format: int64
+             * @description When this was worked out, in milliseconds since 1970. Left out before the first check.
+             */
+            checked_at_ms?: number | null;
+            fix?: components["schemas"]["WatchLimitFix"] | null;
+            /**
+             * Format: int64
+             * @description Folders inside the local library folders, each one watch on Linux. Left out elsewhere, and
+             *     until counted.
+             */
+            folders?: number | null;
+            /** @description The server looks to be running in a container, whose limit is the host's. */
+            in_container: boolean;
+            /**
+             * Format: int64
+             * @description `fs.inotify.max_user_instances`, on Linux when it can be read.
+             */
+            max_user_instances?: number | null;
+            /**
+             * Format: int64
+             * @description `fs.inotify.max_user_watches`, on Linux when it can be read.
+             */
+            max_user_watches?: number | null;
+            reconcile?: components["schemas"]["ReconcileCover"] | null;
+            refusal?: components["schemas"]["WatchLimitRefusal"] | null;
+            /**
+             * Format: int64
+             * @description Library folders the system refused to watch.
+             */
+            refused_folders: number;
+            /** @description Where it stands. `low` and `refused` come with a `fix`. */
+            status: components["schemas"]["FileWatchingStatus"];
+            /** @description One plain sentence that says so, for the card. */
+            summary: string;
+            /**
+             * Format: int64
+             * @description Watches those folders need, with headroom for other programs and growth.
+             */
+            watches_needed?: number | null;
+        };
+        /**
+         * @description Where the file watching check stands.
+         * @enum {string}
+         */
+        FileWatchingStatus: "not_checked" | "ok" | "low" | "refused" | "not_applicable" | "off";
+        /**
          * @description One graphics device.
          * @example {
          *       "busy_percent": 12,
@@ -1767,6 +1874,11 @@ export interface components {
             /** @description Who made it, when known: `Intel`, `AMD`, `NVIDIA`, `Apple`, or as the platform names it. */
             vendor?: string | null;
         };
+        /**
+         * @description A server health check.
+         * @enum {string}
+         */
+        HealthCheckView: "file_watching";
         /**
          * @description The home screen's rails, each in its order.
          * @example {
@@ -3111,6 +3223,22 @@ export interface components {
             events: components["schemas"]["SyncEvent"][];
         };
         /**
+         * @description How reconcile, the full scan of every library, covers for folders that aren't watched.
+         * @example {
+         *       "covering": true,
+         *       "every_secs": 900
+         *     }
+         */
+        ReconcileCover: {
+            /** @description Whether it's covering now for folders the system refused to watch. */
+            covering: boolean;
+            /**
+             * Format: int64
+             * @description How often it walks every library, in seconds.
+             */
+            every_secs: number;
+        };
+        /**
          * @description A request to swap a refresh token.
          * @example {
          *       "refresh_token": "mpr_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG"
@@ -3283,8 +3411,8 @@ export interface components {
             occurred_at_ms: number;
             /**
              * @description What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,
-             *     `library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`
-             *     or `playback.session_changed`. Each fills one member of `data`.
+             *     `library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`,
+             *     `playback.session_changed` or `server.health_changed`. Each fills one member of `data`.
              */
             type: string;
             /**
@@ -3332,6 +3460,49 @@ export interface components {
             path?: string | null;
             /** @description True when there were more than 2,000 and the rest aren't listed. Type the path instead. */
             truncated: boolean;
+        };
+        /**
+         * @description Every health check the server runs.
+         * @example {
+         *       "file_watching": {
+         *         "backend": "inotify",
+         *         "checked_at_ms": 1800000000000,
+         *         "folders": 9100,
+         *         "in_container": false,
+         *         "max_user_instances": 128,
+         *         "max_user_watches": 524288,
+         *         "reconcile": {
+         *           "covering": false,
+         *           "every_secs": 900
+         *         },
+         *         "refused_folders": 0,
+         *         "status": "ok",
+         *         "summary": "Linux allows 524,288 folder watches, and the libraries need about 11,375.",
+         *         "watches_needed": 11375
+         *       }
+         *     }
+         */
+        ServerHealth: {
+            /** @description Whether the system lets the server watch every library folder for changes. */
+            file_watching: components["schemas"]["FileWatchingHealth"];
+        };
+        /**
+         * @description A server health check changed status (SRV-048). Only accounts that manage the server get it,
+         *     the same ones that may read `GET /api/v1/admin/health`. Read that again for the details and
+         *     any fix.
+         * @example {
+         *       "check": "file_watching",
+         *       "status": "refused"
+         *     }
+         */
+        ServerHealthChanged: {
+            /** @description Which check: its member's name in `GET /api/v1/admin/health`. */
+            check: components["schemas"]["HealthCheckView"];
+            /**
+             * @description Its new status, in that check's own words: for `file_watching`, one of `not_checked`, `ok`,
+             *     `low`, `refused`, `not_applicable` or `off`.
+             */
+            status: string;
         };
         /**
          * @description What the server's computer is doing (SRV-293), read at most once a second.
@@ -3948,6 +4119,40 @@ export interface components {
          */
         VideoWorkView: "copy" | "encode" | "tone_map" | "dolby_vision_rewrite";
         /**
+         * @description The fix for a watch limit that's too low, in steps a person can follow.
+         * @example {
+         *       "apply_command": "sudo sysctl -p /etc/sysctl.d/60-media-server-inotify.conf",
+         *       "file_lines": [
+         *         "fs.inotify.max_user_watches = 524288"
+         *       ],
+         *       "file_path": "/etc/sysctl.d/60-media-server-inotify.conf",
+         *       "on_host": true,
+         *       "steps": [
+         *         "This server runs in a container. The limit belongs to the host, the machine that runs Docker, and can't be changed from inside the container. Do these steps on the host.",
+         *         "Create the file /etc/sysctl.d/60-media-server-inotify.conf with this text: fs.inotify.max_user_watches = 524288",
+         *         "Apply it now, with no restart, by running: sudo sysctl -p /etc/sysctl.d/60-media-server-inotify.conf. The file keeps it after a restart.",
+         *         "The server sees the new limit within a minute and watches the folders it couldn't. Until then, the full scan finds their changes."
+         *       ]
+         *     }
+         */
+        WatchLimitFix: {
+            /** @description Applies the file now, with no restart. Offer to copy it. */
+            apply_command: string;
+            /** @description What goes in the file, one setting a line. Offer to copy them. */
+            file_lines: string[];
+            /** @description The file to create, so the limit stays after a restart. */
+            file_path: string;
+            /** @description The steps are for the host, the machine that runs the container, not inside it. */
+            on_host: boolean;
+            /** @description Each step in plain words, in order. */
+            steps: string[];
+        };
+        /**
+         * @description Which limit Linux said was reached.
+         * @enum {string}
+         */
+        WatchLimitRefusal: "watches" | "instances";
+        /**
          * @description This profile's watch state changed on another of its devices. Pull sync events, and refresh home.
          *     It names no items, so it shows nothing a profile couldn't see.
          * @example {
@@ -4206,6 +4411,55 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_server_health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every check, as it stands */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerHealth"];
                 };
             };
             /** @description Not signed in */

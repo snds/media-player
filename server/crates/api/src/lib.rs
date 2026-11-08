@@ -96,6 +96,9 @@ pub struct AppState {
     pub web: Arc<WebApp>,
     /// Processor and graphics use, for the admin overview (SRV-293).
     pub resources: Resources,
+    /// Whether the system lets the watcher watch every library folder (SRV-048). The watcher
+    /// writes it; the health route reads it.
+    pub watch_health: mp_scanner::watch_limit::WatchHealth,
 }
 
 #[derive(OpenApi)]
@@ -112,7 +115,7 @@ pub struct AppState {
         (name = "devices", description = "Pairing and managing devices"),
         (name = "users", description = "Accounts, profiles and what they can reach"),
         (name = "sync", description = "Watch-state events between devices"),
-        (name = "admin", description = "Server settings and the audit log"),
+        (name = "admin", description = "Server settings, health checks and the audit log"),
         (name = "libraries", description = "Libraries, folders, scans, scanned files and the items matched from them"),
         (name = "jobs", description = "Background work"),
         (name = "playback", description = "Playback sessions"),
@@ -210,6 +213,7 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(routes::sync::create_sync_device_id))
         .routes(routes!(routes::sync::start_sync_compaction))
         .routes(routes!(routes::audit::list_audit_events))
+        .routes(routes!(routes::health::get_server_health))
         .routes(routes!(
             routes::config::get_config,
             routes::config::update_config

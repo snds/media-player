@@ -291,6 +291,8 @@ pub struct EventData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closing: Option<ConnectionClosing>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub health: Option<ServerHealthChanged>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub items: Option<LibraryItemsChanged>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub library: Option<LibraryChanged>,
@@ -324,6 +326,16 @@ pub struct FieldError {
     pub code: String,
     /// The field or setting at fault.
     pub field: String,
+}
+
+/// A server health check.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum HealthCheckView {
+    #[serde(rename = "file_watching")]
+    FileWatching,
+    /// A value this client doesn't know yet. The server may add values.
+    #[serde(other)]
+    Other,
 }
 
 /// How an item changed.
@@ -1090,10 +1102,19 @@ pub struct ServerEvent {
     pub id: String,
     /// When the server sent it, in milliseconds since 1970.
     pub occurred_at_ms: i64,
-    /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`, `library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed` or `playback.session_changed`. Each fills one member of `data`.
+    /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`, `library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`, `playback.session_changed` or `server.health_changed`. Each fills one member of `data`.
     pub r#type: String,
     /// The version of this type's `data`. It changes only when a change would break a reader.
     pub version: u32,
+}
+
+/// A server health check changed status (SRV-048). Only accounts that manage the server get it, the same ones that may read `GET /api/v1/admin/health`. Read that again for the details and any fix.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ServerHealthChanged {
+    /// Which check: its member's name in `GET /api/v1/admin/health`.
+    pub check: HealthCheckView,
+    /// Its new status, in that check's own words: for `file_watching`, one of `not_checked`, `ok`, `low`, `refused`, `not_applicable` or `off`.
+    pub status: String,
 }
 
 /// Who the caller is and what they may do.
