@@ -416,7 +416,11 @@ pub(crate) async fn get_item(
             value: e.value,
         })
         .collect();
-    let file_rows = state.db.item_files(&row.id, MAX_ITEM_FILES).await?;
+    // Only the files this caller may play, so a file shared with an episode it can't see isn't named.
+    let file_rows = state
+        .db
+        .item_files_rated(&row.id, MAX_ITEM_FILES, scope.max_age)
+        .await?;
     let mut streams: HashMap<String, Vec<StreamRow>> = HashMap::new();
     if !file_rows.is_empty() {
         for stream in state.db.streams_for_item(&row.id).await? {

@@ -306,6 +306,7 @@ async fn exercise(db: &Db) {
     dated_episodes_and_shared_files(db).await;
     library_management(db).await;
     pairing_queue(db).await;
+    one_ceiling_rule(db).await;
 
     // A scan of part of a folder flags only what's under it (SRV-042): not a sibling folder whose
     // name starts the same, and a `%` or `_` in a name matches only itself.
@@ -1669,6 +1670,158 @@ async fn pairing_queue(db: &Db) {
         0
     );
     db.delete_expired_device_codes(now + 60_000).await.unwrap();
+}
+
+/// An episode of a show with this rating, holding these episodes, each with its own rating or none.
+fn rated_episodes(show: &str, show_age: Option<i64>, held: &[(i64, Option<i64>)]) -> MatchTarget {
+    let mut s = facts(show, FieldSource::Nfo, &[&format!("t:{show}")]);
+    s.content_rating = show_age.and_then(rated);
+    let mut season = facts("Season 1", FieldSource::Nfo, &["s1"]);
+    season.season_number = Some(1);
+    let episode_of = |(n, age): (i64, Option<i64>)| {
+        let mut e = facts(
+            &format!("{show} {n}"),
+            FieldSource::Nfo,
+            &[&format!("e{n}")],
+        );
+        e.season_number = Some(1);
+        e.episode_number = Some(n);
+        e.content_rating = age.and_then(rated);
+        e
+    };
+    MatchTarget::Episode {
+        show: s,
+        season,
+        episode: episode_of(held[0]),
+        also: held[1..].iter().copied().map(episode_of).collect(),
+    }
+}
+
+/// SRV-036: the one ceiling rule, the same on both databases, in every query that applies it. An
+/// item needs a known rating that fits, and so do its season and show; an episode is seen only
+/// with every episode it shares a file with; and a file only when everything it holds is seen.
+async fn one_ceiling_rule(db: &Db) {
+    let lib = db
+        .create_library(NewLibrary {
+            name: "Ceiling".into(),
+            content_type: "shows".into(),
+            folders: vec![new_folder("/ceiling")],
+        })
+        .await
+        .unwrap();
+    let folder = db.library_folders(&lib.id).await.unwrap()[0].id.clone();
+    let (l, f) = (lib.id.as_str(), folder.as_str());
+    let film_for_all = add(db, l, f, "film0.mkv", film("Film 0", Some(0))).await;
+    add(db, l, f, "film-nr.mkv", film("Film NR", None)).await;
+    // A show above the ceiling, whose episode is rated for everyone.
+    let gale = add(
+        db,
+        l,
+        f,
+        "gale1.mkv",
+        rated_episodes("Gale", Some(16), &[(1, Some(0))]),
+    )
+    .await;
+    // A show with no rating, whose episode is rated for everyone.
+    let mist = add(
+        db,
+        l,
+        f,
+        "mist1.mkv",
+        rated_episodes("Mist", None, &[(1, Some(0))]),
+    )
+    .await;
+    // A show that fits: one file with a mild and a strong episode, and one more episode.
+    let shared = add(
+        db,
+        l,
+        f,
+        "brook1-2.mkv",
+        rated_episodes("Brook", Some(7), &[(1, None), (2, Some(13))]),
+    )
+    .await;
+    let brook3 = add(
+        db,
+        l,
+        f,
+        "brook3.mkv",
+        rated_episodes("Brook", Some(7), &[(3, None)]),
+    )
+    .await;
+    let season = db.item(&brook3).await.unwrap().unwrap().parent_id.unwrap();
+    let brook = db.item(&season).await.unwrap().unwrap().parent_id.unwrap();
+
+    let ceiling = ContentFilter {
+        libraries: LibraryFilter::All,
+        max_age: Some(10),
+    };
+    let file_of =
+        |item: String| async move { db.item_files(&item, 1).await.unwrap()[0].id.clone() };
+    for (item, fits) in [
+        (&film_for_all, true),
+        (&brook, true),
+        (&season, true),
+        (&brook3, true),
+        (&gale, false),
+        (&mist, false),
+        (&shared, false),
+    ] {
+        assert_eq!(
+            db.item_filtered(item, ceiling).await.unwrap().is_some(),
+            fits,
+            "{}",
+            db.item(item).await.unwrap().unwrap().title
+        );
+    }
+    for (item, fits) in [
+        (&brook3, true),
+        (&gale, false),
+        (&mist, false),
+        (&shared, false),
+    ] {
+        let file = file_of(item.clone()).await;
+        assert_eq!(
+            db.playable_file(&file, ceiling).await.unwrap().is_some(),
+            fits
+        );
+        assert_eq!(
+            db.item_files_rated(item, 10, Some(10)).await.unwrap().len(),
+            usize::from(fits)
+        );
+        assert_eq!(db.item_files_rated(item, 10, None).await.unwrap().len(), 1);
+    }
+    let top = db
+        .items_page_rated(l, None, None, 50, Some(10))
+        .await
+        .unwrap();
+    let mut top = titles(&top);
+    top.sort_unstable();
+    assert_eq!(top, vec!["Brook", "Film 0"]);
+    let episodes = db
+        .items_page_rated(l, Some(&season), None, 50, Some(10))
+        .await
+        .unwrap();
+    assert_eq!(titles(&episodes), vec!["Brook 3"]);
+    assert_eq!(
+        db.library_item_counts_rated(l, l, Some(10)).await.unwrap(),
+        vec![(l.to_owned(), 2)]
+    );
+    assert_eq!(
+        db.library_item_counts_rated(l, l, None).await.unwrap(),
+        vec![(l.to_owned(), 5)]
+    );
+    let files = db.files_page_rated(l, None, 50, Some(10)).await.unwrap();
+    let ids: Vec<&str> = files.iter().map(|f| f.id.as_str()).collect();
+    assert_eq!(ids.len(), 2, "Film 0 and Brook 3: {ids:?}");
+    assert_eq!(
+        search(db, "Brook", SearchKind::Episode, ceiling).await,
+        vec!["Brook 3"]
+    );
+    assert!(
+        search(db, "Gale", SearchKind::Episode, ceiling)
+            .await
+            .is_empty()
+    );
 }
 
 #[tokio::test]

@@ -296,7 +296,8 @@ async fn a_ceiling_holds_back_starts_direct_reads_and_downloads_above_it_or_unkn
     app.playback.stop_all().await;
 }
 
-/// An episode with no rating takes its season's, then its show's. One with its own rating keeps it.
+/// An episode with no rating takes its season's, then its show's. One with its own rating keeps it,
+/// but never reaches past its show's: an episode of a show above the ceiling is out of reach too.
 #[tokio::test]
 async fn an_episode_with_no_rating_takes_its_shows() {
     let fx = fixture(None).await;
@@ -307,7 +308,7 @@ async fn an_episode_with_no_rating_takes_its_shows() {
     for (name, show, episode, fits) in [
         ("kids-ep", 7, None, true),
         ("grown-ep", 16, None, false),
-        ("mild-ep-of-grown-show", 16, Some(7), true),
+        ("mild-ep-of-grown-show", 16, Some(7), false),
         ("strong-ep-of-kids-show", 7, Some(13), false),
     ] {
         // The probe knows `at.mkv`'s facts, so each episode is written under that name in a folder.
@@ -651,8 +652,8 @@ async fn items_follow_the_ceiling_in_lists_details_and_pages() {
         rate_episode(&app, &library_id, &strong_ep, ("Kids", Some(7)), Some(13)).await;
     let grown_ep = fixtures::store_row(&app, &lib, "grown/e1.mkv", "matroska").await;
     let grown_ep_item = rate_episode(&app, &library_id, &grown_ep, ("Grown", Some(16)), None).await;
-    // An episode rated for all ages in that show keeps its own rating, so it reads by ID, but its
-    // season can't be listed, because the season takes the show's rating.
+    // An episode rated for all ages in that show is out of reach too: its show is above the ceiling,
+    // and an episode never shows what its show hides (SRV-036).
     let mild_ep = fixtures::store_row(&app, &lib, "grown/e2.mkv", "matroska").await;
     let mild_ep_item =
         rate_episode(&app, &library_id, &mild_ep, ("Grown", Some(16)), Some(0)).await;
@@ -709,20 +710,19 @@ async fn items_follow_the_ceiling_in_lists_details_and_pages() {
             .send("GET", "/api/v1/items/itm_made_up", None, Some(bearer))
             .await;
         made_up["correlation_id"] = Value::Null;
-        for item in fits
-            .iter()
-            .chain([&kids_season, &kids_ep_item, &mild_ep_item])
-        {
+        for item in fits.iter().chain([&kids_season, &kids_ep_item]) {
             let (status, _, body) = app
                 .send("GET", &format!("/api/v1/items/{item}"), None, Some(bearer))
                 .await;
             assert_eq!(status, StatusCode::OK, "{who} {item}: {body}");
         }
-        for item in
-            hidden
-                .iter()
-                .chain([&grown_season, &grown_ep_item, &strong_ep_item, &elsewhere])
-        {
+        for item in hidden.iter().chain([
+            &grown_season,
+            &grown_ep_item,
+            &strong_ep_item,
+            &mild_ep_item,
+            &elsewhere,
+        ]) {
             let (status, headers, mut body) = app
                 .send("GET", &format!("/api/v1/items/{item}"), None, Some(bearer))
                 .await;

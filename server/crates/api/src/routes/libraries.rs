@@ -323,11 +323,16 @@ fn library_view(row: LibraryRow, folders: Vec<FolderRow>) -> Library {
 }
 
 /// One library as an admin sees it: its folders, how many items it holds and its newest scan.
-async fn admin_library_view(state: &AppState, row: LibraryRow) -> Result<Library, ApiError> {
+/// An admin whose own profile has a rating ceiling counts only what that ceiling lets them see.
+async fn admin_library_view(
+    state: &AppState,
+    row: LibraryRow,
+    max_age: Option<i64>,
+) -> Result<Library, ApiError> {
     let folders = state.db.library_folders(&row.id).await?;
     let count = state
         .db
-        .library_item_counts(&row.id, &row.id)
+        .library_item_counts_rated(&row.id, &row.id, max_age)
         .await?
         .first()
         .map_or(0, |(_, n)| *n);
@@ -390,7 +395,12 @@ pub(crate) async fn list_libraries(
                 .or_default()
                 .push(folder);
         }
-        counts.extend(state.db.library_item_counts(&first.id, &last.id).await?);
+        counts.extend(
+            state
+                .db
+                .library_item_counts_rated(&first.id, &last.id, principal.rating_ceiling())
+                .await?,
+        );
     }
     let next_cursor = next_cursor(SCOPE, rows.last().map(|r| r.id.as_str()), rows.len(), limit);
     let mut items = Vec::with_capacity(rows.len());
@@ -446,7 +456,7 @@ fn folder_problem(error: FolderError, index: usize) -> ApiError {
     )
 )]
 pub(crate) async fn create_library(
-    _: Need<ManageLibraries>,
+    Need(principal, _): Need<ManageLibraries>,
     State(state): State<AppState>,
     ApiJson(request): ApiJson<CreateLibraryRequest>,
 ) -> Result<Response, ApiError> {
@@ -513,7 +523,7 @@ pub(crate) async fn create_library(
     tracing::info!(library_id = %row.id, job_id = %scan.id, "library created, first scan queued");
     publish(&state, &row.id, LibraryChange::Created, Vec::new());
     let location = format!("/api/v1/libraries/{}", row.id);
-    let body = admin_library_view(&state, row).await?;
+    let body = admin_library_view(&state, row, principal.rating_ceiling()).await?;
     Ok((
         StatusCode::CREATED,
         AppendHeaders([(header::LOCATION, location)]),
@@ -552,7 +562,9 @@ pub(crate) async fn get_library(
         .await?
         .ok_or_else(not_found)?;
     if principal.allows(Permission::ManageLibraries) {
-        return Ok(Json(admin_library_view(&state, row).await?));
+        return Ok(Json(
+            admin_library_view(&state, row, principal.rating_ceiling()).await?,
+        ));
     }
     Ok(Json(library_view(row, Vec::new())))
 }
@@ -724,7 +736,7 @@ pub(crate) struct UpdateLibraryRequest {
     )
 )]
 pub(crate) async fn update_library(
-    _: Need<ManageLibraries>,
+    Need(principal, _): Need<ManageLibraries>,
     State(state): State<AppState>,
     Path(library_id): Path<String>,
     ApiJson(request): ApiJson<UpdateLibraryRequest>,
@@ -760,7 +772,9 @@ pub(crate) async fn update_library(
     }
     publish(&state, &library_id, LibraryChange::Updated, Vec::new());
     let row = state.db.library(&library_id).await?.ok_or_else(not_found)?;
-    Ok(Json(admin_library_view(&state, row).await?))
+    Ok(Json(
+        admin_library_view(&state, row, principal.rating_ceiling()).await?,
+    ))
 }
 
 /// A folder to add to a library.
@@ -796,7 +810,7 @@ pub(crate) struct AddFolderRequest {
     )
 )]
 pub(crate) async fn add_library_folder(
-    _: Need<ManageLibraries>,
+    Need(principal, _): Need<ManageLibraries>,
     State(state): State<AppState>,
     Path(library_id): Path<String>,
     ApiJson(request): ApiJson<AddFolderRequest>,
@@ -837,7 +851,7 @@ pub(crate) async fn add_library_folder(
         Vec::new(),
     );
     let row = state.db.library(&library_id).await?.ok_or_else(not_found)?;
-    let body = admin_library_view(&state, row).await?;
+    let body = admin_library_view(&state, row, principal.rating_ceiling()).await?;
     Ok((
         StatusCode::CREATED,
         AppendHeaders([(header::LOCATION, format!("/api/v1/libraries/{library_id}"))]),
@@ -874,7 +888,7 @@ pub(crate) async fn add_library_folder(
     )
 )]
 pub(crate) async fn remove_library_folder(
-    _: Need<ManageLibraries>,
+    Need(principal, _): Need<ManageLibraries>,
     State(state): State<AppState>,
     Path((library_id, folder_id)): Path<(String, String)>,
 ) -> Result<Json<Library>, ApiError> {
@@ -925,7 +939,9 @@ pub(crate) async fn remove_library_folder(
         });
     }
     let row = state.db.library(&library_id).await?.ok_or_else(not_found)?;
-    Ok(Json(admin_library_view(&state, row).await?))
+    Ok(Json(
+        admin_library_view(&state, row, principal.rating_ceiling()).await?,
+    ))
 }
 
 /// Delete a library.
