@@ -1,5 +1,6 @@
-import { createSignal, For, lazy, Match, onCleanup, onMount, Show, Suspense, Switch, untrack, type JSX } from 'solid-js';
+import { createMemo, createSignal, For, lazy, Match, onCleanup, onMount, Show, Suspense, Switch, untrack, type JSX } from 'solid-js';
 import { ApiProblem, type Library, type MediaFile, type StartPlaybackResult } from '@web/api';
+import type { SessionEvent } from './OverviewScreen';
 import type { DeviceCaps } from '@web/capabilities';
 import { CachedReads, memoryCache, noCache, type CacheStore, type From } from '@web/data';
 import type { PlayerAdapter } from '@web/player';
@@ -17,6 +18,7 @@ import {
   eventTicketUrl,
   getHome,
   getItem,
+  libraryName,
   listItems,
   listLibraries,
   listProfiles,
@@ -42,6 +44,10 @@ const MANAGE_DEVICES = 'manage_devices';
 const DeviceCode = lazy(() => import('./DeviceCodeScreen').then((m) => ({ default: m.DeviceCodeScreen })));
 /** The permission that lets a sign-in approve devices for its own profiles. Members have it too. */
 const APPROVE_DEVICES = 'approve_devices';
+// "Add a library" (WEB-072), fetched only when an admin opens it.
+const AddLibrary = lazy(() => import('./AddLibraryScreen').then((m) => ({ default: m.AddLibraryScreen })));
+/** The permission that opens it. Kept here as well as in add-library.ts for the same reason. */
+const MANAGE_LIBRARIES = 'manage_libraries';
 
 /** What the app needs from the outside, so tests can stand in for the browser and the player. */
 export interface AppDeps {
@@ -99,6 +105,8 @@ export interface LiveDeps {
 
 /** How long the app gathers live events before fetching again, so a burst from a scan costs one fetch. */
 export const LIVE_REFRESH_DELAY_MS = 250;
+type ScanEvent = Extract<LiveEvent, { type: 'library.scan_progressed' }>;
+
 /** How long a finished scan's line stays. */
 export const SCAN_DONE_SHOW_MS = 5_000;
 
@@ -119,6 +127,7 @@ type Screen =
   | { name: 'item'; detail: ItemDetail; childItems: Item[]; back: Back }
   | { name: 'player'; detail: ItemDetail; childItems: Item[]; back: Back; file: MediaFile }
   | { name: 'overview' }
+  | { name: 'add-library' }
   | { name: 'pairing' }
   | { name: 'link'; code: string | undefined };
 
@@ -189,6 +198,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   const mayOverview = () => permissions().includes(MANAGE_PLAYBACK);
   const mayPairing = () => permissions().includes(MANAGE_DEVICES);
   const mayApprove = () => permissions().includes(APPROVE_DEVICES);
+  const mayAddLibrary = () => permissions().includes(MANAGE_LIBRARIES);
   // Opened at the address a TV shows: the pairing page comes first, once, after whatever sign-in it takes.
   let landing = deps.link;
   // Home's rails for that profile (WEB-032). Cleared at the next sign-in or profile change (startReads).
@@ -197,13 +207,31 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   let entry: Entry | undefined;
   // Live updates (WEB-012): this tab's place in the device's one event connection, and the scans it hears of.
   let live: LiveTabs | undefined;
-  const [scans, setScans] = createSignal<ReadonlyMap<string, string>>(new Map());
-  // Library names seen on Home, for the scan lines.
-  const libraryNames = new Map<string, string>();
+  // The latest word on each library's scan, by library.
+  const [scans, setScans] = createSignal<ReadonlyMap<string, ScanEvent>>(new Map());
+  // Library names seen on Home or read for a scan, for the scan lines.
+  const [libraryNames, setLibraryNames] = createSignal<ReadonlyMap<string, string>>(new Map());
+  const nameLibrary = (id: string, name: string) => setLibraryNames((all) => (all.get(id) === name ? all : new Map(all).set(id, name)));
+  // Libraries this browser didn't know when their scan began, or added here: their scan is "Adding", not "Checking".
+  const newLibraries = new Set<string>();
+  // Libraries whose name has been asked for, so a scan's every event doesn't ask again.
+  const askedNames = new Set<string>();
+  const scanLines = createMemo(() => [...scans().values()].map((scan) => scanLine(libraryNames().get(scan.libraryId), scan, newLibraries.has(scan.libraryId))));
+  // Whether this tab hears the event channel now (WEB-012): the overview reads on a timer only while it doesn't.
+  const [liveOpen, setLiveOpen] = createSignal(false);
+  // The open overview's ear for session events.
+  const sessionListeners = new Set<(event: SessionEvent) => void>();
+  const onSessionEvent = (fn: (event: SessionEvent) => void) => {
+    sessionListeners.add(fn);
+    return () => void sessionListeners.delete(fn);
+  };
+  // A polite line after a library is added, until the next move.
+  const [notice, setNotice] = createSignal<string>();
   // Counts moves between screens, so a late answer for a screen already left doesn't pull the user back.
   let moves = 0;
   const go = (next: Screen) => {
     moves++;
+    setNotice(undefined);
     setScreen(next);
   };
 
@@ -240,6 +268,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
 
   const run = async (label: string, task: () => Promise<void>) => {
     setError(undefined);
+    setNotice(undefined);
     setBusy(label);
     try {
       await task();
@@ -449,7 +478,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     // Handled by Promise.all below; this stops it counting as unhandled while the libraries load.
     railsRead.catch(() => {});
     await Promise.all([cacheFirst('libraries', () => listLibraries(server.client), (libraries): Screen => {
-        for (const l of libraries) libraryNames.set(l.id, l.name);
+        for (const l of libraries) nameLibrary(l.id, l.name);
         return { name: 'home', libraries };
       }), railsRead]);
   };
@@ -515,10 +544,26 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
 
   const onItem = (item: Item) => openItem(item, backFrom(screen()));
 
-  /** The admin overview (WEB-076). It reads its own data, every 2 seconds, while it's open. */
+  /** The admin overview (WEB-076). It reads its own data while it's open, when session events say to. */
   const openOverview = () => {
     setError(undefined);
     go({ name: 'overview' });
+  };
+
+  /** "Add a library" (WEB-072). */
+  const openAddLibrary = () => {
+    setError(undefined);
+    go({ name: 'add-library' });
+  };
+
+  /** A library was added: Home, where its first scan's items show as they're found (SRV-044). */
+  const onLibraryAdded = (library: Library) => {
+    newLibraries.add(library.id);
+    nameLibrary(library.id, library.name);
+    void run('Loading…', async () => {
+      await showHome();
+      setNotice(`Added ${library.name}. Its films and shows appear here as the server finds them.`);
+    });
   };
 
   /** The devices asking to join (WEB-039). It reads its own list, again at each change the channel reports. */
@@ -582,6 +627,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
           onEvent: (event) => say({ kind: 'event', event }),
           onSignedOut: () => say({ kind: 'signed-out' }),
           onResync: () => say({ kind: 'resync' }),
+          onOpenChange: (open) => say({ kind: 'open', open }),
           resyncFirst: takingOver,
           setTimer: timer,
           ...(liveDeps.random ? { random: liveDeps.random } : {}),
@@ -616,6 +662,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     for (const cancel of scanTimers.values()) cancel();
     scanTimers.clear();
     setScans(new Map());
+    setLiveOpen(false);
   }
 
   const heard = (message: LiveMessage) => {
@@ -624,6 +671,12 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
       server.endedByServer();
       return;
     }
+    if (message.kind === 'open') {
+      setLiveOpen(message.open);
+      return;
+    }
+    // A tab that joined after the leader's connection opened hears of it first through an event.
+    setLiveOpen(true);
     if (message.kind === 'resync') {
       setResyncs((n) => n + 1);
       refreshSoon(true, true);
@@ -647,8 +700,17 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
         return;
       }
       case 'library.scan_progressed': {
-        const line = scanLine(libraryNames.get(event.libraryId), event);
-        setScans((all) => new Map(all).set(event.libraryId, line));
+        // A library this browser hasn't listed: it's new, and its name is read once.
+        if (!libraryNames().has(event.libraryId)) {
+          newLibraries.add(event.libraryId);
+          if (!askedNames.has(event.libraryId)) {
+            askedNames.add(event.libraryId);
+            void libraryName(server.client, event.libraryId).then((name) => {
+              if (name) nameLibrary(event.libraryId, name);
+            });
+          }
+        }
+        setScans((all) => new Map(all).set(event.libraryId, event));
         scanTimers.get(event.libraryId)?.();
         scanTimers.delete(event.libraryId);
         if (event.state !== 'running') {
@@ -669,6 +731,10 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
       case 'pairing.queue_changed':
         // Only accounts that manage devices get it; only the open queue acts on it.
         setPairingChanges((n) => n + 1);
+        return;
+      case 'playback.session_changed':
+        // Only accounts that may see the session get it; only the open overview acts on it.
+        for (const fn of sessionListeners) fn(event);
         return;
       default:
         return;
@@ -747,13 +813,23 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
       </Show>
       {/* Scan progress, for admins: the server sends it only to accounts that may see background work. */}
       <div class="app__scans" aria-live="polite" aria-label="Library scans">
-        <For each={[...scans().values()]}>{(line) => <p class="app__body">{line}</p>}</For>
+        <For each={scanLines()}>{(line) => <p class="app__body">{line}</p>}</For>
       </div>
+      <Show when={notice()}>
+        <p class="app__status" role="status">
+          {notice()}
+        </p>
+      </Show>
       <Show when={screen().name !== 'sign-in' && screen().name !== 'restoring'}>
         <nav class="app__bar" aria-label="Account">
           <Show when={mayOverview() && !['profiles', 'confirm', 'player', 'overview'].includes(screen().name)}>
             <button class="app__back" type="button" onClick={openOverview}>
               Server overview
+            </button>
+          </Show>
+          <Show when={mayAddLibrary() && !['profiles', 'confirm', 'player', 'add-library'].includes(screen().name)}>
+            <button class="app__back" type="button" onClick={openAddLibrary}>
+              Add a library
             </button>
           </Show>
           <Show when={mayPairing() && !['profiles', 'confirm', 'player', 'pairing'].includes(screen().name)}>
@@ -891,7 +967,22 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
         <Match when={screen().name === 'overview'}>
           <Show when={mayOverview()} fallback={<NotAllowed onBack={backHome} />}>
             <Suspense fallback={<p class="app__status">Loading the overview…</p>}>
-              <Overview client={server.client} setTimer={timer} now={deps.now ?? Date.now} resync={resyncs} onBack={backHome} />
+              <Overview
+                client={server.client}
+                setTimer={timer}
+                now={deps.now ?? Date.now}
+                resync={resyncs}
+                live={liveOpen}
+                onSessionEvent={onSessionEvent}
+                onBack={backHome}
+              />
+            </Suspense>
+          </Show>
+        </Match>
+        <Match when={screen().name === 'add-library'}>
+          <Show when={mayAddLibrary()} fallback={<NotAllowed onBack={backHome} />}>
+            <Suspense fallback={<p class="app__status">Loading the form…</p>}>
+              <AddLibrary client={server.client} onAdded={onLibraryAdded} onBack={backHome} />
             </Suspense>
           </Show>
         </Match>

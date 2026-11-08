@@ -80,5 +80,19 @@ export const itemsChanged = (libraryId: string, items: { id: string; kind?: stri
   wrap('library.items_changed', {
     items: { library_id: libraryId, items: items.map((i) => ({ kind: 'movie', parent_id: null, change: 'added', ...i })) },
   });
-export const scanProgress = (libraryId: string, state: string, filesSeen: number, filesDone: number) =>
-  wrap('library.scan_progressed', { scan: { library_id: libraryId, job_id: 'job_1', state, files_seen: filesSeen, files_done: filesDone } });
+export const scanProgress = (libraryId: string, state: string, filesSeen: number, filesDone: number, filesExpected: number | null = null) =>
+  wrap('library.scan_progressed', {
+    scan: { library_id: libraryId, job_id: 'job_1', state, files_seen: filesSeen, files_done: filesDone, files_expected: filesExpected },
+  });
+export const sessionChanged = (sessionId: string, change: string, playState = 'playing', positionMs = 0) =>
+  wrap('playback.session_changed', {
+    playback_session: {
+      session_id: sessionId,
+      user_id: 'usr_1',
+      profile_id: 'prf_1',
+      device_id: 'dev_2',
+      change,
+      play_state: playState,
+      position_ms: positionMs,
+    },
+  });

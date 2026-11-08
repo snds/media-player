@@ -5,7 +5,7 @@ import { decodeEvent, KNOWN_VERSION, scanLine } from './live-events';
 const message = (type: string, data: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
   JSON.stringify({ type, version: 1, id: 'evt_1', occurred_at_ms: 1_800_000_000_000, data, ...extra });
 
-describe('decodeEvent: reads the six event types', () => {
+describe('decodeEvent: reads the seven event types', () => {
   it('connection.ready', () => {
     expect(decodeEvent(message('connection.ready', { ready: { device_id: 'dev_1', heartbeat_secs: 30, idle_timeout_secs: 75 } }))).toEqual({
       type: 'connection.ready',
@@ -29,8 +29,31 @@ describe('decodeEvent: reads the six event types', () => {
       state: 'running',
       filesSeen: 1200,
       filesDone: 300,
+      filesExpected: undefined,
     });
     expect(decodeEvent(message('library.scan_progressed', { scan: { ...scan, job_id: null } }))).toMatchObject({ jobId: undefined });
+    // The server's count of the whole folder, once it has one (SRV-044).
+    expect(decodeEvent(message('library.scan_progressed', { scan: { ...scan, files_expected: 4000 } }))).toMatchObject({ filesExpected: 4000 });
+    expect(decodeEvent(message('library.scan_progressed', { scan: { ...scan, files_expected: null } }))).toMatchObject({ filesExpected: undefined });
+    expect(decodeEvent(message('library.scan_progressed', { scan: { ...scan, files_expected: -3 } }))).toMatchObject({ filesExpected: undefined });
+  });
+
+  it('playback.session_changed, with a change or state added later read safely', () => {
+    const session = { session_id: 'ses_1', user_id: 'usr_1', profile_id: 'prf_1', device_id: 'dev_1', change: 'position', play_state: 'playing', position_ms: 754000 };
+    expect(decodeEvent(message('playback.session_changed', { playback_session: session }))).toEqual({
+      type: 'playback.session_changed',
+      sessionId: 'ses_1',
+      change: 'position',
+      playState: 'playing',
+      positionMs: 754000,
+    });
+    expect(decodeEvent(message('playback.session_changed', { playback_session: { ...session, change: 'teleported', play_state: 'dreaming' } }))).toMatchObject({
+      change: 'changed',
+      playState: 'not_reported',
+    });
+    expect(decodeEvent(message('playback.session_changed', { playback_session: { ...session, session_id: '' } }))).toBeUndefined();
+    expect(decodeEvent(message('playback.session_changed', { playback_session: { ...session, position_ms: -1 } }))).toBeUndefined();
+    expect(decodeEvent(message('playback.session_changed', {}))).toBeUndefined();
   });
 
   it('library.items_changed, with a parent, and a change added later read as updated', () => {
@@ -109,10 +132,19 @@ describe('decodeEvent: drops what it cannot read, never throws', () => {
 });
 
 describe('scanLine', () => {
-  it('says how far a scan has got, and when it ends', () => {
-    expect(scanLine('Films', { state: 'running', filesSeen: 1200, filesDone: 300 })).toBe('Scanning Films: 300 of 1,200 files…');
-    expect(scanLine('Films', { state: 'running', filesSeen: 1, filesDone: 0 })).toBe('Scanning Films: 0 of 1 file…');
-    expect(scanLine('Films', { state: 'finished', filesSeen: 2, filesDone: 2 })).toBe('Finished scanning Films.');
-    expect(scanLine(undefined, { state: 'ended', filesSeen: 2, filesDone: 1 })).toBe('Scanning a library stopped early.');
+  it('says how far a new library has got against the server\'s count, and "so far" until it has one', () => {
+    expect(scanLine('Films', { state: 'running', filesDone: 120, filesExpected: 4000 })).toBe('Adding Films: 120 of about 4,000 files');
+    expect(scanLine('Films', { state: 'running', filesDone: 120, filesExpected: undefined })).toBe('Adding Films: 120 files so far');
+    expect(scanLine('Films', { state: 'running', filesDone: 1, filesExpected: undefined })).toBe('Adding Films: 1 file so far');
+    expect(scanLine('Films', { state: 'running', filesDone: 0, filesExpected: 1 })).toBe('Adding Films: 0 of about 1 file');
+    // The count is an estimate: files added during the scan never make it say "4,010 of about 4,000".
+    expect(scanLine('Films', { state: 'running', filesDone: 4010, filesExpected: 4000 })).toBe('Adding Films: 4,010 of about 4,010 files');
+    expect(scanLine('Films', { state: 'finished', filesDone: 2 })).toBe('Finished adding Films.');
+    expect(scanLine(undefined, { state: 'ended', filesDone: 1 })).toBe('Adding a library stopped early.');
+  });
+
+  it('says a library already known is being checked, not added', () => {
+    expect(scanLine('Films', { state: 'running', filesDone: 120, filesExpected: 4000 }, false)).toBe('Checking Films: 120 of about 4,000 files');
+    expect(scanLine('Films', { state: 'finished', filesDone: 2 }, false)).toBe('Finished checking Films.');
   });
 });

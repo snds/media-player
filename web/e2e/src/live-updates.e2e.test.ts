@@ -225,7 +225,8 @@ describe('WEB-012: live updates from the real server', () => {
     await grid.getByRole('button', { name: new RegExp(`^${ADDED}`) }).waitFor({ timeout: 10_000 });
     expect(await grid.getByRole('button').count()).toBe(2);
     const lines = await page.evaluate(() => (window as unknown as { scanLines: string[] }).scanLines);
-    expect(lines.join('\n')).toContain('Finished scanning Films.');
+    // Films was on Home already, so this scan checks it again rather than adding it.
+    expect(lines.join('\n')).toContain('Finished checking Films.');
   });
 
   it('signing the browser out from elsewhere sends it to the sign-in form at once, and it never reconnects', async () => {

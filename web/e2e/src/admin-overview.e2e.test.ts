@@ -1,6 +1,8 @@
 // WEB-076, end to end: the admin overview against the real server, in headless Chromium. A member plays a
-// film in one browser; the owner's open overview shows the session within one 2-second read, by name,
-// and drops it once it stops. Its own server and synthetic library, apart from the other e2e files'.
+// film in one browser; the owner's open overview shows the session as soon as the server's
+// `playback.session_changed` event arrives (SRV-292), by the film's title and the member's profile, and drops
+// it once it stops. While the event channel is open it reads nothing on a timer. Its own server and
+// synthetic library, apart from the other e2e files'.
 //
 // Needs what browse-to-play.e2e.test.ts needs: the server binary, the LGPL FFmpeg and Playwright's Chromium.
 //   pnpm --filter @web/e2e exec vitest run --config vitest.e2e.config.ts src/admin-overview.e2e.test.ts
@@ -82,7 +84,7 @@ describe('WEB-076: the admin overview against the real server', () => {
     expect(await sam.getByRole('button', { name: 'Server overview' }).count()).toBe(0);
   });
 
-  it('the owner opens it by keyboard alone, and it reads the sessions every 2 s', async () => {
+  it('the owner opens it by keyboard alone, and with the event channel open it reads nothing on a timer', async () => {
     owner = await (await browser.newContext()).newPage();
     await signInAs(owner, OWNER);
     // Tab from the top of the page to the account bar's button, then Enter.
@@ -95,17 +97,20 @@ describe('WEB-076: the admin overview against the real server', () => {
     await owner.getByText('Nothing is playing.').waitFor();
     // The summary is a polite status line; each section has a heading to jump by.
     expect(await owner.getByRole('status').filter({ hasText: 'Nothing is playing.' }).count()).toBe(1);
-    expect(await owner.getByRole('heading', { level: 2 }).allInnerTexts()).toEqual(['Playing now', 'Conversions', 'Segment space', 'Processor and graphics']);
+    expect(await owner.getByRole('heading', { level: 2 }).allInnerTexts()).toEqual(['Playing now', 'Conversions', 'Processor and graphics', 'Segment space']);
+    // The server reports the processor on every page (SRV-293).
+    await owner.getByText(/^Processor/).first().waitFor();
 
+    // The channel is open, so the list waits for events: no reads on a timer.
+    await owner.getByText(/Updates as sessions start, stop or move\./).waitFor({ timeout: 10_000 });
     const before = reads();
     await new Promise((resolve) => setTimeout(resolve, 6_500));
     const made = reads() - before;
-    console.log(`WEB-076: ${made} reads of the session list in 6.5 s.`);
-    expect(made).toBeGreaterThanOrEqual(3);
-    expect(made).toBeLessThanOrEqual(4);
+    console.log(`WEB-076: ${made} reads of the session list in 6.5 s with nothing happening.`);
+    expect(made).toBe(0);
   });
 
-  it("a member's film appears in the owner's open overview within one read, by name, and goes when it stops", async () => {
+  it("a member's film appears in the owner's open overview at its start event, by title and profile, and goes when it stops", async () => {
     await sam.getByRole('list', { name: 'Libraries' }).getByRole('button', { name: 'Films' }).click();
     await sam.getByRole('list', { name: 'Films' }).getByRole('button', { name: new RegExp(`^${FILM}, film`) }).click();
     await sam.getByRole('button', { name: 'Play' }).click();
@@ -113,15 +118,18 @@ describe('WEB-076: the admin overview against the real server', () => {
     const table = owner.getByRole('table', { name: 'Playback sessions running now' });
     const samRow = table.getByRole('row').filter({ has: owner.getByRole('rowheader', { name: 'Sam' }) });
     await samRow.waitFor({ timeout: 15_000 });
-    // Counted from the Play click, so it includes the probe and the server starting the session; then at
-    // most one 2-second wait for the next read.
+    // Counted from the Play click, so it includes the probe and the server starting the session; then the
+    // start event and one read of the list.
     const showed = Date.now() - started;
     console.log(`WEB-076: the session showed in the overview ${showed} ms after Play.`);
     expect(showed).toBeLessThan(4_000);
     const cells = await samRow.getByRole('cell').allInnerTexts();
-    expect(cells[0]).toBe('overview.mkv');
+    // The film's own title and the device's name come with the session (SRV-292), not the file's name.
+    expect(cells[0]).toBe(FILM);
     expect(cells[1]).toBe('Web browser');
-    expect(['Direct play', 'Converting']).toContain(cells[2]);
+    // Where the player is, or that it hasn't said yet; never a guess.
+    expect(cells[2]).toMatch(/^Position not reported yet$| of /);
+    expect(cells[3]).toMatch(/^Direct play$|^Converting|^Repackaging/);
     expect(await owner.getByRole('status').filter({ hasText: /^1 playing now/ }).count()).toBe(1);
     // The server has FFmpeg here, so it says how full the segment space is.
     expect(await owner.getByText(/ of .* used \(\d+%\)\./).count()).toBe(1);
