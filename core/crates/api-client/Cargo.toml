@@ -10,6 +10,8 @@ publish.workspace = true
 core-capabilities.workspace = true
 core-decision.workspace = true
 core-errors.workspace = true
+# The sync events' own types, for the wire form in `sync` (CORE-159). No I/O of its own.
+core-sync.workspace = true
 core-websocket.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -54,7 +54,7 @@ The decoder reads only the `data` member a known type names, and ignores fields 
 ## How events reach screens
 
 - **Browser:** the host opens the WebSocket, then calls `dispatch(Action::ServerEvent { text })` for each message and `dispatch(Action::EventChannel { state })` when the connection changes.
-- **Native:** `core_api_client::events::EventChannel` runs on its own thread, and `Core` implements its `EventSink`. A test drives it against the fake server. Wiring it into the Swift and Kotlin handles, with change notices from that thread, comes with CORE-159, when the facade gets its server connection.
+- **Native:** `core_api_client::events::EventChannel` runs on its own thread, and `Core` implements its `EventSink`. Since CORE-159, `core_api::open_event_channel` opens it to the server `Action::UseServer` named, and the Swift and Kotlin handle starts it with `startEventChannel()` and stops it with `stopEventChannel()`. Listeners hear of every screen it changes, from the channel's thread. A watch-state event, or a reconnect, makes the channel run `Action::SyncNow` itself, which pushes, pulls and applies (sync rules section 11). The host keeps the channel; it holds the core, never the other way round.
 - `snapshot(ScreenId::LiveEvents)` shows the channel state, scans, changed items, and the counts. `CORE_ABI` went to 2.1 for these additions; every new enum case is at the end of its enum.
 
 ## The WebSocket code
@@ -67,10 +67,11 @@ The decoder reads only the `data` member a known type names, and ignores fields 
 - `core/crates/api-client/src/events/decode.rs`: every type, unknown types and versions, malformed messages.
 - `core/crates/api-client/tests/events.rs`: against the fake's WebSocket. Bearer and ticket sign-in, every event type plus an unknown one and a malformed one, waits of 1, 2, 4, 4 s and the reset after ready, closes that reconnect, closes that don't, pings, the idle rule, the size limit, a watch-state event pulling sync events, and closing during a long wait.
 - `core/bindings/api/tests/live_events.rs`: the `LiveEvents` screen from host messages and from the core's own channel.
+- `core/bindings/api/tests/sync_now.rs` and `sync_real_server.rs`: another device's push reaching a device through its own channel, which syncs by itself.
 
 ## Not done yet
 
 - **TLS.** Like the HTTP transport, the channel speaks plain `ws://` only.
-- **Applying pulled events** to the sync engine is CORE-159. Today the pull is fetched, and the facade counts that it wanted one.
-- **Native wiring** into the Swift and Kotlin handles, as above.
+- **A sync round runs on the channel's thread**, so pings wait while it pulls. A long catch-up could take the connection past the server's idle limit, and the channel would then reconnect.
+- **A browser host** still holds its own WebSocket, and `SyncNow` needs a native transport (sync rules section 11).
 - **Refreshing a token** after a `401` is the app's job until CORE-024.

@@ -9,6 +9,8 @@
 //! - [`transport`] is how bytes move. The core brings its own on native targets; a
 //!   WebAssembly host supplies `fetch` through the same [`Transport`] trait.
 //!
+//! - [`sync`] turns sync events to and from their wire form, and pushes and pulls them for
+//!   a [`core_sync::SyncEngine`] (CORE-158, CORE-159).
 //! - [`events`] keeps the server's event channel open and reads what it sends (CORE-022).
 //!
 //! The full write-up is `core/docs/api-client.md`.
@@ -18,6 +20,7 @@ pub mod error;
 pub mod events;
 pub mod generated;
 pub mod retry;
+pub mod sync;
 pub mod transport;
 
 pub use client::{ApiClient, PlaybackStart, StartedPlayback};

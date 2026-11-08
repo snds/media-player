@@ -447,6 +447,7 @@ dependencies = [
  "core-errors",
  "core-mediainfo",
  "core-sim-server",
+ "core-sync",
  "core-websocket",
  "serde",
  "serde_json",
