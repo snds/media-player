@@ -1,4 +1,4 @@
-core-abi 1.5
+core-abi 2.0
 == core_api.swift
 import Foundation
 #if canImport(core_apiFFI)
@@ -1208,96 +1208,96 @@ public func FfiConverterTypeDirectReply_lift(_ buf: RustBuffer) throws -> Direct
 public func FfiConverterTypeDirectReply_lower(_ value: DirectReply) -> RustBuffer {
     return FfiConverterTypeDirectReply.lower(value)
 }
-public enum ErrorCode: Equatable, Hashable {
-    case badServerAddress
-    case storeFailed
-    case badRequest
-    case netServerUnreachable
-    case netTimedOut
-    case netConnectionBroken
-    case netAddressUnsupported
-    case apiUnreadableError
-    case apiUnexpectedAnswer
-    case apiUnknownProblem
-    case apiNotSignedIn
-    case apiBadInput
-    case authBadCredentials
-    case authLocked
-    case authTokenInvalid
-    case authTokenExpired
-    case authTokenRevoked
-    case authForbidden
-    case authCookieRefused
-    case authFreshCheckRequired
-    case authPasswordTooShort
-    case authPasswordIsUsername
-    case setupRequired
-    case setupCodeWrong
-    case setupAlreadyDone
-    case userUsernameTaken
-    case userNotFound
-    case userRoleNeedsDifferentSignIn
-    case policyChildNeedsNamedLibraries
-    case deviceAuthorizationPending
-    case deviceSlowDown
-    case deviceCodeExpired
-    case deviceAccessDenied
-    case deviceTooManyPending
-    case requestNotFound
-    case requestMethodNotAllowed
-    case requestHostNotAllowed
-    case requestInvalid
-    case requestInvalidBody
-    case requestInvalidQuery
-    case requestTooLarge
-    case requestMissing
-    case requestOutOfRange
-    case requestNotAllowed
-    case pageCursorInvalid
-    case serverInternal
-    case libraryNotFound
-    case libraryFolderNotAbsolute
-    case libraryFolderUnreadable
-    case libraryNotAFolder
-    case libraryFolderNotUnicode
-    case libraryFolderInUse
-    case itemNotFound
-    case jobNotFound
-    case playbackFileNotFound
-    case playbackFileMissing
-    case playbackFileUnreadable
-    case playbackFileChanged
-    case playbackStartFailed
-    case playbackTooManyStreams
-    case playbackServerBusy
-    case playbackCapsVersionUnknown
-    case playbackStillTesting
-    case playbackFileSlow
-    case playbackFactsUnavailable
-    case playbackSessionNotFound
-    case syncWrongProfile
-    case syncWrongDevice
-    case syncEventInvalid
-    case configInvalid
-    case configInvalidValue
-    case configOutOfRange
-    case configWrongType
-    case configUnknownSetting
-    case configNotEditable
-    case configSetByEnvironment
-    case configNotLoopback
-    case configFileNotFound
-    case configFileUnreadable
-    case jobCrashed
-    case jobPanicked
-    case jobUnknownKind
-    case scanBadPayload
-    case scanProbeNotConfigured
-    case scanProbeUnavailable
-    case scanDatabaseError
-    case authCleanupFailed
-    case syncCompactFailed
-    case deviceOnlyApproveWhatYouCanSee
+public enum ErrorCode: UInt16, Equatable, Hashable {
+    case badServerAddress = 1
+    case storeFailed = 2
+    case badRequest = 3
+    case netServerUnreachable = 4
+    case netTimedOut = 5
+    case netConnectionBroken = 6
+    case netAddressUnsupported = 7
+    case apiUnreadableError = 8
+    case apiUnexpectedAnswer = 9
+    case apiUnknownProblem = 10
+    case apiNotSignedIn = 11
+    case apiBadInput = 12
+    case authBadCredentials = 13
+    case authLocked = 14
+    case authTokenInvalid = 15
+    case authTokenExpired = 16
+    case authTokenRevoked = 17
+    case authForbidden = 18
+    case authCookieRefused = 19
+    case authFreshCheckRequired = 20
+    case authPasswordTooShort = 21
+    case authPasswordIsUsername = 22
+    case setupRequired = 23
+    case setupCodeWrong = 24
+    case setupAlreadyDone = 25
+    case userUsernameTaken = 26
+    case userNotFound = 27
+    case userRoleNeedsDifferentSignIn = 28
+    case policyChildNeedsNamedLibraries = 29
+    case deviceAuthorizationPending = 30
+    case deviceSlowDown = 31
+    case deviceCodeExpired = 32
+    case deviceAccessDenied = 33
+    case deviceTooManyPending = 34
+    case requestNotFound = 35
+    case requestMethodNotAllowed = 36
+    case requestHostNotAllowed = 37
+    case requestInvalid = 38
+    case requestInvalidBody = 39
+    case requestInvalidQuery = 40
+    case requestTooLarge = 41
+    case requestMissing = 42
+    case requestOutOfRange = 43
+    case requestNotAllowed = 44
+    case pageCursorInvalid = 45
+    case serverInternal = 46
+    case libraryNotFound = 47
+    case libraryFolderNotAbsolute = 48
+    case libraryFolderUnreadable = 49
+    case libraryNotAFolder = 50
+    case libraryFolderNotUnicode = 51
+    case libraryFolderInUse = 52
+    case itemNotFound = 53
+    case jobNotFound = 54
+    case playbackFileNotFound = 55
+    case playbackFileMissing = 56
+    case playbackFileUnreadable = 57
+    case playbackFileChanged = 58
+    case playbackStartFailed = 59
+    case playbackTooManyStreams = 60
+    case playbackServerBusy = 61
+    case playbackCapsVersionUnknown = 62
+    case playbackStillTesting = 63
+    case playbackFileSlow = 64
+    case playbackFactsUnavailable = 65
+    case playbackSessionNotFound = 66
+    case syncWrongProfile = 67
+    case syncWrongDevice = 68
+    case syncEventInvalid = 69
+    case configInvalid = 70
+    case configInvalidValue = 71
+    case configOutOfRange = 72
+    case configWrongType = 73
+    case configUnknownSetting = 74
+    case configNotEditable = 75
+    case configSetByEnvironment = 76
+    case configNotLoopback = 77
+    case configFileNotFound = 78
+    case configFileUnreadable = 79
+    case jobCrashed = 80
+    case jobPanicked = 81
+    case jobUnknownKind = 82
+    case scanBadPayload = 83
+    case scanProbeNotConfigured = 84
+    case scanProbeUnavailable = 85
+    case scanDatabaseError = 86
+    case authCleanupFailed = 87
+    case syncCompactFailed = 88
+    case deviceOnlyApproveWhatYouCanSee = 89
 }
 #if compiler(>=6)
 extension ErrorCode: Sendable {}
@@ -1597,24 +1597,24 @@ public func FfiConverterTypeErrorCode_lift(_ buf: RustBuffer) throws -> ErrorCod
 public func FfiConverterTypeErrorCode_lower(_ value: ErrorCode) -> RustBuffer {
     return FfiConverterTypeErrorCode.lower(value)
 }
-public enum FixAction: Equatable, Hashable {
-    case retry
-    case waitAndRetry
-    case checkAddress
-    case checkServer
-    case restart
-    case updateApp
-    case signIn
-    case refreshSignIn
-    case confirmPassword
-    case fixInput
-    case goBack
-    case rescanLibrary
-    case getNewCode
-    case finishSetup
-    case stopAnotherStream
-    case askAdmin
-    case checkServerLog
+public enum FixAction: UInt8, Equatable, Hashable {
+    case retry = 1
+    case waitAndRetry = 2
+    case checkAddress = 3
+    case checkServer = 4
+    case restart = 5
+    case updateApp = 6
+    case signIn = 7
+    case refreshSignIn = 8
+    case confirmPassword = 9
+    case fixInput = 10
+    case goBack = 11
+    case rescanLibrary = 12
+    case getNewCode = 13
+    case finishSetup = 14
+    case stopAnotherStream = 15
+    case askAdmin = 16
+    case checkServerLog = 17
 }
 #if compiler(>=6)
 extension FixAction: Sendable {}
@@ -1698,9 +1698,9 @@ public func FfiConverterTypeFixAction_lift(_ buf: RustBuffer) throws -> FixActio
 public func FfiConverterTypeFixAction_lower(_ value: FixAction) -> RustBuffer {
     return FfiConverterTypeFixAction.lower(value)
 }
-public enum PlanStatusView: Equatable, Hashable {
-    case ready
-    case unplayable
+public enum PlanStatusView: UInt8, Equatable, Hashable {
+    case ready = 1
+    case unplayable = 2
 }
 #if compiler(>=6)
 extension PlanStatusView: Sendable {}
@@ -1739,15 +1739,15 @@ public func FfiConverterTypePlanStatusView_lift(_ buf: RustBuffer) throws -> Pla
 public func FfiConverterTypePlanStatusView_lower(_ value: PlanStatusView) -> RustBuffer {
     return FfiConverterTypePlanStatusView.lower(value)
 }
-public enum PlayerEvent: Equatable, Hashable {
-    case started
-    case tick
-    case seeked
-    case paused
-    case resumed
-    case stopped
-    case stalled
-    case stallEnded
+public enum PlayerEvent: UInt8, Equatable, Hashable {
+    case started = 1
+    case tick = 2
+    case seeked = 3
+    case paused = 4
+    case resumed = 5
+    case stopped = 6
+    case stalled = 7
+    case stallEnded = 8
 }
 #if compiler(>=6)
 extension PlayerEvent: Sendable {}
@@ -1848,10 +1848,10 @@ public func FfiConverterTypeScreenId_lift(_ buf: RustBuffer) throws -> ScreenId 
 public func FfiConverterTypeScreenId_lower(_ value: ScreenId) -> RustBuffer {
     return FfiConverterTypeScreenId.lower(value)
 }
-public enum Severity: Equatable, Hashable {
-    case info
-    case warn
-    case blocking
+public enum Severity: UInt8, Equatable, Hashable {
+    case info = 1
+    case warn = 2
+    case blocking = 3
 }
 #if compiler(>=6)
 extension Severity: Sendable {}
@@ -1956,10 +1956,10 @@ public func FfiConverterTypeSubtitleNextStepView_lift(_ buf: RustBuffer) throws 
 public func FfiConverterTypeSubtitleNextStepView_lower(_ value: SubtitleNextStepView) -> RustBuffer {
     return FfiConverterTypeSubtitleNextStepView.lower(value)
 }
-public enum SubtitleServiceAbilityView: Equatable, Hashable {
-    case search
-    case generateNow
-    case addToQueue
+public enum SubtitleServiceAbilityView: UInt8, Equatable, Hashable {
+    case search = 1
+    case generateNow = 2
+    case addToQueue = 3
 }
 #if compiler(>=6)
 extension SubtitleServiceAbilityView: Sendable {}
@@ -2001,9 +2001,9 @@ public func FfiConverterTypeSubtitleServiceAbilityView_lift(_ buf: RustBuffer) t
 public func FfiConverterTypeSubtitleServiceAbilityView_lower(_ value: SubtitleServiceAbilityView) -> RustBuffer {
     return FfiConverterTypeSubtitleServiceAbilityView.lower(value)
 }
-public enum SubtitleServiceKindView: Equatable, Hashable {
-    case library
-    case aiGenerator
+public enum SubtitleServiceKindView: UInt8, Equatable, Hashable {
+    case library = 1
+    case aiGenerator = 2
 }
 #if compiler(>=6)
 extension SubtitleServiceKindView: Sendable {}

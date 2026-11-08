@@ -133,7 +133,8 @@ fn the_catalogue_knows_every_code_the_server_can_send() {
     assert!(
         missing.is_empty(),
         "the server can send codes the catalogue doesn't have: {missing:?}\n\
-         Add each to error_catalogue! in core/crates/errors/src/lib.rs. If it's a playback \
+         Add each at the end of error_catalogue! in core/crates/errors/src/lib.rs, numbered \
+         one past the last (the numbers are append-only). If it's a playback \
          reason instead, it belongs in core_decision or SERVER_REASON_CODES here."
     );
 }

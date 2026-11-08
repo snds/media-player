@@ -69,53 +69,58 @@ impl Source {
 
 /// The fix actions, written once. Expands to `$callback! { variants }`, so the bindings
 /// can declare the same list.
+///
+/// Each action has a fixed number, which is also the number Swift and Kotlin send for it.
+/// Follow the rule on [`error_catalogue!`]: add new actions at the end, one past the last
+/// number, and never renumber or remove one.
 #[macro_export]
 macro_rules! fix_actions {
     ($callback:ident) => {
         $callback! {
             /// Try the same thing again now.
-            Retry,
+            Retry = 1,
             /// Try again after a wait. The server's `Retry-After` says how long, when it sent one.
-            WaitAndRetry,
+            WaitAndRetry = 2,
             /// Check the server address that was typed.
-            CheckAddress,
+            CheckAddress = 3,
             /// Check that the server is on and reachable from this device.
-            CheckServer,
+            CheckServer = 4,
             /// Restart the app.
-            Restart,
+            Restart = 5,
             /// Update the app, because it and the server don't understand each other.
-            UpdateApp,
+            UpdateApp = 6,
             /// Sign in again.
-            SignIn,
+            SignIn = 7,
             /// Refresh the sign-in. The core does this itself, without asking.
-            RefreshSignIn,
+            RefreshSignIn = 8,
             /// Enter the password again before a sensitive change.
-            ConfirmPassword,
+            ConfirmPassword = 9,
             /// Correct the field the error names.
-            FixInput,
+            FixInput = 10,
             /// Go back and pick again: what was asked for is no longer there.
-            GoBack,
+            GoBack = 11,
             /// Scan the library again.
-            RescanLibrary,
+            RescanLibrary = 12,
             /// Start pairing again to get a new code.
-            GetNewCode,
+            GetNewCode = 13,
             /// Finish setting up the server.
-            FinishSetup,
+            FinishSetup = 14,
             /// Stop another film playing on this profile.
-            StopAnotherStream,
+            StopAnotherStream = 15,
             /// Ask the server's owner or an admin.
-            AskAdmin,
+            AskAdmin = 16,
             /// For admins: the server's log has the details.
-            CheckServerLog,
+            CheckServerLog = 17,
         }
     };
 }
 
 macro_rules! declare_fix_actions {
-    ($($(#[$meta:meta])* $name:ident,)*) => {
+    ($($(#[$meta:meta])* $name:ident = $num:literal,)*) => {
         /// The one next step for an error (core/01 section 8.1).
         #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-        pub enum FixAction { $($(#[$meta])* $name,)* }
+        #[repr(u8)]
+        pub enum FixAction { $($(#[$meta])* $name = $num,)* }
 
         impl FixAction {
             pub const ALL: &'static [FixAction] = &[$(FixAction::$name,)*];
@@ -147,10 +152,21 @@ impl FixAction {
 
 /// The catalogue, written once. Each row is:
 ///
-/// `Variant = "AREA.NAME", Source, Severity, retryable, FixAction or None, Audience;`
+/// `Variant = number, "AREA.NAME", Source, Severity, retryable, FixAction or None, Audience;`
 ///
 /// Expands to `$callback! { rows }`, so the bindings can declare the same codes. The variant
 /// name is the code in CamelCase, without the `CORE.` area for the core's own codes.
+///
+/// **The numbers are append-only (core/01 section 8.2).** The number is the code's
+/// discriminant here and in the bindings, and Swift and Kotlin carry it as the enum's raw
+/// value. UniFFI sends an enum case across the boundary as its place in the list, counting
+/// from 1, so the number must equal that place. A new code therefore goes at the very end,
+/// numbered one past the last, with a comment naming its area, even when its area is
+/// written further up. Never renumber, reorder or remove a row: that changes what an app
+/// built against the old list reads, and needs a MAJOR `CORE_ABI` bump. The
+/// `entries_line_up_with_the_enum` test and `core/scripts/abi-check.py` both check this.
+/// The string form, such as `AUTH.TOKEN_REVOKED`, is what the server and TypeScript use,
+/// and it never changes either.
 ///
 /// `retryable` is what the server sets for its codes. For a problem document, the server's
 /// own `retryable` wins over this one.
@@ -159,120 +175,120 @@ macro_rules! error_catalogue {
     ($callback:ident) => {
         $callback! {
             // Made by the core.
-            BadServerAddress = "CORE.BAD_SERVER_ADDRESS", Core, Warn, false, CheckAddress, Everyone;
-            StoreFailed = "CORE.STORE_FAILED", Core, Blocking, true, Restart, Everyone;
-            BadRequest = "CORE.BAD_REQUEST", Core, Blocking, false, Restart, Everyone;
+            BadServerAddress = 1, "CORE.BAD_SERVER_ADDRESS", Core, Warn, false, CheckAddress, Everyone;
+            StoreFailed = 2, "CORE.STORE_FAILED", Core, Blocking, true, Restart, Everyone;
+            BadRequest = 3, "CORE.BAD_REQUEST", Core, Blocking, false, Restart, Everyone;
 
             // Made by the API client, one for each kind of `ApiError` with no server code.
-            NetServerUnreachable = "NET.SERVER_UNREACHABLE", Client, Blocking, true, CheckServer, Everyone;
-            NetTimedOut = "NET.TIMED_OUT", Client, Blocking, true, Retry, Everyone;
-            NetConnectionBroken = "NET.CONNECTION_BROKEN", Client, Blocking, true, Retry, Everyone;
-            NetAddressUnsupported = "NET.ADDRESS_UNSUPPORTED", Client, Blocking, false, CheckAddress, Everyone;
-            ApiUnreadableError = "API.UNREADABLE_ERROR", Client, Blocking, false, Retry, Everyone;
-            ApiUnexpectedAnswer = "API.UNEXPECTED_ANSWER", Client, Blocking, false, UpdateApp, Everyone;
+            NetServerUnreachable = 4, "NET.SERVER_UNREACHABLE", Client, Blocking, true, CheckServer, Everyone;
+            NetTimedOut = 5, "NET.TIMED_OUT", Client, Blocking, true, Retry, Everyone;
+            NetConnectionBroken = 6, "NET.CONNECTION_BROKEN", Client, Blocking, true, Retry, Everyone;
+            NetAddressUnsupported = 7, "NET.ADDRESS_UNSUPPORTED", Client, Blocking, false, CheckAddress, Everyone;
+            ApiUnreadableError = 8, "API.UNREADABLE_ERROR", Client, Blocking, false, Retry, Everyone;
+            ApiUnexpectedAnswer = 9, "API.UNEXPECTED_ANSWER", Client, Blocking, false, UpdateApp, Everyone;
             /// A problem code this build doesn't know, such as one from a newer server.
-            ApiUnknownProblem = "API.UNKNOWN_PROBLEM", Client, Blocking, false, Retry, Everyone;
-            ApiNotSignedIn = "API.NOT_SIGNED_IN", Client, Blocking, false, SignIn, Everyone;
-            ApiBadInput = "API.BAD_INPUT", Client, Blocking, false, Restart, Everyone;
+            ApiUnknownProblem = 10, "API.UNKNOWN_PROBLEM", Client, Blocking, false, Retry, Everyone;
+            ApiNotSignedIn = 11, "API.NOT_SIGNED_IN", Client, Blocking, false, SignIn, Everyone;
+            ApiBadInput = 12, "API.BAD_INPUT", Client, Blocking, false, Restart, Everyone;
 
             // Server problem codes: signing in.
-            AuthBadCredentials = "AUTH.BAD_CREDENTIALS", ServerProblem, Warn, false, FixInput, Everyone;
-            AuthLocked = "AUTH.LOCKED", ServerProblem, Blocking, true, WaitAndRetry, Everyone;
-            AuthTokenInvalid = "AUTH.TOKEN_INVALID", ServerProblem, Blocking, false, SignIn, Everyone;
-            AuthTokenExpired = "AUTH.TOKEN_EXPIRED", ServerProblem, Info, false, RefreshSignIn, Everyone;
-            AuthTokenRevoked = "AUTH.TOKEN_REVOKED", ServerProblem, Blocking, false, SignIn, Everyone;
-            AuthForbidden = "AUTH.FORBIDDEN", ServerProblem, Blocking, false, AskAdmin, Everyone;
+            AuthBadCredentials = 13, "AUTH.BAD_CREDENTIALS", ServerProblem, Warn, false, FixInput, Everyone;
+            AuthLocked = 14, "AUTH.LOCKED", ServerProblem, Blocking, true, WaitAndRetry, Everyone;
+            AuthTokenInvalid = 15, "AUTH.TOKEN_INVALID", ServerProblem, Blocking, false, SignIn, Everyone;
+            AuthTokenExpired = 16, "AUTH.TOKEN_EXPIRED", ServerProblem, Info, false, RefreshSignIn, Everyone;
+            AuthTokenRevoked = 17, "AUTH.TOKEN_REVOKED", ServerProblem, Blocking, false, SignIn, Everyone;
+            AuthForbidden = 18, "AUTH.FORBIDDEN", ServerProblem, Blocking, false, AskAdmin, Everyone;
             /// The browser's refresh cookie was asked for or sent without passing the same-origin checks (WEB-105).
-            AuthCookieRefused = "AUTH.COOKIE_REFUSED", ServerProblem, Blocking, false, Restart, Everyone;
-            AuthFreshCheckRequired = "AUTH.FRESH_CHECK_REQUIRED", ServerProblem, Warn, false, ConfirmPassword, Everyone;
-            AuthPasswordTooShort = "AUTH.PASSWORD_TOO_SHORT", ServerProblem, Warn, false, FixInput, Everyone;
-            AuthPasswordIsUsername = "AUTH.PASSWORD_IS_USERNAME", ServerProblem, Warn, false, FixInput, Everyone;
+            AuthCookieRefused = 19, "AUTH.COOKIE_REFUSED", ServerProblem, Blocking, false, Restart, Everyone;
+            AuthFreshCheckRequired = 20, "AUTH.FRESH_CHECK_REQUIRED", ServerProblem, Warn, false, ConfirmPassword, Everyone;
+            AuthPasswordTooShort = 21, "AUTH.PASSWORD_TOO_SHORT", ServerProblem, Warn, false, FixInput, Everyone;
+            AuthPasswordIsUsername = 22, "AUTH.PASSWORD_IS_USERNAME", ServerProblem, Warn, false, FixInput, Everyone;
 
             // Setup, users and profiles.
-            SetupRequired = "SETUP.REQUIRED", ServerProblem, Blocking, false, FinishSetup, Everyone;
-            SetupCodeWrong = "SETUP.CODE_WRONG", ServerProblem, Warn, false, FixInput, Admin;
-            SetupAlreadyDone = "SETUP.ALREADY_DONE", ServerProblem, Blocking, false, SignIn, Admin;
-            UserUsernameTaken = "USER.USERNAME_TAKEN", ServerProblem, Warn, false, FixInput, Admin;
-            UserNotFound = "USER.NOT_FOUND", ServerProblem, Warn, false, FixInput, Admin;
-            UserRoleNeedsDifferentSignIn = "USER.ROLE_NEEDS_DIFFERENT_SIGN_IN", ServerProblem, Warn, false, FixInput, Admin;
-            PolicyChildNeedsNamedLibraries = "POLICY.CHILD_NEEDS_NAMED_LIBRARIES", ServerProblem, Warn, false, FixInput, Admin;
+            SetupRequired = 23, "SETUP.REQUIRED", ServerProblem, Blocking, false, FinishSetup, Everyone;
+            SetupCodeWrong = 24, "SETUP.CODE_WRONG", ServerProblem, Warn, false, FixInput, Admin;
+            SetupAlreadyDone = 25, "SETUP.ALREADY_DONE", ServerProblem, Blocking, false, SignIn, Admin;
+            UserUsernameTaken = 26, "USER.USERNAME_TAKEN", ServerProblem, Warn, false, FixInput, Admin;
+            UserNotFound = 27, "USER.NOT_FOUND", ServerProblem, Warn, false, FixInput, Admin;
+            UserRoleNeedsDifferentSignIn = 28, "USER.ROLE_NEEDS_DIFFERENT_SIGN_IN", ServerProblem, Warn, false, FixInput, Admin;
+            PolicyChildNeedsNamedLibraries = 29, "POLICY.CHILD_NEEDS_NAMED_LIBRARIES", ServerProblem, Warn, false, FixInput, Admin;
 
             // Pairing a device with a code.
-            DeviceAuthorizationPending = "DEVICE.AUTHORIZATION_PENDING", ServerProblem, Info, true, WaitAndRetry, Everyone;
-            DeviceSlowDown = "DEVICE.SLOW_DOWN", ServerProblem, Info, true, WaitAndRetry, Everyone;
-            DeviceCodeExpired = "DEVICE.CODE_EXPIRED", ServerProblem, Blocking, false, GetNewCode, Everyone;
-            DeviceAccessDenied = "DEVICE.ACCESS_DENIED", ServerProblem, Blocking, false, AskAdmin, Everyone;
-            DeviceTooManyPending = "DEVICE.TOO_MANY_PENDING", ServerProblem, Blocking, true, WaitAndRetry, Everyone;
+            DeviceAuthorizationPending = 30, "DEVICE.AUTHORIZATION_PENDING", ServerProblem, Info, true, WaitAndRetry, Everyone;
+            DeviceSlowDown = 31, "DEVICE.SLOW_DOWN", ServerProblem, Info, true, WaitAndRetry, Everyone;
+            DeviceCodeExpired = 32, "DEVICE.CODE_EXPIRED", ServerProblem, Blocking, false, GetNewCode, Everyone;
+            DeviceAccessDenied = 33, "DEVICE.ACCESS_DENIED", ServerProblem, Blocking, false, AskAdmin, Everyone;
+            DeviceTooManyPending = 34, "DEVICE.TOO_MANY_PENDING", ServerProblem, Blocking, true, WaitAndRetry, Everyone;
 
             // The request itself.
-            RequestNotFound = "REQUEST.NOT_FOUND", ServerProblem, Blocking, false, GoBack, Everyone;
-            RequestMethodNotAllowed = "REQUEST.METHOD_NOT_ALLOWED", ServerProblem, Blocking, false, UpdateApp, Everyone;
-            RequestHostNotAllowed = "REQUEST.HOST_NOT_ALLOWED", ServerProblem, Blocking, false, CheckAddress, Everyone;
-            RequestInvalid = "REQUEST.INVALID", ServerProblem, Warn, false, FixInput, Everyone;
-            RequestInvalidBody = "REQUEST.INVALID_BODY", ServerProblem, Blocking, false, UpdateApp, Everyone;
-            RequestInvalidQuery = "REQUEST.INVALID_QUERY", ServerProblem, Blocking, false, UpdateApp, Everyone;
-            RequestTooLarge = "REQUEST.TOO_LARGE", ServerProblem, Blocking, false, UpdateApp, Everyone;
-            RequestMissing = "REQUEST.MISSING", ServerProblem, Warn, false, FixInput, Everyone;
-            RequestOutOfRange = "REQUEST.OUT_OF_RANGE", ServerProblem, Warn, false, FixInput, Everyone;
-            RequestNotAllowed = "REQUEST.NOT_ALLOWED", ServerProblem, Warn, false, FixInput, Everyone;
-            PageCursorInvalid = "PAGE.CURSOR_INVALID", ServerProblem, Warn, false, Retry, Everyone;
-            ServerInternal = "SERVER.INTERNAL", ServerProblem, Blocking, true, Retry, Everyone;
+            RequestNotFound = 35, "REQUEST.NOT_FOUND", ServerProblem, Blocking, false, GoBack, Everyone;
+            RequestMethodNotAllowed = 36, "REQUEST.METHOD_NOT_ALLOWED", ServerProblem, Blocking, false, UpdateApp, Everyone;
+            RequestHostNotAllowed = 37, "REQUEST.HOST_NOT_ALLOWED", ServerProblem, Blocking, false, CheckAddress, Everyone;
+            RequestInvalid = 38, "REQUEST.INVALID", ServerProblem, Warn, false, FixInput, Everyone;
+            RequestInvalidBody = 39, "REQUEST.INVALID_BODY", ServerProblem, Blocking, false, UpdateApp, Everyone;
+            RequestInvalidQuery = 40, "REQUEST.INVALID_QUERY", ServerProblem, Blocking, false, UpdateApp, Everyone;
+            RequestTooLarge = 41, "REQUEST.TOO_LARGE", ServerProblem, Blocking, false, UpdateApp, Everyone;
+            RequestMissing = 42, "REQUEST.MISSING", ServerProblem, Warn, false, FixInput, Everyone;
+            RequestOutOfRange = 43, "REQUEST.OUT_OF_RANGE", ServerProblem, Warn, false, FixInput, Everyone;
+            RequestNotAllowed = 44, "REQUEST.NOT_ALLOWED", ServerProblem, Warn, false, FixInput, Everyone;
+            PageCursorInvalid = 45, "PAGE.CURSOR_INVALID", ServerProblem, Warn, false, Retry, Everyone;
+            ServerInternal = 46, "SERVER.INTERNAL", ServerProblem, Blocking, true, Retry, Everyone;
 
             // Libraries and jobs.
-            LibraryNotFound = "LIBRARY.NOT_FOUND", ServerProblem, Blocking, false, GoBack, Everyone;
-            LibraryFolderNotAbsolute = "LIBRARY.FOLDER_NOT_ABSOLUTE", ServerProblem, Warn, false, FixInput, Admin;
-            LibraryFolderUnreadable = "LIBRARY.FOLDER_UNREADABLE", ServerProblem, Warn, false, FixInput, Admin;
-            LibraryNotAFolder = "LIBRARY.NOT_A_FOLDER", ServerProblem, Warn, false, FixInput, Admin;
-            LibraryFolderNotUnicode = "LIBRARY.FOLDER_NOT_UNICODE", ServerProblem, Warn, false, FixInput, Admin;
-            LibraryFolderInUse = "LIBRARY.FOLDER_IN_USE", ServerProblem, Warn, false, FixInput, Admin;
-            ItemNotFound = "ITEM.NOT_FOUND", ServerProblem, Blocking, false, GoBack, Everyone;
-            JobNotFound = "JOB.NOT_FOUND", ServerProblem, Blocking, false, GoBack, Admin;
+            LibraryNotFound = 47, "LIBRARY.NOT_FOUND", ServerProblem, Blocking, false, GoBack, Everyone;
+            LibraryFolderNotAbsolute = 48, "LIBRARY.FOLDER_NOT_ABSOLUTE", ServerProblem, Warn, false, FixInput, Admin;
+            LibraryFolderUnreadable = 49, "LIBRARY.FOLDER_UNREADABLE", ServerProblem, Warn, false, FixInput, Admin;
+            LibraryNotAFolder = 50, "LIBRARY.NOT_A_FOLDER", ServerProblem, Warn, false, FixInput, Admin;
+            LibraryFolderNotUnicode = 51, "LIBRARY.FOLDER_NOT_UNICODE", ServerProblem, Warn, false, FixInput, Admin;
+            LibraryFolderInUse = 52, "LIBRARY.FOLDER_IN_USE", ServerProblem, Warn, false, FixInput, Admin;
+            ItemNotFound = 53, "ITEM.NOT_FOUND", ServerProblem, Blocking, false, GoBack, Everyone;
+            JobNotFound = 54, "JOB.NOT_FOUND", ServerProblem, Blocking, false, GoBack, Admin;
 
             // Playback.
-            PlaybackFileNotFound = "PLAYBACK.FILE_NOT_FOUND", ServerProblem, Blocking, false, GoBack, Everyone;
-            PlaybackFileMissing = "PLAYBACK.FILE_MISSING", ServerProblem, Blocking, false, RescanLibrary, Everyone;
-            PlaybackFileUnreadable = "PLAYBACK.FILE_UNREADABLE", ServerProblem, Blocking, false, AskAdmin, Everyone;
-            PlaybackFileChanged = "PLAYBACK.FILE_CHANGED", ServerProblem, Blocking, false, RescanLibrary, Everyone;
-            PlaybackStartFailed = "PLAYBACK.START_FAILED", ServerProblem, Blocking, false, Retry, Everyone;
-            PlaybackTooManyStreams = "PLAYBACK.TOO_MANY_STREAMS", ServerProblem, Blocking, true, StopAnotherStream, Everyone;
-            PlaybackServerBusy = "PLAYBACK.SERVER_BUSY", ServerProblem, Blocking, true, WaitAndRetry, Everyone;
-            PlaybackCapsVersionUnknown = "PLAYBACK.CAPS_VERSION_UNKNOWN", ServerProblem, Blocking, false, UpdateApp, Everyone;
-            PlaybackStillTesting = "PLAYBACK.STILL_TESTING", ServerProblem, Info, true, WaitAndRetry, Everyone;
-            PlaybackFileSlow = "PLAYBACK.FILE_SLOW", ServerProblem, Warn, true, WaitAndRetry, Everyone;
-            PlaybackFactsUnavailable = "PLAYBACK.FACTS_UNAVAILABLE", ServerProblem, Blocking, true, AskAdmin, Everyone;
-            PlaybackSessionNotFound = "PLAYBACK.SESSION_NOT_FOUND", ServerProblem, Blocking, false, Retry, Everyone;
+            PlaybackFileNotFound = 55, "PLAYBACK.FILE_NOT_FOUND", ServerProblem, Blocking, false, GoBack, Everyone;
+            PlaybackFileMissing = 56, "PLAYBACK.FILE_MISSING", ServerProblem, Blocking, false, RescanLibrary, Everyone;
+            PlaybackFileUnreadable = 57, "PLAYBACK.FILE_UNREADABLE", ServerProblem, Blocking, false, AskAdmin, Everyone;
+            PlaybackFileChanged = 58, "PLAYBACK.FILE_CHANGED", ServerProblem, Blocking, false, RescanLibrary, Everyone;
+            PlaybackStartFailed = 59, "PLAYBACK.START_FAILED", ServerProblem, Blocking, false, Retry, Everyone;
+            PlaybackTooManyStreams = 60, "PLAYBACK.TOO_MANY_STREAMS", ServerProblem, Blocking, true, StopAnotherStream, Everyone;
+            PlaybackServerBusy = 61, "PLAYBACK.SERVER_BUSY", ServerProblem, Blocking, true, WaitAndRetry, Everyone;
+            PlaybackCapsVersionUnknown = 62, "PLAYBACK.CAPS_VERSION_UNKNOWN", ServerProblem, Blocking, false, UpdateApp, Everyone;
+            PlaybackStillTesting = 63, "PLAYBACK.STILL_TESTING", ServerProblem, Info, true, WaitAndRetry, Everyone;
+            PlaybackFileSlow = 64, "PLAYBACK.FILE_SLOW", ServerProblem, Warn, true, WaitAndRetry, Everyone;
+            PlaybackFactsUnavailable = 65, "PLAYBACK.FACTS_UNAVAILABLE", ServerProblem, Blocking, true, AskAdmin, Everyone;
+            PlaybackSessionNotFound = 66, "PLAYBACK.SESSION_NOT_FOUND", ServerProblem, Blocking, false, Retry, Everyone;
 
             // Watch-state sync.
-            SyncWrongProfile = "SYNC.WRONG_PROFILE", ServerProblem, Blocking, false, SignIn, Everyone;
-            SyncWrongDevice = "SYNC.WRONG_DEVICE", ServerProblem, Blocking, false, SignIn, Everyone;
-            SyncEventInvalid = "SYNC.EVENT_INVALID", ServerProblem, Warn, false, UpdateApp, Everyone;
+            SyncWrongProfile = 67, "SYNC.WRONG_PROFILE", ServerProblem, Blocking, false, SignIn, Everyone;
+            SyncWrongDevice = 68, "SYNC.WRONG_DEVICE", ServerProblem, Blocking, false, SignIn, Everyone;
+            SyncEventInvalid = 69, "SYNC.EVENT_INVALID", ServerProblem, Warn, false, UpdateApp, Everyone;
 
             // Server settings. `CONFIG.INVALID` is the problem; the rest name each setting at fault.
-            ConfigInvalid = "CONFIG.INVALID", ServerProblem, Warn, false, FixInput, Admin;
-            ConfigInvalidValue = "CONFIG.INVALID_VALUE", ServerProblem, Warn, false, FixInput, Admin;
-            ConfigOutOfRange = "CONFIG.OUT_OF_RANGE", ServerProblem, Warn, false, FixInput, Admin;
-            ConfigWrongType = "CONFIG.WRONG_TYPE", ServerProblem, Warn, false, FixInput, Admin;
-            ConfigUnknownSetting = "CONFIG.UNKNOWN_SETTING", ServerProblem, Warn, false, FixInput, Admin;
-            ConfigNotEditable = "CONFIG.NOT_EDITABLE", ServerProblem, Warn, false, FixInput, Admin;
-            ConfigSetByEnvironment = "CONFIG.SET_BY_ENVIRONMENT", ServerProblem, Warn, false, FixInput, Admin;
-            ConfigNotLoopback = "CONFIG.NOT_LOOPBACK", ServerProblem, Warn, false, FixInput, Admin;
-            ConfigFileNotFound = "CONFIG.FILE_NOT_FOUND", ServerProblem, Warn, false, FixInput, Admin;
-            ConfigFileUnreadable = "CONFIG.FILE_UNREADABLE", ServerProblem, Warn, false, FixInput, Admin;
+            ConfigInvalid = 70, "CONFIG.INVALID", ServerProblem, Warn, false, FixInput, Admin;
+            ConfigInvalidValue = 71, "CONFIG.INVALID_VALUE", ServerProblem, Warn, false, FixInput, Admin;
+            ConfigOutOfRange = 72, "CONFIG.OUT_OF_RANGE", ServerProblem, Warn, false, FixInput, Admin;
+            ConfigWrongType = 73, "CONFIG.WRONG_TYPE", ServerProblem, Warn, false, FixInput, Admin;
+            ConfigUnknownSetting = 74, "CONFIG.UNKNOWN_SETTING", ServerProblem, Warn, false, FixInput, Admin;
+            ConfigNotEditable = 75, "CONFIG.NOT_EDITABLE", ServerProblem, Warn, false, FixInput, Admin;
+            ConfigSetByEnvironment = 76, "CONFIG.SET_BY_ENVIRONMENT", ServerProblem, Warn, false, FixInput, Admin;
+            ConfigNotLoopback = 77, "CONFIG.NOT_LOOPBACK", ServerProblem, Warn, false, FixInput, Admin;
+            ConfigFileNotFound = 78, "CONFIG.FILE_NOT_FOUND", ServerProblem, Warn, false, FixInput, Admin;
+            ConfigFileUnreadable = 79, "CONFIG.FILE_UNREADABLE", ServerProblem, Warn, false, FixInput, Admin;
 
             // Background jobs, seen in a job's `error_code`.
-            JobCrashed = "JOB.CRASHED", ServerJob, Warn, true, CheckServerLog, Admin;
-            JobPanicked = "JOB.PANICKED", ServerJob, Warn, false, CheckServerLog, Admin;
-            JobUnknownKind = "JOB.UNKNOWN_KIND", ServerJob, Warn, false, CheckServerLog, Admin;
-            ScanBadPayload = "SCAN.BAD_PAYLOAD", ServerJob, Warn, false, CheckServerLog, Admin;
-            ScanProbeNotConfigured = "SCAN.PROBE_NOT_CONFIGURED", ServerJob, Warn, false, CheckServerLog, Admin;
-            ScanProbeUnavailable = "SCAN.PROBE_UNAVAILABLE", ServerJob, Warn, true, CheckServerLog, Admin;
-            ScanDatabaseError = "SCAN.DATABASE_ERROR", ServerJob, Warn, true, CheckServerLog, Admin;
-            AuthCleanupFailed = "AUTH.CLEANUP_FAILED", ServerJob, Warn, true, CheckServerLog, Admin;
-            SyncCompactFailed = "SYNC.COMPACT_FAILED", ServerJob, Warn, true, CheckServerLog, Admin;
+            JobCrashed = 80, "JOB.CRASHED", ServerJob, Warn, true, CheckServerLog, Admin;
+            JobPanicked = 81, "JOB.PANICKED", ServerJob, Warn, false, CheckServerLog, Admin;
+            JobUnknownKind = 82, "JOB.UNKNOWN_KIND", ServerJob, Warn, false, CheckServerLog, Admin;
+            ScanBadPayload = 83, "SCAN.BAD_PAYLOAD", ServerJob, Warn, false, CheckServerLog, Admin;
+            ScanProbeNotConfigured = 84, "SCAN.PROBE_NOT_CONFIGURED", ServerJob, Warn, false, CheckServerLog, Admin;
+            ScanProbeUnavailable = 85, "SCAN.PROBE_UNAVAILABLE", ServerJob, Warn, true, CheckServerLog, Admin;
+            ScanDatabaseError = 86, "SCAN.DATABASE_ERROR", ServerJob, Warn, true, CheckServerLog, Admin;
+            AuthCleanupFailed = 87, "AUTH.CLEANUP_FAILED", ServerJob, Warn, true, CheckServerLog, Admin;
+            SyncCompactFailed = 88, "SYNC.COMPACT_FAILED", ServerJob, Warn, true, CheckServerLog, Admin;
 
             // Advice: what a screen should say.
             /// Only approve a device you can see in front of you (threat model TOK-5).
-            DeviceOnlyApproveWhatYouCanSee = "DEVICE.ONLY_APPROVE_WHAT_YOU_CAN_SEE", ServerAdvice, Info, false, None, Everyone;
+            DeviceOnlyApproveWhatYouCanSee = 89, "DEVICE.ONLY_APPROVE_WHAT_YOU_CAN_SEE", ServerAdvice, Info, false, None, Everyone;
         }
     };
 }
@@ -289,11 +305,13 @@ macro_rules! fix_of {
 macro_rules! declare_catalogue {
     ($(
         $(#[$meta:meta])*
-        $name:ident = $id:literal, $source:ident, $severity:ident, $retryable:literal, $fix:ident, $audience:ident;
+        $name:ident = $num:literal, $id:literal, $source:ident, $severity:ident, $retryable:literal, $fix:ident, $audience:ident;
     )*) => {
-        /// Every error code. The string form, [`ErrorCode::id`], is the stable one.
+        /// Every error code. The string form, [`ErrorCode::id`], is the stable one. The
+        /// number is fixed too: see [`error_catalogue!`].
         #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-        pub enum ErrorCode { $($(#[$meta])* $name,)* }
+        #[repr(u16)]
+        pub enum ErrorCode { $($(#[$meta])* $name = $num,)* }
 
         /// The whole catalogue, in the order it's written.
         pub const CATALOGUE: &[Entry] = &[$(Entry {
@@ -328,8 +346,9 @@ pub struct Entry {
 impl ErrorCode {
     /// This code's entry.
     pub fn entry(self) -> &'static Entry {
-        // The catalogue is written in the enum's order, so the index is the discriminant.
-        &CATALOGUE[self as usize]
+        // Codes are numbered from 1 in the order they're written, so the entry sits one
+        // before its number. `entries_line_up_with_the_enum` checks this.
+        &CATALOGUE[self as usize - 1]
     }
 
     /// The stable string form, such as `AUTH.TOKEN_REVOKED`.
@@ -374,8 +393,10 @@ mod tests {
 
     #[test]
     fn entries_line_up_with_the_enum() {
+        // The append-only rule: each code's number is its place in the list, from 1, which is
+        // also the number UniFFI sends for it.
         for (i, entry) in CATALOGUE.iter().enumerate() {
-            assert_eq!(entry.code as usize, i, "{}", entry.id);
+            assert_eq!(entry.code as usize, i + 1, "{}", entry.id);
             assert_eq!(entry.code.entry(), entry);
             assert_eq!(ErrorCode::from_id(entry.id), Some(entry.code));
         }
@@ -447,6 +468,14 @@ mod tests {
             ErrorCode::AuthTokenRevoked.to_string(),
             "AUTH.TOKEN_REVOKED"
         );
+    }
+
+    #[test]
+    fn fix_actions_are_numbered_in_order_from_one() {
+        // Same append-only rule as the codes: the number is the place in the list.
+        for (i, fix) in FixAction::ALL.iter().enumerate() {
+            assert_eq!(*fix as usize, i + 1, "{fix:?}");
+        }
     }
 
     #[test]
