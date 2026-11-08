@@ -97,4 +97,13 @@ describe('words for the screen', () => {
     expect(fileName(clip)).toBe('clip.mkv');
     expect(fileName({ relative_path: 'a\\b\\c.mp4' })).toBe('c.mp4');
   });
+
+  it('names a file with no path, as anyone but an admin gets it, without making one up', () => {
+    const noPath = { ...clip, relative_path: null };
+    expect(fileName(noPath, 'The Quiet Hill')).toBe('The Quiet Hill');
+    expect(fileName(noPath)).toBe('Video file (matroska, 0:06)');
+    expect(fileName({ ...noPath, duration_ms: 5_400_000 })).toBe('Video file (matroska, 1:30:00)');
+    expect(fileName({ relative_path: null, container: null, duration_ms: null })).toBe('Video file');
+    expect(fileName({})).toBe('Video file');
+  });
 });
