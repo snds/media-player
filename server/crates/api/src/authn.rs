@@ -3,19 +3,21 @@
 //!
 //! A handler that takes [`Need`] can't run for a caller without that permission. The permission
 //! matrix is `mp_auth::policy`. Tokens are only ever read from the `Authorization` header, never
-//! from a URL (`engineering/core/04` section 3.2). The address used for throttling is the socket's
+//! from a URL (`engineering/core/04` section 3.2). The one thing read from a URL is a signed media link,
+//! and only by [`MediaCaller`], which only the `GET` routes under `/media/` take (SRV-223). The address used for throttling is the socket's
 //! peer: forwarded headers are never read (threat model RA-7).
 
+use std::collections::HashMap;
 use std::marker::PhantomData;
 use std::net::SocketAddr;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use axum::extract::{ConnectInfo, FromRef, FromRequestParts};
+use axum::extract::{ConnectInfo, FromRef, FromRequestParts, Path};
 use axum::http::request::Parts;
 use axum::http::{StatusCode, header};
 use mp_auth::policy::{Permission, Principal};
-use mp_auth::{AuthError, DeviceCodeProblem};
+use mp_auth::{AuthError, DeviceCodeProblem, MEDIA_LINK_PARAMETER, MediaTarget};
 use sha2::{Digest, Sha256};
 
 use crate::AppState;
@@ -153,6 +155,73 @@ where
             .map(|(_, token)| token)
             .ok_or(AuthError::TokenInvalid)?;
         Ok(Self(state.auth.authenticate(token).await?))
+    }
+}
+
+/// Who is fetching media: a bearer token, or a signed media link in the `sig` query parameter (SRV-223).
+///
+/// A link is checked against the route it's on: a session's link only opens that session's routes, and
+/// a file's only that file. It names a device, and the device is looked up afresh, so the caller is just
+/// who that device's token would be, and a signed-out device or a disabled account is refused at once.
+/// When a request has a link, the link is all that counts, and a bearer token beside it is ignored. A
+/// bearer token anywhere in a URL never counts, `sig` included, since it isn't a link.
+pub(crate) struct MediaCaller {
+    pub principal: Principal,
+    /// The link it came with, which a playlist passes on to what it lists.
+    pub link: Option<String>,
+}
+
+/// The link in a query, if there is one. Two of them, or an empty one, is a bad link.
+fn media_link_in(query: Option<&str>) -> Result<Option<&str>, AuthError> {
+    let mut found = None;
+    for pair in query.unwrap_or("").split('&') {
+        let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+        if name == MEDIA_LINK_PARAMETER {
+            if found.is_some() || value.is_empty() {
+                return Err(AuthError::TokenInvalid);
+            }
+            found = Some(value);
+        }
+    }
+    Ok(found)
+}
+
+impl<S> FromRequestParts<S> for MediaCaller
+where
+    AppState: FromRef<S>,
+    S: Send + Sync,
+{
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
+        let Some(link) = media_link_in(parts.uri.query())?.map(str::to_owned) else {
+            let Signed(principal) = Signed::from_request_parts(parts, state).await?;
+            return Ok(Self {
+                principal,
+                link: None,
+            });
+        };
+        let app = AppState::from_ref(state);
+        // What the link must name comes from the route's own parameters, as the handler reads them.
+        let Path(params) = Path::<HashMap<String, String>>::from_request_parts(parts, state)
+            .await
+            .map_err(|_| AuthError::TokenInvalid)?;
+        let (target, id) = if let Some(id) = params.get("session_id") {
+            (MediaTarget::Session, id)
+        } else if let Some(id) = params.get("file_id") {
+            (MediaTarget::File, id)
+        } else {
+            return Err(AuthError::TokenInvalid.into());
+        };
+        let device_id = app
+            .auth
+            .media_links()
+            .verify(&link, target, id, mp_db::now_ms())?;
+        let principal = app.auth.principal_for_device(&device_id).await?;
+        Ok(Self {
+            principal,
+            link: Some(link),
+        })
     }
 }
 
