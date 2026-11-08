@@ -106,10 +106,12 @@ def main(argv: list[str]) -> int:
             return 1
         print(f"ok surface unchanged since the base (core-abi {ver(abi)})")
         return 0
-    for line in removed[:20]:
-        print(f"  - {line.strip()}")
-    for line in added[:20]:
-        print(f"  + {line.strip()}")
+    # Show lines that say something; braces and #endif alone only add noise.
+    telling = lambda ls: [x.strip() for x in ls if re.search(r"\w", x) and x.strip() != "#endif"]  # noqa: E731
+    for line in telling(removed)[:20]:
+        print(f"  - {line}")
+    for line in telling(added)[:20]:
+        print(f"  + {line}")
     if removed and abi[0] <= base_abi[0]:
         print(
             f"FAIL {len(removed)} surface line(s) removed or changed, so CORE_ABI needs a MAJOR bump "

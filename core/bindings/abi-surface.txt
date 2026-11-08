@@ -1,4 +1,4 @@
-core-abi 1.4
+core-abi 1.5
 == core_api.swift
 import Foundation
 #if canImport(core_apiFFI)
@@ -943,6 +943,10 @@ public enum Action: Equatable, Hashable {
     )
     case removeFromContinueWatching(item: String
     )
+    case player(item: String, positionSecs: UInt32, event: PlayerEvent
+    )
+    case playerFailed(item: String, positionSecs: UInt32, code: String
+    )
 }
 #if compiler(>=6)
 extension Action: Sendable {}
@@ -968,6 +972,10 @@ public struct FfiConverterTypeAction: FfiConverterRustBuffer {
         case 6: return .setRating(item: try FfiConverterString.read(from: &buf), rating: try FfiConverterUInt8.read(from: &buf)
         )
         case 7: return .removeFromContinueWatching(item: try FfiConverterString.read(from: &buf)
+        )
+        case 8: return .player(item: try FfiConverterString.read(from: &buf), positionSecs: try FfiConverterUInt32.read(from: &buf), event: try FfiConverterTypePlayerEvent.read(from: &buf)
+        )
+        case 9: return .playerFailed(item: try FfiConverterString.read(from: &buf), positionSecs: try FfiConverterUInt32.read(from: &buf), code: try FfiConverterString.read(from: &buf)
         )
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -997,6 +1005,16 @@ public struct FfiConverterTypeAction: FfiConverterRustBuffer {
         case let .removeFromContinueWatching(item):
             writeInt(&buf, Int32(7))
             FfiConverterString.write(item, into: &buf)
+        case let .player(item,positionSecs,event):
+            writeInt(&buf, Int32(8))
+            FfiConverterString.write(item, into: &buf)
+            FfiConverterUInt32.write(positionSecs, into: &buf)
+            FfiConverterTypePlayerEvent.write(event, into: &buf)
+        case let .playerFailed(item,positionSecs,code):
+            writeInt(&buf, Int32(9))
+            FfiConverterString.write(item, into: &buf)
+            FfiConverterUInt32.write(positionSecs, into: &buf)
+            FfiConverterString.write(code, into: &buf)
         }
     }
 }
@@ -1209,6 +1227,7 @@ public enum ErrorCode: Equatable, Hashable {
     case authTokenExpired
     case authTokenRevoked
     case authForbidden
+    case authCookieRefused
     case authFreshCheckRequired
     case authPasswordTooShort
     case authPasswordIsUsername
@@ -1309,76 +1328,77 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
         case 16: return .authTokenExpired
         case 17: return .authTokenRevoked
         case 18: return .authForbidden
-        case 19: return .authFreshCheckRequired
-        case 20: return .authPasswordTooShort
-        case 21: return .authPasswordIsUsername
-        case 22: return .setupRequired
-        case 23: return .setupCodeWrong
-        case 24: return .setupAlreadyDone
-        case 25: return .userUsernameTaken
-        case 26: return .userNotFound
-        case 27: return .userRoleNeedsDifferentSignIn
-        case 28: return .policyChildNeedsNamedLibraries
-        case 29: return .deviceAuthorizationPending
-        case 30: return .deviceSlowDown
-        case 31: return .deviceCodeExpired
-        case 32: return .deviceAccessDenied
-        case 33: return .deviceTooManyPending
-        case 34: return .requestNotFound
-        case 35: return .requestMethodNotAllowed
-        case 36: return .requestHostNotAllowed
-        case 37: return .requestInvalid
-        case 38: return .requestInvalidBody
-        case 39: return .requestInvalidQuery
-        case 40: return .requestTooLarge
-        case 41: return .requestMissing
-        case 42: return .requestOutOfRange
-        case 43: return .requestNotAllowed
-        case 44: return .pageCursorInvalid
-        case 45: return .serverInternal
-        case 46: return .libraryNotFound
-        case 47: return .libraryFolderNotAbsolute
-        case 48: return .libraryFolderUnreadable
-        case 49: return .libraryNotAFolder
-        case 50: return .libraryFolderNotUnicode
-        case 51: return .libraryFolderInUse
-        case 52: return .itemNotFound
-        case 53: return .jobNotFound
-        case 54: return .playbackFileNotFound
-        case 55: return .playbackFileMissing
-        case 56: return .playbackFileUnreadable
-        case 57: return .playbackFileChanged
-        case 58: return .playbackStartFailed
-        case 59: return .playbackTooManyStreams
-        case 60: return .playbackServerBusy
-        case 61: return .playbackCapsVersionUnknown
-        case 62: return .playbackStillTesting
-        case 63: return .playbackFileSlow
-        case 64: return .playbackFactsUnavailable
-        case 65: return .playbackSessionNotFound
-        case 66: return .syncWrongProfile
-        case 67: return .syncWrongDevice
-        case 68: return .syncEventInvalid
-        case 69: return .configInvalid
-        case 70: return .configInvalidValue
-        case 71: return .configOutOfRange
-        case 72: return .configWrongType
-        case 73: return .configUnknownSetting
-        case 74: return .configNotEditable
-        case 75: return .configSetByEnvironment
-        case 76: return .configNotLoopback
-        case 77: return .configFileNotFound
-        case 78: return .configFileUnreadable
-        case 79: return .jobCrashed
-        case 80: return .jobPanicked
-        case 81: return .jobUnknownKind
-        case 82: return .scanBadPayload
-        case 83: return .scanProbeNotConfigured
-        case 84: return .scanProbeUnavailable
-        case 85: return .scanDatabaseError
-        case 86: return .authCleanupFailed
-        case 87: return .syncCompactFailed
-        case 88: return .deviceOnlyApproveWhatYouCanSee
+        case 19: return .authCookieRefused
+        case 20: return .authFreshCheckRequired
+        case 21: return .authPasswordTooShort
+        case 22: return .authPasswordIsUsername
+        case 23: return .setupRequired
+        case 24: return .setupCodeWrong
+        case 25: return .setupAlreadyDone
+        case 26: return .userUsernameTaken
+        case 27: return .userNotFound
+        case 28: return .userRoleNeedsDifferentSignIn
+        case 29: return .policyChildNeedsNamedLibraries
+        case 30: return .deviceAuthorizationPending
+        case 31: return .deviceSlowDown
+        case 32: return .deviceCodeExpired
+        case 33: return .deviceAccessDenied
+        case 34: return .deviceTooManyPending
+        case 35: return .requestNotFound
+        case 36: return .requestMethodNotAllowed
+        case 37: return .requestHostNotAllowed
+        case 38: return .requestInvalid
+        case 39: return .requestInvalidBody
+        case 40: return .requestInvalidQuery
+        case 41: return .requestTooLarge
+        case 42: return .requestMissing
+        case 43: return .requestOutOfRange
+        case 44: return .requestNotAllowed
+        case 45: return .pageCursorInvalid
+        case 46: return .serverInternal
+        case 47: return .libraryNotFound
+        case 48: return .libraryFolderNotAbsolute
+        case 49: return .libraryFolderUnreadable
+        case 50: return .libraryNotAFolder
+        case 51: return .libraryFolderNotUnicode
+        case 52: return .libraryFolderInUse
+        case 53: return .itemNotFound
+        case 54: return .jobNotFound
+        case 55: return .playbackFileNotFound
+        case 56: return .playbackFileMissing
+        case 57: return .playbackFileUnreadable
+        case 58: return .playbackFileChanged
+        case 59: return .playbackStartFailed
+        case 60: return .playbackTooManyStreams
+        case 61: return .playbackServerBusy
+        case 62: return .playbackCapsVersionUnknown
+        case 63: return .playbackStillTesting
+        case 64: return .playbackFileSlow
+        case 65: return .playbackFactsUnavailable
+        case 66: return .playbackSessionNotFound
+        case 67: return .syncWrongProfile
+        case 68: return .syncWrongDevice
+        case 69: return .syncEventInvalid
+        case 70: return .configInvalid
+        case 71: return .configInvalidValue
+        case 72: return .configOutOfRange
+        case 73: return .configWrongType
+        case 74: return .configUnknownSetting
+        case 75: return .configNotEditable
+        case 76: return .configSetByEnvironment
+        case 77: return .configNotLoopback
+        case 78: return .configFileNotFound
+        case 79: return .configFileUnreadable
+        case 80: return .jobCrashed
+        case 81: return .jobPanicked
+        case 82: return .jobUnknownKind
+        case 83: return .scanBadPayload
+        case 84: return .scanProbeNotConfigured
+        case 85: return .scanProbeUnavailable
+        case 86: return .scanDatabaseError
+        case 87: return .authCleanupFailed
+        case 88: return .syncCompactFailed
+        case 89: return .deviceOnlyApproveWhatYouCanSee
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -1420,146 +1440,148 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
             writeInt(&buf, Int32(17))
         case .authForbidden:
             writeInt(&buf, Int32(18))
-        case .authFreshCheckRequired:
+        case .authCookieRefused:
             writeInt(&buf, Int32(19))
-        case .authPasswordTooShort:
+        case .authFreshCheckRequired:
             writeInt(&buf, Int32(20))
-        case .authPasswordIsUsername:
+        case .authPasswordTooShort:
             writeInt(&buf, Int32(21))
-        case .setupRequired:
+        case .authPasswordIsUsername:
             writeInt(&buf, Int32(22))
-        case .setupCodeWrong:
+        case .setupRequired:
             writeInt(&buf, Int32(23))
-        case .setupAlreadyDone:
+        case .setupCodeWrong:
             writeInt(&buf, Int32(24))
-        case .userUsernameTaken:
+        case .setupAlreadyDone:
             writeInt(&buf, Int32(25))
-        case .userNotFound:
+        case .userUsernameTaken:
             writeInt(&buf, Int32(26))
-        case .userRoleNeedsDifferentSignIn:
+        case .userNotFound:
             writeInt(&buf, Int32(27))
-        case .policyChildNeedsNamedLibraries:
+        case .userRoleNeedsDifferentSignIn:
             writeInt(&buf, Int32(28))
-        case .deviceAuthorizationPending:
+        case .policyChildNeedsNamedLibraries:
             writeInt(&buf, Int32(29))
-        case .deviceSlowDown:
+        case .deviceAuthorizationPending:
             writeInt(&buf, Int32(30))
-        case .deviceCodeExpired:
+        case .deviceSlowDown:
             writeInt(&buf, Int32(31))
-        case .deviceAccessDenied:
+        case .deviceCodeExpired:
             writeInt(&buf, Int32(32))
-        case .deviceTooManyPending:
+        case .deviceAccessDenied:
             writeInt(&buf, Int32(33))
-        case .requestNotFound:
+        case .deviceTooManyPending:
             writeInt(&buf, Int32(34))
-        case .requestMethodNotAllowed:
+        case .requestNotFound:
             writeInt(&buf, Int32(35))
-        case .requestHostNotAllowed:
+        case .requestMethodNotAllowed:
             writeInt(&buf, Int32(36))
-        case .requestInvalid:
+        case .requestHostNotAllowed:
             writeInt(&buf, Int32(37))
-        case .requestInvalidBody:
+        case .requestInvalid:
             writeInt(&buf, Int32(38))
-        case .requestInvalidQuery:
+        case .requestInvalidBody:
             writeInt(&buf, Int32(39))
-        case .requestTooLarge:
+        case .requestInvalidQuery:
             writeInt(&buf, Int32(40))
-        case .requestMissing:
+        case .requestTooLarge:
             writeInt(&buf, Int32(41))
-        case .requestOutOfRange:
+        case .requestMissing:
             writeInt(&buf, Int32(42))
-        case .requestNotAllowed:
+        case .requestOutOfRange:
             writeInt(&buf, Int32(43))
-        case .pageCursorInvalid:
+        case .requestNotAllowed:
             writeInt(&buf, Int32(44))
-        case .serverInternal:
+        case .pageCursorInvalid:
             writeInt(&buf, Int32(45))
-        case .libraryNotFound:
+        case .serverInternal:
             writeInt(&buf, Int32(46))
-        case .libraryFolderNotAbsolute:
+        case .libraryNotFound:
             writeInt(&buf, Int32(47))
-        case .libraryFolderUnreadable:
+        case .libraryFolderNotAbsolute:
             writeInt(&buf, Int32(48))
-        case .libraryNotAFolder:
+        case .libraryFolderUnreadable:
             writeInt(&buf, Int32(49))
-        case .libraryFolderNotUnicode:
+        case .libraryNotAFolder:
             writeInt(&buf, Int32(50))
-        case .libraryFolderInUse:
+        case .libraryFolderNotUnicode:
             writeInt(&buf, Int32(51))
-        case .itemNotFound:
+        case .libraryFolderInUse:
             writeInt(&buf, Int32(52))
-        case .jobNotFound:
+        case .itemNotFound:
             writeInt(&buf, Int32(53))
-        case .playbackFileNotFound:
+        case .jobNotFound:
             writeInt(&buf, Int32(54))
-        case .playbackFileMissing:
+        case .playbackFileNotFound:
             writeInt(&buf, Int32(55))
-        case .playbackFileUnreadable:
+        case .playbackFileMissing:
             writeInt(&buf, Int32(56))
-        case .playbackFileChanged:
+        case .playbackFileUnreadable:
             writeInt(&buf, Int32(57))
-        case .playbackStartFailed:
+        case .playbackFileChanged:
             writeInt(&buf, Int32(58))
-        case .playbackTooManyStreams:
+        case .playbackStartFailed:
             writeInt(&buf, Int32(59))
-        case .playbackServerBusy:
+        case .playbackTooManyStreams:
             writeInt(&buf, Int32(60))
-        case .playbackCapsVersionUnknown:
+        case .playbackServerBusy:
             writeInt(&buf, Int32(61))
-        case .playbackStillTesting:
+        case .playbackCapsVersionUnknown:
             writeInt(&buf, Int32(62))
-        case .playbackFileSlow:
+        case .playbackStillTesting:
             writeInt(&buf, Int32(63))
-        case .playbackFactsUnavailable:
+        case .playbackFileSlow:
             writeInt(&buf, Int32(64))
-        case .playbackSessionNotFound:
+        case .playbackFactsUnavailable:
             writeInt(&buf, Int32(65))
-        case .syncWrongProfile:
+        case .playbackSessionNotFound:
             writeInt(&buf, Int32(66))
-        case .syncWrongDevice:
+        case .syncWrongProfile:
             writeInt(&buf, Int32(67))
-        case .syncEventInvalid:
+        case .syncWrongDevice:
             writeInt(&buf, Int32(68))
-        case .configInvalid:
+        case .syncEventInvalid:
             writeInt(&buf, Int32(69))
-        case .configInvalidValue:
+        case .configInvalid:
             writeInt(&buf, Int32(70))
-        case .configOutOfRange:
+        case .configInvalidValue:
             writeInt(&buf, Int32(71))
-        case .configWrongType:
+        case .configOutOfRange:
             writeInt(&buf, Int32(72))
-        case .configUnknownSetting:
+        case .configWrongType:
             writeInt(&buf, Int32(73))
-        case .configNotEditable:
+        case .configUnknownSetting:
             writeInt(&buf, Int32(74))
-        case .configSetByEnvironment:
+        case .configNotEditable:
             writeInt(&buf, Int32(75))
-        case .configNotLoopback:
+        case .configSetByEnvironment:
             writeInt(&buf, Int32(76))
-        case .configFileNotFound:
+        case .configNotLoopback:
             writeInt(&buf, Int32(77))
-        case .configFileUnreadable:
+        case .configFileNotFound:
             writeInt(&buf, Int32(78))
-        case .jobCrashed:
+        case .configFileUnreadable:
             writeInt(&buf, Int32(79))
-        case .jobPanicked:
+        case .jobCrashed:
             writeInt(&buf, Int32(80))
-        case .jobUnknownKind:
+        case .jobPanicked:
             writeInt(&buf, Int32(81))
-        case .scanBadPayload:
+        case .jobUnknownKind:
             writeInt(&buf, Int32(82))
-        case .scanProbeNotConfigured:
+        case .scanBadPayload:
             writeInt(&buf, Int32(83))
-        case .scanProbeUnavailable:
+        case .scanProbeNotConfigured:
             writeInt(&buf, Int32(84))
-        case .scanDatabaseError:
+        case .scanProbeUnavailable:
             writeInt(&buf, Int32(85))
-        case .authCleanupFailed:
+        case .scanDatabaseError:
             writeInt(&buf, Int32(86))
-        case .syncCompactFailed:
+        case .authCleanupFailed:
             writeInt(&buf, Int32(87))
-        case .deviceOnlyApproveWhatYouCanSee:
+        case .syncCompactFailed:
             writeInt(&buf, Int32(88))
+        case .deviceOnlyApproveWhatYouCanSee:
+            writeInt(&buf, Int32(89))
         }
     }
 }
@@ -1716,6 +1738,71 @@ public func FfiConverterTypePlanStatusView_lift(_ buf: RustBuffer) throws -> Pla
 #endif
 public func FfiConverterTypePlanStatusView_lower(_ value: PlanStatusView) -> RustBuffer {
     return FfiConverterTypePlanStatusView.lower(value)
+}
+public enum PlayerEvent: Equatable, Hashable {
+    case started
+    case tick
+    case seeked
+    case paused
+    case resumed
+    case stopped
+    case stalled
+    case stallEnded
+}
+#if compiler(>=6)
+extension PlayerEvent: Sendable {}
+#endif
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePlayerEvent: FfiConverterRustBuffer {
+    typealias SwiftType = PlayerEvent
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PlayerEvent {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        case 1: return .started
+        case 2: return .tick
+        case 3: return .seeked
+        case 4: return .paused
+        case 5: return .resumed
+        case 6: return .stopped
+        case 7: return .stalled
+        case 8: return .stallEnded
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+    public static func write(_ value: PlayerEvent, into buf: inout [UInt8]) {
+        switch value {
+        case .started:
+            writeInt(&buf, Int32(1))
+        case .tick:
+            writeInt(&buf, Int32(2))
+        case .seeked:
+            writeInt(&buf, Int32(3))
+        case .paused:
+            writeInt(&buf, Int32(4))
+        case .resumed:
+            writeInt(&buf, Int32(5))
+        case .stopped:
+            writeInt(&buf, Int32(6))
+        case .stalled:
+            writeInt(&buf, Int32(7))
+        case .stallEnded:
+            writeInt(&buf, Int32(8))
+        }
+    }
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlayerEvent_lift(_ buf: RustBuffer) throws -> PlayerEvent {
+    return try FfiConverterTypePlayerEvent.lift(buf)
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlayerEvent_lower(_ value: PlayerEvent) -> RustBuffer {
+    return FfiConverterTypePlayerEvent.lower(value)
 }
 public enum ScreenId: Equatable, Hashable {
     case syncStatus
@@ -2799,6 +2886,8 @@ public protocol CoreHandleProtocol: AnyObject, Sendable {
     func abiVersion()  -> String
     func call(request: DirectCall) async throws  -> DirectReply
     func dispatch(action: Action)
+    func logsJsonLines()  -> String
+    func restoreLogs(jsonLines: String)
     func snapshot(screen: ScreenId)  -> ViewState
     func subscribe(listener: ChangeListener)
 }
@@ -2870,6 +2959,22 @@ open func dispatch(action: Action)  {try! rustCall() {
     uniffi_core_uniffi_fn_method_corehandle_dispatch(
             self.uniffiCloneHandle(),
         FfiConverterTypeAction_lower(action),uniffiCallStatus
+    )
+}
+}
+open func logsJsonLines() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_core_uniffi_fn_method_corehandle_logs_json_lines(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+open func restoreLogs(jsonLines: String)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_core_uniffi_fn_method_corehandle_restore_logs(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(jsonLines),uniffiCallStatus
     )
 }
 }
@@ -3006,6 +3111,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_core_uniffi_checksum_method_corehandle_dispatch() != 36192) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_core_uniffi_checksum_method_corehandle_logs_json_lines() != 28290) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_core_uniffi_checksum_method_corehandle_restore_logs() != 19905) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_core_uniffi_checksum_method_corehandle_snapshot() != 3297) {
