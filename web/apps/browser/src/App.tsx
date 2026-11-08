@@ -57,6 +57,8 @@ const ManageLibraries = lazy(() => import('./LibrariesScreen').then((m) => ({ de
 // Search in the account bar (WEB-035): its own chunk, fetched once someone is signed in, so the sign-in
 // page doesn't carry it.
 const Search = lazy(() => import('./SearchBox').then((m) => ({ default: m.SearchBox })));
+// The profile's own settings (WEB-037), fetched only when opened.
+const Settings = lazy(() => import('./SettingsScreen').then((m) => ({ default: m.SettingsScreen })));
 /** Screens with no search field: picking or confirming a profile, and the player. */
 const NO_SEARCH = ['profiles', 'confirm', 'player'];
 
@@ -142,6 +144,7 @@ type Screen =
   | { name: 'add-library' }
   | { name: 'libraries' }
   | { name: 'pairing' }
+  | { name: 'settings' }
   | { name: 'link'; code: string | undefined };
 
 /** Where a screen's Back button goes: the screen it was opened from, read again. */
@@ -204,6 +207,14 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   let readsOnDisk = false;
   // The last profile chosen in this browser (WEB-036).
   const memory = new ProfileMemory(deps.memory);
+  // Settings on a shared computer (WEB-037): held in this tab only, never in the browser's storage (WEB-105),
+  // and emptied when the sign-in ends.
+  const tabSettings = new Map<string, string>();
+  const tabSettingsStore: StorageLike = {
+    getItem: (key) => tabSettings.get(key) ?? null,
+    setItem: (key, value) => void tabSettings.set(key, value),
+    removeItem: (key) => void tabSettings.delete(key),
+  };
   // The profile this device is bound to, for "Watching as" and the switch form.
   const [profile, setProfile] = createSignal<Profile>();
   // What the server says this sign-in may do here, read with the profile. Only hides what it would refuse.
@@ -348,6 +359,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   /** The device was revoked, or its refresh token stopped working: back to the form, cache deleted. */
   const ended = (reason: EndReason, scope: CacheScope | undefined) => {
     stopLive();
+    tabSettings.clear();
     const leaving = reads;
     reads = undefined;
     entry = undefined;
@@ -607,6 +619,12 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     });
   };
 
+  /** The profile's own settings (WEB-037). */
+  const openSettings = () => {
+    setError(undefined);
+    go({ name: 'settings' });
+  };
+
   /** The devices asking to join (WEB-039). It reads its own list, again at each change the channel reports. */
   const openPairing = () => {
     setError(undefined);
@@ -623,6 +641,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
       setPermissions([]);
       // Nobody is remembered after signing out: the next sign-in asks who's watching.
       memory.forget();
+      tabSettings.clear();
       go({ name: 'sign-in' });
       // Revokes this device on the server, and forgets the tokens here.
       await server.signOut();
@@ -912,6 +931,11 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
               Pair a device
             </button>
           </Show>
+          <Show when={profile() && !['profiles', 'confirm', 'player', 'settings'].includes(screen().name)}>
+            <button class="app__back" type="button" onClick={openSettings}>
+              Settings
+            </button>
+          </Show>
           <Show when={profile() && !['profiles', 'confirm', 'player'].includes(screen().name) && profile()}>
             {(current) => (
               <>
@@ -1088,6 +1112,21 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
               />
             </Suspense>
           </Show>
+        </Match>
+        <Match when={screen().name === 'settings' && profile() && server.scope}>
+          {(scope) => (
+            <Suspense fallback={<p class="app__status">Loading your settings…</p>}>
+              <Settings
+                owner={scope()}
+                // Only a sign-in the server says isn't on a shared computer writes to the browser's storage.
+                storage={server.sharedComputer === false ? deps.memory : tabSettingsStore}
+                shared={server.sharedComputer !== false}
+                profileName={profile()?.name ?? ''}
+                maxKbps={profile()?.max_bitrate_kbps}
+                onBack={backHome}
+              />
+            </Suspense>
+          )}
         </Match>
         <Match when={screen().name === 'link' && (screen() as Extract<Screen, { name: 'link' }>)}>
           {(s) => (

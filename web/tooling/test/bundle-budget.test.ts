@@ -31,6 +31,8 @@ const LAZY_ONLY = [
   { name: 'Zag.js', test: /[\\/]@zag-js[\\/]/ },
   { name: 'the Dialog component', test: /[\\/]packages[\\/]ui[\\/]src[\\/]Dialog\.tsx$/ },
   { name: 'the form field components', test: /[\\/]packages[\\/]ui[\\/]src[\\/]Field\.tsx$/ },
+  // WEB-037: Settings is fetched when opened, with its rules and style sheet.
+  { name: 'the Settings screen', test: /[\\/]apps[\\/]browser[\\/]src[\\/](SettingsScreen\.tsx|settings\.ts)$/ },
 ];
 
 type Chunk = Rollup.OutputChunk;
