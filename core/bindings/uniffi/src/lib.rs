@@ -5,8 +5,8 @@
 
 use core_api::core_facade;
 use core_api::{
-    Action, Core, CoreConfig, CoreError, DirectCall, DirectReply, ScreenChange, ScreenId,
-    TimeSource, ViewState,
+    Action, ChannelSettings, Core, CoreConfig, CoreError, DirectCall, DirectReply, EventChannel,
+    ScreenChange, ScreenId, TimeSource, ViewState, open_event_channel,
 };
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -29,26 +29,32 @@ impl TimeSource for SystemClock {
     }
 }
 
+type Listeners = Arc<Mutex<Vec<Arc<dyn ChangeListener>>>>;
+
 #[derive(uniffi::Object)]
 pub struct CoreHandle {
-    core: Core,
-    listeners: Mutex<Vec<Arc<dyn ChangeListener>>>,
+    core: Arc<Core>,
+    listeners: Listeners,
+    /// The core's own event channel, while it runs (CORE-022, CORE-159).
+    channel: Mutex<Option<EventChannel>>,
+}
+
+/// Tells every listener which screens changed. A free function, so the event channel's thread
+/// can call it while holding only the core and the listeners, never the handle.
+fn notify(core: &Core, listeners: &Listeners) {
+    let changes = core.take_changes();
+    if changes.is_empty() {
+        return;
+    }
+    let listeners = listeners.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    for l in listeners {
+        l.on_change(changes.clone());
+    }
 }
 
 impl CoreHandle {
     fn notify(&self) {
-        let changes = self.core.take_changes();
-        if changes.is_empty() {
-            return;
-        }
-        let listeners = self
-            .listeners
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clone();
-        for l in listeners {
-            l.on_change(changes.clone());
-        }
+        notify(&self.core, &self.listeners);
     }
 }
 
@@ -57,8 +63,9 @@ impl CoreHandle {
     #[uniffi::constructor]
     pub fn start(config: CoreConfig) -> Result<Arc<CoreHandle>, CoreError> {
         Ok(Arc::new(CoreHandle {
-            core: Core::start(config, Box::new(SystemClock))?,
-            listeners: Mutex::new(Vec::new()),
+            core: Arc::new(Core::start(config, Box::new(SystemClock))?),
+            listeners: Arc::new(Mutex::new(Vec::new())),
+            channel: Mutex::new(None),
         }))
     }
 
@@ -67,6 +74,39 @@ impl CoreHandle {
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .push(listener);
+    }
+
+    /// Opens the core's own event channel to the server `Action.useServer` named, on its own
+    /// thread, signed in with the access token (CORE-022). Listeners hear of every screen it
+    /// changes, from that thread. When another device changes watch state, and after a
+    /// reconnect, it syncs by itself, as `Action.syncNow` does (CORE-159). A channel already
+    /// running is closed first. Fails if no server was named.
+    pub fn start_event_channel(&self) -> Result<(), CoreError> {
+        let mut channel = self.channel.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(old) = channel.take() {
+            old.close();
+        }
+        let core = Arc::clone(&self.core);
+        let listeners = Arc::clone(&self.listeners);
+        let after = Arc::new(move || notify(&core, &listeners));
+        *channel = Some(open_event_channel(
+            Arc::clone(&self.core),
+            ChannelSettings::default(),
+            after,
+        )?);
+        Ok(())
+    }
+
+    /// Closes the event channel, if one runs, and waits for its thread to end.
+    pub fn stop_event_channel(&self) {
+        let channel = self
+            .channel
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .take();
+        if let Some(channel) = channel {
+            channel.close();
+        }
     }
 }
 

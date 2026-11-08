@@ -1,0 +1,370 @@
+{
+  "about": "CORE-158: the sync event wire format, one example per kind. `wire` is what crosses the network (PushRequest.events and PullReply.events in server/openapi/openapi.json). `core` is the same event as core_sync::Event in its serde form. The client's tests (core/crates/api-client/src/sync.rs) and the server's (server/crates/api/src/routes/sync.rs) both check that each reads as the other and back. Rules: core/docs/sync-rules.md section 11.",
+  "examples": [
+    {
+      "what": "Progress: playback reached 20 minutes.",
+      "wire": {
+        "device_id": 3,
+        "seq": 42,
+        "time": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile_sync_id": 1,
+        "kind": "progress",
+        "item_id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+        "position_secs": 1200
+      },
+      "core": {
+        "id": {
+          "device": 3,
+          "seq": 42
+        },
+        "hlc": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile": 1,
+        "payload": {
+          "Item": {
+            "item": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "change": {
+              "Progress": {
+                "position_secs": 1200
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "what": "Reset (Start over): clears device 3 up to seq 41 and device 9 up to seq 8.",
+      "wire": {
+        "device_id": 3,
+        "seq": 42,
+        "time": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile_sync_id": 1,
+        "kind": "reset",
+        "item_id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+        "seen": [
+          {
+            "device_id": 3,
+            "seq": 41
+          },
+          {
+            "device_id": 9,
+            "seq": 8
+          }
+        ]
+      },
+      "core": {
+        "id": {
+          "device": 3,
+          "seq": 42
+        },
+        "hlc": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile": 1,
+        "payload": {
+          "Item": {
+            "item": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "change": {
+              "Reset": {
+                "seen": [
+                  [
+                    3,
+                    41
+                  ],
+                  [
+                    9,
+                    8
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "what": "Watched set to true.",
+      "wire": {
+        "device_id": 3,
+        "seq": 42,
+        "time": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile_sync_id": 1,
+        "kind": "watched",
+        "item_id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+        "is_watched": true
+      },
+      "core": {
+        "id": {
+          "device": 3,
+          "seq": 42
+        },
+        "hlc": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile": 1,
+        "payload": {
+          "Item": {
+            "item": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "change": {
+              "Watched": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "what": "Rating set to 4.",
+      "wire": {
+        "device_id": 3,
+        "seq": 42,
+        "time": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile_sync_id": 1,
+        "kind": "rating",
+        "item_id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+        "rating": 4
+      },
+      "core": {
+        "id": {
+          "device": 3,
+          "seq": 42
+        },
+        "hlc": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile": 1,
+        "payload": {
+          "Item": {
+            "item": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "change": {
+              "Rating": 4
+            }
+          }
+        }
+      }
+    },
+    {
+      "what": "Track choice set to track 2.",
+      "wire": {
+        "device_id": 3,
+        "seq": 42,
+        "time": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile_sync_id": 1,
+        "kind": "track",
+        "item_id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+        "track": 2
+      },
+      "core": {
+        "id": {
+          "device": 3,
+          "seq": 42
+        },
+        "hlc": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile": 1,
+        "payload": {
+          "Item": {
+            "item": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "change": {
+              "Track": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "what": "Removed from Continue Watching.",
+      "wire": {
+        "device_id": 3,
+        "seq": 42,
+        "time": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile_sync_id": 1,
+        "kind": "continue_watching_removed",
+        "item_id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+      },
+      "core": {
+        "id": {
+          "device": 3,
+          "seq": 42
+        },
+        "hlc": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile": 1,
+        "payload": {
+          "Item": {
+            "item": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "change": "ContinueWatchingRemoved"
+          }
+        }
+      }
+    },
+    {
+      "what": "One play counted.",
+      "wire": {
+        "device_id": 3,
+        "seq": 42,
+        "time": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile_sync_id": 1,
+        "kind": "play_counted",
+        "item_id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+      },
+      "core": {
+        "id": {
+          "device": 3,
+          "seq": 42
+        },
+        "hlc": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile": 1,
+        "payload": {
+          "Item": {
+            "item": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "change": "PlayCounted"
+          }
+        }
+      }
+    },
+    {
+      "what": "Playlist add, after another item.",
+      "wire": {
+        "device_id": 3,
+        "seq": 42,
+        "time": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile_sync_id": 1,
+        "kind": "playlist_add",
+        "playlist_id": "pl_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+        "item_id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+        "after_item_id": "itm_01J9YYYYYYYYYYYYYYYYYYYYYY"
+      },
+      "core": {
+        "id": {
+          "device": 3,
+          "seq": 42
+        },
+        "hlc": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile": 1,
+        "payload": {
+          "Playlist": {
+            "playlist": "pl_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "op": {
+              "Add": {
+                "item": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+                "after": "itm_01J9YYYYYYYYYYYYYYYYYYYYYY"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "what": "Playlist remove.",
+      "wire": {
+        "device_id": 3,
+        "seq": 42,
+        "time": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile_sync_id": 1,
+        "kind": "playlist_remove",
+        "playlist_id": "pl_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+        "item_id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+      },
+      "core": {
+        "id": {
+          "device": 3,
+          "seq": 42
+        },
+        "hlc": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile": 1,
+        "payload": {
+          "Playlist": {
+            "playlist": "pl_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "op": {
+              "Remove": {
+                "item": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "what": "Playlist move to the top: no after_item_id.",
+      "wire": {
+        "device_id": 3,
+        "seq": 42,
+        "time": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile_sync_id": 1,
+        "kind": "playlist_move",
+        "playlist_id": "pl_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+        "item_id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+      },
+      "core": {
+        "id": {
+          "device": 3,
+          "seq": 42
+        },
+        "hlc": {
+          "wall_ms": 1800000000000,
+          "counter": 2
+        },
+        "profile": 1,
+        "payload": {
+          "Playlist": {
+            "playlist": "pl_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "op": {
+              "Move": {
+                "item": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+                "after": null
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

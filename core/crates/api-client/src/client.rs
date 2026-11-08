@@ -226,8 +226,8 @@ impl<T: Transport> ApiClient<T> {
         decode(&r)
     }
 
-    /// One page of sync events for this device's profile, after `cursor`. Applying them to
-    /// the sync engine is CORE-159; the event channel asks for a pull when watch state changes.
+    /// One page of sync events for this device's profile, after `cursor`. The facade's
+    /// `SyncNow` applies them to the sync engine (CORE-159), through [`crate::sync`].
     pub fn pull_sync_events(
         &self,
         cursor: Option<&str>,
@@ -238,6 +238,24 @@ impl<T: Transport> ApiClient<T> {
             ("limit", limit.map(|l| l.to_string())),
         ];
         let r = self.call(&api::PULL_SYNC_EVENTS, &[], &query, None)?;
+        decode(&r)
+    }
+
+    /// Sends this device's queued sync events. Safe to repeat: the server drops an event ID it
+    /// already has, and acknowledges it again with the time it stored.
+    pub fn push_sync_events(
+        &self,
+        events: Vec<api::SyncEvent>,
+    ) -> Result<api::PushReply, ApiError> {
+        let request = api::PushRequest { events };
+        let r = self.call(&api::PUSH_SYNC_EVENTS, &[], &[], Some(body(&request)?))?;
+        decode(&r)
+    }
+
+    /// A new number for this device to write sync events under. A device that lost its saved
+    /// clock state takes one, so its restarted sequence numbers never repeat an old event ID.
+    pub fn create_sync_device_id(&self) -> Result<api::NewSyncDeviceId, ApiError> {
+        let r = self.call(&api::CREATE_SYNC_DEVICE_ID, &[], &[], None)?;
         decode(&r)
     }
 

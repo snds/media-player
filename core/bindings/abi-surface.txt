@@ -1,4 +1,4 @@
-core-abi 2.2
+core-abi 2.3
 == core_api.swift
 import Foundation
 #if canImport(core_apiFFI)
@@ -1051,6 +1051,9 @@ public enum Action: Equatable, Hashable {
     )
     case eventChannel(state: EventChannelState
     )
+    case useServer(serverUrl: String, accessToken: String
+    )
+    case syncNow
 }
 #if compiler(>=6)
 extension Action: Sendable {}
@@ -1085,6 +1088,9 @@ public struct FfiConverterTypeAction: FfiConverterRustBuffer {
         )
         case 11: return .eventChannel(state: try FfiConverterTypeEventChannelState.read(from: &buf)
         )
+        case 12: return .useServer(serverUrl: try FfiConverterString.read(from: &buf), accessToken: try FfiConverterString.read(from: &buf)
+        )
+        case 13: return .syncNow
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -1129,6 +1135,12 @@ public struct FfiConverterTypeAction: FfiConverterRustBuffer {
         case let .eventChannel(state):
             writeInt(&buf, Int32(11))
             FfiConverterTypeEventChannelState.write(state, into: &buf)
+        case let .useServer(serverUrl,accessToken):
+            writeInt(&buf, Int32(12))
+            FfiConverterString.write(serverUrl, into: &buf)
+            FfiConverterString.write(accessToken, into: &buf)
+        case .syncNow:
+            writeInt(&buf, Int32(13))
         }
     }
 }
@@ -3186,6 +3198,8 @@ public protocol CoreHandleProtocol: AnyObject, Sendable {
     func logsJsonLines()  -> String
     func restoreLogs(jsonLines: String)
     func snapshot(screen: ScreenId)  -> ViewState
+    func startEventChannel() throws
+    func stopEventChannel()
     func subscribe(listener: ChangeListener)
 }
 open class CoreHandle: CoreHandleProtocol, @unchecked Sendable {
@@ -3283,6 +3297,20 @@ open func snapshot(screen: ScreenId) -> ViewState  {
         FfiConverterTypeScreenId_lower(screen),uniffiCallStatus
     )
 })
+}
+open func startEventChannel()throws   {try rustCallWithError(FfiConverterTypeCoreError_lift) {
+        uniffiCallStatus in
+    uniffi_core_uniffi_fn_method_corehandle_start_event_channel(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+}
+}
+open func stopEventChannel()  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_core_uniffi_fn_method_corehandle_stop_event_channel(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+}
 }
 open func subscribe(listener: ChangeListener)  {try! rustCall() {
         uniffiCallStatus in
@@ -3417,6 +3445,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_core_uniffi_checksum_method_corehandle_snapshot() != 3297) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_core_uniffi_checksum_method_corehandle_start_event_channel() != 4474) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_core_uniffi_checksum_method_corehandle_stop_event_channel() != 20004) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_core_uniffi_checksum_method_corehandle_subscribe() != 63581) {

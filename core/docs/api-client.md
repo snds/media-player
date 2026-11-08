@@ -15,7 +15,7 @@ _Written 2026-11-07. Code: [`core/crates/api-client`](../crates/api-client)._
 - Libraries, one library, and a library's files. The server has no item model yet.
 - Starting playback with `core_capabilities::DeviceCaps` and an optional `core_decision::UserChoice`, and stopping it.
 - The event channel: a one-time ticket, and the WebSocket itself (CORE-022, [event-channel.md](event-channel.md)).
-- One page of sync events, which the event channel pulls when watch state changes. Applying them is CORE-159.
+- Sync: pushing events, pulling one page of them, and a new device number (CORE-159). `src/sync.rs` turns events to and from their wire form, held to the examples the server's tests also read, and the facade's `SyncNow` runs the round ([sync-rules.md](sync-rules.md) section 11). A push is a `POST`, so the retry policy tries it again only when the server refused before starting; the next round sends it again otherwise, and the server drops repeats.
 
 To cover another call, add its `operationId` to `OPERATIONS` in `src/codegen.rs`, run the generator, and write the method in `src/client.rs`. Then teach the fake server to answer it ([sim-server.md](sim-server.md)): add the id to `COVERED` in `core/sim/server/src/scenario.rs`. The `scenarios` test fails until the two lists match.
 

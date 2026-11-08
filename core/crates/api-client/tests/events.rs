@@ -496,7 +496,9 @@ fn a_watch_state_event_pulls_sync_events_and_so_does_a_reconnect() {
         let page = puller
             .pull_sync_events(None, Some(50))
             .expect("the fake answers");
-        assert_eq!(page.next_cursor, "42");
+        // Nothing was pushed, so the fake's log is empty and its cursor at the start.
+        assert!(page.events.is_empty());
+        assert_eq!(page.next_cursor, "0");
         noted.note_pull();
     }));
     let channel = EventChannel::open(client, quick(ChannelAuth::Bearer), sink);

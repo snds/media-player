@@ -18,10 +18,13 @@ mod macros;
 pub mod facade;
 mod live;
 pub mod meta;
+mod remote;
 pub mod router;
 pub mod types;
 
+pub use core_api_client::events::{ChannelSettings, EventChannel};
 pub use facade::{Core, TimeSource};
+pub use remote::open_event_channel;
 pub use types::*;
 
 /// `core-abi` from core/01 section 8.2. MAJOR for a removal or rename, MINOR for an
@@ -40,7 +43,10 @@ pub use types::*;
 /// `ScanProgressView` and `ChangedItemView`. Every new enum case is at the end of its enum.
 ///
 /// 2.2 added `ErrorCode::RequestRateLimited`, at the end (SRV-026).
-pub const CORE_ABI: &str = "2.2";
+///
+/// 2.3 added `Action::UseServer` and `Action::SyncNow`, at the end, and on the Swift and
+/// Kotlin handle `startEventChannel` and `stopEventChannel` (CORE-159).
+pub const CORE_ABI: &str = "2.3";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.
