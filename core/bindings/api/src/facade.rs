@@ -3,8 +3,15 @@
 //! This is the small real start of the boundary. It drives the real sync engine with the
 //! simple in-memory store until CORE-030. The runtime actor from core/01 does not exist
 //! yet, so calls run in place, under a lock, rather than on a single worker.
+//!
+//! Every `CoreError` the facade hands a surface is also written to the local log ring
+//! (CORE-082), with its catalogue code, so a diagnostics bundle (CORE-083) can show it later.
+//! Nothing is sent anywhere. Hosts keep the ring across restarts with
+//! [`Core::logs_json_lines`] and [`Core::restore_logs`]. Those are Rust-side hooks for now;
+//! they cross the boundary with CORE-083.
 
 use crate::types::*;
+use core_diagnostics::{Level, LogEntry, LogLimits, LogRing};
 use core_sync::{
     DeviceId, EngineConfig, ItemId, MemoryStore, ProfileId, StoreError, SyncEngine, UserAction,
 };
@@ -33,6 +40,7 @@ struct Inner {
 
 pub struct Core {
     inner: Mutex<Inner>,
+    log: Mutex<LogRing>,
     time: Box<dyn TimeSource>,
 }
 
@@ -81,8 +89,52 @@ impl Core {
                 problem: None,
                 pending: Vec::new(),
             }),
+            log: Mutex::new(LogRing::default()),
             time,
         })
+    }
+
+    fn log(&self) -> std::sync::MutexGuard<'_, LogRing> {
+        self.log
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Writes one error to the log ring, with its catalogue code.
+    fn note(&self, error: &CoreError) {
+        let CoreError::Failed {
+            code,
+            severity,
+            user_text,
+            ..
+        } = error;
+        let level = match severity {
+            Severity::Info => Level::Info,
+            Severity::Warn => Level::Warn,
+            Severity::Blocking => Level::Error,
+        };
+        let id = core_errors::ErrorCode::from(*code).id();
+        let entry = LogEntry::new(self.time.now_ms(), level, "core", user_text).with_code(id);
+        self.log().push(entry);
+    }
+
+    /// The log ring as JSON lines, oldest first, for the host to keep in its own storage.
+    pub fn logs_json_lines(&self) -> String {
+        let mut log = self.log();
+        log.prune(self.time.now_ms());
+        log.to_json_lines()
+    }
+
+    /// Puts back what [`Core::logs_json_lines`] wrote before a restart, ahead of anything
+    /// logged since. A damaged line is skipped, never fatal.
+    pub fn restore_logs(&self, json_lines: &str) {
+        let mut log = self.log();
+        let mut ring = LogRing::from_json_lines(json_lines, LogLimits::default());
+        for entry in log.entries() {
+            ring.push(entry.clone());
+        }
+        ring.prune(self.time.now_ms());
+        *log = ring;
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
@@ -113,6 +165,11 @@ impl Core {
         inner.problem = outcome.err().map(|e| store_problem(&e));
         inner.touch(ScreenId::PlayState { item });
         inner.touch(ScreenId::SyncStatus);
+        let problem = inner.problem.clone();
+        drop(inner);
+        if let Some(problem) = problem {
+            self.note(&problem);
+        }
     }
 
     pub fn snapshot(&self, screen: ScreenId) -> ViewState {
@@ -145,14 +202,18 @@ impl Core {
 
     /// `async` so the boundary is right from the start. Real calls will wait on the network.
     pub async fn call(&self, request: DirectCall) -> Result<DirectReply, CoreError> {
-        match request {
+        let reply = match request {
             DirectCall::ValidateServerAddress { address } => validate_address(&address),
             DirectCall::PlanPlayback { request_json } => plan_playback(&request_json),
             DirectCall::ReadSubtitleSettings { settings_json } => {
                 read_subtitle_settings(&settings_json)
             }
             DirectCall::DescribeError { code } => Ok(describe_error(&code)),
+        };
+        if let Err(e) = &reply {
+            self.note(e);
         }
+        reply
     }
 
     /// Screens changed since the last call. Each transport delivers these in its own way.
@@ -717,5 +778,75 @@ mod tests {
         let CoreError::Failed { severity, fix, .. } = e;
         assert_eq!(severity, Severity::Blocking);
         assert!(fix.is_some());
+    }
+
+    /// Runs a future that never waits, which is every facade call today.
+    fn now<F: std::future::Future>(f: F) -> F::Output {
+        let mut f = std::pin::pin!(f);
+        let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+        match f.as_mut().poll(&mut cx) {
+            std::task::Poll::Ready(out) => out,
+            std::task::Poll::Pending => panic!("a facade call waited"),
+        }
+    }
+
+    fn logged(core: &Core) -> Vec<core_diagnostics::LogEntry> {
+        core.logs_json_lines()
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn errors_from_calls_are_written_to_the_log_ring() {
+        let core = core();
+        let ok = DirectCall::ValidateServerAddress {
+            address: "media.local:8096".to_owned(),
+        };
+        assert!(now(core.call(ok)).is_ok());
+        assert!(logged(&core).is_empty(), "a success writes nothing");
+
+        let bad = DirectCall::ValidateServerAddress {
+            address: "nope".to_owned(),
+        };
+        assert!(now(core.call(bad)).is_err());
+        let plan = DirectCall::PlanPlayback {
+            request_json: "{".to_owned(),
+        };
+        assert!(now(core.call(plan)).is_err());
+        let lines = logged(&core);
+        let codes: Vec<_> = lines.iter().map(|e| e.code.as_deref()).collect();
+        assert_eq!(
+            codes,
+            [Some("CORE.BAD_SERVER_ADDRESS"), Some("CORE.BAD_REQUEST")]
+        );
+        assert_eq!(lines[0].level, Level::Warn);
+        assert_eq!(lines[1].level, Level::Error);
+        assert_eq!(lines[0].at_ms, 1_800_000_000_000);
+        assert!(lines[0].message.contains("server address"));
+    }
+
+    #[test]
+    fn the_log_blanks_tokens_and_survives_a_restart() {
+        let core = core();
+        core.note(&CoreError::from_catalogue(
+            core_errors::ErrorCode::StoreFailed,
+            "failed with Bearer mpa_secret_value".to_owned(),
+        ));
+        let kept = core.logs_json_lines();
+        assert!(!kept.contains("mpa_secret_value"), "{kept}");
+        assert_eq!(logged(&core)[0].level, Level::Error);
+
+        let restarted = super::tests::core();
+        restarted.note(&CoreError::from_catalogue(
+            core_errors::ErrorCode::BadServerAddress,
+            "after the restart".to_owned(),
+        ));
+        restarted.restore_logs(&format!("{kept}not json\n"));
+        let codes: Vec<_> = logged(&restarted)
+            .into_iter()
+            .map(|e| e.code.unwrap())
+            .collect();
+        assert_eq!(codes, ["CORE.STORE_FAILED", "CORE.BAD_SERVER_ADDRESS"]);
     }
 }

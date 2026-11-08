@@ -2,7 +2,7 @@
 # the globs below pick it up with no edit to this file (CORE-001).
 [workspace]
 resolver = "3"
-members = ["crates/*", "bindings/*", "sim"]
+members = ["crates/*", "bindings/*", "sim", "sim/server"]
 
 [workspace.package]
 version = "0.0.1"
@@ -19,6 +19,7 @@ core-decision = { path = "crates/decision" }
 core-errors = { path = "crates/errors" }
 core-diagnostics = { path = "crates/diagnostics" }
 core-api = { path = "bindings/api" }
+core-sim-server = { path = "sim/server" }
 # Exact pin. CORE-005: runtime and bindgen must move together, on purpose.
 uniffi = "=0.32.2"
 serde = { version = "1", features = ["derive"] }

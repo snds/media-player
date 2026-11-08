@@ -11,9 +11,12 @@
 //! once can't both get past a limit. A slot is given up when it's dropped, whatever went wrong.
 //!
 //! Direct play has a session too, with nothing running on the server. It counts against the profile's
-//! `max_streams` and not against [`MAX_FFMPEG_SESSIONS`]. It's only a record: the bytes come from
-//! `GET /media/files/{file_id}`, which checks library access and doesn't ask for a session. So a client
-//! that skips the POST can read a file without being counted (SRV-290).
+//! `max_streams` and not against [`MAX_FFMPEG_SESSIONS`]. Its bytes come only through it, from
+//! `GET /media/sessions/{id}/file` (SRV-290), so a read is always one the profile's count already holds.
+//! Each read hangs off its session: when the session ends, because the device started another, it was
+//! stopped, or the server is stopping, every read of it is cut. A range request, and so a seek, is just
+//! another read of the same session. `GET /media/files/{file_id}` is the download, for a profile allowed
+//! one, and isn't counted here: see `routes/media.rs`.
 //!
 //! All of this is kept in memory, like the sessions themselves. A restart loses it.
 
@@ -29,6 +32,7 @@ use core_mediainfo::MediaInfo;
 use mp_auth::policy::Principal;
 use mp_transcode::pipeline::probe_source;
 use mp_transcode::{FfmpegError, FfmpegTools, SelfTest, SessionManager};
+use tokio_util::sync::CancellationToken;
 
 /// How often a running Matroska stream checks that its device is still signed in. SRV-035 gives a
 /// revoked device 60 seconds, and two checks fit in that (working number).
@@ -199,7 +203,19 @@ enum EntryKind {
         file_id: String,
         last_touch: Instant,
         transfers: u32,
+        /// Cancelled when the session ends, which cuts every read of it.
+        ended: CancellationToken,
     },
+}
+
+impl Entry {
+    /// What happens to a session as it leaves the book: a direct-play one cuts its reads.
+    fn ending(self) -> Self {
+        if let EntryKind::Direct { ended, .. } = &self.kind {
+            ended.cancel();
+        }
+        self
+    }
 }
 
 /// A start in progress.
@@ -256,6 +272,7 @@ impl Book {
             .filter(|id| {
                 self.entries
                     .remove(id)
+                    .map(Entry::ending)
                     .is_some_and(|e| matches!(e.kind, EntryKind::Ffmpeg))
             })
             .collect()
@@ -507,8 +524,8 @@ impl Playback {
         }
     }
 
-    /// Whether this caller has a direct-play session with this ID, and if so forgets it. Nothing is
-    /// running, so there's nothing else to stop.
+    /// Whether this caller has a direct-play session with this ID, and if so forgets it and cuts its
+    /// reads. Nothing is running, so there's nothing else to stop.
     pub(crate) fn stop_direct(&self, session_id: &str, caller: &Principal) -> bool {
         let Ok(mut book) = self.book.lock() else {
             return false;
@@ -516,36 +533,44 @@ impl Playback {
         let theirs = book.entries.get(session_id).is_some_and(|e| {
             e.owner == Owner::of(caller) && matches!(e.kind, EntryKind::Direct { .. })
         });
-        if theirs {
-            book.entries.remove(session_id);
+        if theirs && let Some(entry) = book.entries.remove(session_id) {
+            entry.ending();
         }
         theirs
     }
 
-    /// A caller is reading a file, so their sessions on it aren't idle. Comes back with what says the
-    /// reading has ended. Reading a file with no session is allowed, and nothing is counted then.
-    pub(crate) fn reading_file(self: &Arc<Self>, caller: &Principal, file_id: &str) -> ReadingFile {
-        let owner = Owner::of(caller);
-        if let Ok(mut book) = self.book.lock() {
-            for entry in book.entries.values_mut() {
-                if entry.owner == owner
-                    && let EntryKind::Direct {
-                        file_id: file,
-                        last_touch,
-                        transfers,
-                    } = &mut entry.kind
-                    && file == file_id
-                {
-                    *last_touch = Instant::now();
-                    *transfers += 1;
-                }
-            }
+    /// A read of a direct-play session's file, if this caller may reach that session. Being refused and
+    /// there being no session come out the same, as with [`Playback::reachable_by`]. While what comes back
+    /// lives, the session isn't idle.
+    pub(crate) fn direct_read(
+        self: &Arc<Self>,
+        session_id: &str,
+        caller: &Principal,
+    ) -> Option<DirectRead> {
+        let mut book = self.book.lock().ok()?;
+        let entry = book.entries.get_mut(session_id)?;
+        if entry.owner != Owner::of(caller) {
+            return None;
         }
-        ReadingFile {
-            playback: self.clone(),
-            owner,
-            file_id: file_id.to_owned(),
-        }
+        let EntryKind::Direct {
+            file_id,
+            last_touch,
+            transfers,
+            ended,
+        } = &mut entry.kind
+        else {
+            return None;
+        };
+        *last_touch = Instant::now();
+        *transfers += 1;
+        Some(DirectRead {
+            file_id: file_id.clone(),
+            cut: ended.child_token(),
+            reading: Reading {
+                playback: self.clone(),
+                session_id: session_id.to_owned(),
+            },
+        })
     }
 
     /// The manager, if this caller may reach this session. Being refused and there being no session
@@ -591,8 +616,15 @@ impl Playback {
                 EntryKind::Direct {
                     last_touch,
                     transfers,
+                    ended,
                     ..
-                } => *transfers > 0 || last_touch.elapsed() <= limit,
+                } => {
+                    let keep = *transfers > 0 || last_touch.elapsed() <= limit;
+                    if !keep {
+                        ended.cancel();
+                    }
+                    keep
+                }
             });
             reaped += before - book.entries.len();
         }
@@ -605,7 +637,9 @@ impl Playback {
             manager.stop_all().await;
         }
         if let Ok(mut book) = self.book.lock() {
-            book.entries.clear();
+            for (_, entry) in book.entries.drain() {
+                entry.ending();
+            }
         }
     }
 
@@ -661,6 +695,7 @@ impl Slot {
                     file_id: file_id.to_owned(),
                     last_touch: Instant::now(),
                     transfers: 0,
+                    ended: CancellationToken::new(),
                 },
             },
         );
@@ -675,29 +710,34 @@ impl Drop for Slot {
     }
 }
 
-/// While this lives, the caller's direct-play sessions on this file aren't idle.
-pub(crate) struct ReadingFile {
-    playback: Arc<Playback>,
-    owner: Owner,
-    file_id: String,
+/// One read of a direct-play session's file.
+pub(crate) struct DirectRead {
+    /// The file the session was started for.
+    pub file_id: String,
+    /// Cancelled when the session ends. Cancelling it ends only this read.
+    pub cut: CancellationToken,
+    /// Keeps the session from going idle while the read lasts.
+    pub reading: Reading,
 }
 
-impl Drop for ReadingFile {
+/// While this lives, its direct-play session isn't idle.
+pub(crate) struct Reading {
+    playback: Arc<Playback>,
+    session_id: String,
+}
+
+impl Drop for Reading {
     fn drop(&mut self) {
-        if let Ok(mut book) = self.playback.book.lock() {
-            for entry in book.entries.values_mut() {
-                if entry.owner == self.owner
-                    && let EntryKind::Direct {
-                        file_id,
-                        last_touch,
-                        transfers,
-                    } = &mut entry.kind
-                    && file_id == &self.file_id
-                {
-                    *last_touch = Instant::now();
-                    *transfers = transfers.saturating_sub(1);
-                }
-            }
+        if let Ok(mut book) = self.playback.book.lock()
+            && let Some(entry) = book.entries.get_mut(&self.session_id)
+            && let EntryKind::Direct {
+                last_touch,
+                transfers,
+                ..
+            } = &mut entry.kind
+        {
+            *last_touch = Instant::now();
+            *transfers = transfers.saturating_sub(1);
         }
     }
 }

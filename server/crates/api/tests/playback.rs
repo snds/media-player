@@ -707,7 +707,10 @@ async fn with_no_ffmpeg_direct_play_works_and_anything_else_is_unplayable() {
     assert_eq!(answer["status"], "ready");
     assert_eq!(answer["mode"], "direct_play");
     let session = answer["session_id"].as_str().unwrap();
-    assert_eq!(answer["urls"]["play"], format!("/media/files/{file}"));
+    assert_eq!(
+        answer["urls"]["play"],
+        format!("/media/sessions/{session}/file")
+    );
     assert_eq!(answer["urls"]["kind"], "file");
     let stop = format!("/api/v1/playback/sessions/{session}");
     assert_eq!(answer["urls"]["stop"], stop);
@@ -1376,7 +1379,7 @@ async fn two_starts_at_once_against_the_ffmpeg_limit_exactly_one_wins() {
 }
 
 /// A direct-play session goes when it's idle, unless a file is still being sent. Sending one isn't idle,
-/// however long it takes, and a read with no session counts for nobody.
+/// however long it takes.
 #[tokio::test]
 async fn an_idle_direct_play_session_goes_and_a_transfer_keeps_it() {
     let (app, _keep, ids) = app_with(
@@ -1391,8 +1394,8 @@ async fn an_idle_direct_play_session_goes_and_a_transfer_keeps_it() {
     assert_eq!(status, StatusCode::CREATED, "{answer}");
 
     // A response held open, its body unread, is a transfer still going.
-    let uri = format!("/media/files/{}", ids["film"]);
-    let request = App::build("GET", &uri, None, Some(&bearer), None);
+    let uri = answer["urls"]["play"].as_str().unwrap();
+    let request = App::build("GET", uri, None, Some(&bearer), None);
     let open = tower::ServiceExt::oneshot(app.router.clone(), request)
         .await
         .unwrap();
