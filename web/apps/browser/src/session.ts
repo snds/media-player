@@ -14,6 +14,8 @@
 //   and revokes the device. So every swap and every sign-out runs under one Web Lock for the whole site:
 //   the next tab's swap starts only after the last one's new cookie has landed.
 // - "This is a shared computer" asks for `session-cookie`: the browser drops the cookie when it closes.
+//   The server says which kind a sign-in is in `shared_computer` on every sign-in and refresh answer, read
+//   from the cookie itself, so even a reload knows. The app then keeps nothing on disk (WEB-011).
 // - A token never goes into a URL, a log or storage.
 import { ApiProblem, createApiClient, type ApiClient, type components } from '@web/api';
 import type { CacheScope } from '@web/data';
@@ -53,6 +55,12 @@ export interface KeeperOptions {
    * refresh token stopped working. `scope` is whose cache to delete.
    */
   onEnded?: (reason: EndReason, scope: CacheScope | undefined) => void;
+  /**
+   * Called after every sign-in and every refresh of a shared-computer sign-in (`sharedComputer` true),
+   * including the refresh that picks a sign-in up after a reload. The app
+   * deletes anything saved on disk, and saves nothing more.
+   */
+  onSharedComputer?: () => void;
 }
 
 /** The problem code of a 401, if the body says one. */
@@ -88,7 +96,7 @@ export class SessionKeeper {
 
   private access: { token: string; expiresAt: number } | undefined;
   /** Who is signed in. Kept in memory only; a reload gets it again from a swap. */
-  private current: { deviceId: string; scope?: CacheScope; keep?: Keep } | undefined;
+  private current: { deviceId: string; scope?: CacheScope; keep?: Keep; shared?: boolean } | undefined;
   /** Moves on at every sign-in and every forgetting, so an answer for an older one is dropped. */
   private generation = 0;
   private refreshing: Promise<TokenSet> | undefined;
@@ -134,6 +142,15 @@ export class SessionKeeper {
   /** How this tab's sign-in keeps its cookie, if it signed in here. A reload doesn't know. */
   get keep(): Keep | undefined {
     return this.current?.keep;
+  }
+
+  /**
+   * Whether this is a shared-computer sign-in. The server's word (`shared_computer`) when its last answer
+   * gave one, which it does whenever the refresh token is in the cookie, even after a reload. Without it
+   * (an older server), what this tab asked for at sign-in. Undefined when neither is known.
+   */
+  get sharedComputer(): boolean | undefined {
+    return this.current?.shared;
   }
 
   /**
@@ -241,11 +258,15 @@ export class SessionKeeper {
       throw new Error('The server sent the refresh token where this page can read it, so it was not used. The server may need updating.');
     }
     this.access = { token: tokens.access_token, expiresAt: this.now() + tokens.access_expires_in_secs * 1000 };
-    this.current = { deviceId: tokens.device_id, ...(scope ? { scope } : {}), ...(keep ? { keep } : {}) };
+    // The server's answer beats this tab's own memory of what it asked for, or of an earlier answer.
+    const shared =
+      typeof tokens.shared_computer === 'boolean' ? tokens.shared_computer : keep ? keep === 'session-cookie' : this.current?.shared;
+    this.current = { deviceId: tokens.device_id, ...(scope ? { scope } : {}), ...(keep ? { keep } : {}), ...(shared !== undefined ? { shared } : {}) };
     this.cancelTimer?.();
     const wait = Math.max(0, this.access.expiresAt - REFRESH_EARLY_MS - this.now());
     // A failure here is handled where it matters: the next call tries again, or ends the sign-in.
     this.cancelTimer = this.setTimer(() => void this.refresh().catch(() => undefined), wait);
+    if (shared) this.options.onSharedComputer?.();
   }
 
   /** The sign-in is over for a reason other than signing out here: forget it, and say so once. */

@@ -450,6 +450,83 @@ describe('Browse to play in the app', () => {
     expect(await readableStorage(page)).not.toMatch(/mp[ar]_/);
     await context.close();
   });
+
+  /** How many answers the cache holds in IndexedDB, or 0 when its database or store isn't there. */
+  const savedAnswers = (page: Page) =>
+    page.evaluate(async () => {
+      if (!(await indexedDB.databases()).some((d) => d.name === 'mp-cache')) return 0;
+      return new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open('mp-cache');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          if (!db.objectStoreNames.contains('entries')) {
+            db.close();
+            resolve(0);
+            return;
+          }
+          const count = db.transaction('entries').objectStore('entries').count();
+          count.onsuccess = () => {
+            db.close();
+            resolve(count.result);
+          };
+        };
+      });
+    });
+
+  /** Signs in, opens Films and the film, goes back Home, reloads, and waits for Home again. */
+  const browseAndReload = async (page: Page, shared: boolean) => {
+    await page.goto(`${front.origin}/`);
+    await signInOn(page, shared);
+    await page.getByRole('button', { name: 'Films' }).click();
+    await page.getByRole('list', { name: 'Films' }).getByRole('button').first().click();
+    await page.getByRole('button', { name: 'Play' }).waitFor();
+    await page.getByRole('status').waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: 'Back to Films' }).click();
+    await page.getByRole('list', { name: 'Films' }).waitFor();
+    await page.getByRole('status').waitFor({ state: 'detached' });
+    await page.reload();
+    await page.getByRole('button', { name: 'Films' }).waitFor();
+    await page.getByRole('status').waitFor({ state: 'detached' });
+  };
+
+  it("WEB-105, WEB-011: on the server's word that it's a shared computer, nothing is saved in IndexedDB and no profile is remembered, even after a reload; without the box, the cache is used", async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    // Something saved and a profile remembered here before, by an ordinary sign-in.
+    await page.goto(`${front.origin}/`);
+    await signInOn(page);
+    await page.getByRole('button', { name: 'Films' }).waitFor();
+    await page.getByRole('status').waitFor({ state: 'detached' });
+    expect(await savedAnswers(page)).toBeGreaterThan(0);
+    // Leave without signing out: the cookie is cleared, but the saved answers and the profile stay.
+    await context.clearCookies();
+    expect(await page.evaluate(() => localStorage.getItem('mp-last-profile'))).not.toBeNull();
+
+    const from = front.seen.length;
+    await browseAndReload(page, true);
+    // The reload knew from the server alone: the refresh asked nothing about shared computers.
+    const refreshes = front.seen.slice(from).filter((s) => s.url === '/api/v1/auth/refresh');
+    expect(refreshes.map((s) => s.status)).toEqual([401, 200]);
+    expect(refreshes[1]!.headers['x-token-transport']).toBe('cookie');
+    expect(await savedAnswers(page)).toBe(0);
+    expect(await page.evaluate(() => localStorage.getItem('mp-last-profile'))).toBeNull();
+    expect(await page.evaluate(() => localStorage.length)).toBe(0);
+    expect(await readableStorage(page)).not.toMatch(/mp[ar]_/);
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.getByRole('heading', { name: 'Sign in' }).waitFor();
+    await context.close();
+
+    // The same without the box: the answers are saved, the profile remembered, and the reload shows them.
+    const ordinaryContext = await browser.newContext();
+    const ordinary = await ordinaryContext.newPage();
+    await browseAndReload(ordinary, false);
+    expect(await savedAnswers(ordinary)).toBeGreaterThanOrEqual(3);
+    expect(JSON.parse((await ordinary.evaluate(() => localStorage.getItem('mp-last-profile')))!)).toMatchObject({ username: OWNER.username.toLowerCase() });
+    await ordinary.getByRole('button', { name: 'Sign out' }).click();
+    await ordinary.getByRole('heading', { name: 'Sign in' }).waitFor();
+    await ordinaryContext.close();
+  });
 });
 
 describe("WEB-036: who's watching, against the real server", () => {
