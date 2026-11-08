@@ -251,6 +251,41 @@ async fn the_devices_name_changes_nothing() {
 
 // --- Who may play ---
 
+/// Matches a file to a film rated for every age, so a child's ceiling lets it through.
+async fn rate_for_all_ages(app: &App, library_id: &str, file_id: &str) {
+    use mp_db::{ContentRating, FieldSource, FileMatch, ItemFacts, MatchTarget, Sourced};
+    let facts = ItemFacts {
+        keys: vec![format!("t:{file_id}")],
+        external_ids: Vec::new(),
+        title: Sourced::new("A Film".into(), FieldSource::Nfo),
+        sort_title: None,
+        original_title: None,
+        year: None,
+        overview: None,
+        content_rating: Some(Sourced::new(
+            ContentRating {
+                text: "G".into(),
+                min_age: Some(0),
+            },
+            FieldSource::Nfo,
+        )),
+        season_number: None,
+        episode_number: None,
+        match_source: FieldSource::Nfo,
+        confidence_pct: 95,
+    };
+    app.db
+        .apply_file_match(&FileMatch {
+            file_id: file_id.to_owned(),
+            library_id: library_id.to_owned(),
+            signature: "m".into(),
+            edition: None,
+            target: MatchTarget::Movie(facts),
+        })
+        .await
+        .unwrap();
+}
+
 /// What someone who can't reach a file gets on both routes. It has to be what a made-up ID gets.
 async fn looks_missing(app: &App, file_id: &str, bearer: &str, who: &str) {
     let caps = hdr10_tv();
@@ -327,8 +362,8 @@ async fn nobody_outside_the_library_can_tell_a_file_exists() {
     let (guest, _) = app.user("guest", "guest").await;
     looks_missing(&app, file, token(&guest), "a guest").await;
 
-    // Items have no ratings yet, so a ceiling can't be checked, and a child stays held to what was
-    // granted by name, whatever the "all libraries" flag says. With a grant the same child gets in.
+    // A child stays held to what was granted by name, whatever the "all libraries" flag says. With a
+    // grant, and the file matched to a film its ceiling allows (SRV-291), the same child gets in.
     sqlx::query("UPDATE profiles SET all_libraries = 1 WHERE id = $1")
         .bind(child_profile["id"].as_str().unwrap())
         .execute(app.db.pool())
@@ -343,6 +378,14 @@ async fn nobody_outside_the_library_can_tell_a_file_exists() {
             .unwrap();
     app.grant(child_profile["id"].as_str().unwrap(), &[&library_id])
         .await;
+    looks_missing(
+        &app,
+        file,
+        token(&kid_tv),
+        "a granted child, before the film has a rating",
+    )
+    .await;
+    rate_for_all_ages(&app, &library_id, file).await;
     let (status, _, body) = app
         .start_session(token(&kid_tv), start_body(file, &hdr10_tv()))
         .await;

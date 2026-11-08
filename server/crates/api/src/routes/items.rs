@@ -1,20 +1,25 @@
 //! Items: films, shows, seasons and episodes, matched from local sources (SRV-050, SRV-045).
 //!
-//! Admin-only for now, like the files list. Profiles below admin will browse items once rating
-//! ceilings are checked on them (SRV-291), so that a child profile can never list an item above
-//! its ceiling (SRV-036).
+//! Anyone who may browse libraries reads items, in the libraries they reach (SRV-036). A profile
+//! with a `rating_ceiling_age` sees only items whose rating is known and allows that age, in lists
+//! and by ID (SRV-291). An item above it, or with no known rating, answers just as one that doesn't
+//! exist, and a list skips it in the SQL, so pages stay full and cursors stay right. An episode with
+//! no rating of its own takes its season's, then its show's. Listing the children of a season or
+//! show the caller can't see gives an empty list, as for a made-up parent. File paths in an item's
+//! versions reach admins only.
 
 use std::collections::HashMap;
 
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
+use mp_auth::policy::Permission;
 use mp_db::{FieldSource, ItemKind, ItemRow, StreamRow};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
 use crate::AppState;
-use crate::authn::{ManageLibraries, Need};
+use crate::authn::Signed;
 use crate::extract::ApiQuery;
 use crate::paging::{PageQuery, next_cursor};
 use crate::problem::{ApiError, Problem};
@@ -260,7 +265,8 @@ fn item_not_found() -> ApiError {
 /// List a library's items, one page at a time.
 ///
 /// With no `parent_id`, its films and shows. With a show's ID, its seasons, and with a season's,
-/// its episodes. A scan makes and updates items.
+/// its episodes. A scan makes and updates items. A profile with a rating ceiling sees only items
+/// whose rating is known and allows its age. A library the caller can't reach gives 404.
 #[utoipa::path(
     get,
     path = "/api/v1/libraries/{library_id}/items",
@@ -277,27 +283,42 @@ fn item_not_found() -> ApiError {
     )
 )]
 pub(crate) async fn list_library_items(
-    _: Need<ManageLibraries>,
+    Signed(principal): Signed,
     State(state): State<AppState>,
     Path(library_id): Path<String>,
     ApiQuery(page): ApiQuery<PageQuery>,
     ApiQuery(query): ApiQuery<ItemListQuery>,
 ) -> Result<Json<ItemList>, ApiError> {
+    let scope = principal.content_scope()?;
     state
         .db
-        .library(&library_id)
+        .library_filtered(&library_id, scope.libraries.filter())
         .await?
         .ok_or_else(library_not_found)?;
     let parent = query.parent_id.as_deref();
     // A cursor only works on the list that made it, parent and all.
-    let scope = format!("items:{library_id}:{}", parent.unwrap_or(""));
-    let (limit, after) = page.resolve(&scope)?;
+    let cursor_scope = format!("items:{library_id}:{}", parent.unwrap_or(""));
+    let (limit, after) = page.resolve(&cursor_scope)?;
+    // Under a ceiling, a parent the caller can't see lists nothing, as one that doesn't exist does.
+    if let Some(parent) = parent
+        && scope.max_age.is_some()
+        && state
+            .db
+            .item_filtered(parent, scope.filter())
+            .await?
+            .is_none()
+    {
+        return Ok(Json(ItemList {
+            items: Vec::new(),
+            next_cursor: None,
+        }));
+    }
     let rows = state
         .db
-        .items_page(&library_id, parent, after.as_deref(), limit)
+        .items_page_rated(&library_id, parent, after.as_deref(), limit, scope.max_age)
         .await?;
     let next_cursor = next_cursor(
-        &scope,
+        &cursor_scope,
         rows.last().map(|r| r.id.as_str()),
         rows.len(),
         limit,
@@ -309,7 +330,8 @@ pub(crate) async fn list_library_items(
 /// Read one item, with where each field came from and the files that hold it.
 ///
 /// A film or episode lists its versions, each with its tracks and edition. A show or season holds
-/// no files: list its children with `parent_id`. A locked field is never changed by a scan.
+/// no files: list its children with `parent_id`. A locked field is never changed by a scan. An item
+/// the caller can't reach, by library or by rating ceiling, gives 404. File paths reach admins only.
 #[utoipa::path(
     get,
     path = "/api/v1/items/{item_id}",
@@ -325,11 +347,17 @@ pub(crate) async fn list_library_items(
     )
 )]
 pub(crate) async fn get_item(
-    _: Need<ManageLibraries>,
+    Signed(principal): Signed,
     State(state): State<AppState>,
     Path(item_id): Path<String>,
 ) -> Result<Json<ItemDetail>, ApiError> {
-    let row = state.db.item(&item_id).await?.ok_or_else(item_not_found)?;
+    let scope = principal.content_scope()?;
+    let row = state
+        .db
+        .item_filtered(&item_id, scope.filter())
+        .await?
+        .ok_or_else(item_not_found)?;
+    let shows_paths = principal.allows(Permission::ManageLibraries);
     let fields = state
         .db
         .item_field_states(&row.id)
@@ -365,7 +393,11 @@ pub(crate) async fn get_item(
         .into_iter()
         .map(|f| {
             let own = streams.remove(&f.id).unwrap_or_default();
-            media_file_view(f, own)
+            let mut view = media_file_view(f, own);
+            if !shows_paths {
+                view.relative_path = None;
+            }
+            view
         })
         .collect();
     let item = item_view(row);

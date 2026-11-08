@@ -11,8 +11,16 @@
 //! check, and refused at once once the device is signed out or its account disabled. A running stream is
 //! cut by the same watch as below. A link stops working when it runs out (`MEDIA_LINK_LIFE_MS`, 4 hours),
 //! but that's checked as a request starts, as with a token, so a stream already running isn't cut then.
-//! Rating ceilings aren't checked by either, because items have no ratings yet (SRV-291). A playlist
-//! fetched with a link lists everything with the same link, never a longer one.
+//! A playlist fetched with a link lists everything with the same link, never a longer one.
+//!
+//! **What a session plays is checked on every request** (SRV-291). Each request on a session, and each
+//! download, looks again at whether the caller may reach the file: its library, and its rating under the
+//! profile's `rating_ceiling_age`. A file above the ceiling, one whose rating isn't known, and one that
+//! belongs to no item are out of reach for a profile with a ceiling, and each answers 404, just like a
+//! session or file that doesn't exist. So lowering a ceiling, or taking a library away, ends what a
+//! player can fetch from its next request, and a long read or `stream.mkv` within 30 seconds, by the
+//! watch below. The session's FFmpeg isn't stopped at once: nobody can fetch from it, and it goes when
+//! it's idle.
 //!
 //! Each handler checks first and only then calls `mp_transcode::http`:
 //!
@@ -27,8 +35,8 @@
 //!
 //! **A stream can't outlive its sign-out.** `stream.mkv` is one request that can run for hours, so a
 //! check at its start isn't enough. While it runs, [`watch_stream`] asks every 30 seconds whether the
-//! device is still signed in and the account still enabled, and cuts the stream as an incomplete
-//! response if not. The access token running out doesn't cut it, because a running request has no way
+//! device is still signed in, the account still enabled, and the file still in the profile's reach, and
+//! cuts the stream as an incomplete response if not. The access token running out doesn't cut it, because a running request has no way
 //! to refresh. A client that has stopped reading has its reader stopped at once, and it finds out when
 //! it reads again, after what the socket already holds. The socket itself stays open until then, since
 //! nothing here can close it from outside.
@@ -82,7 +90,7 @@ use axum::response::{IntoResponse, Response};
 use mp_auth::policy::Principal;
 use mp_auth::{Auth, MEDIA_LINK_PARAMETER};
 use mp_db::PlayableFile;
-use mp_transcode::{StreamStopper, http};
+use mp_transcode::{SessionManager, StreamStopper, http};
 use serde::Deserialize;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tokio_util::sync::{CancellationToken, DropGuard};
@@ -196,9 +204,11 @@ pub(crate) async fn get_media_master_playlist(
     State(state): State<AppState>,
     Path(session_id): Path<String>,
 ) -> Response {
-    match state.playback.reachable_by(&session_id, &caller.principal) {
-        Some(manager) => passing_on(caller.link, http::master(&manager, &session_id).await).await,
-        None => no_such_session(),
+    match session_for(&state, &session_id, &caller.principal).await {
+        Ok((manager, _)) => {
+            passing_on(caller.link, http::master(&manager, &session_id).await).await
+        }
+        Err(refused) => refused.into_response(),
     }
 }
 
@@ -223,9 +233,9 @@ pub(crate) async fn get_media_playlist(
     State(state): State<AppState>,
     Path(session_id): Path<String>,
 ) -> Response {
-    match state.playback.reachable_by(&session_id, &caller.principal) {
-        Some(manager) => passing_on(caller.link, http::media(&manager, &session_id)).await,
-        None => no_such_session(),
+    match session_for(&state, &session_id, &caller.principal).await {
+        Ok((manager, _)) => passing_on(caller.link, http::media(&manager, &session_id)).await,
+        Err(refused) => refused.into_response(),
     }
 }
 
@@ -254,9 +264,9 @@ pub(crate) async fn get_media_init_segment(
     State(state): State<AppState>,
     Path(session_id): Path<String>,
 ) -> Response {
-    match state.playback.reachable_by(&session_id, &caller) {
-        Some(manager) => http::init(&manager, &session_id).await,
-        None => no_such_session(),
+    match session_for(&state, &session_id, &caller).await {
+        Ok((manager, _)) => http::init(&manager, &session_id).await,
+        Err(refused) => refused.into_response(),
     }
 }
 
@@ -288,9 +298,9 @@ pub(crate) async fn get_media_segment(
     State(state): State<AppState>,
     Path((session_id, file)): Path<(String, String)>,
 ) -> Response {
-    match state.playback.reachable_by(&session_id, &caller) {
-        Some(manager) => http::segment(&manager, &session_id, &file).await,
-        None => no_such_session(),
+    match session_for(&state, &session_id, &caller).await {
+        Ok((manager, _)) => http::segment(&manager, &session_id, &file).await,
+        Err(refused) => refused.into_response(),
     }
 }
 
@@ -339,8 +349,9 @@ pub(crate) async fn get_media_stream(
     version: Version,
     headers: HeaderMap,
 ) -> Response {
-    let Some(manager) = state.playback.reachable_by(&session_id, &caller) else {
-        return no_such_session();
+    let (manager, file_id) = match session_for(&state, &session_id, &caller).await {
+        Ok(found) => found,
+        Err(refused) => return refused.into_response(),
     };
     let request = http::StreamRequest {
         start_ms: query.start_ms,
@@ -352,7 +363,11 @@ pub(crate) async fn get_media_stream(
     if let Some(stopper) = stopper {
         tokio::spawn(watch_stream(
             state.auth.clone(),
-            caller.device_id,
+            state.db.clone(),
+            Watched {
+                device_id: caller.device_id,
+                file_id,
+            },
             state.playback.stream_recheck(),
             stopper,
         ));
@@ -360,26 +375,86 @@ pub(crate) async fn get_media_stream(
     response
 }
 
-/// Cuts a running stream when its device is signed out or its account disabled. It ends with the stream.
+/// Whether this caller may still reach what a session or a read plays (SRV-291): the file's library, and
+/// its rating under the profile's ceiling. A session that names no file, which only tests make, passes
+/// only for a profile with no ceiling.
+async fn may_still_reach(
+    db: &mp_db::Db,
+    caller: &Principal,
+    file_id: Option<&str>,
+) -> Result<bool, mp_db::DbError> {
+    match file_id {
+        Some(file_id) => Ok(reachable_file(db, caller, file_id).await?.is_some()),
+        None => Ok(caller.rating_ceiling().is_none()),
+    }
+}
+
+/// The session's manager and the file it plays, if this caller owns the session and may still reach that
+/// file. Each request checks again, so a ceiling lowered or a library taken away mid-film answers the next
+/// request with the same 404 as a session that doesn't exist.
+async fn session_for(
+    state: &AppState,
+    session_id: &str,
+    caller: &Principal,
+) -> Result<(Arc<SessionManager>, Option<String>), StatusCode> {
+    let Some((manager, file_id)) = state.playback.owned_by(session_id, caller) else {
+        return Err(StatusCode::NOT_FOUND);
+    };
+    match may_still_reach(&state.db, caller, file_id.as_deref()).await {
+        Ok(true) => Ok((manager, file_id)),
+        Ok(false) => Err(StatusCode::NOT_FOUND),
+        Err(error) => {
+            tracing::error!(%error, "couldn't check a session's file is still reachable");
+            Err(StatusCode::INTERNAL_SERVER_ERROR)
+        }
+    }
+}
+
+/// What a running stream or file read is of, for [`watch_stream`] to check again.
+struct Watched {
+    device_id: String,
+    file_id: Option<String>,
+}
+
+/// Cuts a running stream when its device is signed out, its account disabled, or its profile can no longer
+/// reach the file: a library taken away, or a ceiling lowered below its rating (SRV-291). It ends with the
+/// stream.
 ///
 /// A check that fails says nothing either way, so one is let go, and the next in a row cuts the stream.
-async fn watch_stream(auth: Auth, device_id: String, every: Duration, stream: StreamStopper) {
+async fn watch_stream(
+    auth: Auth,
+    db: mp_db::Db,
+    watched: Watched,
+    every: Duration,
+    stream: StreamStopper,
+) {
     let mut failed_checks = 0;
     loop {
         tokio::select! {
             () = stream.stopped() => return,
             () = tokio::time::sleep(every) => {}
         }
-        match auth.device_is_signed_in(&device_id).await {
+        let checked = match auth.principal_for_device(&watched.device_id).await {
+            Ok(now) => may_still_reach(&db, &now, watched.file_id.as_deref())
+                .await
+                .map_err(|e| e.to_string()),
+            Err(mp_auth::AuthError::TokenRevoked) => {
+                tracing::info!("a stream was cut, because its device was signed out");
+                stream.stop();
+                return;
+            }
+            Err(error) => Err(error.to_string()),
+        };
+        match checked {
             Ok(true) => failed_checks = 0,
             Ok(false) => {
-                tracing::info!("a stream was cut, because its device was signed out");
+                tracing::info!("a stream was cut, because its profile can't reach the film now");
                 stream.stop();
                 return;
             }
             Err(error) => {
                 failed_checks += 1;
-                tracing::warn!(%error, "couldn't check that a stream's device is still signed in");
+                tracing::warn!(%error, "couldn't check that a stream may go on");
                 if failed_checks > FAILED_CHECKS_ALLOWED {
                     stream.stop();
                     return;
@@ -454,9 +529,9 @@ pub(crate) async fn get_media_stream_status(
     State(state): State<AppState>,
     Path(session_id): Path<String>,
 ) -> Response {
-    match state.playback.reachable_by(&session_id, &caller) {
-        Some(manager) => http::stream_status(&manager, &session_id),
-        None => no_such_session(),
+    match session_for(&state, &session_id, &caller).await {
+        Ok((manager, _)) => http::stream_status(&manager, &session_id),
+        Err(refused) => refused.into_response(),
     }
 }
 
@@ -784,7 +859,11 @@ async fn send_file(
         }
         tokio::spawn(watch_stream(
             state.auth.clone(),
-            caller.device_id.clone(),
+            state.db.clone(),
+            Watched {
+                device_id: caller.device_id.clone(),
+                file_id: Some(file.id.clone()),
+            },
             state.playback.stream_recheck(),
             StreamStopper::from_token(cut.clone()),
         ));

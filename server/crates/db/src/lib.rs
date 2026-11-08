@@ -35,7 +35,7 @@ pub use items::{
     ItemField, ItemFieldRow, ItemKind, ItemRow, MatchTarget, Sourced, sort_title_of,
 };
 pub use jobs::{JobRow, NewJob};
-pub use libraries::{FolderRow, LibraryFilter, LibraryRow, NewFolder, NewLibrary};
+pub use libraries::{ContentFilter, FolderRow, LibraryFilter, LibraryRow, NewFolder, NewLibrary};
 pub use sync_log::{SyncHead, SyncLogRow, SyncWrite};
 pub use throttle::ThrottleOutcome;
 pub use tokens::{DeviceRow, NewDevice, NewToken, SessionRow};

@@ -197,7 +197,12 @@ struct Entry {
 
 enum EntryKind {
     /// In the manager, and it can run FFmpeg.
-    Ffmpeg,
+    Ffmpeg {
+        /// The library file it plays, which each request checks the caller may still reach. `None`
+        /// only for a session registered by hand, as tests do, which a profile with a rating
+        /// ceiling can never reach.
+        file_id: Option<String>,
+    },
     /// A record only. It goes when nobody has asked for the file for a while.
     Direct {
         file_id: String,
@@ -249,7 +254,7 @@ impl Book {
         let running = self
             .entries
             .values()
-            .filter(|e| matches!(e.kind, EntryKind::Ffmpeg) && e.device_id != leaving_device)
+            .filter(|e| matches!(e.kind, EntryKind::Ffmpeg { .. }) && e.device_id != leaving_device)
             .count();
         let starting = self
             .reservations
@@ -273,7 +278,7 @@ impl Book {
                 self.entries
                     .remove(id)
                     .map(Entry::ending)
-                    .is_some_and(|e| matches!(e.kind, EntryKind::Ffmpeg))
+                    .is_some_and(|e| matches!(e.kind, EntryKind::Ffmpeg { .. }))
             })
             .collect()
     }
@@ -450,11 +455,22 @@ impl Playback {
     }
 
     /// Makes a running session belong to the account and profile of whoever asked for it. Until this
-    /// is called, nobody can reach it through the API.
+    /// is called, nobody can reach it through the API. The session names no library file, so a
+    /// profile with a rating ceiling can't reach it: starts go through [`Slot::commit_ffmpeg`], which
+    /// names the file.
     pub fn register_session(
         &self,
         session_id: &str,
         owner: &Principal,
+    ) -> Result<(), RegisterError> {
+        self.register_session_of(session_id, owner, None)
+    }
+
+    fn register_session_of(
+        &self,
+        session_id: &str,
+        owner: &Principal,
+        file_id: Option<&str>,
     ) -> Result<(), RegisterError> {
         let manager = self.manager.as_ref().ok_or(RegisterError::NoSuchSession)?;
         if manager.get(session_id).is_none() {
@@ -469,7 +485,9 @@ impl Playback {
             Entry {
                 owner: Owner::of(owner),
                 device_id: owner.device_id.clone(),
-                kind: EntryKind::Ffmpeg,
+                kind: EntryKind::Ffmpeg {
+                    file_id: file_id.map(str::to_owned),
+                },
             },
         );
         Ok(())
@@ -580,11 +598,26 @@ impl Playback {
         session_id: &str,
         caller: &Principal,
     ) -> Option<Arc<SessionManager>> {
+        self.owned_by(session_id, caller)
+            .map(|(manager, _)| manager)
+    }
+
+    /// The same, with the library file the session plays, if it names one. The media routes check
+    /// the caller may still reach that file before they answer (SRV-291).
+    pub(crate) fn owned_by(
+        &self,
+        session_id: &str,
+        caller: &Principal,
+    ) -> Option<(Arc<SessionManager>, Option<String>)> {
         let manager = self.manager.as_ref()?;
         let book = self.book.lock().ok()?;
         let entry = book.entries.get(session_id)?;
-        (entry.owner == Owner::of(caller) && matches!(entry.kind, EntryKind::Ffmpeg))
-            .then(|| manager.clone())
+        match &entry.kind {
+            EntryKind::Ffmpeg { file_id } if entry.owner == Owner::of(caller) => {
+                Some((manager.clone(), file_id.clone()))
+            }
+            _ => None,
+        }
     }
 
     pub(crate) fn stream_recheck(&self) -> Duration {
@@ -596,7 +629,9 @@ impl Playback {
         if let Ok(mut book) = self.book.lock() {
             book.entries.retain(|id, entry| match entry.kind {
                 EntryKind::Direct { .. } => true,
-                EntryKind::Ffmpeg => self.manager.as_ref().is_some_and(|m| m.get(id).is_some()),
+                EntryKind::Ffmpeg { .. } => {
+                    self.manager.as_ref().is_some_and(|m| m.get(id).is_some())
+                }
             });
         }
     }
@@ -612,7 +647,7 @@ impl Playback {
         if let Ok(mut book) = self.book.lock() {
             let before = book.entries.len();
             book.entries.retain(|_, entry| match &entry.kind {
-                EntryKind::Ffmpeg => true,
+                EntryKind::Ffmpeg { .. } => true,
                 EntryKind::Direct {
                     last_touch,
                     transfers,
@@ -674,8 +709,10 @@ impl Slot {
         self,
         session_id: &str,
         owner: &Principal,
+        file_id: &str,
     ) -> Result<Vec<String>, RegisterError> {
-        self.playback.register_session(session_id, owner)?;
+        self.playback
+            .register_session_of(session_id, owner, Some(file_id))?;
         let mut book = self.playback.book.lock().unwrap_or_else(|e| e.into_inner());
         Ok(book.take_device(&owner.device_id, Some(session_id)))
     }
