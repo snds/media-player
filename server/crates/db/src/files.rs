@@ -1,5 +1,5 @@
 use crate::libraries::LibraryFilter;
-use crate::{Db, DbError, new_id};
+use crate::{Db, DbError, map_unique, new_id};
 
 /// What a scan needs to know to decide whether a file changed.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -10,6 +10,32 @@ pub struct FileState {
     pub modified_at_ms: i64,
     pub probe_status: String,
     pub probe_error_code: Option<String>,
+    /// Empty for a file scanned before fingerprints existed, or one that couldn't be read.
+    pub fingerprint: Option<String>,
+}
+
+/// A stored file with the same fingerprint as one a scan just found at a new path. If the old
+/// path is gone, it's the same file, moved or renamed.
+#[derive(Debug, Clone, sqlx::FromRow)]
+#[allow(missing_docs)]
+pub struct MoveCandidate {
+    pub id: String,
+    pub folder_id: String,
+    pub folder_path: String,
+    pub relative_path: String,
+}
+
+/// One stored file moving to a new path, as [`Db::relocate_file`] takes it.
+#[derive(Debug, Clone, Copy)]
+#[allow(missing_docs)]
+pub struct FileMove<'a> {
+    pub file_id: &'a str,
+    pub from_folder_id: &'a str,
+    pub from_relative_path: &'a str,
+    pub to_folder_id: &'a str,
+    pub to_relative_path: &'a str,
+    pub modified_at_ms: i64,
+    pub scan_id: &'a str,
 }
 
 /// The result of probing one file, ready to store.
@@ -25,6 +51,8 @@ pub struct ProbedFile {
     pub probed_at_ms: i64,
     /// A stable code when the probe failed, such as `timeout`. `None` means it worked.
     pub probe_error_code: Option<String>,
+    /// The file's content fingerprint, if it could be read.
+    pub fingerprint: Option<String>,
     pub container: Option<String>,
     pub duration_ms: Option<i64>,
     pub bit_rate_kbps: Option<i64>,
@@ -153,7 +181,7 @@ impl Db {
         relative_path: &str,
     ) -> Result<Option<FileState>, DbError> {
         Ok(sqlx::query_as::<_, FileState>(
-            "SELECT id, size_bytes, modified_at_ms, probe_status, probe_error_code
+            "SELECT id, size_bytes, modified_at_ms, probe_status, probe_error_code, fingerprint
              FROM media_files WHERE folder_id = $1 AND relative_path = $2",
         )
         .bind(folder_id)
@@ -188,8 +216,8 @@ impl Db {
         let id: String = sqlx::query_scalar(
             "INSERT INTO media_files (id, library_id, folder_id, relative_path, size_bytes,
                  modified_at_ms, probe_status, probe_error_code, container, duration_ms,
-                 bit_rate_kbps, last_seen_scan, missing_since_ms, probed_at_ms)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULL, $13)
+                 bit_rate_kbps, last_seen_scan, missing_since_ms, probed_at_ms, fingerprint)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULL, $13, $14)
              ON CONFLICT (folder_id, relative_path) DO UPDATE SET
                  size_bytes = excluded.size_bytes,
                  modified_at_ms = excluded.modified_at_ms,
@@ -200,7 +228,8 @@ impl Db {
                  bit_rate_kbps = excluded.bit_rate_kbps,
                  last_seen_scan = excluded.last_seen_scan,
                  missing_since_ms = NULL,
-                 probed_at_ms = excluded.probed_at_ms
+                 probed_at_ms = excluded.probed_at_ms,
+                 fingerprint = excluded.fingerprint
              RETURNING id",
         )
         .bind(new_id("file"))
@@ -216,6 +245,7 @@ impl Db {
         .bind(file.bit_rate_kbps)
         .bind(file.scan_id)
         .bind(file.probed_at_ms)
+        .bind(file.fingerprint)
         .fetch_one(&mut *tx)
         .await?;
         sqlx::query("DELETE FROM media_streams WHERE file_id = $1")
@@ -253,6 +283,72 @@ impl Db {
         }
         tx.commit().await?;
         Ok(id)
+    }
+
+    /// Stores a fingerprint for a file that has none yet, such as one scanned before fingerprints
+    /// existed.
+    pub async fn set_file_fingerprint(
+        &self,
+        file_id: &str,
+        fingerprint: &str,
+    ) -> Result<(), DbError> {
+        sqlx::query("UPDATE media_files SET fingerprint = $1 WHERE id = $2")
+            .bind(fingerprint)
+            .bind(file_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// Files in one library with this fingerprint and size, oldest first, at most `limit`. Only
+    /// the same library counts, because who may see a file is decided per library.
+    pub async fn move_candidates(
+        &self,
+        library_id: &str,
+        fingerprint: &str,
+        size_bytes: i64,
+        limit: i64,
+    ) -> Result<Vec<MoveCandidate>, DbError> {
+        Ok(sqlx::query_as::<_, MoveCandidate>(
+            "SELECT f.id, f.folder_id, d.path AS folder_path, f.relative_path
+             FROM media_files f
+             JOIN library_folders d ON d.id = f.folder_id
+             WHERE f.library_id = $1 AND f.fingerprint = $2 AND f.size_bytes = $3
+             ORDER BY f.id ASC LIMIT $4",
+        )
+        .bind(library_id)
+        .bind(fingerprint)
+        .bind(size_bytes)
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    /// Moves a stored file to a new path, keeping its ID, its probe results and its streams.
+    /// Only moves it if it is still at the old path, so two new paths can't both claim one file.
+    /// Returns whether it moved. A file already stored at the new path means no move.
+    pub async fn relocate_file(&self, change: FileMove<'_>) -> Result<bool, DbError> {
+        let moved = sqlx::query(
+            "UPDATE media_files
+             SET folder_id = $1, relative_path = $2, modified_at_ms = $3, last_seen_scan = $4,
+                 missing_since_ms = NULL
+             WHERE id = $5 AND folder_id = $6 AND relative_path = $7",
+        )
+        .bind(change.to_folder_id)
+        .bind(change.to_relative_path)
+        .bind(change.modified_at_ms)
+        .bind(change.scan_id)
+        .bind(change.file_id)
+        .bind(change.from_folder_id)
+        .bind(change.from_relative_path)
+        .execute(&self.pool)
+        .await
+        .map_err(map_unique);
+        match moved {
+            Ok(done) => Ok(done.rows_affected() == 1),
+            Err(DbError::Conflict) => Ok(false),
+            Err(error) => Err(error),
+        }
     }
 
     /// Flags files in a folder that this scan didn't see. Rows stay, so an unplugged disk can't

@@ -128,6 +128,7 @@ async fn exercise(db: &Db) {
         scan_id: scan.into(),
         probed_at_ms: 1,
         probe_error_code: None,
+        fingerprint: Some(format!("fp1:{rel}")),
         container: Some("matroska".into()),
         duration_ms: Some(1000),
         bit_rate_kbps: None,
@@ -208,6 +209,91 @@ async fn exercise(db: &Db) {
         0
     );
     assert_eq!(db.library_file_counts(&lib.id).await.unwrap(), (2, 2));
+
+    // Fingerprints (SRV-043): found by fingerprint and size, within the library.
+    assert_eq!(state.fingerprint.as_deref(), Some("fp1:a.mkv"));
+    let options = db
+        .move_candidates(&lib.id, "fp1:a.mkv", 6, 16)
+        .await
+        .unwrap();
+    assert_eq!(options.len(), 1);
+    assert_eq!(options[0].id, a);
+    assert_eq!(options[0].folder_path, folders[0].path);
+    assert!(
+        db.move_candidates(&lib.id, "fp1:a.mkv", 5, 16)
+            .await
+            .unwrap()
+            .is_empty(),
+        "a different size is a different file"
+    );
+    assert!(
+        db.move_candidates("lib_other", "fp1:a.mkv", 6, 16)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    db.set_file_fingerprint(&b, "fp1:b2").await.unwrap();
+    assert_eq!(
+        db.move_candidates(&lib.id, "fp1:b2", 7, 16).await.unwrap()[0].id,
+        b
+    );
+
+    // A move keeps the ID, the streams and the probe, and clears the missing flag.
+    let change = mp_db::FileMove {
+        file_id: &a,
+        from_folder_id: &folders[0].id,
+        from_relative_path: "a.mkv",
+        to_folder_id: &folders[0].id,
+        to_relative_path: "renamed/a.mkv",
+        modified_at_ms: 42,
+        scan_id: "s3",
+    };
+    assert!(db.relocate_file(change).await.unwrap());
+    assert!(
+        !db.relocate_file(change).await.unwrap(),
+        "a file can only be claimed from where it was"
+    );
+    let moved = db
+        .file_state(&folders[0].id, "renamed/a.mkv")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!((moved.id.as_str(), moved.modified_at_ms), (a.as_str(), 42));
+    assert!(
+        db.file_state(&folders[0].id, "a.mkv")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let found = db
+        .playable_file(&a, mp_db::LibraryFilter::All)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(found.relative_path, "renamed/a.mkv");
+    assert!(found.missing_since_ms.is_none());
+    let streams = db.streams_for_file_range(&lib.id, lo, hi).await.unwrap();
+    assert_eq!(streams.len(), 2, "streams stay with the moved file");
+
+    // Moving onto a path another file already holds changes nothing.
+    let onto_b = mp_db::FileMove {
+        file_id: &a,
+        from_folder_id: &folders[0].id,
+        from_relative_path: "renamed/a.mkv",
+        to_folder_id: &folders[0].id,
+        to_relative_path: "b.mkv",
+        modified_at_ms: 43,
+        scan_id: "s3",
+    };
+    assert!(!db.relocate_file(onto_b).await.unwrap());
+    assert_eq!(
+        db.file_state(&folders[0].id, "b.mkv")
+            .await
+            .unwrap()
+            .unwrap()
+            .id,
+        b
+    );
 }
 
 #[tokio::test]
