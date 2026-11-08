@@ -1,5 +1,5 @@
 # Server CI (SRV-011): build, test, lint, licence scan, SBOM and API spec checks, and the transcode
-# tests with a real LGPL FFmpeg on Linux (SRV-276).
+# tests with a real LGPL FFmpeg on Linux (SRV-276), macOS and Windows (SRV-285).
 # Actions are pinned to commit hashes; the comment beside each gives its version.
 name: server
 
@@ -210,6 +210,187 @@ jobs:
       - name: Count the skips
         if: ${{ !cancelled() }}
         run: scripts/check-transcode-log.py "$RUNNER_TEMP/transcode.log"
+
+  # SRV-285: the same build, cache, licence check, tests and skip list on macOS and Windows. Each pair
+  # works as the Linux pair does: a build job with a longer limit that finishes in seconds on a cache hit,
+  # and a test job that fails on a cache miss.
+  #
+  # macOS: GitHub's Apple-silicon machine. The script turns on VideoToolbox there, and this virtual
+  # machine encodes with it, 10-bit HEVC included, so HDR kept and the VideoToolbox encoders are tested
+  # here and nowhere else in CI.
+  ffmpeg-macos:
+    name: Build the LGPL FFmpeg (macOS)
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      FFMPEG_LGPL_OUT: ${{ github.workspace }}/.ffmpeg-lgpl
+      FFMPEG_LGPL_WORK: ${{ github.workspace }}/.ffmpeg-build
+      MP_REQUIRE_ENCODERS: h264_videotoolbox,hevc_videotoolbox,libopenh264
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: cached
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.FFMPEG_LGPL_OUT }}
+          key: ffmpeg-lgpl-macos-15-${{ runner.arch }}-${{ hashFiles('server/scripts/build-ffmpeg-lgpl.sh', 'server/scripts/pkg-config-shim.py') }}
+          lookup-only: true
+      - if: steps.cached.outputs.cache-hit != 'true'
+        run: scripts/build-ffmpeg-lgpl.sh
+      # A build that breaks the licence rule must never reach the cache.
+      - if: steps.cached.outputs.cache-hit != 'true'
+        run: scripts/check-ffmpeg-lgpl.sh "$FFMPEG_LGPL_OUT/bin/ffmpeg"
+      - if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.FFMPEG_LGPL_OUT }}
+          key: ffmpeg-lgpl-macos-15-${{ runner.arch }}-${{ hashFiles('server/scripts/build-ffmpeg-lgpl.sh', 'server/scripts/pkg-config-shim.py') }}
+      - name: Show the build logs
+        if: failure()
+        run: |
+          for f in logs/zlib.log logs/openh264.log logs/ffmpeg.log src/ffmpeg/ffbuild/config.log; do
+            if [ -f "$FFMPEG_LGPL_WORK/$f" ]; then
+              echo "::group::$f"
+              tail -n 200 "$FFMPEG_LGPL_WORK/$f"
+              echo "::endgroup::"
+            fi
+          done
+
+  transcode-macos:
+    name: Transcode tests with LGPL FFmpeg (macOS)
+    needs: ffmpeg-macos
+    runs-on: macos-15
+    # Longer than Linux's 15: a cold Rust build of these tests is slower here.
+    timeout-minutes: 30
+    env:
+      FFMPEG_LGPL_OUT: ${{ github.workspace }}/.ffmpeg-lgpl
+      MP_TEST_FFMPEG: ${{ github.workspace }}/.ffmpeg-lgpl/bin/ffmpeg
+      MP_REQUIRE_TRANSCODE: "1"
+      # The first run found VideoToolbox working on this machine, and HDR kept passing on it. So all
+      # three are named, and losing any of them fails the job, as does an HDR-kept skip (MP_CI_PLATFORM).
+      MP_REQUIRE_ENCODERS: h264_videotoolbox,hevc_videotoolbox,libopenh264
+      MP_CI_PLATFORM: macos
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: server
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.FFMPEG_LGPL_OUT }}
+          key: ffmpeg-lgpl-macos-15-${{ runner.arch }}-${{ hashFiles('server/scripts/build-ffmpeg-lgpl.sh', 'server/scripts/pkg-config-shim.py') }}
+          fail-on-cache-miss: true
+      - run: scripts/check-ffmpeg-lgpl.sh "$MP_TEST_FFMPEG"
+      - run: cargo test -p mp-transcode --locked --no-run
+      - run: cargo test -p mp-api --test media --test media_logs --test playback_ffmpeg --locked --no-run
+      - name: Tests with FFmpeg required
+        shell: bash
+        run: cargo test -p mp-transcode --locked --no-fail-fast -- --nocapture --test-threads=1 2>&1 | tee "$RUNNER_TEMP/transcode.log"
+      - name: API tests with FFmpeg required
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: cargo test -p mp-api --test media --test media_logs --test playback_ffmpeg --locked --no-fail-fast -- --nocapture --test-threads=1 2>&1 | tee -a "$RUNNER_TEMP/transcode.log"
+      - name: Count the skips
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/check-transcode-log.py "$RUNNER_TEMP/transcode.log"
+
+  # Windows: built from the same pinned source in MSYS2's UCRT64 shell with MinGW-w64 GCC, then tested
+  # by the usual MSVC Rust build. MSYS2 and its compilers are tools for the build, and not part of the
+  # result: ffmpeg.exe is linked statically, so it runs outside MSYS2. No GPU, and no Windows hardware
+  # encoder is on the server's list yet, so OpenH264 is the only H.264 encoder here.
+  ffmpeg-windows:
+    name: Build the LGPL FFmpeg (Windows)
+    runs-on: windows-2025
+    # FFmpeg's configure is slow under MSYS2, so a cold build takes longer than on the others.
+    timeout-minutes: 90
+    env:
+      MP_REQUIRE_ENCODERS: libopenh264
+    defaults:
+      run:
+        shell: msys2 {0}
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: cached
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/.ffmpeg-lgpl
+          key: ffmpeg-lgpl-windows-2025-${{ runner.arch }}-${{ hashFiles('server/scripts/build-ffmpeg-lgpl.sh', 'server/scripts/pkg-config-shim.py') }}
+          lookup-only: true
+      - if: steps.cached.outputs.cache-hit != 'true'
+        uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            make
+            diffutils
+            python
+            curl
+            tar
+            xz
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-nasm
+      # The script wants absolute MSYS2 paths, and the cache steps want Windows ones: the same folders.
+      - if: steps.cached.outputs.cache-hit != 'true'
+        name: Build
+        run: |
+          export FFMPEG_LGPL_OUT="$(cygpath -u "$GITHUB_WORKSPACE")/.ffmpeg-lgpl"
+          export FFMPEG_LGPL_WORK="$(cygpath -u "$GITHUB_WORKSPACE")/.ffmpeg-build"
+          scripts/build-ffmpeg-lgpl.sh
+          scripts/check-ffmpeg-lgpl.sh "$FFMPEG_LGPL_OUT/bin/ffmpeg.exe"
+      - if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/.ffmpeg-lgpl
+          key: ffmpeg-lgpl-windows-2025-${{ runner.arch }}-${{ hashFiles('server/scripts/build-ffmpeg-lgpl.sh', 'server/scripts/pkg-config-shim.py') }}
+      - name: Show the build logs
+        if: failure() && steps.cached.outputs.cache-hit != 'true'
+        run: |
+          work="$(cygpath -u "$GITHUB_WORKSPACE")/.ffmpeg-build"
+          for f in logs/zlib.log logs/openh264.log logs/ffmpeg.log src/ffmpeg/ffbuild/config.log; do
+            if [ -f "$work/$f" ]; then
+              echo "::group::$f"
+              tail -n 200 "$work/$f"
+              echo "::endgroup::"
+            fi
+          done
+
+  transcode-windows:
+    name: Transcode tests with LGPL FFmpeg (Windows)
+    needs: ffmpeg-windows
+    runs-on: windows-2025
+    # Longer than Linux's 15: a cold Rust build of these tests is slower here.
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: server
+    env:
+      FFMPEG_LGPL_OUT: ${{ github.workspace }}/.ffmpeg-lgpl
+      MP_TEST_FFMPEG: ${{ github.workspace }}/.ffmpeg-lgpl/bin/ffmpeg.exe
+      MP_REQUIRE_TRANSCODE: "1"
+      MP_REQUIRE_ENCODERS: libopenh264
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: server
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/.ffmpeg-lgpl
+          key: ffmpeg-lgpl-windows-2025-${{ runner.arch }}-${{ hashFiles('server/scripts/build-ffmpeg-lgpl.sh', 'server/scripts/pkg-config-shim.py') }}
+          fail-on-cache-miss: true
+      - run: scripts/check-ffmpeg-lgpl.sh "$MP_TEST_FFMPEG"
+      - run: cargo test -p mp-transcode --locked --no-run
+      - run: cargo test -p mp-api --test media --test media_logs --test playback_ffmpeg --locked --no-run
+      - name: Tests with FFmpeg required
+        run: cargo test -p mp-transcode --locked --no-fail-fast -- --nocapture --test-threads=1 2>&1 | tee "$RUNNER_TEMP/transcode.log"
+      - name: API tests with FFmpeg required
+        if: ${{ !cancelled() }}
+        run: cargo test -p mp-api --test media --test media_logs --test playback_ffmpeg --locked --no-fail-fast -- --nocapture --test-threads=1 2>&1 | tee -a "$RUNNER_TEMP/transcode.log"
+      - name: Count the skips
+        if: ${{ !cancelled() }}
+        run: python -I scripts/check-transcode-log.py "$RUNNER_TEMP/transcode.log"
 
   # The saved document is checked for staleness and against the style guide by crates/api/tests/spec.rs.
   # This job adds a validator from outside the project.

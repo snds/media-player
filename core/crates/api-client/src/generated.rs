@@ -715,6 +715,9 @@ pub struct TokenSet {
     /// Swap this for a new pair before or after the access token runs out. It works once. Left out when the request asked for it as a cookie (`X-Token-Transport`), because then only the browser's `refresh_cookie` holds it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refresh_token: Option<String>,
+    /// Whether this sign-in is a shared-computer one (WEB-105): `true` when its refresh cookie ends when the browser closes, `false` when it lasts the refresh token's life. Present only when the refresh token is in the `refresh_cookie`, and left out for a token in the body. It's fixed at sign-in by `X-Token-Transport`, and every refresh reads it from the cookie itself, never from the refresh request, so it says the same thing for the whole sign-in. A browser uses it to leave out anything it would otherwise keep on disk, such as an offline cache.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared_computer: Option<bool>,
     /// The number this device writes sync events under.
     pub sync_device_id: i64,
     /// Always `bearer`.
