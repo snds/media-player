@@ -35,6 +35,7 @@ mod playback;
 pub mod problem;
 pub mod rate_limit;
 mod refresh_cookie;
+mod resources;
 mod routes;
 mod web_app;
 
@@ -45,6 +46,7 @@ pub use playback::{
     RegisterError,
 };
 pub use rate_limit::RateLimiter;
+pub use resources::Resources;
 pub use routes::discovery::lan_advert;
 pub use web_app::WebApp;
 
@@ -92,6 +94,8 @@ pub struct AppState {
     pub limiter: Arc<RateLimiter>,
     /// The browser app's build, served on every path that isn't the server's own (SRV-228).
     pub web: Arc<WebApp>,
+    /// Processor and graphics use, for the admin overview (SRV-293).
+    pub resources: Resources,
 }
 
 #[derive(OpenApi)]
@@ -235,6 +239,7 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(routes::media::stop_playback_session))
         .routes(routes!(routes::media::list_playback_sessions))
         .routes(routes!(routes::playback::start_playback_session))
+        .routes(routes!(routes::playback::report_playback_progress))
         .split_for_parts();
     (
         router,
@@ -328,6 +333,8 @@ pub fn openapi_json() -> String {
 
 /// The whole application router.
 pub fn router(state: AppState) -> Router {
+    // Session starts, changes and ends go out on the event channel (SRV-292).
+    state.playback.connect_events(state.events.bus.clone());
     let (routes, _) = collected_routes();
     routes
         // Paths no route matched: the web app, or the API's 404 (SRV-228).

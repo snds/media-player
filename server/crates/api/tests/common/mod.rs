@@ -82,6 +82,7 @@ pub async fn unclaimed_full(layers: Layers, playback: Playback, settings: EventS
         events: events.clone(),
         limiter: limiter.clone(),
         web,
+        resources: mp_api::Resources::default(),
     };
     let media = dir.path().join("media");
     std::fs::create_dir_all(&media).unwrap();
@@ -135,7 +136,12 @@ impl App {
 
 /// An app whose owner has just signed in, with these event channel settings.
 pub async fn claimed_with_events(layers: Layers, settings: EventSettings) -> App {
-    let mut app = unclaimed_full(layers, Playback::without_ffmpeg(), settings).await;
+    claimed_full(layers, Playback::without_ffmpeg(), settings).await
+}
+
+/// An app whose owner has just signed in, with this playback state and these event channel settings.
+pub async fn claimed_full(layers: Layers, playback: Playback, settings: EventSettings) -> App {
+    let mut app = unclaimed_full(layers, playback, settings).await;
     app.claim().await;
     app
 }

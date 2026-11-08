@@ -53,4 +53,4 @@ pub use pipeline::{Job, PlanError};
 pub use plain_matroska::PlainMatroskaJob;
 pub use plain_remux::PlainJob;
 pub use session::{ActiveSession, PlanRoute, Session, SessionConfig, SessionError, SessionManager};
-pub use supervisor::{ProcessState, Supervised, SupervisorConfig};
+pub use supervisor::{EncodeProgress, ProcessState, Supervised, SupervisorConfig};

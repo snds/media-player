@@ -18,20 +18,36 @@
 //! another read of the same session. `GET /media/files/{file_id}` is the download, for a profile allowed
 //! one, and isn't counted here: see `routes/media.rs`.
 //!
+//! What an admin sees of a session (SRV-292) is kept here too: the item and its length, where the
+//! player last said it was and what it was doing (`PUT /api/v1/playback/sessions/{id}/progress`), and
+//! how the server converts it. Each start, change of state and end goes on the event bus as
+//! [`Event::PlaybackSessionChanged`] at once. A position on its own goes at most every
+//! [`POSITION_EVENTS_EVERY`] for each session, so a player reporting every second can't flood the
+//! channel.
+//!
+//! **Scans give way to playback (SRV-041).** With a scan gate ([`Playback::with_scan_gate`]), every
+//! start holds it from its first step, through probing the file and starting FFmpeg, and every
+//! session holds it for as long as it's on the books. A held gate narrows a library scan to one file
+//! at a time with a pause after each, so a scan never competes with a start. The holds are guards,
+//! one in the start and one in the session's entry, so each is let go whichever way a start fails or
+//! a session ends.
+//!
 //! All of this is kept in memory, like the sessions themselves. A restart loses it.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use core_decision::ServerAbilities;
-use core_mediainfo::MediaInfo;
+use core_mediainfo::{AudioCodec, Container, MediaInfo, VideoCodec};
 use mp_auth::policy::Principal;
+use mp_events::{Bus, Event, PlayState, SessionChange, SessionChanged};
+use mp_scanner::{PlaybackGate, PlaybackSession};
 use mp_transcode::pipeline::probe_source;
-use mp_transcode::{FfmpegError, FfmpegTools, SelfTest, SessionManager};
+use mp_transcode::{EncoderInfo, FfmpegError, FfmpegTools, SelfTest, SessionManager};
 use tokio_util::sync::CancellationToken;
 
 /// How often a running Matroska stream checks that its device is still signed in. SRV-035 gives a
@@ -45,6 +61,11 @@ pub const MAX_FFMPEG_SESSIONS: usize = 4;
 
 /// How many files' facts are remembered. Each is small, and a person starts few films.
 const FACTS_REMEMBERED: usize = 1024;
+
+/// The shortest time between two position events of one session (working number). A start, a
+/// change of state and an end go at once. Five seconds keeps an admin's screen close enough, and a
+/// screen can count on from `position_ms` between events.
+pub const POSITION_EVENTS_EVERY: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Owner {
@@ -188,21 +209,118 @@ struct FactsKey {
     modified_at_ms: i64,
 }
 
+/// What the picture goes through on the server.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum VideoWork {
+    /// Copied as it is.
+    Copy,
+    /// Encoded again.
+    Encode,
+    /// Encoded again, with HDR mapped down.
+    ToneMap,
+    /// Copied, with its Dolby Vision metadata rewritten.
+    DolbyVisionRewrite,
+}
+
+/// What the sound goes through on the server.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AudioWork {
+    /// Copied as it is.
+    Copy,
+    /// Encoded again.
+    Encode,
+}
+
+/// The picture's part of a conversion.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct VideoConversion {
+    pub work: VideoWork,
+    /// What the file holds. `None` when the probe didn't say.
+    pub from: Option<VideoCodec>,
+    /// What the player gets.
+    pub to: Option<VideoCodec>,
+    /// The size it's encoded at, when it's encoded.
+    pub size: Option<(u32, u32)>,
+}
+
+/// The sound's part of a conversion.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct AudioConversion {
+    pub work: AudioWork,
+    pub from: Option<AudioCodec>,
+    pub to: Option<AudioCodec>,
+    /// Channels it's encoded to, when it's encoded.
+    pub channels: Option<u8>,
+}
+
+/// How the server converts a session it runs FFmpeg for, as planned when it started (SRV-292).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Conversion {
+    /// What the player gets: HLS fragments or one Matroska stream.
+    pub container: Container,
+    /// `None` when the output has no picture.
+    pub video: Option<VideoConversion>,
+    /// `None` when the output has no sound.
+    pub audio: Option<AudioConversion>,
+    /// The encoder, when the picture is encoded.
+    pub encoder: Option<EncoderInfo>,
+}
+
+/// What a start knew about what it plays, for an admin's list (SRV-292).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct StartFacts {
+    /// The library item the file belongs to, if it was matched to one.
+    pub item_id: Option<String>,
+    /// The film's length, as the probe found it.
+    pub duration_ms: Option<u64>,
+    /// Where it started, on the film's clock.
+    pub start_ms: u64,
+    /// How it's converted. `None` for direct play.
+    pub conversion: Option<Conversion>,
+}
+
+/// Where the player last said it was.
+#[derive(Clone, Debug)]
+struct Progress {
+    position_ms: u64,
+    state: PlayState,
+    reported_at_ms: Option<i64>,
+    /// When this session's last start, state or position event went out.
+    last_event: Option<Instant>,
+}
+
 /// One running session's record.
 struct Entry {
     owner: Owner,
     device_id: String,
     started_at_ms: i64,
     kind: EntryKind,
+    facts: StartFacts,
+    progress: Progress,
+    /// Holds the scan gate while the session lasts.
+    _scan_hold: Option<PlaybackSession>,
 }
 
 impl Entry {
-    fn new(owner: &Principal, kind: EntryKind) -> Entry {
+    fn new(
+        owner: &Principal,
+        kind: EntryKind,
+        facts: StartFacts,
+        scan_hold: Option<PlaybackSession>,
+    ) -> Entry {
         Entry {
+            _scan_hold: scan_hold,
             owner: Owner::of(owner),
             device_id: owner.device_id.clone(),
             started_at_ms: mp_db::now_ms(),
             kind,
+            progress: Progress {
+                position_ms: facts.start_ms,
+                state: PlayState::NotReported,
+                reported_at_ms: None,
+                last_event: Some(Instant::now()),
+            },
+            facts,
         }
     }
 
@@ -219,7 +337,26 @@ impl Entry {
             started_at_ms: self.started_at_ms,
             runs_ffmpeg,
             file_id,
+            item_id: self.facts.item_id.clone(),
+            duration_ms: self.facts.duration_ms,
+            position_ms: self.progress.position_ms,
+            play_state: self.progress.state,
+            position_reported_at_ms: self.progress.reported_at_ms,
+            conversion: self.facts.conversion.clone(),
         }
+    }
+
+    /// The event for this change.
+    fn changed(&self, id: &str, change: SessionChange) -> Event {
+        Event::PlaybackSessionChanged(SessionChanged {
+            session_id: id.to_owned(),
+            user_id: self.owner.user_id.clone(),
+            profile_id: self.owner.profile_id.clone(),
+            device_id: self.device_id.clone(),
+            change,
+            play_state: self.progress.state,
+            position_ms: self.progress.position_ms,
+        })
     }
 }
 
@@ -235,6 +372,18 @@ pub(crate) struct SessionSummary {
     pub runs_ffmpeg: bool,
     /// The library file. `None` only for a session registered by hand, as tests do.
     pub file_id: Option<String>,
+    /// The item that file belongs to, if it was matched to one when the session started.
+    pub item_id: Option<String>,
+    /// The film's length, if the probe found it.
+    pub duration_ms: Option<u64>,
+    /// Where the player last said it was, or where it started.
+    pub position_ms: u64,
+    /// What the player last said it was doing.
+    pub play_state: PlayState,
+    /// When the player last said where it was. `None` if it never has.
+    pub position_reported_at_ms: Option<i64>,
+    /// How it's converted. `None` for direct play.
+    pub conversion: Option<Conversion>,
 }
 
 impl SessionSummary {
@@ -263,12 +412,26 @@ enum EntryKind {
 }
 
 impl Entry {
-    /// What happens to a session as it leaves the book: a direct-play one cuts its reads.
-    fn ending(self) -> Self {
+    /// What happens to a session as it leaves the book: a direct-play one cuts its reads, and
+    /// whoever may see it is told it ended.
+    fn ending(self, id: &str, events: &Announcer) -> Self {
         if let EntryKind::Direct { ended, .. } = &self.kind {
             ended.cancel();
         }
+        events.publish(self.changed(id, SessionChange::Ended));
         self
+    }
+}
+
+/// Where session events go. Empty until the router connects it, and in tests that don't.
+#[derive(Default)]
+struct Announcer(OnceLock<Bus>);
+
+impl Announcer {
+    fn publish(&self, event: Event) {
+        if let Some(bus) = self.0.get() {
+            bus.publish(event);
+        }
     }
 }
 
@@ -314,7 +477,12 @@ impl Book {
     }
 
     /// Takes every session of this device out of the book, and says which were in the manager.
-    fn take_device(&mut self, device_id: &str, except: Option<&str>) -> Vec<String> {
+    fn take_device(
+        &mut self,
+        device_id: &str,
+        except: Option<&str>,
+        events: &Announcer,
+    ) -> Vec<String> {
         let leaving: Vec<String> = self
             .entries
             .iter()
@@ -326,7 +494,7 @@ impl Book {
             .filter(|id| {
                 self.entries
                     .remove(id)
-                    .map(Entry::ending)
+                    .map(|e| e.ending(id, events))
                     .is_some_and(|e| matches!(e.kind, EntryKind::Ffmpeg { .. }))
             })
             .collect()
@@ -345,6 +513,9 @@ pub struct Playback {
     facts: Mutex<HashMap<FactsKey, MediaFacts>>,
     /// Cancelled by [`Playback::stop_all`], which cuts every download, then replaced.
     downloads: Mutex<CancellationToken>,
+    events: Announcer,
+    position_events_every: Duration,
+    scan_gate: Option<PlaybackGate>,
 }
 
 impl Playback {
@@ -376,7 +547,36 @@ impl Playback {
             probe,
             facts: Mutex::default(),
             downloads: Mutex::default(),
+            events: Announcer::default(),
+            position_events_every: POSITION_EVENTS_EVERY,
+            scan_gate: None,
         }
+    }
+
+    /// Holds this gate while a session starts and while it lasts, so library scans give way
+    /// (SRV-041). The server passes the same gate to its scans.
+    pub fn with_scan_gate(mut self, gate: PlaybackGate) -> Self {
+        self.scan_gate = Some(gate);
+        self
+    }
+
+    /// A hold on the scan gate, if there is one, until it's dropped. A start takes one for as long as
+    /// it runs, and each session one for as long as it lasts.
+    pub(crate) fn scan_hold(&self) -> Option<PlaybackSession> {
+        self.scan_gate.as_ref().map(PlaybackGate::session_started)
+    }
+
+    /// Sends each session's start, changes and end to this bus. Only the first call counts: the
+    /// router makes it.
+    pub(crate) fn connect_events(&self, bus: Bus) {
+        let _ = self.events.0.set(bus);
+    }
+
+    /// With this shortest time between two position events of one session, in place of
+    /// [`POSITION_EVENTS_EVERY`], so a test takes a second and not many.
+    pub fn with_position_events_every(mut self, every: Duration) -> Self {
+        self.position_events_every = every;
+        self
     }
 
     /// With this time between a running stream's checks, so a test takes seconds and not minutes.
@@ -515,7 +715,7 @@ impl Playback {
         session_id: &str,
         owner: &Principal,
     ) -> Result<(), RegisterError> {
-        self.register_session_of(session_id, owner, None)
+        self.register_session_of(session_id, owner, None, StartFacts::default())
     }
 
     fn register_session_of(
@@ -523,6 +723,7 @@ impl Playback {
         session_id: &str,
         owner: &Principal,
         file_id: Option<&str>,
+        facts: StartFacts,
     ) -> Result<(), RegisterError> {
         let manager = self.manager.as_ref().ok_or(RegisterError::NoSuchSession)?;
         if manager.get(session_id).is_none() {
@@ -532,15 +733,17 @@ impl Playback {
         if book.entries.contains_key(session_id) {
             return Err(RegisterError::AlreadyOwned);
         }
-        book.entries.insert(
-            session_id.to_owned(),
-            Entry::new(
-                owner,
-                EntryKind::Ffmpeg {
-                    file_id: file_id.map(str::to_owned),
-                },
-            ),
+        let entry = Entry::new(
+            owner,
+            EntryKind::Ffmpeg {
+                file_id: file_id.map(str::to_owned),
+            },
+            facts,
+            self.scan_hold(),
         );
+        self.events
+            .publish(entry.changed(session_id, SessionChange::Started));
+        book.entries.insert(session_id.to_owned(), entry);
         Ok(())
     }
 
@@ -572,7 +775,7 @@ impl Playback {
                 needs_ffmpeg,
             },
         );
-        let to_stop = book.take_device(&caller.device_id, None);
+        let to_stop = book.take_device(&caller.device_id, None, &self.events);
         Ok((
             Slot {
                 playback: self.clone(),
@@ -625,7 +828,7 @@ impl Playback {
                 None => return Ok(false),
                 Some(EntryKind::Direct { .. }) => {
                     if let Some(entry) = book.entries.remove(session_id) {
-                        entry.ending();
+                        entry.ending(session_id, &self.events);
                     }
                     true
                 }
@@ -703,13 +906,73 @@ impl Playback {
     /// Forgets the owners of sessions that have gone.
     pub(crate) fn forget_gone(&self) {
         if let Ok(mut book) = self.book.lock() {
-            book.entries.retain(|id, entry| match entry.kind {
-                EntryKind::Direct { .. } => true,
-                EntryKind::Ffmpeg { .. } => {
-                    self.manager.as_ref().is_some_and(|m| m.get(id).is_some())
+            let gone: Vec<String> = book
+                .entries
+                .iter()
+                .filter(|(id, entry)| {
+                    matches!(entry.kind, EntryKind::Ffmpeg { .. })
+                        && !self.manager.as_ref().is_some_and(|m| m.get(id).is_some())
+                })
+                .map(|(id, _)| id.clone())
+                .collect();
+            for id in gone {
+                if let Some(entry) = book.entries.remove(&id) {
+                    entry.ending(&id, &self.events);
                 }
-            });
+            }
         }
+    }
+
+    /// Takes what a session's own player says: where it is and what it's doing. `None` if this
+    /// caller can't reach that session, which looks the same as there being none. A position past
+    /// the end of a film of known length counts as the end. A change of state goes out as an event
+    /// at once, and a position on its own at most every [`POSITION_EVENTS_EVERY`], counted from the
+    /// session's last event of any kind.
+    pub(crate) fn report_progress(
+        &self,
+        session_id: &str,
+        caller: &Principal,
+        position_ms: u64,
+        state: PlayState,
+    ) -> Option<()> {
+        let mut book = self.book.lock().ok()?;
+        let entry = book.entries.get_mut(session_id)?;
+        if entry.owner != Owner::of(caller) {
+            return None;
+        }
+        let position_ms = entry
+            .facts
+            .duration_ms
+            .map_or(position_ms, |length| position_ms.min(length));
+        let now = Instant::now();
+        let change = if entry.progress.state != state {
+            Some(SessionChange::StateChanged)
+        } else if entry
+            .progress
+            .last_event
+            .is_none_or(|last| now.duration_since(last) >= self.position_events_every)
+        {
+            Some(SessionChange::Position)
+        } else {
+            None
+        };
+        entry.progress.position_ms = position_ms;
+        entry.progress.state = state;
+        entry.progress.reported_at_ms = Some(mp_db::now_ms());
+        if let Some(change) = change {
+            entry.progress.last_event = Some(now);
+            self.events.publish(entry.changed(session_id, change));
+        }
+        Some(())
+    }
+
+    /// How fast FFmpeg is encoding this session's picture now, if it is.
+    pub(crate) async fn encode_progress(
+        &self,
+        session_id: &str,
+    ) -> Option<mp_transcode::EncodeProgress> {
+        let session = self.manager.as_ref()?.get(session_id)?;
+        session.encode_progress().await
     }
 
     /// Stops sessions idle for longer than `limit`. Returns how many. A direct-play session with a
@@ -722,7 +985,7 @@ impl Playback {
         self.forget_gone();
         if let Ok(mut book) = self.book.lock() {
             let before = book.entries.len();
-            book.entries.retain(|_, entry| match &entry.kind {
+            book.entries.retain(|id, entry| match &entry.kind {
                 EntryKind::Ffmpeg { .. } => true,
                 EntryKind::Direct {
                     last_touch,
@@ -733,6 +996,7 @@ impl Playback {
                     let keep = *transfers > 0 || last_touch.elapsed() <= limit;
                     if !keep {
                         ended.cancel();
+                        self.events.publish(entry.changed(id, SessionChange::Ended));
                     }
                     keep
                 }
@@ -760,8 +1024,8 @@ impl Playback {
             manager.stop_all().await;
         }
         if let Ok(mut book) = self.book.lock() {
-            for (_, entry) in book.entries.drain() {
-                entry.ending();
+            for (id, entry) in book.entries.drain() {
+                entry.ending(&id, &self.events);
             }
         }
     }
@@ -798,31 +1062,40 @@ impl Slot {
         session_id: &str,
         owner: &Principal,
         file_id: &str,
+        facts: StartFacts,
     ) -> Result<Vec<String>, RegisterError> {
         self.playback
-            .register_session_of(session_id, owner, Some(file_id))?;
+            .register_session_of(session_id, owner, Some(file_id), facts)?;
         let mut book = self.playback.book.lock().unwrap_or_else(|e| e.into_inner());
-        Ok(book.take_device(&owner.device_id, Some(session_id)))
+        Ok(book.take_device(&owner.device_id, Some(session_id), &self.playback.events))
     }
 
     /// The same for direct play, which has nothing in the manager. Returns the new session's ID and the
     /// sessions to stop.
-    pub(crate) fn commit_direct(self, file_id: &str, owner: &Principal) -> (String, Vec<String>) {
+    pub(crate) fn commit_direct(
+        self,
+        file_id: &str,
+        owner: &Principal,
+        facts: StartFacts,
+    ) -> (String, Vec<String>) {
         let id = ulid::Ulid::generate().to_string();
         let mut book = self.playback.book.lock().unwrap_or_else(|e| e.into_inner());
-        let to_stop = book.take_device(&owner.device_id, None);
-        book.entries.insert(
-            id.clone(),
-            Entry::new(
-                owner,
-                EntryKind::Direct {
-                    file_id: file_id.to_owned(),
-                    last_touch: Instant::now(),
-                    transfers: 0,
-                    ended: CancellationToken::new(),
-                },
-            ),
+        let to_stop = book.take_device(&owner.device_id, None, &self.playback.events);
+        let entry = Entry::new(
+            owner,
+            EntryKind::Direct {
+                file_id: file_id.to_owned(),
+                last_touch: Instant::now(),
+                transfers: 0,
+                ended: CancellationToken::new(),
+            },
+            facts,
+            self.playback.scan_hold(),
         );
+        self.playback
+            .events
+            .publish(entry.changed(&id, SessionChange::Started));
+        book.entries.insert(id.clone(), entry);
         (id, to_stop)
     }
 }
