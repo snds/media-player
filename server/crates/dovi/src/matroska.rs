@@ -17,6 +17,14 @@
 //!
 //! A stream can also open on a chosen keyframe, with a [`StartGate`]. Whatever the reader brought
 //! before it goes, so that's the run's first frame, and the rule above applies there.
+//!
+//! **Copying instead (SRV-283).** [`StreamRewriter::copying`] does all of the above except the
+//! conversion: every frame goes out with the bytes it came with, and the track's header is left as it
+//! is, Dolby Vision configuration and colour included. That's the plain streamed Matroska route, for
+//! H.264 and HEVC of any kind, HDR10 and profile 8 included. H.264 has no RASL marking, so there the
+//! rule at a run's start is by time: frames after the opening keyframe that show before it all go,
+//! whether or not they could have been decoded. That's the same view of them the keyframe index takes
+//! for a file it can't look inside.
 
 use crate::config::DoviConfig;
 use crate::ebml::{self, Child, children, read_head, read_size, read_uint};
@@ -56,6 +64,9 @@ pub(crate) const ID_BLOCK: u32 = 0xA1;
 
 pub(crate) const TRACK_TYPE_VIDEO: u64 = 1;
 pub(crate) const CODEC_HEVC: &[u8] = b"V_MPEGH/ISO/HEVC";
+pub(crate) const CODEC_AVC: &[u8] = b"V_MPEG4/ISO/AVC";
+/// A BlockGroup's ReferenceBlock. A group without one is a keyframe.
+pub(crate) const ID_REFERENCE_BLOCK: u32 = 0xFB;
 pub(crate) const FOURCC_DVCC: u64 = 0x6476_6343;
 pub(crate) const FOURCC_DVVC: u64 = 0x6476_7643;
 /// The enhancement layer's own HEVC configuration. Real films carry it next to `dvcC`.
@@ -85,6 +96,22 @@ pub struct StartGate {
     pub sound_from_ms: i64,
 }
 
+/// What happens to the video track's frames.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Picture {
+    /// Dolby Vision profile 7 to 8.1.
+    Rewrite,
+    /// Every frame as it came.
+    Copy,
+}
+
+/// The video track's codec, as far as a run's start cares.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Codec {
+    Hevc,
+    Avc,
+}
+
 /// Converts a Matroska stream as it arrives. Feed it with [`StreamRewriter::push`], then call
 /// [`StreamRewriter::finish`]. After an error, stop: what's already out is good, and nothing
 /// unconverted follows it.
@@ -94,8 +121,12 @@ pub struct StreamRewriter {
     place: Place,
     video_track: Option<u64>,
     frames: FrameRewriter,
+    picture: Picture,
+    codec: Codec,
     /// Still at the run's first keyframe and the leading frames straight after it.
     at_run_start: bool,
+    /// When the run's first frame shows, once it's out. H.264's rule at a run's start goes by it.
+    opening_ms: Option<i64>,
     /// Still waiting for this keyframe.
     gate: Option<StartGate>,
     /// Blocks of other tracks earlier than this go, for the whole stream.
@@ -120,7 +151,10 @@ impl StreamRewriter {
                 stats: Stats::default(),
                 time_ms: 0,
             },
+            picture: Picture::Rewrite,
+            codec: Codec::Hevc,
             at_run_start: true,
+            opening_ms: None,
             gate: None,
             sound_from_ms: None,
             last_cluster_ms: 0,
@@ -135,6 +169,24 @@ impl StreamRewriter {
             gate: Some(gate),
             sound_from_ms: Some(gate.sound_from_ms),
             ..StreamRewriter::new(options)
+        }
+    }
+
+    /// A copier for one stream: everything a rewriter does but the conversion. The picture's bytes and
+    /// the track's header go out as they came. H.264 or HEVC, with or without Dolby Vision. `options`
+    /// only matter for a deliberately wrong copy, in a test.
+    pub fn copying(options: Options) -> StreamRewriter {
+        StreamRewriter {
+            picture: Picture::Copy,
+            ..StreamRewriter::new(options)
+        }
+    }
+
+    /// A copier for a stream that opens on this keyframe.
+    pub fn copying_from_keyframe(options: Options, gate: StartGate) -> StreamRewriter {
+        StreamRewriter {
+            picture: Picture::Copy,
+            ..StreamRewriter::from_keyframe(options, gate)
         }
     }
 
@@ -243,13 +295,22 @@ impl StreamRewriter {
         }
         let number = track_field(video[0].payload, ID_TRACK_NUMBER)?
             .ok_or(ConvertError::Malformed("a track has no number"))?;
-        self.frames.length_size = check_hevc_track(video[0].payload)?;
+        match self.picture {
+            Picture::Rewrite => self.frames.length_size = check_hevc_track(video[0].payload)?,
+            Picture::Copy => {
+                (self.codec, self.frames.length_size) = copied_track(video[0].payload)?;
+            }
+        }
         let mut new_payload = Vec::with_capacity(payload.len());
         for child in children(payload) {
             let child = child?;
             match child.id {
                 ID_CRC32 | ID_VOID => {}
-                ID_TRACK_ENTRY if child.raw.as_ptr() == video[0].raw.as_ptr() => {
+                // A copy keeps the track as it came, Dolby Vision configuration and colour included.
+                ID_TRACK_ENTRY
+                    if self.picture == Picture::Rewrite
+                        && child.raw.as_ptr() == video[0].raw.as_ptr() =>
+                {
                     let entry = self.converted_entry(child.payload)?;
                     ebml::write_element(&mut new_payload, ID_TRACK_ENTRY, &entry);
                 }
@@ -310,7 +371,8 @@ impl StreamRewriter {
                     ebml::write_uint_element(&mut new, ID_TIMESTAMP, cluster_time + moved);
                 }
                 ID_SIMPLE_BLOCK => {
-                    kept |= self.block(ID_SIMPLE_BLOCK, child, video, cluster_time, &mut new)?;
+                    kept |=
+                        self.block(ID_SIMPLE_BLOCK, child, video, cluster_time, None, &mut new)?;
                 }
                 ID_BLOCK_GROUP => kept |= self.block_group(child, video, cluster_time, &mut new)?,
                 _ => new.extend_from_slice(child.raw),
@@ -334,13 +396,17 @@ impl StreamRewriter {
         let mut new = Vec::with_capacity(group.payload.len());
         let mut blocks = 0;
         let mut kept = false;
+        let mut key = true;
+        for child in children(group.payload) {
+            key &= child?.id != ID_REFERENCE_BLOCK;
+        }
         for child in children(group.payload) {
             let child = child?;
             match child.id {
                 ID_CRC32 | ID_VOID => {}
                 ID_BLOCK => {
                     blocks += 1;
-                    kept = self.block(ID_BLOCK, child, video, cluster_time, &mut new)?;
+                    kept = self.block(ID_BLOCK, child, video, cluster_time, Some(key), &mut new)?;
                 }
                 _ => new.extend_from_slice(child.raw),
             }
@@ -408,12 +474,14 @@ impl StreamRewriter {
     }
 
     /// One block: converted if it's the video track's, copied as it is if not. Says whether it was kept.
+    /// `group_key` is a BlockGroup's own word on whether it's a keyframe. A SimpleBlock's is in its flags.
     fn block(
         &mut self,
         id: u32,
         block: Child<'_>,
         video: u64,
         cluster_time: u64,
+        group_key: Option<bool>,
         out: &mut Vec<u8>,
     ) -> Result<bool, ConvertError> {
         let frame = self.frames.stats.frames;
@@ -435,8 +503,14 @@ impl StreamRewriter {
         let packet = &rest[3..];
         let shows_at = cluster_time as i64 + i64::from(i16::from_be_bytes([time_high, time_low]));
         if let Some(gate) = self.gate {
-            let random_access =
-                first_slice_type(packet, self.frames.length_size).is_some_and(is_random_access);
+            // HEVC says in its slices where decoding can begin. H.264 has only the container's flag,
+            // which FFmpeg sets from the same packet flags the keyframe index was made from.
+            let random_access = match self.codec {
+                Codec::Hevc => {
+                    first_slice_type(packet, self.frames.length_size).is_some_and(is_random_access)
+                }
+                Codec::Avc => group_key.unwrap_or(flags & 0x80 != 0),
+            };
             if random_access && shows_at > gate.key_ms {
                 return Err(ConvertError::MissedStart {
                     wanted_ms: gate.key_ms,
@@ -450,14 +524,27 @@ impl StreamRewriter {
             self.gate = None;
         }
         if self.at_run_start {
-            let kind = first_slice_type(packet, self.frames.length_size);
-            let first_frame = frame == 0 && self.frames.stats.undecodable_leading_dropped == 0;
-            if !first_frame {
-                if kind.is_some_and(is_rasl) {
+            match (self.codec, self.opening_ms) {
+                (Codec::Hevc, _) => {
+                    let kind = first_slice_type(packet, self.frames.length_size);
+                    let first_frame =
+                        frame == 0 && self.frames.stats.undecodable_leading_dropped == 0;
+                    if !first_frame {
+                        if kind.is_some_and(is_rasl) {
+                            self.frames.stats.undecodable_leading_dropped += 1;
+                            return Ok(false);
+                        }
+                        self.at_run_start = kind.is_some_and(is_leading);
+                    }
+                }
+                // The opening keyframe itself.
+                (Codec::Avc, None) => self.opening_ms = Some(shows_at),
+                // What shows before it can't be told apart, so all of it goes.
+                (Codec::Avc, Some(opening)) if shows_at < opening => {
                     self.frames.stats.undecodable_leading_dropped += 1;
                     return Ok(false);
                 }
-                self.at_run_start = kind.is_some_and(is_leading);
+                (Codec::Avc, Some(_)) => self.at_run_start = false,
             }
         }
         let options = self.frames.options;
@@ -484,7 +571,18 @@ impl StreamRewriter {
         new.extend_from_slice(&block.payload[..header_len]);
         new.extend_from_slice(&time);
         new.push(flags);
-        self.frames.rewrite(packet, &mut new).map_err(at_frame)?;
+        match self.picture {
+            Picture::Rewrite => self.frames.rewrite(packet, &mut new).map_err(at_frame)?,
+            Picture::Copy => {
+                new.extend_from_slice(packet);
+                let flip = (options.wrong(Mutant::FlipPictureBit) && frame == 5)
+                    || options.wrong(Mutant::FlipPictureBitAt { ms: shows_at });
+                if flip && let Some(last) = new.last_mut() {
+                    *last ^= 1;
+                }
+                self.frames.stats.frames += 1;
+            }
+        }
         ebml::write_element(out, id, &new);
         let latest = &mut self.frames.stats.latest_frame_ms;
         *latest = Some(latest.map_or(shows_at, |t| t.max(shows_at)));
@@ -538,9 +636,52 @@ pub(crate) fn check_hevc_track(entry: &[u8]) -> Result<usize, ConvertError> {
     hevc_length_size(hvcc)
 }
 
+/// Checks a video track can be copied, and gets its codec and the width of its frames' NAL length
+/// prefixes. Only H.264 and HEVC: the rule at a run's start has to know how to find a keyframe.
+fn copied_track(entry: &[u8]) -> Result<(Codec, usize), ConvertError> {
+    let mut private = None;
+    let mut codec = None;
+    for child in children(entry) {
+        let child = child?;
+        match child.id {
+            ID_CODEC_ID => codec = Some(child.payload),
+            ID_CODEC_PRIVATE => private = Some(child.payload),
+            _ => {}
+        }
+    }
+    let codec = codec.ok_or(ConvertError::Malformed("a track has no codec"))?;
+    match codec {
+        // Whatever Dolby Vision it holds goes along as it is.
+        CODEC_HEVC => {
+            let hvcc = private.ok_or(ConvertError::BadHevcConfig("it's missing"))?;
+            Ok((Codec::Hevc, hevc_length_size_of(hvcc, false)?))
+        }
+        CODEC_AVC => {
+            // configurationVersion 1, then profile, compatibility and level, then the width.
+            match private {
+                Some(&[1, _, _, _, size, ..]) if size & 3 != 2 => {
+                    Ok((Codec::Avc, usize::from(size & 3) + 1))
+                }
+                _ => Err(ConvertError::Malformed(
+                    "the track's H.264 configuration can't be read",
+                )),
+            }
+        }
+        other => Err(ConvertError::NotCopied(
+            String::from_utf8_lossy(other).into_owned(),
+        )),
+    }
+}
+
 /// Reads the length prefix width from an HEVC configuration record. Refuses one that carries
 /// enhancement layer or RPU NAL units, because those would go on into the output.
 fn hevc_length_size(hvcc: &[u8]) -> Result<usize, ConvertError> {
+    hevc_length_size_of(hvcc, true)
+}
+
+/// As [`hevc_length_size`]. A copy passes Dolby Vision NAL units on as they are, so it doesn't refuse
+/// them.
+fn hevc_length_size_of(hvcc: &[u8], refuse_dolby_vision: bool) -> Result<usize, ConvertError> {
     const SHORT: ConvertError = ConvertError::BadHevcConfig("it's cut short");
     if hvcc.len() < 23 {
         return Err(SHORT);
@@ -553,7 +694,7 @@ fn hevc_length_size(hvcc: &[u8]) -> Result<usize, ConvertError> {
     for _ in 0..hvcc[22] {
         let head = hvcc.get(pos..pos + 3).ok_or(SHORT)?;
         let kind = head[0] & 0x3f;
-        if kind == 62 || kind == 63 {
+        if refuse_dolby_vision && (kind == 62 || kind == 63) {
             return Err(ConvertError::BadHevcConfig(
                 "it carries Dolby Vision NAL units",
             ));

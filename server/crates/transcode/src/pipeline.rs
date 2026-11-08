@@ -63,9 +63,19 @@ pub enum PlanError {
     /// The Matroska stream failed its self-test.
     #[error("the Matroska stream failed its self-test: {0}")]
     MatroskaStreamBroken(String),
-    /// Streamed Matroska only exists with the rewrite today, which leaves plain copies (SRV-283).
-    #[error("streamed Matroska is only built for a Dolby Vision rewrite")]
+    /// A plan without a rewrite sent to the Dolby Vision Matroska route. A plain copy goes by
+    /// [`crate::plain_matroska`] (SRV-283).
+    #[error(
+        "this plan doesn't rewrite Dolby Vision, so it isn't for the Dolby Vision Matroska route"
+    )]
     MatroskaWithoutRewrite,
+    /// The plain streamed Matroska copy failed its self-test.
+    #[error("the plain Matroska stream failed its self-test: {0}")]
+    PlainMatroskaBroken(String),
+    /// A plain streamed Matroska copy of something it isn't built for. The engine is told it can't, so it
+    /// looks again.
+    #[error("a plain Matroska stream isn't built for {0}")]
+    PlainMatroskaNotBuilt(&'static str),
     /// The file's facts don't fit the plan.
     #[error("the media info doesn't fit the plan: {0}")]
     BadMedia(&'static str),
@@ -94,11 +104,12 @@ impl PlanError {
                     container: Container::FragmentedMp4Hls,
                 })
             }
-            PlanError::MatroskaStreamBroken(_) | PlanError::MatroskaWithoutRewrite => {
-                Some(FailedRoute::Repackage {
-                    container: Container::Matroska,
-                })
-            }
+            PlanError::MatroskaStreamBroken(_)
+            | PlanError::MatroskaWithoutRewrite
+            | PlanError::PlainMatroskaBroken(_)
+            | PlanError::PlainMatroskaNotBuilt(_) => Some(FailedRoute::Repackage {
+                container: Container::Matroska,
+            }),
             _ => None,
         }
     }
@@ -630,6 +641,7 @@ mod tests {
             plain_remux: Ok(()),
             dv_rewrite: Err("not tested here".into()),
             matroska_stream: Err("not tested here".into()),
+            plain_matroska: Err("not tested here".into()),
         }
     }
 

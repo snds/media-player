@@ -2,6 +2,7 @@
 # Reruns every check for the Dolby Vision Matroska stream (SRV-264). Nothing opens a window.
 #
 #   check-dv-matroska.sh tests                 the synthetic tests, with FFmpeg required
+#   check-dv-matroska.sh plain-tests           the same for the plain copy with no rewrite (SRV-283)
 #   check-dv-matroska.sh no-faults             no build of the server has the deliberate faults in it
 #   check-dv-matroska.sh seeks <film>          24 seeks, HTTP behaviour, a real reader
 #   check-dv-matroska.sh whole <film>          all of that, after the whole film compared over HTTP
@@ -42,6 +43,10 @@ case "${1:-}" in
   tests)
     MP_REQUIRE_TRANSCODE=1 cargo test -p mp-transcode --locked --test dv_matroska --no-fail-fast -- --nocapture
     ;;
+  plain-tests)
+    # There's no real-film mode for the plain copy: no film here is plain with TrueHD, and none may be used.
+    MP_REQUIRE_TRANSCODE=1 cargo test -p mp-transcode --locked --test plain_matroska --no-fail-fast -- --nocapture
+    ;;
   no-faults)
     # With no dev-dependencies, which is what a shipped build is. The server has used this crate since
     # SRV-273, through mp-api, so this is the check that the faults don't come along with it.
@@ -70,7 +75,7 @@ case "${1:-}" in
     [[ "$size" == "$3" && "$sum" == "$4"* ]]
     ;;
   *)
-    sed -n '2,10p' "$0"
+    sed -n '2,11p' "$0"
     exit 2
     ;;
 esac

@@ -1,12 +1,14 @@
 //! Finding a plan this server can really run (SRV-060, decision 5).
 //!
 //! `core_decision::decide` plans for what the engine knows about. It can name routes the server hasn't
-//! built: plain streamed Matroska (SRV-283), subtitles carried through a server output, converted or
-//! burned in (SRV-100), and the corners of a plain remux that aren't built. A plain remux into HLS is built
-//! for H.264 and HEVC with no Dolby Vision, the sound copied or converted (SRV-074, SRV-079). Not into
-//! MPEG-TS, not other codecs, not a file with no picture, and not Dolby Vision copied without a rewrite.
-//! Those are found here, before anything starts, and reported back through `excluded_routes`, as
-//! `SessionError::failed_route` does for one that fails at start. Then it decides again.
+//! built: subtitles carried through a server output, converted or burned in (SRV-100), and the corners of
+//! a plain copy that aren't built. A plain remux into HLS is built for H.264 and HEVC with no Dolby Vision,
+//! the sound copied or converted (SRV-074, SRV-079). Plain streamed Matroska is built for H.264 and HEVC,
+//! Dolby Vision copied as it is included, with the TrueHD copied (SRV-283). Not into MPEG-TS, not other
+//! codecs, not a file with no picture, not Dolby Vision copied into HLS without a rewrite, and not Dolby
+//! Vision whose second layer is a track of its own into Matroska. Those are found here, before anything
+//! starts, and reported back through `excluded_routes`, as `SessionError::failed_route` does for one that
+//! fails at start. Then it decides again.
 //!
 //! **One step past that, and why.** `FailedRoute::Repackage` also stops the engine writing that container
 //! when it re-encodes (`Ctx::transcode_container`). So reporting a plain remux as failed can leave nothing,
@@ -33,7 +35,8 @@ pub(crate) enum ServerNote {
     /// Repackaging this file without touching the picture isn't built: its codec, its target, or Dolby
     /// Vision with no rewrite.
     PlainRemuxNotBuilt,
-    /// Streaming Matroska without a Dolby Vision rewrite isn't built.
+    /// Streaming Matroska without a Dolby Vision rewrite isn't built for this file: its codec, no
+    /// picture, or a second layer in a track of its own.
     PlainMatroskaNotBuilt,
     /// The picture is being converted only because a plain remux wasn't built for this file, or was tried
     /// and failed.
@@ -74,19 +77,31 @@ pub(crate) fn not_built(plan: &PlaybackPlan, media: Option<&MediaInfo>) -> Optio
     }
 }
 
-/// Whether `mp_transcode`'s plain remux takes this: HLS, a picture it copies, H.264 or HEVC, no Dolby Vision.
-/// The sound needs nothing here: the engine only converts it to what the server's encoders passed.
+/// Whether `mp_transcode` has a plain copy that takes this: a picture it copies, H.264 or HEVC, and then
+/// HLS with no Dolby Vision (`plain_remux`), or streamed Matroska with any Dolby Vision that's all in the
+/// one track (`plain_matroska`). The sound needs nothing here: the engine only converts it to what the
+/// server's encoders passed, and only sends TrueHD to Matroska. Whether that route's self-test passed is
+/// checked when it starts, and a failure there names the route too.
 fn plain_remux_built(container: Container, video: VideoAction, media: Option<&MediaInfo>) -> bool {
     let copies_the_picture = matches!(
         video,
         VideoAction::Copy | VideoAction::ClientToneMap { .. } | VideoAction::ClientConvertPrimaries
     );
-    let picture = media.and_then(MediaInfo::main_video);
-    container == Container::FragmentedMp4Hls
-        && copies_the_picture
-        && picture.is_some_and(|v| {
-            matches!(v.codec, VideoCodec::H264 | VideoCodec::Hevc) && v.hdr.dolby_vision.is_none()
-        })
+    let Some(media) = media else {
+        return false;
+    };
+    let Some(picture) = media.main_video() else {
+        return false;
+    };
+    let codec = matches!(picture.codec, VideoCodec::H264 | VideoCodec::Hevc);
+    let dolby_vision = picture.hdr.dolby_vision.is_some();
+    copies_the_picture
+        && codec
+        && match container {
+            Container::FragmentedMp4Hls => !dolby_vision,
+            Container::Matroska => !(dolby_vision && media.video.len() > 1),
+            _ => false,
+        }
 }
 
 /// The version a plan plays, from the request it came from.
@@ -536,16 +551,17 @@ mod tests {
         );
     }
 
-    /// TrueHD a device takes whole, in a file it can't read. The engine's first idea is plain streamed
-    /// Matroska, which isn't built. The next is a plain remux with the sound converted, which is: the
-    /// picture stays as it is.
-    #[test]
-    fn plain_matroska_is_ruled_out_on_the_way_to_a_remux_with_the_sound_converted() {
+    /// TrueHD a device takes whole, in a file it can't read, with a picture that only needs copying.
+    fn truehd_in_a_file_the_device_cant_read(codec: VideoCodec) -> Request {
         let mut film = h264_in_matroska(vec![]);
         film.container = Container::MpegTs;
+        film.video[0].codec = codec;
         film.audio[0].codec = AudioCodec::TrueHd;
         film.audio[0].channels = 8;
         let mut device = caps(vec![Container::Matroska, Container::FragmentedMp4Hls]);
+        let mut decodes = device.engines[0].video[0].clone();
+        decodes.codec = codec;
+        device.engines[0].video.push(decodes);
         device.audio_out.passthrough = vec![fact(core_capabilities::Bitstream::TrueHd)];
         device.engines[0].matroska_stream = MatroskaStreamCaps {
             reads: Fact::new(true, Tri::Unknown, Provenance::Probe),
@@ -562,22 +578,50 @@ mod tests {
             },
             "the engine should plan what this test is about"
         );
-        let mut search = PlanSearch::new(wanted);
+        wanted
+    }
+
+    /// SRV-283: the engine's first idea is plain streamed Matroska, which is built, so that's served, with
+    /// the sound untouched and nothing to say about routes.
+    #[test]
+    fn plain_matroska_is_served_with_the_sound_untouched() {
+        let mut search = PlanSearch::new(truehd_in_a_file_the_device_cant_read(VideoCodec::H264));
         let Step::Serve(plan) = search.next() else {
             panic!("no plan")
         };
         assert_eq!(
             plan.delivery,
             Delivery::DirectStream {
-                container: Container::FragmentedMp4Hls
+                container: Container::Matroska
             }
         );
         assert_eq!(plan.video, VideoAction::Copy);
         assert!(matches!(
             plan.audio,
-            core_decision::AudioAction::Transcode { .. }
+            core_decision::AudioAction::Passthrough { .. }
         ));
-        assert_eq!(search.notes(), [ServerNote::PlainMatroskaNotBuilt]);
+        assert!(search.notes().is_empty(), "{:?}", search.notes());
+    }
+
+    /// A picture the plain copy isn't built for: plain streamed Matroska is ruled out, and so is the plain
+    /// remux into HLS, so the picture is converted and the sound with it, and it says so.
+    #[test]
+    fn plain_matroska_of_a_picture_it_isnt_built_for_is_ruled_out() {
+        let mut search = PlanSearch::new(truehd_in_a_file_the_device_cant_read(VideoCodec::Av1));
+        let Step::Serve(plan) = search.next() else {
+            panic!("no plan")
+        };
+        assert_ne!(
+            plan.delivery,
+            Delivery::DirectStream {
+                container: Container::Matroska
+            }
+        );
+        assert!(
+            search.notes().contains(&ServerNote::PlainMatroskaNotBuilt),
+            "{:?}",
+            search.notes()
+        );
     }
 
     #[test]
@@ -608,6 +652,23 @@ mod tests {
             hls,
             VideoAction::Copy,
             Some(&av1_in_matroska())
+        ));
+        // Streamed Matroska copies Dolby Vision as it is, as long as it's all in the one track.
+        let mkv = Container::Matroska;
+        assert!(plain_remux_built(mkv, VideoAction::Copy, Some(&film)));
+        assert!(plain_remux_built(mkv, VideoAction::Copy, Some(&hevc)));
+        assert!(!plain_remux_built(
+            mkv,
+            VideoAction::Copy,
+            Some(&av1_in_matroska())
+        ));
+        assert!(!plain_remux_built(mkv, VideoAction::None, Some(&film)));
+        let mut two_layers = hevc.clone();
+        two_layers.video.push(two_layers.video[0].clone());
+        assert!(!plain_remux_built(
+            mkv,
+            VideoAction::Copy,
+            Some(&two_layers)
         ));
     }
 

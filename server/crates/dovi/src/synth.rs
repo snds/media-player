@@ -14,9 +14,9 @@ use crate::ebml::{self, write_element, write_uint_element};
 use crate::error::ConvertError;
 use crate::frame::nal_units;
 use crate::matroska::{
-    FOURCC_DVCC, ID_BLOCK, ID_BLOCK_GROUP, ID_BLOCK_MAPPING, ID_CLUSTER, ID_EBML, ID_INFO,
-    ID_MAPPING_DATA, ID_MAPPING_TYPE, ID_SEGMENT, ID_SIMPLE_BLOCK, ID_TIMESTAMP, ID_TRACK_ENTRY,
-    ID_TRACK_NUMBER, ID_TRACK_TYPE, ID_TRACKS, VideoPackets, read_video_packets,
+    FOURCC_DVCC, FOURCC_DVVC, ID_BLOCK, ID_BLOCK_GROUP, ID_BLOCK_MAPPING, ID_CLUSTER, ID_EBML,
+    ID_INFO, ID_MAPPING_DATA, ID_MAPPING_TYPE, ID_SEGMENT, ID_SIMPLE_BLOCK, ID_TIMESTAMP,
+    ID_TRACK_ENTRY, ID_TRACK_NUMBER, ID_TRACK_TYPE, ID_TRACKS, VideoPackets, read_video_packets,
 };
 
 const BLOCK_DURATION: u32 = 0x9B;
@@ -471,6 +471,79 @@ pub fn p7_clip_with_sound(
         })
         .collect();
     clip_from(&long, Some(layer), faults, Other::Sound(sound))
+}
+
+/// The base clip as a plain film for a copy into streamed Matroska (SRV-283), repeated `times` times,
+/// with a real TrueHD track as track 2 holding these blocks. With `colour`, the track carries those tags
+/// and that metadata. With `profile_8`, it's Dolby Vision profile 8.1 as a real film has it: a `dvvC`
+/// record saying profile 8, compatibility 1, and upstream's profile 8 RPU sample in every frame. No
+/// enhancement layer.
+pub fn plain_hevc_clip_with_sound(
+    colour: Option<Colour>,
+    profile_8: bool,
+    times: usize,
+    sound: &[SoundBlock],
+) -> Result<Vec<u8>, ConvertError> {
+    let mut base = read_video_packets(BASE_CLIP)?;
+    if let Some(colour) = colour {
+        set_colour(&mut base, &colour)?;
+    }
+    if profile_8 {
+        let record = DoviConfig::converted_record(&DoviConfig::profile7_record(6))?;
+        let mut mapping = vec![];
+        write_uint_element(&mut mapping, ID_MAPPING_TYPE, FOURCC_DVVC);
+        write_element(&mut mapping, ID_MAPPING_DATA, &record);
+        write_element(&mut base.track_entry, ID_BLOCK_MAPPING, &mapping);
+        let rpu = rpu_nal(PROFILE_8);
+        let size = base.length_size;
+        for (_, _, packet) in &mut base.packets {
+            packet.extend_from_slice(&(rpu.len() as u32).to_be_bytes()[4 - size..]);
+            packet.extend_from_slice(&rpu);
+        }
+    }
+    let last = base.packets.iter().map(|p| p.0).max().unwrap_or(0);
+    let span = last + 42;
+    let mut long = base.clone();
+    long.packets = (0..times as i64)
+        .flat_map(|n| {
+            base.packets
+                .iter()
+                .map(move |(t, key, data)| (t + n * span, *key, data.clone()))
+        })
+        .collect();
+    clip_from(&long, None, &[], Other::Sound(sound))
+}
+
+/// The base clip's frames under an H.264 label, opening at this frame, with a TrueHD track of these
+/// blocks. Nothing could decode it, because the frames are still HEVC. It's for what a copy does with
+/// H.264, which only looks at times and keyframe flags: opened at a keyframe that has frames after it
+/// showing before it, as an open GOP's do.
+pub fn h264_labelled_clip_from_frame(
+    first: usize,
+    sound: &[SoundBlock],
+) -> Result<Vec<u8>, ConvertError> {
+    const ID_CODEC_ID: u32 = 0x86;
+    const ID_CODEC_PRIVATE: u32 = 0x63A2;
+    let mut base = read_video_packets(BASE_CLIP)?;
+    base.packets.drain(..first);
+    let mut entry = vec![];
+    for child in ebml::children(&base.track_entry) {
+        let child = child?;
+        match child.id {
+            ID_CODEC_ID => write_element(&mut entry, ID_CODEC_ID, b"V_MPEG4/ISO/AVC"),
+            // An avcC record: version 1, High at level 3.1, 4-byte lengths, no parameter sets.
+            ID_CODEC_PRIVATE => {
+                write_element(
+                    &mut entry,
+                    ID_CODEC_PRIVATE,
+                    &[1, 100, 0, 31, 0xff, 0xe0, 0],
+                );
+            }
+            _ => entry.extend_from_slice(child.raw),
+        }
+    }
+    base.track_entry = entry;
+    clip_from(&base, None, &[], Other::Sound(sound))
 }
 
 /// The block of the fake audio track that goes with frame `n`, for checking it arrives unchanged.

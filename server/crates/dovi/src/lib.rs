@@ -14,6 +14,10 @@
 //!
 //! A stream it can't convert stops with a [`ConvertError`]. Nothing unconverted gets passed along.
 //!
+//! [`StreamRewriter::copying`] is the same stream handling with no conversion at all, for H.264 and
+//! HEVC of any kind (SRV-283): every frame and the track's header go out as they came, and only the
+//! Segment, the seek table, the cue list, the length and a run's opening frames are dealt with.
+//!
 //! This crate does no I/O and starts no programs. `mp-transcode` puts it between two FFmpeg
 //! processes. The library stays behind this interface so that it can be replaced (ADR SRV-005).
 

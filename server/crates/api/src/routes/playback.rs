@@ -710,7 +710,9 @@ impl Run<'_> {
             Ok(to_stop) => {
                 self.playback.stop_all_of(to_stop).await;
                 let kind = match session {
-                    ActiveSession::DolbyVisionMatroska(_) => PlaybackUrlKind::Matroska,
+                    ActiveSession::DolbyVisionMatroska(_) | ActiveSession::PlainMatroska(_) => {
+                        PlaybackUrlKind::Matroska
+                    }
                     ActiveSession::Transcode(_)
                     | ActiveSession::DolbyVision(_)
                     | ActiveSession::Remux(_) => PlaybackUrlKind::Hls,
