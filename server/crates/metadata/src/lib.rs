@@ -141,7 +141,9 @@ fn title_key(title: &str, year: Option<i64>) -> String {
 }
 
 /// Keys strongest first: every ID, then the title and year found, then the name's own title and
-/// year, so a second version with only a name still finds an item an NFO renamed.
+/// year, so a second version with only a name still finds an item an NFO renamed. The database
+/// joins by that last key only an item that nothing stronger than a name has named, so two files
+/// both called `clip.mkv`, whose NFO files name two films, stay two films.
 fn keys_of(
     ids: &[(String, String)],
     title: &str,

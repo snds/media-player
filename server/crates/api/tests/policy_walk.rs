@@ -110,7 +110,8 @@ fn decision(operation: &str) -> Option<Decision> {
         | "update_user"
         | "list_user_profiles"
         | "create_user_profile"
-        | "change_password" => Refused,
+        | "change_password"
+        | "get_server_health" => Refused,
         "get_session"
         | "confirm_password"
         | "sign_out"
