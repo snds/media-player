@@ -1,14 +1,15 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
-import { cleanup, fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@solidjs/testing-library';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import type { DeviceCaps } from '@web/capabilities';
 import { openCache, type CacheStore } from '@web/data';
 import { FakeAdapter, type PlayerAdapter } from '@web/player';
+import type { MediaFile } from '@web/api';
 import { applyMode } from '@web/ui';
 import { App, endedMessage, type AppDeps } from './App';
-import { accessOnly, answer, clip, cookieServer, discovery, films, json, problem, profile, session } from './fake-server';
+import { accessOnly, answer, clip, cookieServer, detail, discovery, films, item, json, problem, profile, rails, results, session } from './fake-server';
 
 const css = fs.readFileSync(createRequire(import.meta.url).resolve('@ds/tokens/tokens.css'), 'utf8');
 const read = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -35,7 +36,9 @@ function setup(overrides: Record<string, Route> = {}, engine = 'mse', cache?: Pr
     'GET /api/v1/auth/session': () => json(200, session()),
     'GET /api/v1/users/usr_1/profiles': () => json(200, { items: [profile()], next_cursor: null }),
     'GET /api/v1/libraries': () => json(200, { items: [films], next_cursor: null }),
-    'GET /api/v1/libraries/lib_1/files': () => json(200, { items: [clip], next_cursor: null }),
+    'GET /api/v1/home': () => json(200, rails({ recently_added: [item()] })),
+    'GET /api/v1/libraries/lib_1/items': () => json(200, { items: [item()], next_cursor: null }),
+    'GET /api/v1/items/itm_1': () => json(200, detail()),
     'POST /api/v1/playback/sessions': () => json(201, answer(), { location: '/api/v1/playback/sessions/ses_1' }),
     'DELETE /api/v1/playback/sessions/ses_1': () => new Response(null, { status: 204 }),
     ...overrides,
@@ -72,11 +75,15 @@ async function signIn(shared = false) {
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 }
 
+/** The clip's card in the Films grid: its name for a screen reader starts with the title. */
+const CLIP = /^Clip film, film/;
+
 async function signInAndOpenClip() {
   await signIn();
   fireEvent.click(await screen.findByRole('button', { name: 'Films' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'clip.mkv' }));
-  await screen.findByRole('heading', { name: 'clip.mkv' });
+  const grid = await screen.findByRole('list', { name: 'Films' });
+  fireEvent.click(within(grid).getByRole('button', { name: CLIP }));
+  await screen.findByRole('heading', { name: 'Clip film' });
 }
 
 describe('browse to play', () => {
@@ -96,21 +103,25 @@ describe('browse to play', () => {
     expect(after.map((c) => c.path).sort()).toEqual([
       '/.well-known/server',
       '/api/v1/auth/session',
+      '/api/v1/home?per_rail=20',
+      '/api/v1/items/itm_1',
       '/api/v1/libraries',
-      '/api/v1/libraries/lib_1/files?limit=200',
+      // The items route, which every profile may read; not the admin-only file list.
+      '/api/v1/libraries/lib_1/items?limit=200',
       // One profile: nobody is asked who's watching (WEB-036).
       '/api/v1/users/usr_1/profiles?limit=200',
     ]);
     for (const c of after) expect(c.authorization).toBe('Bearer tok-1');
   });
 
-  it("shows the file's facts from the scan", async () => {
+  it("shows the version's facts from the scan before Play", async () => {
     setup();
     await signInAndOpenClip();
     const facts = screen.getByText('Length').parentElement!.textContent;
-    expect(facts).toContain('0 min 6 s');
+    expect(facts).toContain('Under a minute');
     expect(facts).toContain('h264, 320 × 180');
-    expect(facts).toContain('aac, 2 channels');
+    expect(facts).toContain('Unknown language, aac, stereo');
+    expect(screen.getByText('2001 · US:G · Under a minute')).toBeTruthy();
   });
 
   it("sends the browser's report when Play is pressed, plays urls.play with the header, and explains the stream", async () => {
@@ -169,13 +180,12 @@ describe('browse to play', () => {
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy();
   });
 
-  it("can't open a file the scan couldn't read", async () => {
-    setup({ 'GET /api/v1/libraries/lib_1/files': () => json(200, { items: [{ ...clip, probe_status: 'failed' }], next_cursor: null }) });
-    fireEvent.input(await screen.findByLabelText('Username'), { target: { value: 'owner' } });
-    fireEvent.input(screen.getByLabelText('Password'), { target: { value: 'a passphrase' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Films' }));
-    expect(((await screen.findByRole('button', { name: 'clip.mkv' })) as HTMLButtonElement).disabled).toBe(true);
+  it("can't play a version the scan couldn't read", async () => {
+    setup({ 'GET /api/v1/items/itm_1': () => json(200, detail(item(), [{ ...clip, probe_status: 'failed' }])) });
+    await signInAndOpenClip();
+    expect((screen.getByRole('radio') as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+    expect(screen.getByText("This isn't available right now.")).toBeTruthy();
   });
 });
 
@@ -194,7 +204,7 @@ async function primed(idb = new IDBFactory()) {
   setup({}, 'mse', cache);
   await signIn();
   fireEvent.click(await screen.findByRole('button', { name: 'Films' }));
-  await screen.findByRole('button', { name: 'clip.mkv' });
+  await screen.findByRole('button', { name: CLIP });
   await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   cleanup();
   return { idb, store: await cache };
@@ -214,13 +224,16 @@ describe('cache first (WEB-011)', () => {
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 
-  it("shows a library's saved files before the server answers, and their details", async () => {
+  it("shows a library's saved items before the server answers, and then their details", async () => {
     const { store } = await primed();
-    const answer = held(() => json(200, { items: [clip], next_cursor: null }));
-    setup({ 'GET /api/v1/libraries/lib_1/files': answer.route }, 'mse', Promise.resolve(store));
+    const answer = held(() => json(200, { items: [item()], next_cursor: null }));
+    setup({ 'GET /api/v1/libraries/lib_1/items': answer.route }, 'mse', Promise.resolve(store));
     await signIn();
     fireEvent.click(await screen.findByRole('button', { name: 'Films' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'clip.mkv' }));
+    const grid = await screen.findByRole('list', { name: 'Films' });
+    expect(screen.getByRole('status').textContent).toContain('Showing what was saved');
+    fireEvent.click(within(grid).getByRole('button', { name: CLIP }));
+    await screen.findByRole('heading', { name: 'Clip film' });
     expect(screen.getByText('Length').parentElement!.textContent).toContain('h264, 320 × 180');
     answer.release();
   });
@@ -255,10 +268,10 @@ describe('cache first (WEB-011)', () => {
     setup({ 'GET /api/v1/libraries': answer.route }, 'mse', Promise.resolve(store));
     await signIn();
     fireEvent.click(await screen.findByRole('button', { name: 'Films' }));
-    await screen.findByRole('button', { name: 'clip.mkv' });
+    await screen.findByRole('button', { name: CLIP });
     answer.release();
     await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(screen.getByRole('button', { name: 'clip.mkv' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: CLIP })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Libraries' })).toBeNull();
   });
 
@@ -274,7 +287,8 @@ describe('cache first (WEB-011)', () => {
     expect(calls.find((c) => c.path === '/api/v1/auth/sign-out')).toMatchObject({ method: 'POST', authorization: null, transport: 'cookie' });
     const scope = JSON.stringify(['srv_1', 'usr_1', 'prf_1']);
     expect(await store.get(scope, 'libraries')).toBeUndefined();
-    expect(await store.get(scope, 'files:lib_1')).toBeUndefined();
+    expect(await store.get(scope, 'items:lib_1')).toBeUndefined();
+    expect(await store.get(scope, 'home')).toBeUndefined();
 
     // Signing in again shows nothing saved: only the server's answer.
     cleanup();
@@ -316,7 +330,7 @@ describe('stays signed in, with the refresh token in an HttpOnly cookie (WEB-105
     await screen.findByRole('button', { name: 'Shows' });
     // The cookie rides along with a bodiless refresh; then the app asks who this is, for the cache.
     expect(calls[0]).toMatchObject({ path: '/api/v1/auth/refresh', authorization: null, transport: 'cookie', body: undefined });
-    expect(calls.map((c) => c.path).sort()).toEqual(['/.well-known/server', '/api/v1/auth/refresh', '/api/v1/auth/session', '/api/v1/libraries']);
+    expect(calls.map((c) => c.path).sort()).toEqual(['/.well-known/server', '/api/v1/auth/refresh', '/api/v1/auth/session', '/api/v1/home?per_rail=20', '/api/v1/libraries']);
     for (const c of calls.slice(1)) expect(c.authorization).toBe('Bearer tok-2');
     expect(jar.value).toBe('mpr_2');
     expect(await store.get(scope, 'libraries')).toBeTruthy();
@@ -342,7 +356,7 @@ describe('stays signed in, with the refresh token in an HttpOnly cookie (WEB-105
   it('a revoked device goes back to the form, says why, and deletes that scope’s saved answers', async () => {
     const { store } = await primed();
     setup(
-      { 'GET /api/v1/libraries/lib_1/files': () => problem(401, 'AUTH.TOKEN_REVOKED', 'This device was signed out') },
+      { 'GET /api/v1/libraries/lib_1/items': () => problem(401, 'AUTH.TOKEN_REVOKED', 'This device was signed out') },
       'mse',
       Promise.resolve(store),
       quiet,
@@ -415,6 +429,217 @@ describe('stays signed in, with the refresh token in an HttpOnly cookie (WEB-105
     cleanup();
     setup({}, 'mse', Promise.resolve(store), quiet, jar);
     await screen.findByRole('heading', { name: 'Sign in' });
+  });
+});
+
+describe('home, library and details on the items route (WEB-032, WEB-033, WEB-034)', () => {
+  const show = item({ id: 'itm_show', kind: 'show', title: 'Hill Stories', sort_title: 'hill stories', year: 2019 });
+  const season = item({ id: 'itm_s1', kind: 'season', title: 'Season 1', parent_id: 'itm_show', season_number: 1, year: null });
+  const episode = item({ id: 'itm_e1', kind: 'episode', title: 'The Gate', parent_id: 'itm_s1', season_number: 1, episode_number: 2, year: null });
+  const big: MediaFile = {
+    ...clip,
+    id: 'file_big',
+    relative_path: null,
+    edition: "Director's Cut",
+    streams: [
+      { stream_index: 0, kind: 'video', codec: 'hevc', width: 1920, height: 1080, is_default: true, is_forced: false },
+      { stream_index: 1, kind: 'audio', codec: 'eac3', channels: 6, language: 'eng', is_default: true, is_forced: false },
+      { stream_index: 2, kind: 'audio', codec: 'aac', channels: 2, language: 'fre', is_default: false, is_forced: false },
+      { stream_index: 3, kind: 'subtitle', codec: 'subrip', language: 'eng', is_default: false, is_forced: true, title: 'Signs' },
+    ],
+  };
+  // As someone who isn't an admin gets it: no path (SRV-291).
+  const memberClip: MediaFile = { ...clip, relative_path: null };
+
+  it('Home shows the rails in the core order, leaves out empty ones, and says the time left', async () => {
+    setup({
+      'GET /api/v1/home': () =>
+        json(200, rails({ continue_watching: [{ item: item(), position_secs: 60, duration_ms: 46 * 60_000 }], recently_added: [show] })),
+    });
+    await signIn();
+    await screen.findByRole('heading', { name: 'Continue watching' });
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual(['Libraries', 'Continue watching', 'Recently added']);
+    const cont = screen.getByRole('list', { name: 'Continue watching' });
+    expect(within(cont).getByRole('button').getAttribute('aria-label')).toBe('Clip film, film, 2001, 45 min left, 1 of 1');
+    expect(within(cont).getByRole('button').textContent).toContain('45 min left');
+  });
+
+  it('a rail card opens its details, and Back returns Home', async () => {
+    setup();
+    await signIn();
+    const rail = await screen.findByRole('list', { name: 'Recently added' });
+    fireEvent.click(within(rail).getByRole('button', { name: CLIP }));
+    await screen.findByRole('heading', { name: 'Clip film' });
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Home' }));
+    await screen.findByRole('heading', { name: 'Home' });
+  });
+
+  it('a show lists its seasons, a season its episodes, and an episode plays its own file', async () => {
+    const epFile: MediaFile = { ...memberClip, id: 'file_ep', item_id: 'itm_e1' };
+    const { calls } = setup({
+      'GET /api/v1/libraries/lib_1/items': () => {
+        const parent = new URL(`${ORIGIN}${calls.at(-1)!.path}`).searchParams.get('parent_id');
+        const items = parent === 'itm_show' ? [season] : parent === 'itm_s1' ? [episode] : [show];
+        return json(200, { items, next_cursor: null });
+      },
+      'GET /api/v1/items/itm_show': () => json(200, detail(show, [])),
+      'GET /api/v1/items/itm_s1': () => json(200, detail(season, [])),
+      'GET /api/v1/items/itm_e1': () => json(200, detail(episode, [epFile])),
+    });
+    await signIn();
+    fireEvent.click(await screen.findByRole('button', { name: 'Films' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Hill Stories, show, 2019/ }));
+    await screen.findByRole('heading', { name: 'Hill Stories' });
+    expect(screen.getByRole('heading', { name: 'Seasons' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Season 1, season, 1 of 1/ }));
+    await screen.findByRole('heading', { name: 'Season 1' });
+    fireEvent.click(screen.getByRole('button', { name: 'The Gate, Season 1 Episode 2, 1 of 1' }));
+    await screen.findByRole('heading', { name: 'S1 E2 · The Gate' });
+    // Back goes up the way it came: season, then show.
+    expect(screen.getByRole('button', { name: 'Back to Season 1' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/playback/sessions')).toBe(true));
+    expect(calls.find((c) => c.path === '/api/v1/playback/sessions')!.body).toMatchObject({ file_id: 'file_ep' });
+    expect(calls.filter((c) => c.path.includes('parent_id')).map((c) => c.path)).toEqual([
+      '/api/v1/libraries/lib_1/items?limit=200&parent_id=itm_show',
+      '/api/v1/libraries/lib_1/items?limit=200&parent_id=itm_s1',
+    ]);
+    expect(calls.some((c) => c.path.includes('/files'))).toBe(false);
+  });
+
+  it('every version shows its picture, sound and subtitle languages before Play; the biggest is chosen, and another can be', async () => {
+    const { calls } = setup({ 'GET /api/v1/items/itm_1': () => json(200, detail(item(), [memberClip, big])) });
+    await signInAndOpenClip();
+    const group = screen.getByRole('group', { name: 'Versions' });
+    const radios = within(group).getAllByRole('radio') as HTMLInputElement[];
+    expect(radios.map((r) => r.checked)).toEqual([false, true]);
+    const text = group.textContent!;
+    expect(text).toContain("Director's Cut");
+    expect(text).toContain('hevc, 1920 × 1080');
+    expect(text).toContain('English, eac3, 5.1; French, aac, stereo');
+    expect(text).toContain('English, forced, Signs');
+    // No path for someone who isn't an admin, and nothing made up to look like one.
+    expect(text).not.toContain('.mkv');
+    fireEvent.click(radios[0]!);
+    expect(radios.map((r) => r.checked)).toEqual([true, false]);
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/playback/sessions')).toBe(true));
+    expect(calls.find((c) => c.path === '/api/v1/playback/sessions')!.body).toMatchObject({ file_id: 'file_1' });
+  });
+
+  it('a version picked from the saved page that the fresh answer says is missing is not the one played', async () => {
+    const idb = new IDBFactory();
+    const store = await openCache({ indexedDB: idb });
+    setup({ 'GET /api/v1/items/itm_1': () => json(200, detail(item(), [memberClip, big])) }, 'mse', Promise.resolve(store));
+    await signInAndOpenClip();
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    cleanup();
+    const answer = held(() => json(200, detail(item(), [{ ...memberClip, is_missing: true }, big])));
+    const { calls } = setup({ 'GET /api/v1/items/itm_1': answer.route }, 'mse', Promise.resolve(store));
+    await signInAndOpenClip();
+    const radios = within(screen.getByRole('group', { name: 'Versions' })).getAllByRole('radio') as HTMLInputElement[];
+    fireEvent.click(radios[0]!);
+    answer.release();
+    // The fresh answer draws the versions anew.
+    const fresh = () => within(screen.getByRole('group', { name: 'Versions' })).getAllByRole('radio') as HTMLInputElement[];
+    await waitFor(() => expect(fresh()[0]!.disabled).toBe(true));
+    expect(fresh().map((r) => r.checked)).toEqual([false, true]);
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/playback/sessions')).toBe(true));
+    expect(calls.find((c) => c.path === '/api/v1/playback/sessions')!.body).toMatchObject({ file_id: 'file_big' });
+  });
+
+  it('the library grid sorts by title, year or date added, and the A–Z jump moves focus', async () => {
+    const a = item({ id: 'itm_a', title: 'An Apple', sort_title: 'apple', year: 1990, created_at: '2026-01-01T00:00:00Z' });
+    const z = item({ id: 'itm_z', title: 'Zebra Days', sort_title: 'zebra days', year: 2020, created_at: '2026-03-01T00:00:00Z' });
+    const m = item({ id: 'itm_m', title: 'Middle', sort_title: 'middle', year: null, created_at: '2026-02-01T00:00:00Z' });
+    setup({ 'GET /api/v1/libraries/lib_1/items': () => json(200, { items: [z, m, a], next_cursor: null }) });
+    await signIn();
+    fireEvent.click(await screen.findByRole('button', { name: 'Films' }));
+    await screen.findByRole('list', { name: 'Films' });
+    const titles = () =>
+      within(screen.getByRole('list', { name: 'Films' }))
+        .getAllByRole('button')
+        .map((b) => b.querySelector('.app__card-title')!.textContent);
+    expect(titles()).toEqual(['An Apple', 'Middle', 'Zebra Days']);
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Jump to letter' })).getByRole('button', { name: 'Jump to Z' }));
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Zebra Days, film, 2020, 3 of 3');
+    const sort = screen.getByLabelText('Sort by');
+    fireEvent.change(sort, { target: { value: 'year' } });
+    expect(titles()).toEqual(['Zebra Days', 'An Apple', 'Middle']);
+    expect(screen.queryByRole('navigation', { name: 'Jump to letter' })).toBeNull();
+    fireEvent.change(sort, { target: { value: 'added' } });
+    expect(titles()).toEqual(['Zebra Days', 'Middle', 'An Apple']);
+  });
+
+  it('a list of cards is one tab stop, and arrows, Home and End move along it', async () => {
+    const items = ['A', 'B', 'C'].map((t) => item({ id: `itm_${t}`, title: t, sort_title: t.toLowerCase() }));
+    setup({ 'GET /api/v1/home': () => json(200, rails({ recently_added: items })) });
+    await signIn();
+    const rail = await screen.findByRole('list', { name: 'Recently added' });
+    const cards = within(rail).getAllByRole('button');
+    expect(cards.map((c) => c.tabIndex)).toEqual([0, -1, -1]);
+    cards[0]!.focus();
+    fireEvent.keyDown(cards[0]!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(cards[1]);
+    expect(cards.map((c) => c.tabIndex)).toEqual([-1, 0, -1]);
+    fireEvent.keyDown(cards[1]!, { key: 'End' });
+    expect(document.activeElement).toBe(cards[2]);
+    fireEvent.keyDown(cards[2]!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(cards[2]);
+    fireEvent.keyDown(cards[2]!, { key: 'Home' });
+    expect(document.activeElement).toBe(cards[0]);
+  });
+
+  it('searches after a pause in typing, groups the results, and says how many', async () => {
+    const { calls } = setup({ 'GET /api/v1/search': () => json(200, results([item()], [show])) });
+    await signIn();
+    const box = await screen.findByRole('searchbox');
+    fireEvent.input(box, { target: { value: 'cl' } });
+    fireEvent.input(box, { target: { value: 'clip' } });
+    await screen.findByRole('region', { name: 'Films, 1 result' });
+    expect(calls.filter((c) => c.path.startsWith('/api/v1/search')).map((c) => c.path)).toEqual(['/api/v1/search?q=clip&limit=50']);
+    expect(screen.getByRole('region', { name: 'Shows, 1 result' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Recently added' })).toBeNull();
+    // Clearing the search brings the rails back.
+    fireEvent.input(box, { target: { value: '' } });
+    await screen.findByRole('heading', { name: 'Recently added' });
+  });
+
+  it("says when nothing matches, and a late answer to an older search doesn't replace a newer one", async () => {
+    const gates: (() => void)[] = [];
+    setup({
+      'GET /api/v1/search': async () => {
+        const first = gates.length === 0;
+        await new Promise<void>((resolve) => gates.push(resolve));
+        return json(200, first ? results([item()]) : results());
+      },
+    });
+    await signIn();
+    const box = await screen.findByRole('searchbox');
+    fireEvent.input(box, { target: { value: 'clip' } });
+    fireEvent.submit(box.closest('form')!);
+    fireEvent.input(box, { target: { value: 'xyz' } });
+    fireEvent.submit(box.closest('form')!);
+    await waitFor(() => expect(gates).toHaveLength(2));
+    gates[1]!();
+    await screen.findByText('Nothing called "xyz" in your library.');
+    gates[0]!();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.getByText('Nothing called "xyz" in your library.')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: /^Films/ })).toBeNull();
+  });
+
+  it('a search of only spaces or symbols goes nowhere', async () => {
+    const { calls } = setup();
+    await signIn();
+    const box = await screen.findByRole('searchbox');
+    fireEvent.input(box, { target: { value: '  ?! ' } });
+    fireEvent.submit(box.closest('form')!);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(calls.some((c) => c.path.startsWith('/api/v1/search'))).toBe(false);
   });
 });
 
