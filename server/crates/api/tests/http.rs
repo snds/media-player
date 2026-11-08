@@ -341,6 +341,7 @@ async fn files_list_shows_what_a_scan_stored() {
                 probed_at_ms: 0,
                 probe_error_code: None,
                 fingerprint: None,
+                embedded_tags_json: None,
                 container: Some("matroska".into()),
                 duration_ms: Some(1000),
                 bit_rate_kbps: None,
@@ -372,6 +373,139 @@ async fn files_list_shows_what_a_scan_stored() {
         "absent values are left out"
     );
     assert!(body["next_cursor"].is_string());
+}
+
+#[tokio::test]
+async fn items_list_and_detail_show_what_matching_stored() {
+    use mp_db::{ContentRating, FieldSource, FileMatch, ItemFacts, MatchTarget, Sourced};
+
+    let app = app().await;
+    let lib = app.create_library("x", &app.media).await;
+    let id = lib["id"].as_str().unwrap();
+    let folder_id = lib["folders"][0]["id"].as_str().unwrap();
+    let file = |name: &str| mp_db::ProbedFile {
+        library_id: id.into(),
+        folder_id: folder_id.into(),
+        relative_path: name.into(),
+        size_bytes: 5,
+        modified_at_ms: 0,
+        scan_id: "s".into(),
+        probed_at_ms: 0,
+        probe_error_code: None,
+        fingerprint: None,
+        embedded_tags_json: None,
+        container: Some("matroska".into()),
+        duration_ms: Some(1000),
+        bit_rate_kbps: None,
+        streams: vec![mp_db::NewStream {
+            stream_index: 0,
+            kind: "video".into(),
+            height: Some(2160),
+            ..Default::default()
+        }],
+    };
+    let film = |title: &str| ItemFacts {
+        keys: vec![format!("t:{title}:")],
+        external_ids: vec![("tmdb".into(), "900001".into())],
+        title: Sourced::new(title.into(), FieldSource::Nfo),
+        sort_title: None,
+        original_title: None,
+        year: Some(Sourced::new(1998, FieldSource::Filename)),
+        overview: None,
+        content_rating: Some(Sourced::new(
+            ContentRating {
+                text: "PG-13".into(),
+                min_age: Some(13),
+            },
+            FieldSource::Nfo,
+        )),
+        season_number: None,
+        episode_number: None,
+        match_source: FieldSource::Nfo,
+        confidence_pct: 95,
+    };
+    let mut item_ids = Vec::new();
+    for (name, title, edition) in [
+        ("a.mkv", "Quiet Hill", None),
+        ("a-4k.mkv", "Quiet Hill", Some("Final Cut")),
+        ("b.mkv", "Owl Night", None),
+    ] {
+        let file_id = app.db.upsert_probed_file(file(name)).await.unwrap();
+        let item = app
+            .db
+            .apply_file_match(&FileMatch {
+                file_id,
+                library_id: id.into(),
+                signature: "m1;-".into(),
+                edition: edition.map(str::to_string),
+                target: MatchTarget::Movie(film(title)),
+            })
+            .await
+            .unwrap();
+        item_ids.push(item);
+    }
+    assert_eq!(item_ids[0], item_ids[1], "two versions, one item");
+
+    let (status, _, page) = app
+        .get(&format!("/api/v1/libraries/{id}/items?limit=1"))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{page}");
+    assert_eq!(page["items"].as_array().unwrap().len(), 1);
+    let cursor = page["next_cursor"].as_str().unwrap();
+    let (_, _, rest) = app
+        .get(&format!("/api/v1/libraries/{id}/items?cursor={cursor}"))
+        .await;
+    assert_eq!(rest["items"].as_array().unwrap().len(), 1);
+    assert!(rest.get("next_cursor").is_none());
+    // A cursor belongs to the list that made it.
+    let (status, _, body) = app
+        .get(&format!(
+            "/api/v1/libraries/{id}/items?parent_id=itm_x&cursor={cursor}"
+        ))
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["code"], "PAGE.CURSOR_INVALID");
+
+    let (status, _, item) = app.get(&format!("/api/v1/items/{}", item_ids[0])).await;
+    assert_eq!(status, StatusCode::OK, "{item}");
+    assert_eq!(item["kind"], "movie");
+    assert_eq!(item["title"], "Quiet Hill");
+    assert_eq!(item["year"], 1998);
+    assert_eq!(item["content_rating"], "PG-13");
+    assert_eq!(item["rating_min_age"], 13);
+    assert_eq!(item["match_source"], "nfo");
+    assert_eq!(item["external_ids"][0]["provider"], "tmdb");
+    let files = item["files"].as_array().unwrap();
+    assert_eq!(files.len(), 2);
+    assert!(files.iter().any(|f| f["edition"] == "Final Cut"));
+    assert!(files.iter().all(|f| f["item_id"] == item["id"]));
+    assert_eq!(files[0]["streams"][0]["height"], 2160);
+    let title = item["fields"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["field"] == "title")
+        .unwrap();
+    assert_eq!(
+        (&title["source"], &title["is_locked"]),
+        (&json!("nfo"), &json!(false))
+    );
+
+    // The files list says which item each file holds.
+    let (_, _, listed) = app.get(&format!("/api/v1/libraries/{id}/files")).await;
+    assert!(
+        listed["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|f| f["item_id"].is_string())
+    );
+
+    let (status, headers, body) = app.get("/api/v1/items/itm_nope").await;
+    assert_problem(&headers, &body, status, "ITEM.NOT_FOUND");
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _, _) = app.get("/api/v1/libraries/lib_nope/items").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]

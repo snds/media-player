@@ -2,11 +2,13 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import { cleanup, fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
 import type { DeviceCaps } from '@web/capabilities';
+import { openCache, type CacheStore } from '@web/data';
 import { FakeAdapter, type PlayerAdapter } from '@web/player';
 import { applyMode } from '@web/ui';
 import { App, type AppDeps } from './App';
-import { answer, clip, fakeFetch, films, json, problem, tokens } from './fake-server';
+import { answer, clip, discovery, fakeFetch, films, json, problem, session, tokens } from './fake-server';
 
 const css = fs.readFileSync(createRequire(import.meta.url).resolve('@ds/tokens/tokens.css'), 'utf8');
 const read = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -22,9 +24,14 @@ afterEach(cleanup);
 const ORIGIN = 'http://127.0.0.1:8096';
 const report = { schema_version: 1, surface: 'web', engines: [{ engine: 'mse' }] } as unknown as DeviceCaps;
 
-function setup(overrides: Partial<Record<string, () => Response>> = {}, engine = 'mse') {
+type Route = () => Response | Promise<Response>;
+
+function setup(overrides: Record<string, Route> = {}, engine = 'mse', cache?: Promise<CacheStore>) {
   const server = fakeFetch({
     'POST /api/v1/auth/password': () => json(200, tokens),
+    'GET /.well-known/server': () => json(200, discovery),
+    'GET /api/v1/auth/session': () => json(200, session()),
+    'POST /api/v1/auth/sign-out': () => new Response(null, { status: 204 }),
     'GET /api/v1/libraries': () => json(200, { items: [films], next_cursor: null }),
     'GET /api/v1/libraries/lib_1/files': () => json(200, { items: [clip], next_cursor: null }),
     'POST /api/v1/playback/sessions': () => json(201, answer(), { location: '/api/v1/playback/sessions/ses_1' }),
@@ -48,15 +55,20 @@ function setup(overrides: Partial<Record<string, () => Response>> = {}, engine =
       return player as PlayerAdapter;
     },
     sleep: async () => {},
+    ...(cache ? { cache } : {}),
   };
   render(() => <App mode={{ form: 'desktop', theme: 'dark', motion: 'full' }} deps={deps} />);
   return { calls: server.calls, players, probes: () => probes };
 }
 
-async function signInAndOpenClip() {
+function signIn() {
   fireEvent.input(screen.getByLabelText('Username'), { target: { value: 'owner' } });
   fireEvent.input(screen.getByLabelText('Password'), { target: { value: 'a passphrase' } });
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+}
+
+async function signInAndOpenClip() {
+  signIn();
   fireEvent.click(await screen.findByRole('button', { name: 'Films' }));
   fireEvent.click(await screen.findByRole('button', { name: 'clip.mkv' }));
   await screen.findByRole('heading', { name: 'clip.mkv' });
@@ -72,7 +84,9 @@ describe('browse to play', () => {
       authorization: null,
       body: { username: 'owner', password: 'a passphrase', device_name: 'Web browser', platform: 'web' },
     });
-    expect(calls.slice(1).map((c) => c.authorization)).toEqual(['Bearer tok-1', 'Bearer tok-1']);
+    const after = calls.slice(1);
+    expect(after.map((c) => c.path).sort()).toEqual(['/.well-known/server', '/api/v1/auth/session', '/api/v1/libraries', '/api/v1/libraries/lib_1/files?limit=200']);
+    for (const c of after) expect(c.authorization).toBe('Bearer tok-1');
   });
 
   it("shows the file's facts from the scan", async () => {
@@ -147,6 +161,115 @@ describe('browse to play', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Films' }));
     expect(((await screen.findByRole('button', { name: 'clip.mkv' })) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+/** An answer that waits until the test lets it go. */
+function held(make: () => Response) {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  return { route: async () => (await gate, make()), release };
+}
+
+const libs = (...names: string[]) => json(200, { items: names.map((name, i) => ({ ...films, id: `lib_${i + 1}`, name })), next_cursor: null });
+
+/** Signs in once with a fresh cache, so the libraries and the files of Films are saved, then leaves. */
+async function primed(idb = new IDBFactory()) {
+  const cache = openCache({ indexedDB: idb });
+  setup({}, 'mse', cache);
+  signIn();
+  fireEvent.click(await screen.findByRole('button', { name: 'Films' }));
+  await screen.findByRole('button', { name: 'clip.mkv' });
+  await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+  cleanup();
+  return { idb, store: await cache };
+}
+
+describe('cache first (WEB-011)', () => {
+  it('shows the saved libraries before the server answers, then its answer', async () => {
+    const { store } = await primed();
+    const answer = held(() => libs('Films', 'Shows'));
+    setup({ 'GET /api/v1/libraries': answer.route }, 'mse', Promise.resolve(store));
+    signIn();
+    await screen.findByRole('button', { name: 'Films' });
+    expect(screen.queryByRole('button', { name: 'Shows' })).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('Showing what was saved');
+    answer.release();
+    await screen.findByRole('button', { name: 'Shows' });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+  });
+
+  it("shows a library's saved files before the server answers, and their details", async () => {
+    const { store } = await primed();
+    const answer = held(() => json(200, { items: [clip], next_cursor: null }));
+    setup({ 'GET /api/v1/libraries/lib_1/files': answer.route }, 'mse', Promise.resolve(store));
+    signIn();
+    fireEvent.click(await screen.findByRole('button', { name: 'Films' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'clip.mkv' }));
+    expect(screen.getByText('Length').parentElement!.textContent).toContain('h264, 320 × 180');
+    answer.release();
+  });
+
+  it('keeps the saved list on screen when the server fails, and says so', async () => {
+    const { store } = await primed();
+    setup({ 'GET /api/v1/libraries': () => problem(503, 'SERVER.BUSY', 'The server is busy') }, 'mse', Promise.resolve(store));
+    signIn();
+    expect((await screen.findByRole('alert')).textContent).toBe('The server is busy');
+    expect(screen.getByRole('button', { name: 'Films' })).toBeTruthy();
+  });
+
+  it("never shows another profile's saved libraries", async () => {
+    const { store } = await primed();
+    const answer = held(() => libs('Kids'));
+    setup(
+      { 'GET /api/v1/auth/session': () => json(200, session('prf_kids')), 'GET /api/v1/libraries': answer.route },
+      'mse',
+      Promise.resolve(store),
+    );
+    signIn();
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Signing in…'));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.queryByRole('button', { name: 'Films' })).toBeNull();
+    answer.release();
+    await screen.findByRole('button', { name: 'Kids' });
+  });
+
+  it("a late answer for a screen already left doesn't pull the user back", async () => {
+    const { store } = await primed();
+    const answer = held(() => libs('Films', 'Shows'));
+    setup({ 'GET /api/v1/libraries': answer.route }, 'mse', Promise.resolve(store));
+    signIn();
+    fireEvent.click(await screen.findByRole('button', { name: 'Films' }));
+    await screen.findByRole('button', { name: 'clip.mkv' });
+    answer.release();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.getByRole('button', { name: 'clip.mkv' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Libraries' })).toBeNull();
+  });
+
+  it('signing out tells the server, returns to the form, and deletes what was saved', async () => {
+    const { store } = await primed();
+    const { calls } = setup({}, 'mse', Promise.resolve(store));
+    signIn();
+    await screen.findByRole('button', { name: 'Films' });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('heading', { name: 'Sign in' });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(calls.find((c) => c.path === '/api/v1/auth/sign-out')).toMatchObject({ method: 'POST', authorization: 'Bearer tok-1' });
+    const scope = JSON.stringify(['srv_1', 'usr_1', 'prf_1']);
+    expect(await store.get(scope, 'libraries')).toBeUndefined();
+    expect(await store.get(scope, 'files:lib_1')).toBeUndefined();
+
+    // Signing in again shows nothing saved: only the server's answer.
+    cleanup();
+    const answer = held(() => libs('Films'));
+    setup({ 'GET /api/v1/libraries': answer.route }, 'mse', Promise.resolve(store));
+    signIn();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.queryByRole('button', { name: 'Films' })).toBeNull();
+    answer.release();
+    await screen.findByRole('button', { name: 'Films' });
   });
 });
 

@@ -51,7 +51,7 @@ jobs:
       - name: Lint, including the ban on other UI frameworks (WEB-005)
         run: pnpm lint
       - run: pnpm typecheck
-      - name: Tests, including token drift (WEB-006), API client drift (WEB-010) and caps drift (WEB-014)
+      - name: Tests, including token drift (WEB-006), API client drift (WEB-010), caps drift (WEB-014) and download budgets (WEB-007)
         run: pnpm test
       - name: Headless Chromium for the browser tests
         run: pnpm --filter @web/capabilities exec playwright-core install --with-deps chromium-headless-shell

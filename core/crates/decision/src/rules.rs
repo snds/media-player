@@ -64,6 +64,9 @@ pub enum Mutant {
     /// Leave turning subtitles off out of the error state. With nothing else to offer, that's a dead
     /// end (Sean, 2026-11-05).
     NoWayToTurnSubtitlesOff,
+    /// Believe a Dolby Vision profile on a codec it isn't defined on, such as profile 10 on HEVC.
+    /// The device is then promised a Dolby Vision stream that can't exist (CORE-041).
+    BelieveDvProfileOnWrongCodec,
 }
 
 #[derive(Clone, Copy, Debug)]

@@ -126,8 +126,8 @@ pub fn dv_5_claiming(compat: u8, transfer: Transfer) -> VideoTrack {
 /// Profile 10 with no compatible base layer. Like profile 5, it has no picture of its own.
 pub fn dv_10_no_base() -> VideoTrack {
     video(
-        VideoCodec::Hevc,
-        "Main 10",
+        VideoCodec::Av1,
+        "Main",
         3840,
         2160,
         10,

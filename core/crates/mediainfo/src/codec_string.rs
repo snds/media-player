@@ -3,8 +3,11 @@
 //! **Where these are best guesses.** ffprobe gives no HEVC tier or constraint bytes, so those are
 //! `L` and `B0`, the usual values. It often gives no VP9 level, so that comes from the picture
 //! size. A device check on these strings can be wrong in those details.
+//!
+//! Where ffprobe writes its own `mime_codec_string`, read from the stream's real bytes, the strings
+//! here must equal it: `codec_strings_match_ffprobe_on_every_library_stream` checks that.
 
-use crate::{AudioCodec, AudioTrack, DvKind, VideoCodec, VideoTrack};
+use crate::{AudioCodec, AudioTrack, DvBaseLayer, DvKind, VideoCodec, VideoTrack};
 
 /// `dvh1` needs the parameter sets kept in the sample entry, as our MP4 output does. So does `hvc1`.
 pub fn video(track: &VideoTrack) -> Option<String> {
@@ -20,7 +23,9 @@ pub fn plain_video(track: &VideoTrack) -> Option<String> {
     match track.codec {
         VideoCodec::H264 => {
             let (idc, constraint) = match profile {
-                "Constrained Baseline" => (0x42, 0xE0),
+                // constraint_set0 and set1, as x264 writes and as ffprobe and the server's own
+                // `avcC` reader see on the library (`avc1.42C00C`).
+                "Constrained Baseline" => (0x42, 0xC0),
                 "Baseline" => (0x42, 0x00),
                 "Main" => (0x4D, 0x00),
                 "High" => (0x64, 0x00),
@@ -75,12 +80,39 @@ pub fn plain_video(track: &VideoTrack) -> Option<String> {
 }
 
 fn dolby_vision(track: &VideoTrack, profile: u8, level: u8, kind: DvKind) -> Option<String> {
+    let fits = track
+        .hdr
+        .dolby_vision
+        .is_some_and(|dv| dv.fits(track.codec));
     match (track.codec, kind) {
+        // A profile on the wrong codec is a broken record: name the picture as what it is.
+        _ if !fits => plain_video(track),
         (VideoCodec::Hevc, _) => Some(format!("dvh1.{profile:02}.{level:02}")),
         (VideoCodec::Av1, _) => Some(format!("dav1.{profile:02}.{level:02}")),
         (VideoCodec::H264, _) => Some(format!("dvav.{profile:02}.{level:02}")),
         _ => plain_video(track),
     }
+}
+
+/// HLS `SUPPLEMENTAL-CODECS` for Dolby Vision carried on a base layer other devices can play, with
+/// `plain_video` as `CODECS`. The brand after the slash names that base, as in Dolby's public
+/// ISOBMFF and HLS documents: `db1p` HDR10, `db2g` SDR, `db4h` HLG. So 8.1 is `dvh1.08.LL/db1p`
+/// and 8.4 is `dvh1.08.LL/db4h`.
+///
+/// `None` with no base layer to fall back on (profile 5, 10.0), where `video` is the only string,
+/// and for profile 7, which is rewritten to 8.1 before it's streamed (CORE-044).
+pub fn dolby_vision_supplemental(track: &VideoTrack) -> Option<String> {
+    let dv = track.hdr.dolby_vision?;
+    if dv.kind == DvKind::P7 || !dv.fits(track.codec) {
+        return None;
+    }
+    let brand = match dv.base_layer() {
+        DvBaseLayer::Hdr10 => "db1p",
+        DvBaseLayer::Sdr => "db2g",
+        DvBaseLayer::Hlg => "db4h",
+        DvBaseLayer::None => return None,
+    };
+    Some(format!("{}/{brand}", video(track)?))
 }
 
 fn vp9_level(track: &VideoTrack) -> u8 {
@@ -149,7 +181,7 @@ mod tests {
         assert_eq!(v(VideoCodec::H264, "High", 40, 8), "avc1.640028");
         assert_eq!(
             v(VideoCodec::H264, "Constrained Baseline", 30, 8),
-            "avc1.42E01E"
+            "avc1.42C01E"
         );
         assert_eq!(v(VideoCodec::H264, "Main", 31, 8), "avc1.4D001F");
         assert_eq!(v(VideoCodec::Hevc, "Main 10", 153, 10), "hvc1.2.4.L153.B0");
@@ -167,6 +199,49 @@ mod tests {
         let mut t = track(VideoCodec::Av1, "Main", 8, 10);
         t.hdr.dolby_vision = Some(DolbyVision::from_config(10, 9, 1, true, false));
         assert_eq!(video(&t).unwrap(), "dav1.10.09");
+    }
+
+    // Brands worked by hand from Dolby's public HLS and ISOBMFF documents, not from this code.
+    #[test]
+    fn supplemental_codecs_name_the_base_layer_and_only_when_there_is_one() {
+        let dv = |codec, profile: &str, p: u8, compat: u8| {
+            let mut t = track(codec, profile, 153, 10);
+            t.hdr.dolby_vision = Some(DolbyVision::from_config(p, 6, compat, true, p == 7));
+            dolby_vision_supplemental(&t)
+        };
+        let hevc = VideoCodec::Hevc;
+        assert_eq!(dv(hevc, "Main 10", 8, 1).unwrap(), "dvh1.08.06/db1p");
+        assert_eq!(dv(hevc, "Main 10", 8, 2).unwrap(), "dvh1.08.06/db2g");
+        assert_eq!(dv(hevc, "Main 10", 8, 4).unwrap(), "dvh1.08.06/db4h");
+        assert_eq!(
+            dv(VideoCodec::Av1, "Main", 10, 1).unwrap(),
+            "dav1.10.06/db1p"
+        );
+        assert_eq!(
+            dv(VideoCodec::Av1, "Main", 10, 4).unwrap(),
+            "dav1.10.06/db4h"
+        );
+        // No base layer to fall back on, or rewritten before it's streamed.
+        assert_eq!(dv(hevc, "Main 10", 5, 0), None);
+        assert_eq!(dv(VideoCodec::Av1, "Main", 10, 0), None);
+        assert_eq!(dv(hevc, "Main 10", 7, 6), None);
+        // A profile on the wrong codec.
+        assert_eq!(dv(VideoCodec::Av1, "Main", 8, 1), None);
+        // No Dolby Vision at all.
+        assert_eq!(
+            dolby_vision_supplemental(&track(hevc, "Main 10", 153, 10)),
+            None
+        );
+    }
+
+    #[test]
+    fn a_profile_on_the_wrong_codec_is_named_as_its_plain_picture() {
+        let mut t = track(VideoCodec::Av1, "Main", 8, 10);
+        t.hdr.dolby_vision = Some(DolbyVision::from_config(8, 6, 1, true, false));
+        assert_eq!(video(&t).unwrap(), "av01.0.08M.10");
+        let mut t = track(VideoCodec::Hevc, "Main 10", 153, 10);
+        t.hdr.dolby_vision = Some(DolbyVision::from_config(10, 6, 1, true, false));
+        assert_eq!(video(&t).unwrap(), "hvc1.2.4.L153.B0");
     }
 
     #[test]

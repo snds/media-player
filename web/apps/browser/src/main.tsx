@@ -1,7 +1,7 @@
 import '@ds/tokens/tokens.css';
 import './app.css';
 import { render } from 'solid-js/web';
-import { browserEnv, probeBrowser } from '@web/capabilities';
+import { openCache } from '@web/data';
 import { chooseHlsMode, HlsAdapter } from '@web/player';
 import { applyMode, detectMode } from '@web/ui';
 import { App, type AppDeps } from './App';
@@ -11,7 +11,13 @@ if (!root) throw new Error('The page has no #root element.');
 
 const deps: AppDeps = {
   origin: window.location.origin,
-  probe: async () => probeBrowser(await browserEnv()),
+  // Opened at once, so it's ready by the time sign-in finishes.
+  cache: openCache(),
+  // Loaded on the first Play, not in the first download (WEB-007). HlsAdapter loads it the same way.
+  probe: async () => {
+    const { browserEnv, probeBrowser } = await import('@web/capabilities');
+    return probeBrowser(await browserEnv());
+  },
   createPlayer: (video) => {
     // Native HLS first in Safari, as browserEnv() decides: it plays Dolby Vision and AirPlay only that way.
     const mode = chooseHlsMode(video, 'MediaSource' in window, 'WebKitPlaybackTargetAvailabilityEvent' in window);

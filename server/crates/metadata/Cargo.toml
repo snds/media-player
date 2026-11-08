@@ -7,3 +7,13 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+mp-db.workspace = true
+mp-library.workspace = true
+quick-xml.workspace = true
+regex.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

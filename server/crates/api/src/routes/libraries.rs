@@ -241,8 +241,38 @@ pub(crate) struct MediaFile {
     pub bit_rate_kbps: Option<i64>,
     /// True when the last full scan didn't find it on disk.
     pub is_missing: bool,
+    /// The item it holds, once matched. Left out for files no item claims, such as trailers.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item_id: Option<String>,
+    /// The edition this version is, such as `Director's Cut`, from `{edition-...}` in its name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edition: Option<String>,
     /// Its tracks.
     pub streams: Vec<MediaStream>,
+}
+
+/// A stored file and its tracks, as the API shows them.
+pub(crate) fn media_file_view(row: FileRow, streams: Vec<StreamRow>) -> MediaFile {
+    MediaFile {
+        is_missing: row.missing_since_ms.is_some(),
+        probe_status: if row.probe_status == "ok" {
+            ProbeStatus::Ok
+        } else {
+            ProbeStatus::Failed
+        },
+        modified_at: rfc3339(row.modified_at_ms),
+        id: row.id,
+        folder_id: row.folder_id,
+        relative_path: row.relative_path,
+        size_bytes: row.size_bytes,
+        probe_error_code: row.probe_error_code,
+        container: row.container,
+        duration_ms: row.duration_ms,
+        bit_rate_kbps: row.bit_rate_kbps,
+        item_id: row.item_id,
+        edition: row.edition,
+        streams: streams.into_iter().map(Into::into).collect(),
+    }
 }
 
 /// One page of a library's files.
@@ -572,24 +602,7 @@ pub(crate) async fn list_library_files(
         .into_iter()
         .map(|row: FileRow| {
             let own = streams.remove(&row.id).unwrap_or_default();
-            MediaFile {
-                is_missing: row.missing_since_ms.is_some(),
-                probe_status: if row.probe_status == "ok" {
-                    ProbeStatus::Ok
-                } else {
-                    ProbeStatus::Failed
-                },
-                modified_at: rfc3339(row.modified_at_ms),
-                id: row.id,
-                folder_id: row.folder_id,
-                relative_path: row.relative_path,
-                size_bytes: row.size_bytes,
-                probe_error_code: row.probe_error_code,
-                container: row.container,
-                duration_ms: row.duration_ms,
-                bit_rate_kbps: row.bit_rate_kbps,
-                streams: own.into_iter().map(Into::into).collect(),
-            }
+            media_file_view(row, own)
         })
         .collect();
     Ok(Json(MediaFileList { items, next_cursor }))

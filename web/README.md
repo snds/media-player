@@ -7,9 +7,10 @@ Only what exists is listed. Other apps and packages arrive with their tickets.
 apps/browser/           The browser app: sign in, libraries, a file's details, then play (plain layouts).
 packages/api/           Typed API client, generated from the server's OpenAPI document (WEB-010).
 packages/capabilities/  The browser capability probe and the DeviceCaps types (WEB-014).
+packages/data/          The cache-first data layer on IndexedDB (WEB-011).
 packages/player/        The PlayerAdapter interface and events (WEB-013), and the HLS adapter (WEB-051).
 packages/ui/            Hello component, the stream details panel (WEB-056) and mode helpers.
-tooling/                Lint rule and the tests that guard the workspace.
+tooling/                Lint rule and the tests that guard the workspace, download budgets included.
 e2e/                    Browse to play against the real server binary, in headless Chromium.
 ```
 
@@ -36,6 +37,8 @@ Run these from this folder. `pnpm install` also installs `../tokens`.
 - **Tokens only (WEB-006).** Styles use `var(--token)` from `@ds/tokens/tokens.css`, which is generated. `pnpm build` regenerates it, so a token change reaches the build with no hand edit. `pnpm test` fails if the committed files have drifted from the source, and a test changes a token in a temp copy and checks the built CSS.
 
 - **The API client matches the server (WEB-010).** `packages/api/src/generated/schema.ts` comes from `../server/openapi/openapi.json`. `pnpm test` fails when the two differ, so a server change needs `pnpm --filter @web/api run generate` in the same pull request.
+- **Cache first (WEB-011).** `packages/data` saves the libraries and files the app reads in IndexedDB, and shows them at once on the next visit while it asks the server again. Saved answers are kept apart by server, account and profile, deleted at sign-out, trimmed to 500 entries and 8 MB (least recently used go first), and ignored after 30 days. The database version is the number of upgrade steps in `UPGRADES`: add a step to change the layout, and never edit one that has shipped. With no IndexedDB, or a refusal, the app just reads from the network.
+- **Download budgets (WEB-007).** `pnpm test` builds the app in memory and fails when the scripts the page loads first pass 180 KB gzipped, when any chunk loaded later passes 200 KB, when hls.js or the capability probe lands in the first download, or when Vite warns that a dynamic import splits nothing. The budgets are in `tooling/test/bundle-budget.test.ts`.
 - **The capability report matches the core (WEB-014).** `packages/capabilities/src/caps.ts` copies `core_capabilities::DeviceCaps` by hand, because the server's document leaves it free-form. `pnpm test` reads the Rust source and fails when a variant, a field or the schema version differs.
 
 ## Not done
@@ -43,5 +46,6 @@ Run these from this folder. `pnpm install` also installs `../tokens`.
 - **Deploying.** No host is chosen and there are no funds for one, so CI builds and stops there.
 - **Real browsers.** Most tests run in jsdom or Node. Only the capability probe, the HLS adapter and the browse-to-play test run in a real browser, headless Chromium. Nothing has been checked in Chrome, Firefox, Safari or Edge.
 - **WebSocket events in the API client.** The server has no event channel yet (SRV-022), so there's nothing to generate.
-- **Staying signed in.** The app keeps its token in memory only, so a reload signs out, and it doesn't refresh tokens yet.
+- **Staying signed in.** The app keeps its token in memory only, so a reload signs out, and it doesn't refresh tokens yet. The cache survives a reload, so the next sign-in shows the saved lists at once.
+- **TV budgets.** The 220 KB TV budget waits for a TV build (TVW-005).
 - **TV browser targets.** The build uses Vite's default target. TV builds need older Chromium targets (TVW-001).

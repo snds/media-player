@@ -1064,6 +1064,74 @@
         ]
       }
     },
+    "/api/v1/items/{item_id}": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Read one item, with where each field came from and the files that hold it.",
+        "description": "A film or episode lists its versions, each with its tracks and edition. A show or season holds\nno files: list its children with `parent_id`. A locked field is never changed by a scan.",
+        "operationId": "get_item",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "description": "The item's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such item",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
     "/api/v1/jobs/{job_id}": {
       "get": {
         "tags": [
@@ -1412,6 +1480,115 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MediaFileList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad `limit` or `cursor`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/libraries/{library_id}/items": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "List a library's items, one page at a time.",
+        "description": "With no `parent_id`, its films and shows. With a show's ID, its seasons, and with a season's,\nits episodes. A scan makes and updates items.",
+        "operationId": "list_library_items",
+        "parameters": [
+          {
+            "name": "library_id",
+            "in": "path",
+            "description": "The library's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Items per page. Default 50, maximum 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1
+            },
+            "example": 50
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the previous page. Leave out for the first page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "parent_id",
+            "in": "query",
+            "description": "A show's or season's ID, for its seasons or episodes. Leave out for films and shows.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemList"
                 }
               }
             }
@@ -3616,6 +3793,28 @@
           "next_cursor": "ZGV2aWNlc3xkZXZfMDFK"
         }
       },
+      "ExternalId": {
+        "type": "object",
+        "description": "An ID in another catalogue. The server only reads these from local files.",
+        "required": [
+          "provider",
+          "value"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "`imdb`, `tmdb` or `tvdb`. Clients must accept others."
+          },
+          "value": {
+            "type": "string",
+            "description": "The ID."
+          }
+        },
+        "example": {
+          "provider": "tmdb",
+          "value": "900001"
+        }
+      },
       "FieldError": {
         "type": "object",
         "description": "One rejected field.",
@@ -3636,6 +3835,373 @@
         "example": {
           "code": "REQUEST.OUT_OF_RANGE",
           "field": "limit"
+        }
+      },
+      "Item": {
+        "type": "object",
+        "description": "A film, show, season or episode.",
+        "required": [
+          "id",
+          "library_id",
+          "kind",
+          "title",
+          "sort_title",
+          "match_source",
+          "match_confidence_pct",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "content_rating": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The content rating as found, such as `PG-13` or `gb:15`."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When the item was made."
+          },
+          "episode_number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "For an episode."
+          },
+          "id": {
+            "type": "string",
+            "description": "The item's ID. Stays the same when its files move or are renamed."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ItemKindView",
+            "description": "What it is."
+          },
+          "library_id": {
+            "type": "string",
+            "description": "The library it's in."
+          },
+          "match_confidence_pct": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How sure the match is, 0 to 100."
+          },
+          "match_source": {
+            "$ref": "#/components/schemas/ItemFieldSource",
+            "description": "The strongest source that told the server which item this is."
+          },
+          "original_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title in its own language."
+          },
+          "overview": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The summary."
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A season's show, or an episode's season."
+          },
+          "rating_min_age": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The youngest age the rating allows, 0 to 21. Left out when the rating is unknown, which\ndoesn't mean suitable for everyone. An episode without one takes its show's."
+          },
+          "season_number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "For a season or an episode."
+          },
+          "sort_title": {
+            "type": "string",
+            "description": "The title to sort by."
+          },
+          "title": {
+            "type": "string",
+            "description": "The display title."
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "When one of its fields last changed."
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The year it came out."
+          }
+        },
+        "example": {
+          "content_rating": "PG-13",
+          "created_at": "2026-11-07T12:00:00Z",
+          "id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "kind": "movie",
+          "library_id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "match_confidence_pct": 95,
+          "match_source": "nfo",
+          "rating_min_age": 13,
+          "sort_title": "quiet hill",
+          "title": "The Quiet Hill",
+          "updated_at": "2026-11-07T12:00:00Z",
+          "year": 1998
+        }
+      },
+      "ItemDetail": {
+        "type": "object",
+        "description": "An item, where its fields came from, and the files that hold it. The same fields as [`Item`],\nand three more.",
+        "required": [
+          "id",
+          "library_id",
+          "kind",
+          "title",
+          "sort_title",
+          "match_source",
+          "match_confidence_pct",
+          "created_at",
+          "updated_at",
+          "fields",
+          "external_ids",
+          "files"
+        ],
+        "properties": {
+          "content_rating": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The content rating as found, such as `PG-13` or `gb:15`."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When the item was made."
+          },
+          "episode_number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "For an episode."
+          },
+          "external_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExternalId"
+            },
+            "description": "IDs in other catalogues, from NFO files and names."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemFieldState"
+            },
+            "description": "Where each field came from."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaFile"
+            },
+            "description": "Its versions: the files that hold it, at most 100. Shows and seasons hold none."
+          },
+          "id": {
+            "type": "string",
+            "description": "The item's ID. Stays the same when its files move or are renamed."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ItemKindView",
+            "description": "What it is."
+          },
+          "library_id": {
+            "type": "string",
+            "description": "The library it's in."
+          },
+          "match_confidence_pct": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How sure the match is, 0 to 100."
+          },
+          "match_source": {
+            "$ref": "#/components/schemas/ItemFieldSource",
+            "description": "The strongest source that told the server which item this is."
+          },
+          "original_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title in its own language."
+          },
+          "overview": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The summary."
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A season's show, or an episode's season."
+          },
+          "rating_min_age": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The youngest age the rating allows, 0 to 21. Left out when the rating is unknown, which\ndoesn't mean suitable for everyone."
+          },
+          "season_number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "For a season or an episode."
+          },
+          "sort_title": {
+            "type": "string",
+            "description": "The title to sort by."
+          },
+          "title": {
+            "type": "string",
+            "description": "The display title."
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "When one of its fields last changed."
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The year it came out."
+          }
+        },
+        "example": {
+          "created_at": "2026-11-07T12:00:00Z",
+          "external_ids": [
+            {
+              "provider": "tmdb",
+              "value": "900001"
+            }
+          ],
+          "fields": [
+            {
+              "field": "title",
+              "is_locked": false,
+              "source": "nfo"
+            }
+          ],
+          "files": [],
+          "id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "kind": "movie",
+          "library_id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "match_confidence_pct": 95,
+          "match_source": "nfo",
+          "sort_title": "quiet hill",
+          "title": "The Quiet Hill",
+          "updated_at": "2026-11-07T12:00:00Z",
+          "year": 1998
+        }
+      },
+      "ItemFieldSource": {
+        "type": "string",
+        "description": "Where a value came from, weakest first.",
+        "enum": [
+          "filename",
+          "tags",
+          "nfo",
+          "manual"
+        ]
+      },
+      "ItemFieldState": {
+        "type": "object",
+        "description": "Where one field's value came from, and whether it's locked.",
+        "required": [
+          "field",
+          "source",
+          "is_locked"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "`title`, `sort_title`, `original_title`, `year`, `overview` or `content_rating`. Clients\nmust accept others."
+          },
+          "is_locked": {
+            "type": "boolean",
+            "description": "True when no scan may change it (SRV-054)."
+          },
+          "source": {
+            "$ref": "#/components/schemas/ItemFieldSource",
+            "description": "Where its value came from."
+          }
+        },
+        "example": {
+          "field": "title",
+          "is_locked": false,
+          "source": "nfo"
+        }
+      },
+      "ItemKindView": {
+        "type": "string",
+        "description": "What an item is.",
+        "enum": [
+          "movie",
+          "show",
+          "season",
+          "episode"
+        ]
+      },
+      "ItemList": {
+        "type": "object",
+        "description": "One page of items.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "description": "This page."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass this as `cursor` for the next page. Left out on the last page."
+          }
+        },
+        "example": {
+          "items": [],
+          "next_cursor": "aXRlbXN8aXRtXzAxSg"
         }
       },
       "Job": {
@@ -3907,6 +4473,13 @@
             "format": "int64",
             "description": "Running time."
           },
+          "edition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The edition this version is, such as `Director's Cut`, from `{edition-...}` in its name."
+          },
           "folder_id": {
             "type": "string",
             "description": "The folder it's in."
@@ -3918,6 +4491,13 @@
           "is_missing": {
             "type": "boolean",
             "description": "True when the last full scan didn't find it on disk."
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The item it holds, once matched. Left out for files no item claims, such as trailers."
           },
           "modified_at": {
             "type": "string",
@@ -5852,7 +6432,7 @@
     },
     {
       "name": "libraries",
-      "description": "Libraries, folders, scans and scanned files"
+      "description": "Libraries, folders, scans, scanned files and the items matched from them"
     },
     {
       "name": "jobs",

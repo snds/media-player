@@ -26,6 +26,7 @@ mp-diagnostics = { path = "crates/diagnostics" }
 mp-dovi = { path = "crates/dovi" }
 mp-jobs = { path = "crates/jobs" }
 mp-library = { path = "crates/library" }
+mp-metadata = { path = "crates/metadata" }
 mp-scanner = { path = "crates/scanner" }
 mp-sync = { path = "crates/sync" }
 mp-transcode = { path = "crates/transcode" }
@@ -49,6 +50,10 @@ getrandom = "0.4"
 hex = "0.4"
 # Signed media links (SRV-223). The same RustCrypto family as sha2, already in the lock file.
 hmac = "0.13"
+# NFO files (SRV-050). It reads events only: it never loads a DTD, expands no entity beyond XML's
+# own five, and has no network code. At least 0.41, which fixes RUSTSEC-2026-0194 (a quadratic
+# duplicate-attribute check this crate's `try_get_attribute` reaches) and RUSTSEC-2026-0195.
+quick-xml = { version = "0.42", default-features = false }
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
