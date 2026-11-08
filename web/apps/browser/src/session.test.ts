@@ -1,37 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { components } from '@web/api';
-import { fakeFetch, json, problem, tokens } from './fake-server';
+import { accessOnly, cookieServer, json, problem, tokens } from './fake-server';
 import { fakeLocks, manualTime, memoryStorage } from './fake-session';
-import { OWNER_WAIT_MS, REFRESH_EARLY_MS, SessionKeeper, STORAGE_KEY, type EndReason, type KeeperOptions, type StorageLike } from './session';
+import { CookieRefused, OLD_STORAGE_KEY, REFRESH_EARLY_MS, REFRESH_LOCK, SessionKeeper, type EndReason, type KeeperOptions } from './session';
 
 const ORIGIN = 'http://127.0.0.1:8096';
 const scope = { serverId: 'srv_1', userId: 'usr_1', profileId: 'prf_1' };
-
-type Routes = Parameters<typeof fakeFetch>[0];
-
-const pair = (n: number, overrides: Partial<components['schemas']['TokenSet']> = {}) => ({
-  ...tokens,
-  access_token: `tok-${n}`,
-  refresh_token: `ref-${n}`,
-  ...overrides,
-});
-
-/** A server whose refresh hands out tok-2/ref-2, tok-3/ref-3, … and counts the swaps. */
-function serverWith(routes: Routes = {}) {
-  let next = 2;
-  const refreshes: string[] = [];
-  const server = fakeFetch({
-    'POST /api/v1/auth/password': () => json(200, pair(1)),
-    'POST /api/v1/auth/refresh': (_r, body) => {
-      refreshes.push((body as { refresh_token: string }).refresh_token);
-      return json(200, pair(next++));
-    },
-    'POST /api/v1/auth/sign-out': () => new Response(null, { status: 204 }),
-    'GET /api/v1/libraries': () => json(200, { items: [], next_cursor: null }),
-    ...routes,
-  });
-  return { ...server, refreshes };
-}
 
 function keeper(server: { fetch: typeof fetch }, extra: Partial<KeeperOptions> = {}) {
   const ended: [EndReason, unknown][] = [];
@@ -44,192 +17,217 @@ function keeper(server: { fetch: typeof fetch }, extra: Partial<KeeperOptions> =
   return { k, ended };
 }
 
-const saved = (storage: StorageLike) => JSON.parse(storage.getItem(STORAGE_KEY) ?? 'null') as Record<string, unknown> | null;
+const refreshCalls = (server: ReturnType<typeof cookieServer>) => server.calls.filter((c) => c.path === '/api/v1/auth/refresh');
 
 describe('where the tokens live', () => {
-  it('keeps the refresh token and device in this tab, and the access token only in memory', async () => {
+  it('asks for the refresh token as a cookie, keeps the access token only in memory, and stores nothing', async () => {
     const storage = memoryStorage();
-    const { k } = keeper(serverWith(), { storage });
+    const server = cookieServer();
+    const { k } = keeper(server, { storage });
     await k.signIn('owner', 'a passphrase');
-    expect(saved(storage)).toEqual({ v: 1, refreshToken: 'ref-1', deviceId: 'dev_1' });
-    expect(storage.getItem(STORAGE_KEY)).not.toContain('tok-1');
+    expect(server.calls[0]).toMatchObject({ path: '/api/v1/auth/password', transport: 'cookie', authorization: null });
+    expect(server.jar).toEqual({ value: 'mpr_1', keep: 'cookie' });
     expect(k.token()).toBe('tok-1');
+    expect(storage.map.size).toBe(0);
   });
 
-  it('refuses an answer with no refresh token, and keeps nothing from it', async () => {
+  it('a shared computer asks for a cookie that ends when the browser closes', async () => {
+    const server = cookieServer();
+    const { k } = keeper(server);
+    await k.signIn('owner', 'a passphrase', true);
+    expect(server.calls[0]).toMatchObject({ transport: 'session-cookie' });
+    expect(server.jar.keep).toBe('session-cookie');
+  });
+
+  it("deletes the old stopgap's saved refresh token as soon as it starts, and nothing else", () => {
     const storage = memoryStorage();
-    const noRefresh: Partial<components['schemas']['TokenSet']> = pair(1);
-    delete noRefresh.refresh_token;
-    const { k } = keeper(serverWith({ 'POST /api/v1/auth/password': () => json(200, noRefresh) }), { storage });
-    await expect(k.signIn('owner', 'a passphrase')).rejects.toThrow('no refresh token');
-    expect(saved(storage)).toBeNull();
-    expect(k.hasSaved()).toBe(false);
+    storage.setItem(OLD_STORAGE_KEY, JSON.stringify({ v: 1, refreshToken: 'mpr_old', deviceId: 'dev_1' }));
+    storage.setItem('other', 'kept');
+    keeper(cookieServer(), { storage });
+    expect(storage.getItem(OLD_STORAGE_KEY)).toBeNull();
+    expect(storage.getItem('other')).toBe('kept');
   });
 
-  it('never puts a token in a URL', async () => {
+  it('refuses a sign-in answer that carries a refresh token, and keeps nothing from it', async () => {
+    const server = cookieServer({ 'POST /api/v1/auth/password': () => json(200, tokens) });
+    const { k } = keeper(server);
+    await expect(k.signIn('owner', 'a passphrase')).rejects.toThrow('refresh token where this page can read it');
+    expect(k.signedIn).toBe(false);
+    expect(k.token()).toBeUndefined();
+  });
+
+  it('refuses a refresh answer that carries a refresh token too', async () => {
+    const server = cookieServer({ 'POST /api/v1/auth/refresh': () => json(200, { ...tokens, access_token: 'tok-9' }) });
+    const { k } = keeper(server, { setTimer: () => () => {} });
+    await expect(k.resume()).rejects.toThrow('refresh token where this page can read it');
+    expect(k.signedIn).toBe(false);
+    expect(k.token()).toBeUndefined();
+  });
+
+  it('refreshes with the header and no body or bearer token, and never puts a token in a URL', async () => {
     const time = manualTime();
-    const server = serverWith();
-    const { k } = keeper(server, { storage: memoryStorage(), ...time });
+    const server = cookieServer({ 'GET /api/v1/libraries': () => json(200, { items: [], next_cursor: null }) });
+    const { k } = keeper(server, time);
     await k.signIn('owner', 'a passphrase');
     await k.refresh();
     await k.client.GET('/api/v1/libraries');
     await k.signOut();
-    for (const c of server.calls) expect(c.path).not.toMatch(/tok-|ref-/);
-  });
-
-  it('without storage, a reload has nothing to pick up', async () => {
-    const server = serverWith();
-    const { k } = keeper(server);
-    await k.signIn('owner', 'a passphrase');
-    const { k: reloaded } = keeper(server);
-    expect(reloaded.hasSaved()).toBe(false);
-    expect(await reloaded.resume()).toEqual({ result: 'none' });
-  });
-
-  it('ignores a saved value it does not recognise', async () => {
-    const storage = memoryStorage();
-    storage.setItem(STORAGE_KEY, '{"v":2,"refreshToken":"x","deviceId":"d"}');
-    const server = serverWith();
-    const { k } = keeper(server, { storage });
-    expect(await k.resume()).toEqual({ result: 'none' });
-    expect(server.refreshes).toEqual([]);
+    expect(refreshCalls(server)).toEqual([{ method: 'POST', path: '/api/v1/auth/refresh', authorization: null, transport: 'cookie', body: undefined }]);
+    for (const c of server.calls) expect(c.path).not.toMatch(/tok-|mpr_/);
   });
 });
 
-describe('a reload keeps the sign-in', () => {
-  it('swaps the saved refresh token for a new pair, and saves the new one at once', async () => {
-    const storage = memoryStorage();
-    const server = serverWith();
-    const { k } = keeper(server, { storage });
+describe('a reload or a new tab picks the sign-in up from the cookie', () => {
+  it('swaps the cookie for a new pair', async () => {
+    const server = cookieServer();
+    const { k } = keeper(server, { setTimer: () => () => {} });
     await k.signIn('owner', 'a passphrase');
-    k.setScope(scope);
 
-    const { k: reloaded } = keeper(server, { storage });
-    expect(reloaded.hasSaved()).toBe(true);
-    const outcome = await reloaded.resume();
-    expect(outcome).toMatchObject({ result: 'resumed', tokens: { access_token: 'tok-2' } });
-    expect(server.refreshes).toEqual(['ref-1']);
+    const { k: reloaded } = keeper(server, { setTimer: () => () => {} });
+    expect(reloaded.signedIn).toBe(false);
+    expect(await reloaded.resume()).toMatchObject({ result: 'resumed', tokens: { access_token: 'tok-2' } });
+    expect(server.refreshes).toEqual(['mpr_1']);
+    expect(server.jar.value).toBe('mpr_2');
     expect(reloaded.token()).toBe('tok-2');
-    // The scope comes through the swap, so the cache stays the same one.
-    expect(saved(storage)).toEqual({ v: 1, refreshToken: 'ref-2', deviceId: 'dev_1', scope });
-    expect(reloaded.scope).toEqual(scope);
+    expect(reloaded.signedIn).toBe(true);
   });
 
-  it('keeps the scope through every refresh', async () => {
-    const storage = memoryStorage();
-    const { k } = keeper(serverWith(), { storage });
-    await k.signIn('owner', 'a passphrase');
-    k.setScope(scope);
-    await k.refresh();
-    await k.refresh();
-    expect(saved(storage)).toMatchObject({ refreshToken: 'ref-3', scope });
-  });
-
-  it('a refused saved sign-in ends, deletes what was saved, and names the scope to clear, without onEnded', async () => {
-    const storage = memoryStorage();
-    storage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, refreshToken: 'ref-old', deviceId: 'dev_1', scope }));
-    const server = serverWith({ 'POST /api/v1/auth/refresh': () => problem(401, 'AUTH.TOKEN_REVOKED', 'Signed out') });
-    const { k, ended } = keeper(server, { storage });
-    expect(await k.resume()).toEqual({ result: 'ended', reason: 'revoked', scope });
-    expect(storage.getItem(STORAGE_KEY)).toBeNull();
+  it('with no cookie, there is nothing to pick up, and nothing to say', async () => {
+    const server = cookieServer();
+    const { k, ended } = keeper(server);
+    expect(await k.resume()).toEqual({ result: 'none' });
     expect(k.signedIn).toBe(false);
     expect(ended).toEqual([]);
   });
 
-  it('an unknown or run-out refresh token ends too, as "ended"', async () => {
-    for (const code of ['AUTH.TOKEN_INVALID', 'AUTH.TOKEN_EXPIRED']) {
-      const storage = memoryStorage();
-      storage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, refreshToken: 'ref-old', deviceId: 'dev_1' }));
-      const { k } = keeper(serverWith({ 'POST /api/v1/auth/refresh': () => problem(401, code, 'No') }), { storage });
-      expect(await k.resume()).toEqual({ result: 'ended', reason: 'ended', scope: undefined });
-    }
+  it('a revoked device ends, as "revoked", without onEnded', async () => {
+    const server = cookieServer({ 'POST /api/v1/auth/refresh': () => problem(401, 'AUTH.TOKEN_REVOKED', 'Signed out') });
+    const { k, ended } = keeper(server);
+    expect(await k.resume()).toEqual({ result: 'ended', reason: 'revoked' });
+    expect(k.signedIn).toBe(false);
+    expect(ended).toEqual([]);
   });
 
-  it('a server that is down or unreachable keeps the saved sign-in for a retry', async () => {
-    const storage = memoryStorage();
-    const value = JSON.stringify({ v: 1, refreshToken: 'ref-1', deviceId: 'dev_1' });
-    storage.setItem(STORAGE_KEY, value);
-    const locks = fakeLocks();
-    const down = keeper(serverWith({ 'POST /api/v1/auth/refresh': () => problem(503, 'SERVER.BUSY', 'Busy') }), { storage, locks });
+  it('a run-out refresh token ends too, as "ended"', async () => {
+    const server = cookieServer({ 'POST /api/v1/auth/refresh': () => problem(401, 'AUTH.TOKEN_EXPIRED', 'Run out') });
+    expect(await keeper(server).k.resume()).toEqual({ result: 'ended', reason: 'ended' });
+  });
+
+  it('a server that is down or unreachable throws, for a retry', async () => {
+    const down = keeper(cookieServer({ 'POST /api/v1/auth/refresh': () => problem(503, 'SERVER.BUSY', 'Busy') }));
     await expect(down.k.resume()).rejects.toThrow('Busy');
-    const offline = keeper({ fetch: (() => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch }, { storage, locks });
+    expect(down.k.signedIn).toBe(false);
+    const offline = keeper({ fetch: (() => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch });
     await expect(offline.k.resume()).rejects.toThrow('Failed to fetch');
-    expect(storage.getItem(STORAGE_KEY)).toBe(value);
-    // And let go of the lock, so trying again works.
-    await expect.poll(() => locks.held.size).toBe(0);
-    expect(await keeper(serverWith(), { storage, locks }).k.resume()).toMatchObject({ result: 'resumed' });
+    expect(down.ended).toEqual([]);
+  });
+
+  it('a refused cookie (AUTH.COOKIE_REFUSED) says to reload, and ends nothing', async () => {
+    const server = cookieServer({ 'POST /api/v1/auth/refresh': () => problem(403, 'AUTH.COOKIE_REFUSED', "This request can't use the sign-in cookie.") });
+    const { k, ended } = keeper(server);
+    const failure = await k.resume().catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(CookieRefused);
+    expect(String(failure)).toContain('Reload the page');
+    expect(ended).toEqual([]);
+  });
+
+  it('keeps the scope through every refresh, in memory', async () => {
+    const server = cookieServer();
+    const { k } = keeper(server, { setTimer: () => () => {} });
+    await k.signIn('owner', 'a passphrase');
+    k.setScope(scope);
+    await k.refresh();
+    await k.refresh();
+    expect(k.scope).toEqual(scope);
+    expect(server.refreshes).toEqual(['mpr_1', 'mpr_2']);
   });
 });
 
-describe('a duplicated tab never reuses the refresh token', () => {
-  it('drops a copy whose tab is still open, without touching the server', async () => {
-    const locks = fakeLocks();
-    const time = manualTime();
-    const server = serverWith();
-    const first = memoryStorage();
-    const { k } = keeper(server, { storage: first, locks, ...time });
-    await k.signIn('owner', 'a passphrase');
-    expect(locks.held.has('mp-session:dev_1')).toBe(true);
+describe('tabs share one cookie, so no two ever swap it at once', () => {
+  /** A refresh that takes a moment, and treats a cookie that comes back as theft, as the server does. */
+  function slowServer() {
+    const used = new Set<string>();
+    const jar: { value?: string } = {};
+    let next = 2;
+    const server = cookieServer(
+      {
+        'POST /api/v1/auth/refresh': async () => {
+          const sent = jar.value;
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          if (!sent) return problem(401, 'AUTH.TOKEN_INVALID', 'No');
+          if (used.has(sent)) return (delete jar.value, problem(401, 'AUTH.TOKEN_REVOKED', 'Reused'));
+          used.add(sent);
+          const n = next++;
+          jar.value = `mpr_${n}`;
+          return json(200, accessOnly(n));
+        },
+      },
+      jar,
+    );
+    return { ...server, used };
+  }
 
-    // Duplicating a tab copies its sessionStorage.
-    const copy = memoryStorage();
-    copy.setItem(STORAGE_KEY, first.getItem(STORAGE_KEY)!);
-    const { k: twin } = keeper(server, { storage: copy, locks, ...time });
-    const outcome = twin.resume();
-    time.advance(OWNER_WAIT_MS);
-    expect(await outcome).toEqual({ result: 'none' });
-    expect(copy.getItem(STORAGE_KEY)).toBeNull();
-    expect(first.getItem(STORAGE_KEY)).not.toBeNull();
-    expect(server.refreshes).toEqual([]);
+  it('two tabs starting together each get their own pair, one after the other', async () => {
+    const server = slowServer();
+    const locks = fakeLocks();
+    const quiet = { setTimer: () => () => {}, locks };
+    await keeper(server, quiet).k.signIn('owner', 'a passphrase');
+    const [a, b] = [keeper(server, quiet).k, keeper(server, quiet).k];
+    const outcomes = await Promise.all([a.resume(), b.resume()]);
+    expect(outcomes.map((o) => o.result)).toEqual(['resumed', 'resumed']);
+    expect([...server.used]).toEqual(['mpr_1', 'mpr_2']);
+    expect(new Set([a.token(), b.token()]).size).toBe(2);
   });
 
-  it('a reload waits for the page it replaces to let go, then resumes', async () => {
+  it('sign-in and sign-out wait for a swap running in another tab', async () => {
+    const server = cookieServer();
     const locks = fakeLocks();
-    const time = manualTime();
-    const storage = memoryStorage();
-    const server = serverWith();
-    const { k } = keeper(server, { storage, locks, ...time });
+    const { k } = keeper(server, { setTimer: () => () => {}, locks });
     await k.signIn('owner', 'a passphrase');
-    const { k: reloaded } = keeper(server, { storage, locks, ...time });
-    const outcome = reloaded.resume();
-    // The old page goes away a moment later, and the browser lets go of its locks.
-    time.advance(OWNER_WAIT_MS / 2);
-    (k as unknown as { dropOwner(): void }).dropOwner();
-    expect(await outcome).toMatchObject({ result: 'resumed' });
-    expect(server.refreshes).toEqual(['ref-1']);
+    let release!: () => void;
+    // Another tab holds the lock, mid-swap.
+    void locks.request(REFRESH_LOCK, () => new Promise<void>((r) => (release = r)));
+    const out = k.signOut();
+    const signIn = keeper(server, { locks }).k.signIn('owner', 'a passphrase');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(server.calls.map((c) => c.path)).toEqual(['/api/v1/auth/password']);
+    release();
+    await out;
+    await signIn;
+    expect(server.calls.map((c) => c.path)).toEqual(['/api/v1/auth/password', '/api/v1/auth/sign-out', '/api/v1/auth/password']);
   });
 });
 
 describe('the access token is swapped before it runs out', () => {
   it('on a timer a minute before it expires', async () => {
     const time = manualTime();
-    const server = serverWith();
-    const { k } = keeper(server, { storage: memoryStorage(), ...time });
+    const server = cookieServer();
+    const { k } = keeper(server, time);
     await k.signIn('owner', 'a passphrase');
     expect(time.pending()).toEqual([900_000 - REFRESH_EARLY_MS]);
     time.advance(900_000 - REFRESH_EARLY_MS - 1);
     expect(server.refreshes).toEqual([]);
     time.advance(1);
     await expect.poll(() => k.token()).toBe('tok-2');
-    expect(server.refreshes).toEqual(['ref-1']);
+    expect(server.refreshes).toEqual(['mpr_1']);
     // And the next one is set for the new token.
     expect(time.pending()).toEqual([900_000 - REFRESH_EARLY_MS]);
   });
 
   it('before a call, when the timer slept through it (a tab in the background)', async () => {
     let now = 0;
-    const server = serverWith();
+    const server = cookieServer({ 'GET /api/v1/libraries': () => json(200, { items: [], next_cursor: null }) });
     const { k } = keeper(server, { now: () => now, setTimer: () => () => {} });
     await k.signIn('owner', 'a passphrase');
     now = 900_000 - REFRESH_EARLY_MS;
     await k.client.GET('/api/v1/libraries');
-    expect(server.refreshes).toEqual(['ref-1']);
+    expect(server.refreshes).toEqual(['mpr_1']);
     expect(server.calls.at(-1)).toMatchObject({ path: '/api/v1/libraries', authorization: 'Bearer tok-2' });
   });
 
   it('not while it still has more than a minute left', async () => {
     let now = 0;
-    const server = serverWith();
+    const server = cookieServer({ 'GET /api/v1/libraries': () => json(200, { items: [], next_cursor: null }) });
     const { k } = keeper(server, { now: () => now, setTimer: () => () => {} });
     await k.signIn('owner', 'a passphrase');
     now = 900_000 - REFRESH_EARLY_MS - 1;
@@ -243,7 +241,7 @@ describe('a 401 AUTH.TOKEN_EXPIRED', () => {
     request.headers.get('authorization') === `Bearer ${stale}` ? problem(401, 'AUTH.TOKEN_EXPIRED', 'Expired') : then();
 
   it('swaps once and sends the call again, body and all, with the new token', async () => {
-    const server = serverWith({
+    const server = cookieServer({
       'POST /api/v1/playback/sessions': expiredFor('tok-1', () => json(201, { ok: true })),
     });
     const { k } = keeper(server, { setTimer: () => () => {} });
@@ -253,22 +251,22 @@ describe('a 401 AUTH.TOKEN_EXPIRED', () => {
     const starts = server.calls.filter((c) => c.path === '/api/v1/playback/sessions');
     expect(starts.map((c) => c.authorization)).toEqual(['Bearer tok-1', 'Bearer tok-2']);
     expect(starts[1]!.body).toEqual({ file_id: 'file_1', capabilities: {} });
-    expect(server.refreshes).toEqual(['ref-1']);
+    expect(server.refreshes).toEqual(['mpr_1']);
   });
 
   it('many calls failing at once share one swap', async () => {
-    const server = serverWith({ 'GET /api/v1/libraries': expiredFor('tok-1', () => json(200, { items: [], next_cursor: null })) });
+    const server = cookieServer({ 'GET /api/v1/libraries': expiredFor('tok-1', () => json(200, { items: [], next_cursor: null })) });
     const { k } = keeper(server, { setTimer: () => () => {} });
     await k.signIn('owner', 'a passphrase');
     const answers = await Promise.all([1, 2, 3, 4, 5].map(() => k.client.GET('/api/v1/libraries')));
     expect(answers.map((a) => a.response.status)).toEqual([200, 200, 200, 200, 200]);
-    expect(server.refreshes).toEqual(['ref-1']);
+    expect(server.refreshes).toEqual(['mpr_1']);
   });
 
   it('a call that comes back after another already swapped uses the new token, without a second swap', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
-    const server = serverWith({
+    const server = cookieServer({
       'GET /api/v1/libraries/slow/files': async (request) => {
         await gate;
         return expiredFor('tok-1', () => json(200, { items: [], next_cursor: null }))(request);
@@ -281,21 +279,21 @@ describe('a 401 AUTH.TOKEN_EXPIRED', () => {
     await k.client.GET('/api/v1/libraries');
     release();
     expect((await slow).response.status).toBe(200);
-    expect(server.refreshes).toEqual(['ref-1']);
+    expect(server.refreshes).toEqual(['mpr_1']);
   });
 
   it('tries only once: a second 401 is the answer', async () => {
-    const server = serverWith({ 'GET /api/v1/libraries': () => problem(401, 'AUTH.TOKEN_EXPIRED', 'Expired') });
+    const server = cookieServer({ 'GET /api/v1/libraries': () => problem(401, 'AUTH.TOKEN_EXPIRED', 'Expired') });
     const { k } = keeper(server, { setTimer: () => () => {} });
     await k.signIn('owner', 'a passphrase');
     const { response } = await k.client.GET('/api/v1/libraries');
     expect(response.status).toBe(401);
     expect(server.calls.filter((c) => c.path === '/api/v1/libraries')).toHaveLength(2);
-    expect(server.refreshes).toEqual(['ref-1']);
+    expect(server.refreshes).toEqual(['mpr_1']);
   });
 
   it('other 401s are passed on as they are, with no swap', async () => {
-    const server = serverWith({ 'GET /api/v1/libraries': () => problem(401, 'AUTH.TOKEN_INVALID', 'Unknown token') });
+    const server = cookieServer({ 'GET /api/v1/libraries': () => problem(401, 'AUTH.TOKEN_INVALID', 'Unknown token') });
     const { k, ended } = keeper(server, { setTimer: () => () => {} });
     await k.signIn('owner', 'a passphrase');
     expect((await k.client.GET('/api/v1/libraries')).response.status).toBe(401);
@@ -304,39 +302,36 @@ describe('a 401 AUTH.TOKEN_EXPIRED', () => {
   });
 
   it('when the swap is refused, the sign-in ends and the 401 is the answer', async () => {
-    const storage = memoryStorage();
-    const server = serverWith({
+    const server = cookieServer({
       'GET /api/v1/libraries': () => problem(401, 'AUTH.TOKEN_EXPIRED', 'Expired'),
       'POST /api/v1/auth/refresh': () => problem(401, 'AUTH.TOKEN_REVOKED', 'Signed out'),
     });
-    const { k, ended } = keeper(server, { storage, setTimer: () => () => {} });
+    const { k, ended } = keeper(server, { setTimer: () => () => {} });
     await k.signIn('owner', 'a passphrase');
     k.setScope(scope);
     expect((await k.client.GET('/api/v1/libraries')).response.status).toBe(401);
     expect(ended).toEqual([['revoked', scope]]);
-    expect(storage.getItem(STORAGE_KEY)).toBeNull();
+    expect(k.signedIn).toBe(false);
   });
 });
 
 describe('a revoked device', () => {
   it('any call answered AUTH.TOKEN_REVOKED ends the sign-in once, naming the scope to clear', async () => {
-    const storage = memoryStorage();
-    const server = serverWith({ 'GET /api/v1/libraries': () => problem(401, 'AUTH.TOKEN_REVOKED', 'Signed out') });
-    const { k, ended } = keeper(server, { storage, setTimer: () => () => {} });
+    const server = cookieServer({ 'GET /api/v1/libraries': () => problem(401, 'AUTH.TOKEN_REVOKED', 'Signed out') });
+    const { k, ended } = keeper(server, { setTimer: () => () => {} });
     await k.signIn('owner', 'a passphrase');
     k.setScope(scope);
     await Promise.all([k.client.GET('/api/v1/libraries'), k.client.GET('/api/v1/libraries')]);
     expect(ended).toEqual([['revoked', scope]]);
     expect(k.token()).toBeUndefined();
     expect(k.signedIn).toBe(false);
-    expect(storage.getItem(STORAGE_KEY)).toBeNull();
     expect(server.refreshes).toEqual([]);
   });
 
   it('a refresh on the timer that is refused ends it too', async () => {
     const time = manualTime();
-    const server = serverWith({ 'POST /api/v1/auth/refresh': () => problem(401, 'AUTH.TOKEN_REVOKED', 'Signed out') });
-    const { k, ended } = keeper(server, { storage: memoryStorage(), ...time });
+    const server = cookieServer({ 'POST /api/v1/auth/refresh': () => problem(401, 'AUTH.TOKEN_REVOKED', 'Signed out') });
+    const { k, ended } = keeper(server, time);
     await k.signIn('owner', 'a passphrase');
     time.advance(900_000);
     await expect.poll(() => ended.length).toBe(1);
@@ -344,42 +339,38 @@ describe('a revoked device', () => {
   });
 
   it('a refresh that fails for a passing reason keeps the sign-in', async () => {
-    const time = manualTime();
-    const storage = memoryStorage();
-    const server = serverWith({ 'POST /api/v1/auth/refresh': () => problem(503, 'SERVER.BUSY', 'Busy') });
-    const { k, ended } = keeper(server, { storage, ...time });
+    const server = cookieServer({ 'POST /api/v1/auth/refresh': () => problem(503, 'SERVER.BUSY', 'Busy') });
+    const { k, ended } = keeper(server, { setTimer: () => () => {} });
     await k.signIn('owner', 'a passphrase');
     await expect(k.refresh()).rejects.toThrow('Busy');
     expect(ended).toEqual([]);
     expect(k.token()).toBe('tok-1');
-    expect(saved(storage)).toMatchObject({ refreshToken: 'ref-1' });
+    expect(k.signedIn).toBe(true);
   });
 });
 
 describe('signing out', () => {
-  it('revokes on the server with the bearer token, then forgets everything here', async () => {
-    const storage = memoryStorage();
-    const locks = fakeLocks();
+  it('sends the header and no bearer token, so the server clears the cookie, then forgets everything here', async () => {
     const time = manualTime();
-    const server = serverWith();
-    const { k, ended } = keeper(server, { storage, locks, ...time });
+    const server = cookieServer();
+    const { k, ended } = keeper(server, time);
     await k.signIn('owner', 'a passphrase');
     await k.signOut();
-    expect(server.calls.at(-1)).toMatchObject({ method: 'POST', path: '/api/v1/auth/sign-out', authorization: 'Bearer tok-1' });
-    expect(storage.getItem(STORAGE_KEY)).toBeNull();
+    expect(server.calls.at(-1)).toEqual({ method: 'POST', path: '/api/v1/auth/sign-out', authorization: null, transport: 'cookie', body: undefined });
+    expect(server.jar.value).toBeUndefined();
     expect(k.token()).toBeUndefined();
-    await expect.poll(() => locks.held.size).toBe(0);
+    expect(k.signedIn).toBe(false);
     expect(time.pending()).toEqual([]);
     expect(ended).toEqual([]);
+    expect(await keeper(server).k.resume()).toEqual({ result: 'none' });
   });
 
   it('forgets here even when the server is unreachable or says the device is already revoked', async () => {
     for (const route of [() => Promise.reject(new TypeError('Failed to fetch')), () => problem(401, 'AUTH.TOKEN_REVOKED', 'Signed out')]) {
-      const storage = memoryStorage();
-      const { k, ended } = keeper(serverWith({ 'POST /api/v1/auth/sign-out': route as () => Response }), { storage, setTimer: () => () => {} });
+      const { k, ended } = keeper(cookieServer({ 'POST /api/v1/auth/sign-out': route as () => Response }), { setTimer: () => () => {} });
       await k.signIn('owner', 'a passphrase');
       await k.signOut();
-      expect(storage.getItem(STORAGE_KEY)).toBeNull();
+      expect(k.signedIn).toBe(false);
       expect(ended).toEqual([]);
     }
   });
@@ -387,15 +378,14 @@ describe('signing out', () => {
   it('a refresh answer that lands after signing out is dropped', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
-    const storage = memoryStorage();
-    const server = serverWith({ 'POST /api/v1/auth/refresh': async () => (await gate, json(200, pair(9))) });
-    const { k } = keeper(server, { storage, setTimer: () => () => {} });
+    const server = cookieServer({ 'POST /api/v1/auth/refresh': async () => (await gate, json(200, accessOnly(9))) });
+    const { k } = keeper(server, { setTimer: () => () => {} });
     await k.signIn('owner', 'a passphrase');
     const late = k.refresh();
     await k.signOut();
     release();
     await expect(late).rejects.toThrow();
     expect(k.token()).toBeUndefined();
-    expect(storage.getItem(STORAGE_KEY)).toBeNull();
+    expect(k.signedIn).toBe(false);
   });
 });

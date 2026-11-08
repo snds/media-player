@@ -93,15 +93,66 @@ export function answer(overrides: Partial<PlaybackAnswer> = {}): PlaybackAnswer 
   } as PlaybackAnswer;
 }
 
+/** A sign-in answer as the server sends it when it sets the cookie: access token `tok-n`, no refresh token. */
+export function accessOnly(n: number): components['schemas']['TokenSet'] {
+  const set: Partial<components['schemas']['TokenSet']> = { ...tokens, access_token: `tok-${n}` };
+  delete set.refresh_token;
+  return set as components['schemas']['TokenSet'];
+}
+
+/**
+ * The server's side of the sign-in cookie (WEB-105), with the browser's cookie jar folded in: `jar` is what
+ * the browser would hold. Sign-in with `X-Token-Transport` sets it; a refresh with the header and no body
+ * swaps it for the next one; sign-out with the header and no bearer token clears it. Answers hand out
+ * `tok-1`, `tok-2`, …, and a refresh numbers on from the cookie it swaps. `refreshes` lists the cookie each
+ * refresh used. Pass `routes` to replace any answer; the jar keeps working for the others. Several "tabs"
+ * or "reloads" share one by passing the same jar.
+ */
+export function cookieServer(routes: Record<string, Handler> = {}, jar: { value?: string | undefined; keep?: string | undefined } = {}) {
+  let next = 1;
+  const refreshes: string[] = [];
+  const server = fakeFetch({
+    'POST /api/v1/auth/password': (request) => {
+      const keep = request.headers.get('x-token-transport');
+      const n = next++;
+      if (!keep) return json(200, { ...tokens, access_token: `tok-${n}`, refresh_token: `mpr_${n}` });
+      jar.value = `mpr_${n}`;
+      jar.keep = keep;
+      return json(200, accessOnly(n));
+    },
+    'POST /api/v1/auth/refresh': (request, body) => {
+      if (!request.headers.get('x-token-transport') || body !== undefined) return problem(400, 'REQUEST.INVALID', 'Not a cookie refresh');
+      if (!jar.value) return problem(401, 'AUTH.TOKEN_INVALID', 'Not signed in');
+      refreshes.push(jar.value);
+      // Numbered on from the cookie, so a "reload" with a new fake but the same jar carries on counting.
+      const n = Number(jar.value.slice('mpr_'.length)) + 1;
+      jar.value = `mpr_${n}`;
+      return json(200, accessOnly(n));
+    },
+    'POST /api/v1/auth/sign-out': (request) => {
+      if (request.headers.get('x-token-transport') && !request.headers.get('authorization')) jar.value = undefined;
+      return new Response(null, { status: 204 });
+    },
+    ...routes,
+  });
+  return { ...server, jar, refreshes };
+}
+
 /** A fetch that answers from `routes`, keyed `METHOD /path`, and records every request. */
 export function fakeFetch(routes: Record<string, Handler>) {
-  const calls: { method: string; path: string; authorization: string | null; body: unknown }[] = [];
+  const calls: { method: string; path: string; authorization: string | null; transport: string | null; body: unknown }[] = [];
   const fetchFn = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = input instanceof Request ? input : new Request(input, init);
     const url = new URL(request.url);
     const text = request.method === 'GET' || request.method === 'DELETE' ? '' : await request.text();
     const body = text ? JSON.parse(text) : undefined;
-    calls.push({ method: request.method, path: url.pathname + url.search, authorization: request.headers.get('authorization'), body });
+    calls.push({
+      method: request.method,
+      path: url.pathname + url.search,
+      authorization: request.headers.get('authorization'),
+      transport: request.headers.get('x-token-transport'),
+      body,
+    });
     const handler = routes[`${request.method} ${url.pathname}`];
     return handler ? handler(request, body) : problem(404, 'NOT_FOUND', 'Not found');
   };

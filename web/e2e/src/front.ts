@@ -41,7 +41,9 @@ export async function startFront(serverOrigin: string, appDir: string, extra: Re
       req.on('end', () => {
         const body = Buffer.concat(chunks);
         const upstream = request(
-          { host: target.hostname, port: target.port, method: req.method, path: url, headers: { ...req.headers, host: target.host } },
+          // Host as the browser sent it, as a reverse proxy in front of the server keeps it, so the server's
+          // same-origin check on the sign-in cookie (WEB-105) sees this page's own origin.
+          { host: target.hostname, port: target.port, method: req.method, path: url, headers: { ...req.headers } },
           (answer) => {
             seen.push({
               method: req.method ?? 'GET',
