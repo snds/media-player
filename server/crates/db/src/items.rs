@@ -269,7 +269,8 @@ pub struct ContentRating {
 pub struct ItemFacts {
     /// Keys to find the item by, strongest first: IDs, then title and year. For a season or an
     /// episode they are within its parent, so `s1` is season 1 of whichever show it's in. Never
-    /// empty.
+    /// empty. A title key (`t:…`) after the first is the name's own reading: it finds only an item
+    /// whose title and year no NFO file, tags or person set.
     pub keys: Vec<String>,
     /// IDs in other catalogues, as `(provider, value)`, such as `("tmdb", "123")`.
     pub external_ids: Vec<(String, String)>,
@@ -456,6 +457,30 @@ enum FieldValue<'a> {
 
 fn full_key(kind: ItemKind, parent: Option<&str>, key: &str) -> String {
     format!("{}|{}|{key}", kind.as_str(), parent.unwrap_or(""))
+}
+
+/// A title-and-year key, as matching writes it (`t:<title>:<year>`), not an ID or a number.
+fn is_title_key(key: &str) -> bool {
+    key.starts_with("t:")
+}
+
+/// Whether an item's title or year came from something stronger than a file name: an NFO file,
+/// tags, or a person (a lock).
+async fn is_named_beyond_a_name(
+    tx: &mut Transaction<'static, Any>,
+    item_id: &str,
+) -> Result<bool, DbError> {
+    let count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM item_fields
+         WHERE item_id = $1 AND field IN ($2, $3) AND (source <> $4 OR is_locked <> 0)",
+    )
+    .bind(item_id)
+    .bind(ItemField::Title.as_str())
+    .bind(ItemField::Year.as_str())
+    .bind(FieldSource::Filename.as_str())
+    .fetch_one(&mut **tx)
+    .await?;
+    Ok(count > 0)
 }
 
 impl Db {
@@ -1206,7 +1231,8 @@ async fn resolve(
     facts: &ItemFacts,
     reuse: Option<String>,
 ) -> Result<(String, bool), DbError> {
-    for key in &facts.keys {
+    let first_title = facts.keys.iter().position(|k| is_title_key(k));
+    for (index, key) in facts.keys.iter().enumerate() {
         let found: Option<String> = sqlx::query_scalar(
             "SELECT item_id FROM item_keys WHERE library_id = $1 AND match_key = $2",
         )
@@ -1214,9 +1240,16 @@ async fn resolve(
         .bind(full_key(kind, parent, key))
         .fetch_optional(&mut **tx)
         .await?;
-        if let Some(id) = found {
-            return Ok((id, false));
+        let Some(id) = found else { continue };
+        // A title key after the first is the name's own reading, kept so a version found by
+        // its name alone joins an item an NFO renamed. This file's NFO or tags named it
+        // otherwise, so the name finds an item only if nothing stronger than a name named that
+        // one too. Two `clip.mkv` files whose NFO files name two films stay two films.
+        let is_name_only = is_title_key(key) && first_title.is_some_and(|first| index > first);
+        if is_name_only && is_named_beyond_a_name(tx, &id).await? {
+            continue;
         }
+        return Ok((id, false));
     }
     let id = reuse.unwrap_or_else(|| new_id("itm"));
     let now = now_ms();
