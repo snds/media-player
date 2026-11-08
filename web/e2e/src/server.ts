@@ -67,8 +67,11 @@ export interface RunningServer {
   stop(): Promise<void>;
 }
 
-/** Starts the binary on 127.0.0.1 with a port the system picks, and waits for its startup notice. */
-export async function startServer(bin: string, ffprobe: string): Promise<RunningServer> {
+/**
+ * Starts the binary on 127.0.0.1 with a port the system picks, and waits for its startup notice. `settings`
+ * adds config variables for this run, such as `MP_SERVER_DISCOVERY__ADVERTISE`.
+ */
+export async function startServer(bin: string, ffprobe: string, settings: Record<string, string> = {}): Promise<RunningServer> {
   const root = mkdtempSync(path.join(tmpdir(), 'mp-e2e-'));
   const dataDir = path.join(root, 'data');
   const mediaDir = path.join(root, 'media', 'films');
@@ -82,6 +85,7 @@ export async function startServer(bin: string, ffprobe: string): Promise<Running
       MP_SERVER_SERVER__DATA_DIR: dataDir,
       MP_SERVER_SCAN__FFPROBE_PATH: ffprobe,
       MP_SERVER_LOGGING__LEVEL: 'info',
+      ...settings,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
