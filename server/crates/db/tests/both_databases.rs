@@ -850,6 +850,7 @@ async fn pairing_queue(db: &Db) {
             request_id: id.into(),
             model: Some("TV 4K".into()),
             requester_address: address.into(),
+            requester_group: address.into(),
         }),
     };
     db.insert_device_code(&code(1, None)).await.unwrap();

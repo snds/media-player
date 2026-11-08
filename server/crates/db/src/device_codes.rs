@@ -35,6 +35,8 @@ pub struct LanRequest {
     pub request_id: String,
     pub model: Option<String>,
     pub requester_address: String,
+    /// The address as limits count it: an IPv6 address as its /64 (SRV-262).
+    pub requester_group: String,
 }
 
 /// A device code to store.
@@ -62,8 +64,8 @@ impl Db {
         sqlx::query(
             "INSERT INTO device_codes (device_code_hash, user_code, device_name, platform, state,
                  poll_interval_secs, created_at_ms, expires_at_ms, origin, request_id, model,
-                 requester_address)
-             VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, $8, $9, $10, $11)",
+                 requester_address, requester_group)
+             VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, $8, $9, $10, $11, $12)",
         )
         .bind(code.device_code_hash.as_str())
         .bind(code.user_code.as_str())
@@ -76,6 +78,7 @@ impl Db {
         .bind(code.lan.as_ref().map(|l| l.request_id.as_str()))
         .bind(code.lan.as_ref().and_then(|l| l.model.as_deref()))
         .bind(code.lan.as_ref().map(|l| l.requester_address.as_str()))
+        .bind(code.lan.as_ref().map(|l| l.requester_group.as_str()))
         .execute(&self.pool)
         .await
         .map_err(map_unique)?;
@@ -203,7 +206,8 @@ impl Db {
             == 1)
     }
 
-    /// How many requests wait in the admin queue now: all of them, or those from one address.
+    /// How many requests wait in the admin queue now: all of them, or those from one address group (an
+    /// IPv6 address counts as its /64, SRV-262).
     pub async fn pending_lan_request_count(
         &self,
         address: Option<&str>,
@@ -213,7 +217,7 @@ impl Db {
             Some(address) => sqlx::query_scalar::<_, i64>(
                 "SELECT COUNT(*) FROM device_codes
                  WHERE origin = 'lan' AND state = 'pending' AND expires_at_ms > $1
-                   AND requester_address = $2",
+                   AND requester_group = $2",
             )
             .bind(now)
             .bind(address.to_owned()),

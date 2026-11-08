@@ -219,3 +219,17 @@ export function fakeFetch(routes: Record<string, Handler>) {
   };
   return { fetch: fetchFn as typeof globalThis.fetch, calls };
 }
+
+/** A playback session as the admin list shows it (WEB-076): direct play of the clip on another device, unless told otherwise. */
+export function sessionSummary(over: Partial<components['schemas']['PlaybackSessionSummary']> = {}): components['schemas']['PlaybackSessionSummary'] {
+  return {
+    id: 'ses_1',
+    user_id: 'usr_1',
+    profile_id: 'prf_1',
+    device_id: 'dev_2',
+    file_id: 'file_1',
+    started_at: '2026-11-08T10:00:00Z',
+    runs_ffmpeg: false,
+    ...over,
+  };
+}

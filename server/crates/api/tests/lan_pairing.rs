@@ -288,8 +288,8 @@ async fn only_local_addresses_may_ask_and_only_while_the_server_announces_itself
         "203.0.113.9",
         "100.64.0.1",
         "8.8.8.8",
-        "[2001:db8::1]",
-        "[::ffff:8.8.8.8]",
+        "2001:db8::1",
+        "::ffff:8.8.8.8",
     ] {
         let (status, headers, body) = ask(&app, tv("TV"), Some(address)).await;
         assert_eq!(status, StatusCode::FORBIDDEN, "{address}: {body}");
@@ -304,15 +304,43 @@ async fn only_local_addresses_may_ask_and_only_while_the_server_announces_itself
         "10.1.2.3",
         "172.16.0.9",
         "169.254.3.4",
-        "[fd00::7]",
-        "[fe80::1]",
-        "[::1]",
-        "[::ffff:192.168.1.9]",
+        "fd00::7",
+        "fe80::1",
+        "::1",
+        "::ffff:192.168.1.9",
     ] {
         let (status, _, body) = ask(&app, tv("TV"), Some(address)).await;
         assert_eq!(status, StatusCode::CREATED, "{address}: {body}");
     }
     assert_eq!(queue(&app).await.len(), 8);
+}
+
+/// SRV-262: an IPv6 /64 is one caller, so a device can't fill the queue by changing its address.
+#[tokio::test]
+async fn addresses_in_one_ipv6_slash_64_share_one_place_in_the_queue() {
+    let app = app().await;
+    for n in 0..mp_auth::MAX_QUEUED_PER_ADDRESS {
+        queued(&app, "TV", &format!("fd00:1:2:3::{}", n + 1)).await;
+    }
+    let (status, headers, body) = ask(&app, tv("TV"), Some("fd00:1:2:3:ffff::9")).await;
+    assert_problem(
+        &headers,
+        &body,
+        StatusCode::TOO_MANY_REQUESTS,
+        "DEVICE.TOO_MANY_PENDING",
+    );
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    // Another /64 is another caller, and the queue still shows each device's own address.
+    queued(&app, "TV", "fd00:1:2:4::1").await;
+    let addresses: Vec<String> = queue(&app)
+        .await
+        .iter()
+        .map(|r| r["address"].as_str().unwrap().to_owned())
+        .collect();
+    assert!(
+        addresses.contains(&"fd00:1:2:3::2".to_owned()),
+        "{addresses:?}"
+    );
 }
 
 #[tokio::test]

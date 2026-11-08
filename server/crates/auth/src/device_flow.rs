@@ -22,7 +22,7 @@ use crate::secret::{
     normalize_user_code,
 };
 use crate::service::{Auth, DeviceInfo, IssuedTokens, clean_name, new_pair};
-use crate::{AuthError, DeviceCodeProblem};
+use crate::{AuthError, DeviceCodeProblem, address_group};
 
 /// Codes last 10 minutes (RFC 8628's example figure, and the threat model's "minutes-long life").
 pub const CODE_LIFE_SECS: i64 = 10 * 60;
@@ -112,7 +112,7 @@ impl Auth {
 
     /// A device on the local network asks to pair and waits in the admin queue (SRV-039). The caller
     /// checks the address is local. On top of the limits for any code, the queue holds at most
-    /// [`MAX_QUEUED_PER_ADDRESS`] from one address and [`MAX_QUEUED_REQUESTS`] in all.
+    /// [`MAX_QUEUED_PER_ADDRESS`] from one address (an IPv6 /64 counts as one) and [`MAX_QUEUED_REQUESTS`] in all.
     pub async fn start_lan_request(
         &self,
         device: DeviceInfo,
@@ -126,12 +126,11 @@ impl Auth {
             .map(|m| clean_name("model", m))
             .transpose()?;
         let now = now_ms();
+        // Counted per address group, like every other limit per address (SRV-262).
+        let group = address_group(address);
         remove_expired(&self.db, now).await?;
         let full = self.db.pending_lan_request_count(None, now).await? >= MAX_QUEUED_REQUESTS
-            || self
-                .db
-                .pending_lan_request_count(Some(address), now)
-                .await?
+            || self.db.pending_lan_request_count(Some(&group), now).await?
                 >= MAX_QUEUED_PER_ADDRESS;
         if full {
             return Err(AuthError::DeviceCode(DeviceCodeProblem::TooManyPending));
@@ -141,6 +140,7 @@ impl Auth {
             request_id: request_id.clone(),
             model,
             requester_address: address.to_string(),
+            requester_group: group,
         };
         let started = self
             .store_code(name, platform, Some(lan), address, now)
@@ -159,7 +159,7 @@ impl Auth {
         address: &str,
         now: i64,
     ) -> Result<StartedDeviceCode, AuthError> {
-        let key = format!("devstart:{address}");
+        let key = format!("devstart:{}", address_group(address));
         self.check_locks(&[&key], now).await?;
         self.count_failure(&key, STARTS_PER_ADDRESS, now).await?;
         remove_expired(&self.db, now).await?;
@@ -290,7 +290,7 @@ impl Auth {
         principal.require(Permission::ApproveDevices)?;
         let now = now_ms();
         let by_user = format!("devcode:user:{}", principal.user_id);
-        let by_address = format!("devcode:addr:{address}");
+        let by_address = format!("devcode:addr:{}", address_group(address));
         self.check_locks(&[&by_user, &by_address], now).await?;
         let code = normalize_user_code(typed_code);
         match self.db.pending_device_code(&code, now).await? {

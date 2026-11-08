@@ -364,7 +364,7 @@ _Added 2026-11-08 with [SRV-039](../backlog/server.md). Code: `server/crates/api
 
 **Rules (threat model INV-9):**
 - Only loopback, private and link-local addresses may ask, and only while `discovery.advertise` is on. Anything else gets `403` with `DEVICE.LAN_PAIRING_UNAVAILABLE`, and the device should offer the code flow.
-- Each address has `limits.pairing_requests_per_address` tries a window, on top of `limits.device_codes_per_address`. The queue holds 3 requests per address and 20 in all, and past that answers `429` with `DEVICE.TOO_MANY_PENDING`.
+- Each address has `limits.pairing_requests_per_address` tries a window, on top of `limits.device_codes_per_address`. The queue holds 3 requests per address and 20 in all (an IPv6 address counts as its /64 for both, SRV-262), and past that answers `429` with `DEVICE.TOO_MANY_PENDING`.
 - The queue shows the device's claims, its address, its short code and `same_name_count`. It never shows the device's secret. An admin screen should show the code and ask the person to check it matches the TV, and warn when `same_name_count` is above 0.
 - Approving binds one profile and gives the device none of the approver's rights, through the same code as approving a typed code. A queued request can also be answered by its typed code, and it leaves the queue then.
 - Requests last 10 minutes. Running out sends no event, so a screen drops a row at its `expires_at`.

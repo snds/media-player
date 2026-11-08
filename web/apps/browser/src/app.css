@@ -365,3 +365,49 @@ body {
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--size-radius-md);
 }
+
+/* The admin overview (WEB-076): a plain table of sessions that scrolls sideways on a narrow screen. */
+.app__table-scroll {
+  overflow-x: auto;
+}
+
+.app__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font: var(--type-body);
+  letter-spacing: var(--type-body-letter-spacing);
+}
+
+.app__table th,
+.app__table td {
+  padding: var(--size-space-xs) var(--size-space-sm);
+  border-block-end: 1px solid var(--color-border-subtle);
+  text-align: start;
+  vertical-align: top;
+}
+
+.app__table thead th {
+  color: var(--color-text-secondary);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-letter-spacing);
+}
+
+.app__table tbody th {
+  font-weight: inherit;
+}
+
+.app__meter {
+  inline-size: 100%;
+  block-size: var(--size-space-md);
+  accent-color: var(--color-accent);
+}
+
+/* Read by screen readers, not drawn. */
+.app__visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -21,7 +21,9 @@
 //!
 //! The address is the socket's peer. `X-Forwarded-For` is read only when that peer is one of
 //! `server.trusted_proxies`, and then only as far back as the proxies listed there go, so a client
-//! can't choose its own address by sending the header (RA-7).
+//! can't choose its own address by sending the header (RA-7). Limits per address count an IPv6
+//! address as its /64, since one line can pick any address in it, and an IPv4 address as itself
+//! ([`mp_auth::address_group`], SRV-262).
 //!
 //! Memory is bounded. The limiter remembers at most `limits.tracked_keys` callers. When it's full, it
 //! first forgets every caller whose window has ended, and if that isn't enough, the eighth of them
@@ -37,6 +39,7 @@ use axum::extract::{ConnectInfo, Request, State};
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use mp_auth::address_group;
 use mp_config::{Limits, ProxyRange};
 
 use crate::AppState;
@@ -179,6 +182,19 @@ impl Limit {
         }
     }
 
+    /// Whether this limit counts addresses, which are grouped by [`address_group`].
+    fn counts_addresses(self) -> bool {
+        matches!(
+            self,
+            Limit::AnonymousPerAddress
+                | Limit::SignInPerAddress
+                | Limit::DeviceCodesPerAddress
+                | Limit::PasswordPerAddress
+                | Limit::EventTicketsPerAddress
+                | Limit::PairingRequestsPerAddress
+        )
+    }
+
     fn allowed(self, limits: &Limits) -> u32 {
         match self {
             Limit::ApiPerDevice => limits.api_per_device,
@@ -197,12 +213,17 @@ impl Limit {
 }
 
 /// Counts one request against each `(limit, who)` in turn, and refuses at the first one that's full.
-/// `who` is an address, an account or a device, whichever the limit counts.
+/// `who` is an address, an account or a device, whichever the limit counts. An address is counted
+/// under its [`address_group`], so every address in one IPv6 /64 shares a count.
 pub(crate) fn enforce(state: &AppState, checks: &[(Limit, &str)]) -> Result<(), ApiError> {
     let config = state.config.get();
     let window = Duration::from_secs(config.limits.window_secs);
     for (limit, who) in checks {
-        let key = format!("{}:{who}", limit.setting());
+        let key = if limit.counts_addresses() {
+            format!("{}:{}", limit.setting(), address_group(who))
+        } else {
+            format!("{}:{who}", limit.setting())
+        };
         state
             .limiter
             .hit(&key, limit.allowed(&config.limits), window)
@@ -472,6 +493,29 @@ mod tests {
             client_ip(ip("::ffff:203.0.113.9"), &HeaderMap::new(), &[]),
             ip("203.0.113.9")
         );
+    }
+
+    #[test]
+    fn every_limit_per_address_groups_addresses() {
+        let all = [
+            Limit::ApiPerDevice,
+            Limit::AnonymousPerAddress,
+            Limit::SignInPerAddress,
+            Limit::SignInPerAccount,
+            Limit::DeviceCodesPerAddress,
+            Limit::DeviceCodesPerAccount,
+            Limit::PasswordPerAddress,
+            Limit::PasswordPerAccount,
+            Limit::EventTicketsPerAddress,
+            Limit::EventTicketsPerAccount,
+        ];
+        for limit in all {
+            assert_eq!(
+                limit.counts_addresses(),
+                limit.setting().ends_with("_per_address"),
+                "{limit:?}"
+            );
+        }
     }
 
     #[test]

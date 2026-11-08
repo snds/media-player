@@ -9,6 +9,8 @@
 mod common;
 
 use std::net::SocketAddr;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use axum::http::StatusCode;
@@ -865,16 +867,21 @@ async fn a_client_that_stops_reading_is_dropped_at_its_queue_bound_and_a_reader_
         .await
         .2;
 
-    // The reader counts every scan event it gets.
+    // The reader counts every scan event it gets, and shows how far it has got.
     let mut reader = connect(&app, address, &owner).await;
-    let counted = tokio::spawn(async move {
-        let mut seen = 0u64;
-        loop {
-            let event = next_event(&mut reader).await;
-            if event["type"] == "library.scan_progressed" {
-                seen += 1;
-                if event["data"]["scan"]["state"] == "finished" {
-                    return (seen, reader);
+    let read = Arc::new(AtomicU64::new(0));
+    let counted = tokio::spawn({
+        let read = read.clone();
+        async move {
+            let mut seen = 0u64;
+            loop {
+                let event = next_event(&mut reader).await;
+                if event["type"] == "library.scan_progressed" {
+                    seen += 1;
+                    read.store(seen, Ordering::SeqCst);
+                    if event["data"]["scan"]["state"] == "finished" {
+                        return (seen, reader);
+                    }
                 }
             }
         }
@@ -889,23 +896,29 @@ async fn a_client_that_stops_reading_is_dropped_at_its_queue_bound_and_a_reader_
         .unwrap();
     wait_for("two connections", || app.events.bus.subscriptions() == 2).await;
 
-    // Large events, paced so a reader keeps up, until the stuck one is dropped: its socket fills, then its
-    // queue, which never grows past 16.
+    // Large events until the stuck one is dropped: its socket fills, then its queue, which never grows
+    // past 16. Each is published only once the reader has read all but `AHEAD` of the ones before, so at
+    // most `AHEAD` (half its queue) are ever on their way to the reader. However slowly this machine runs
+    // the reader, its queue can't fill, and only the client that stopped reading can be dropped. Pacing by
+    // the clock instead let a busy CI runner drop the reader as too slow.
+    const AHEAD: u64 = 8;
     let padding = "j".repeat(4096);
     let mut sent = 0u64;
     while app.events.bus.subscriptions() == 2 {
         assert!(sent < 20_000, "the stuck client was never dropped");
-        for _ in 0..4 {
-            app.events.bus.publish(Event::ScanProgressed(ScanProgress {
-                library_id: library_id.clone(),
-                job_id: Some(padding.clone()),
-                state: ScanState::Running,
-                files_seen: sent,
-                files_done: sent,
-            }));
-            sent += 1;
+        let deadline = Instant::now() + WAIT;
+        while sent - read.load(Ordering::SeqCst) >= AHEAD {
+            assert!(Instant::now() < deadline, "the reader stopped reading");
+            tokio::task::yield_now().await;
         }
-        tokio::time::sleep(Duration::from_millis(1)).await;
+        app.events.bus.publish(Event::ScanProgressed(ScanProgress {
+            library_id: library_id.clone(),
+            job_id: Some(padding.clone()),
+            state: ScanState::Running,
+            files_seen: sent,
+            files_done: sent,
+        }));
+        sent += 1;
     }
     assert_eq!(app.events.bus.subscriptions(), 1);
     // The reader is still there, and got every one.

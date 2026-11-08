@@ -1,7 +1,8 @@
 //! SRV-026: rate limits. Each limit trips at its count with a `429`, `Retry-After` and the
 //! `REQUEST.RATE_LIMITED` problem, and lets requests through again once its window ends. Media reads
 //! are never counted. A forged `X-Forwarded-For` changes nothing unless its sender is a trusted proxy.
-//! The limiter's memory stays under its cap however many addresses call.
+//! The limiter's memory stays under its cap however many addresses call. Every IPv6 address in one
+//! /64 shares a count (SRV-262).
 //!
 //! Windows here are one second long, so recovery is checked by waiting just over a second.
 
@@ -216,6 +217,13 @@ async fn asking_to_pair_from_the_local_network_is_limited_per_address() {
     // The refused one wasn't queued.
     let (_, _, queue) = app.get("/api/v1/pairing-requests").await;
     assert_eq!(queue["items"].as_array().unwrap().len(), 3);
+    // An IPv6 /64 counts as one caller (SRV-262): a new address in it doesn't start a new count.
+    for address in ["fd00:9:9:9::1", "fd00:9:9:9::2"] {
+        let (status, _, body) = app.request(ask(address)).await;
+        assert_eq!(status, StatusCode::CREATED, "{body}");
+    }
+    let (status, headers, body) = app.request(ask("fd00:9:9:9:abcd::3")).await;
+    assert_limited(status, &headers, &body);
     next_window().await;
     let (status, _, body) = app.request(ask(neighbour)).await;
     assert_eq!(status, StatusCode::CREATED, "{body}");
@@ -538,6 +546,80 @@ async fn behind_a_trusted_proxy_each_client_has_its_own_count() {
         StatusCode::TOO_MANY_REQUESTS,
         "counted as 203.0.113.50"
     );
+}
+
+#[tokio::test]
+async fn one_ipv6_slash_64_shares_one_limit() {
+    let app = common::claimed(limits("sign_in_per_address = 2")).await;
+    app.create_user("m", "member").await;
+    // Two addresses in 2001:db8:1:2::/64 use up one count between them.
+    for address in ["2001:db8:1:2::1", "2001:db8:1:2:aaaa:bbbb:cccc:dddd"] {
+        let (status, _, body) = sign_in_from(&app, "m", "wrong password", address).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{address}: {body}");
+    }
+    let (status, headers, body) =
+        sign_in_from(&app, "m", PASSWORD, "2001:db8:1:2:ffff:ffff:ffff:ffff").await;
+    assert_limited(status, &headers, &body);
+    // The next /64 along has its own count.
+    let (status, _, body) = sign_in_from(&app, "m", PASSWORD, "2001:db8:1:3::1").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+}
+
+#[tokio::test]
+async fn ipv4_written_as_ipv6_is_the_same_caller_and_ipv4_stays_per_address() {
+    let app = common::claimed(limits("anonymous_per_address = 2")).await;
+    for peer in ["203.0.113.9", "::ffff:203.0.113.9"] {
+        let (status, _, _) = app
+            .request(App::build(
+                "GET",
+                "/.well-known/server",
+                None,
+                None,
+                Some(peer),
+            ))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{peer}");
+    }
+    let (status, headers, body) = app
+        .request(App::build(
+            "GET",
+            "/.well-known/server",
+            None,
+            None,
+            Some("::ffff:203.0.113.9"),
+        ))
+        .await;
+    assert_limited(status, &headers, &body);
+    let (status, _, _) = app
+        .request(App::build(
+            "GET",
+            "/.well-known/server",
+            None,
+            None,
+            Some("203.0.113.10"),
+        ))
+        .await;
+    assert_eq!(status, StatusCode::OK, "the next IPv4 address counts alone");
+}
+
+#[tokio::test]
+async fn ipv6_clients_a_trusted_proxy_names_are_grouped_by_slash_64() {
+    let proxy = "10.0.0.2";
+    let app = common::claimed(with_proxies("10.0.0.0/8", "anonymous_per_address = 2")).await;
+    for client in ["2001:db8:5:6::1", "2001:db8:5:6::2"] {
+        let (status, _, _) = app
+            .request(forwarded("/.well-known/server", proxy, client))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{client}");
+    }
+    let (status, headers, body) = app
+        .request(forwarded("/.well-known/server", proxy, "2001:db8:5:6::3"))
+        .await;
+    assert_limited(status, &headers, &body);
+    let (status, _, _) = app
+        .request(forwarded("/.well-known/server", proxy, "2001:db8:5:7::1"))
+        .await;
+    assert_eq!(status, StatusCode::OK, "another /64 counts alone");
 }
 
 #[tokio::test]
