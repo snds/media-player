@@ -134,6 +134,27 @@ test("signing out erases every entry, set-aside copies too", async () => {
   await context.close();
 });
 
+test("the refresh token goes to the host's secure store, never IndexedDB, and sign-out deletes it", async () => {
+  const context = await browser.newContext();
+  const p = await page(context);
+  await t(p, "open", { name: "tokens" });
+  await t(p, "useSecureStore");
+  const access = "plain-access-token-71c0";
+  const refresh = "plain-refresh-token-5e9a";
+  await t(p, "dispatch", { type: "signedIn", serverUrl: "http://127.0.0.1:9", accessToken: access, refreshToken: refresh });
+  await t(p, "progress", "film", 300);
+  const kept = await t(p, "secure");
+  assert.deepEqual(kept.entries, { "mp.core.refresh-token": refresh });
+  const entries = JSON.stringify(await t(p, "entries", "tokens"));
+  assert.ok(!entries.includes(access) && !entries.includes(refresh), entries);
+
+  await t(p, "dispatch", { type: "signOut", forgetUnsent: true });
+  const after = await t(p, "secure");
+  assert.deepEqual(after.entries, {}, "deleted at sign-out");
+  assert.ok(after.calls.includes("delete mp.core.refresh-token"), after.calls.join(", "));
+  await context.close();
+});
+
 test("a shared-computer sign-in keeps nothing in the browser", async () => {
   const context = await browser.newContext();
   const p = await page(context);

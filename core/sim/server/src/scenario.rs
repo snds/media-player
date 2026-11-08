@@ -166,6 +166,9 @@ struct State {
     next_sync_device: u64,
     /// Every pushed event, in arrival order. A pull cursor is a place in this list.
     sync_log: Vec<Value>,
+    /// The access token issued with each refresh token, so a refresh keeps the device's sync
+    /// numbers, as the server does.
+    pairs: BTreeMap<String, String>,
 }
 
 /// One device, as sync sees it.
@@ -316,6 +319,7 @@ impl FakeApi {
                 sync_who: BTreeMap::from([(kept_tokens().0, kept_who())]),
                 next_sync_device: kept_who().devices[0] + 1,
                 sync_log: Vec::new(),
+                pairs: BTreeMap::from([(kept_tokens().1, kept_tokens().0)]),
             }),
             violations: Mutex::new(Vec::new()),
             events: Arc::new(EventHub::new(spec)),
@@ -443,9 +447,14 @@ impl FakeApi {
                     .unwrap_or_default()
                     .to_owned();
                 if state.tokens.refresh_ok.remove(&token) {
-                    // Rotated: the old one can't be used twice.
+                    // Rotated: the old one can't be used twice. The device stays the same.
+                    let who = state
+                        .pairs
+                        .get(&token)
+                        .and_then(|access| state.sync_who.get(access))
+                        .cloned();
                     state.tokens.refresh_revoked.insert(token);
-                    Answer::ok(200, issue(state))
+                    Answer::ok(200, issue_as(state, who))
                 } else if state.tokens.refresh_revoked.contains(&token) {
                     Answer::ok(401, revoked(n))
                 } else {
@@ -474,6 +483,17 @@ impl FakeApi {
                 if let Some(token) = bearer(seen) {
                     state.tokens.access_ok.remove(token);
                     state.tokens.access_revoked.insert(token.to_owned());
+                    // Like the server: the device's refresh token stops working too.
+                    let paired: Vec<String> = state
+                        .pairs
+                        .iter()
+                        .filter(|(_, access)| *access == token)
+                        .map(|(refresh, _)| refresh.clone())
+                        .collect();
+                    for refresh in paired {
+                        state.tokens.refresh_ok.remove(&refresh);
+                        state.tokens.refresh_revoked.insert(refresh);
+                    }
                 }
                 // Like the server: signing out closes the device's event channel.
                 self.events.close(4001, "signed_out", Some("signed_out"));
@@ -737,6 +757,26 @@ impl FakeApi {
             .and_then(|s| s.progress.clone())
     }
 
+    /// Every access token issued so far runs out now: the next call with one gets
+    /// `401 AUTH.TOKEN_EXPIRED`, and its refresh token still works (CORE-024).
+    pub fn expire_access_tokens(&self) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let tokens = &mut state.tokens;
+        tokens
+            .access_expired
+            .extend(std::mem::take(&mut tokens.access_ok));
+    }
+
+    /// Every refresh token issued so far stops working, as when an admin signs the device out:
+    /// refreshing with one gets `401 AUTH.TOKEN_REVOKED`.
+    pub fn revoke_refresh_tokens(&self) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let tokens = &mut state.tokens;
+        tokens
+            .refresh_revoked
+            .extend(std::mem::take(&mut tokens.refresh_ok));
+    }
+
     /// A fresh access token for another profile on the same server, for checking that one
     /// profile can't touch another's session.
     pub fn other_profile_token(&self) -> String {
@@ -933,8 +973,13 @@ fn check_token(tokens: &Tokens, n: u32, seen: &Seen) -> Result<(), Answer> {
     }
 }
 
-/// A fresh token pair, from the example with new token values.
+/// A fresh token pair for a new device, from the example with new token values.
 fn issue(state: &mut State) -> Value {
+    issue_as(state, None)
+}
+
+/// A fresh token pair for the device `who`, or a new device.
+fn issue_as(state: &mut State, who: Option<SyncWho>) -> Value {
     state.issued += 1;
     let n = state.issued;
     let mut t = example("TokenSet");
@@ -944,19 +989,19 @@ fn issue(state: &mut State) -> Value {
     state.tokens.refresh_ok.insert(refresh.clone());
     t["access_token"] = json!(access);
     t["refresh_token"] = json!(refresh);
-    // Each new pair is a new device here, with its own sync number.
-    let device = state.next_sync_device;
-    state.next_sync_device += 1;
-    let profile = kept_who().profile;
-    t["sync_device_id"] = json!(device);
-    t["profile_sync_id"] = json!(profile);
-    state.sync_who.insert(
-        access,
+    state.pairs.insert(refresh, access.clone());
+    // A sign-in is a new device here, with its own sync number; a refresh keeps its device.
+    let who = who.unwrap_or_else(|| {
+        let device = state.next_sync_device;
+        state.next_sync_device += 1;
         SyncWho {
             devices: vec![device],
-            profile,
-        },
-    );
+            profile: kept_who().profile,
+        }
+    });
+    t["sync_device_id"] = json!(who.devices[0]);
+    t["profile_sync_id"] = json!(who.profile);
+    state.sync_who.insert(access, who);
     t
 }
 

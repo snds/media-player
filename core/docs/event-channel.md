@@ -38,7 +38,7 @@ The decoder reads only the `data` member a known type names, and ignores fields 
 | Nothing heard for `idle_timeout_secs`, not even a ping | Drop it and reconnect |
 | Close 4001 `signed_out`, or `connection.closing` saying so | Stop for good |
 | Close 4002 `replaced`, or `connection.closing` saying so | Stop for good |
-| Upgrade refused with `401` | Stop: sign in or refresh, then open it again |
+| Upgrade refused with `401` | Refresh the access token once and try once more (CORE-024). Refused again, or nothing to refresh with: stop; sign in, then open it again |
 | Upgrade refused with `403`, or an address this transport can't reach (`https://`) | Stop |
 
 - **The wait** before attempt `n` is half of `min(60 s, 1 s × 2^(n-1))`, plus a random part of the other half. It never drops below half, so a server that keeps refusing isn't hammered, and the random part spreads devices out.
@@ -74,4 +74,3 @@ The decoder reads only the `data` member a known type names, and ignores fields 
 - **TLS.** Like the HTTP transport, the channel speaks plain `ws://` only.
 - **A sync round runs on the channel's thread**, so pings wait while it pulls. A long catch-up could take the connection past the server's idle limit, and the channel would then reconnect.
 - **A browser host** still holds its own WebSocket, and `SyncNow` needs a native transport (sync rules section 11).
-- **Refreshing a token** after a `401` is the app's job until CORE-024.

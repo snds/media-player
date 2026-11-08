@@ -21,12 +21,16 @@
 //! - **The access token is a secret.** It is kept in memory only, never saved, and blanked
 //!   from every log line, problem text and `Debug` output the core makes. Sign-out overwrites
 //!   the core's copies with zeros.
+//! - **Both clients refresh by themselves** (CORE-024), through one refresher per link, so the
+//!   sync round, the event channel and live progress reports cause one refresh between them.
+//!   The rules are in [`crate::auth`].
 
+use crate::auth::{HostTokens, Keeper};
 use crate::local::{Binding, LocalStore};
 use crate::types::*;
 use core_api_client::events::{ChannelSettings, EventChannel, EventSink};
 use core_api_client::sync::SyncCallError;
-use core_api_client::{ApiClient, ApiError, PlainHttp, RetryPolicy};
+use core_api_client::{ApiClient, ApiError, PlainHttp, Refresher, RetryPolicy, TokenRefresher};
 use core_sync::{
     Change, ClockState, DeviceId, EngineConfig, Event, Payload, ProfileId, SyncEngine, SyncStore,
 };
@@ -40,33 +44,50 @@ pub(crate) struct ServerLink {
     /// The same server and token, for live progress reports (`crate::report`). It tries each
     /// request once, with a short timeout: the reporter waits between failures itself.
     pub report: Arc<ApiClient<PlainHttp>>,
+    /// Refreshes for both clients, once for many callers (CORE-024).
+    pub refresher: Arc<TokenRefresher<PlainHttp>>,
 }
 
 impl ServerLink {
-    pub fn new(url: String, access_token: String) -> ServerLink {
+    /// `access_token` is `None` after a restart, when only the refresh token in secure storage
+    /// is left: the first call then refreshes.
+    pub fn new(url: String, access_token: Option<String>, tokens: &Arc<HostTokens>) -> ServerLink {
+        let refresher = Arc::new(TokenRefresher::new(
+            ApiClient::new(&url, PlainHttp::default()),
+            Box::new(Keeper(Arc::clone(tokens))),
+        ));
         let client = ApiClient::new(&url, PlainHttp::default());
-        client.set_access_token(Some(access_token.clone()));
         let report = ApiClient::new(&url, PlainHttp::default()).with_policy(RetryPolicy {
             max_attempts: 1,
             request_timeout: std::time::Duration::from_secs(5),
             ..RetryPolicy::default()
         });
-        report.set_access_token(Some(access_token));
-        ServerLink {
+        for c in [&client, &report] {
+            c.set_refresher(Some(Arc::clone(&refresher) as Arc<dyn Refresher>));
+        }
+        let link = ServerLink {
             url,
             client: Arc::new(client),
             report: Arc::new(report),
+            refresher,
+        };
+        if let Some(token) = access_token {
+            link.set_access_token(token);
         }
+        link
     }
 
     pub fn set_access_token(&self, access_token: String) {
+        self.refresher.use_token(&access_token);
         self.client.set_access_token(Some(access_token.clone()));
         self.report.set_access_token(Some(access_token));
     }
 
-    /// Drops the token from both clients, overwriting it first (CORE-169). A thread still
-    /// holding a client, such as an event channel on its way out, then has no token to send.
+    /// Drops the token from both clients, overwriting it first (CORE-169), and refreshes no more.
+    /// A thread still holding a client, such as an event channel on its way out, then has no
+    /// token to send and can't get one.
     pub fn forget_token(&self) {
+        self.refresher.end(ApiError::NotSignedIn);
         self.client.set_access_token(None);
         self.report.set_access_token(None);
     }
