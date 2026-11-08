@@ -44,7 +44,11 @@ export type LiveEvent =
       change: SessionChange;
       playState: PlayState;
       positionMs: number;
-    };
+    }
+  | { type: 'server.health_changed'; check: HealthCheck; status: string };
+
+/** Which health check changed (SRV-048). `other` for a check added later; the card reads them all again anyway. */
+export type HealthCheck = components['schemas']['HealthCheckView'] | 'other';
 
 /** What happened to a playback session (SRV-292). `changed` for a change added later. */
 export type SessionChange = components['schemas']['SessionChangeView'] | 'changed';
@@ -69,6 +73,7 @@ const PAIRING_CHANGES: readonly string[] = ['requested', 'approved', 'denied'];
 const SESSION_CHANGES: readonly string[] = ['started', 'state_changed', 'position', 'ended'];
 const LIBRARY_CHANGES: readonly string[] = ['created', 'updated', 'folders_changed', 'deleted'];
 const PLAY_STATES: readonly string[] = ['not_reported', 'playing', 'paused', 'buffering'];
+const HEALTH_CHECKS: readonly string[] = ['file_watching'];
 
 function changedItem(v: unknown): ChangedItem | undefined {
   if (!isObj(v)) return undefined;
@@ -186,6 +191,14 @@ export function decodeEvent(raw: unknown): LiveEvent | undefined {
         playState: typeof playState === 'string' && PLAY_STATES.includes(playState) ? (playState as PlayState) : 'not_reported',
         positionMs,
       };
+    }
+    case 'server.health_changed': {
+      const health = data['health'];
+      if (!isObj(health)) return undefined;
+      const check = str(health['check']);
+      const status = str(health['status']);
+      if (!check || !status) return undefined;
+      return { type: 'server.health_changed', check: HEALTH_CHECKS.includes(check) ? (check as HealthCheck) : 'other', status };
     }
     default:
       return undefined;

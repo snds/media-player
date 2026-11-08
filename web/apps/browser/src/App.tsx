@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, lazy, Match, onCleanup, onMount, Show, Suspense, Switch, untrack, type JSX } from 'solid-js';
 import { ApiProblem, type Library, type MediaFile, type StartPlaybackResult } from '@web/api';
+import type { HealthEvent } from './HealthCard';
 import type { SessionEvent } from './OverviewScreen';
 import type { DeviceCaps } from '@web/capabilities';
 import { CachedReads, memoryCache, noCache, type CacheStore, type From } from '@web/data';
@@ -37,6 +38,8 @@ import { SessionKeeper, type EndReason, type LocksLike, type StorageLike } from 
 const Overview = lazy(() => import('./OverviewScreen').then((m) => ({ default: m.OverviewScreen })));
 /** The permission that opens the overview. Kept here as well as in admin.ts so this file doesn't pull that module into the first download. */
 const MANAGE_PLAYBACK = 'manage_playback';
+/** The permission that shows the server health card on the overview (SRV-048). Kept here as well as in health.ts for the same reason. */
+const MANAGE_SERVER = 'manage_server';
 // The queue of devices asking to join from the local network (WEB-039, SRV-039), also fetched only when opened.
 const Pairing = lazy(() => import('./PairingScreen').then((m) => ({ default: m.PairingScreen })));
 /** The permission that opens the queue. Kept here as well as in pairing.ts for the same reason. */
@@ -206,6 +209,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   // What the server says this sign-in may do here, read with the profile. Only hides what it would refuse.
   const [permissions, setPermissions] = createSignal<readonly string[]>([]);
   const mayOverview = () => permissions().includes(MANAGE_PLAYBACK);
+  const mayServer = () => permissions().includes(MANAGE_SERVER);
   const mayPairing = () => permissions().includes(MANAGE_DEVICES);
   const mayApprove = () => permissions().includes(APPROVE_DEVICES);
   const mayManageLibraries = () => permissions().includes(MANAGE_LIBRARIES);
@@ -249,6 +253,12 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   const onSessionEvent = (fn: (event: SessionEvent) => void) => {
     sessionListeners.add(fn);
     return () => void sessionListeners.delete(fn);
+  };
+  // The open health card's ear for `server.health_changed` (SRV-048).
+  const healthListeners = new Set<(event: HealthEvent) => void>();
+  const onHealthEvent = (fn: (event: HealthEvent) => void) => {
+    healthListeners.add(fn);
+    return () => void healthListeners.delete(fn);
   };
   // A polite line after a library is added, until the next move.
   const [notice, setNotice] = createSignal<string>();
@@ -778,6 +788,10 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
         // Only accounts that may see the session get it; only the open overview acts on it.
         for (const fn of sessionListeners) fn(event);
         return;
+      case 'server.health_changed':
+        // Only accounts that manage the server get it; only the open health card acts on it, by reading again.
+        for (const fn of healthListeners) fn(event);
+        return;
       default:
         return;
     }
@@ -1029,6 +1043,8 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
                 resync={resyncs}
                 live={liveOpen}
                 onSessionEvent={onSessionEvent}
+                health={mayServer()}
+                onHealthEvent={onHealthEvent}
                 onBack={backHome}
               />
             </Suspense>

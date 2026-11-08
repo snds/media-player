@@ -85,7 +85,11 @@ describe('WEB-072: add a library through the screen', () => {
 
     // Home, with the new library listed and a polite line, and the first item without a reload.
     await page.getByRole('list', { name: 'Libraries' }).getByRole('button', { name: 'Added films' }).waitFor({ timeout: 10_000 });
-    expect(await page.getByRole('status').filter({ hasText: /^Added Added films\./ }).count()).toBe(1);
+    // The polite line comes once Home's rails have also been read, which can be a moment after the list of
+    // libraries shows, so wait for it rather than counting at once (that raced on CI).
+    const addedLine = page.getByRole('status').filter({ hasText: /^Added Added films\./ });
+    await addedLine.waitFor();
+    expect(await addedLine.count()).toBe(1);
     const recent = page.getByRole('list', { name: 'Recently added' });
     await recent.getByRole('button', { name: /^E2E Added Film/ }).first().waitFor({ timeout: 30_000 });
     console.log(`WEB-072: the first item showed on Home ${Date.now() - added} ms after Add library was pressed.`);

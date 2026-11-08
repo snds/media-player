@@ -84,6 +84,22 @@ describe('decodeEvent: reads the eight event types', () => {
     expect(decodeEvent(message('library.changed', {}))).toBeUndefined();
   });
 
+  it('server.health_changed, with a check added later read as other, and one without a check or status ignored', () => {
+    expect(decodeEvent(message('server.health_changed', { health: { check: 'file_watching', status: 'refused' } }))).toEqual({
+      type: 'server.health_changed',
+      check: 'file_watching',
+      status: 'refused',
+    });
+    expect(decodeEvent(message('server.health_changed', { health: { check: 'disk_space', status: 'low' } }))).toEqual({
+      type: 'server.health_changed',
+      check: 'other',
+      status: 'low',
+    });
+    expect(decodeEvent(message('server.health_changed', { health: { status: 'ok' } }))).toBeUndefined();
+    expect(decodeEvent(message('server.health_changed', { health: { check: 'file_watching' } }))).toBeUndefined();
+    expect(decodeEvent(message('server.health_changed', { library: { library_id: 'lib_1' } }))).toBeUndefined();
+  });
+
   it('watch_state.changed', () => {
     expect(decodeEvent(message('watch_state.changed', { watch_state: { profile_id: 'prf_1', by_device_id: 'dev_2' } }))).toEqual({
       type: 'watch_state.changed',
