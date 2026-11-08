@@ -305,6 +305,7 @@ async fn exercise(db: &Db) {
     search_and_rails(db).await;
     dated_episodes_and_shared_files(db).await;
     library_management(db).await;
+    names_alone_dont_join_films_named_apart(db).await;
     pairing_queue(db).await;
     one_ceiling_rule(db).await;
 
@@ -1580,6 +1581,139 @@ async fn library_management(db: &Db) {
         .await
         .unwrap();
     assert_eq!(count, 0);
+}
+
+/// A film read from an NFO file, whose name alone reads as `name`.
+fn nfo_film(title: &str, year: i64, name: &str) -> MatchTarget {
+    let mut f = facts(
+        title,
+        FieldSource::Nfo,
+        &[&format!("t:{}:{year}", title.to_lowercase()), name],
+    );
+    f.year = Some(Sourced::new(year, FieldSource::Nfo));
+    MatchTarget::Movie(f)
+}
+
+/// The name's own title key joins two files only when nothing stronger named them apart (found
+/// with `clip.mkv` and `clip.nfo` in two folders of one library, SRV-040). A version found by its
+/// name alone still joins an item an NFO named, in either order.
+async fn names_alone_dont_join_films_named_apart(db: &Db) {
+    let lib = db
+        .create_library(NewLibrary {
+            name: "Same names".into(),
+            content_type: "movies".into(),
+            folders: vec![new_folder("/same/a"), new_folder("/same/b")],
+        })
+        .await
+        .unwrap();
+    let l = lib.id.as_str();
+    let folders = db.library_folders(l).await.unwrap();
+    let by_path = |path: &str| folders.iter().find(|f| f.path == path).unwrap().id.clone();
+    let (a, b) = (by_path("/same/a"), by_path("/same/b"));
+
+    // Two NFO files naming two films, both files called clip.mkv: two films.
+    let (_, one) = add_printed(
+        db,
+        l,
+        &a,
+        "clip.mkv",
+        "fp1:clip",
+        nfo_film("Shelf One", 2003, "t:clip:"),
+    )
+    .await;
+    let (_, two) = add_printed(
+        db,
+        l,
+        &b,
+        "clip.mkv",
+        "fp1:clip",
+        nfo_film("Shelf Two", 2003, "t:clip:"),
+    )
+    .await;
+    assert_ne!(one, two);
+    assert_eq!(db.item(&one).await.unwrap().unwrap().title, "Shelf One");
+    assert_eq!(db.item(&two).await.unwrap().unwrap().title, "Shelf Two");
+    // The same title, a different year in the NFO: two films too.
+    let (_, later) = add_printed(
+        db,
+        l,
+        &a,
+        "sub/clip.mkv",
+        "fp1:c3",
+        nfo_film("Shelf One", 2010, "t:clip:"),
+    )
+    .await;
+    assert!(![one.as_str(), two.as_str()].contains(&later.as_str()));
+
+    // A name alone, first, then a file whose NFO renames it: one film, in that order...
+    let (_, plain) = add_printed(
+        db,
+        l,
+        &a,
+        "Owl Night (2004).mkv",
+        "fp1:owl",
+        MatchTarget::Movie(facts(
+            "Owl Night",
+            FieldSource::Filename,
+            &["t:owl night:2004"],
+        )),
+    )
+    .await;
+    let (_, named) = add_printed(
+        db,
+        l,
+        &b,
+        "Owl Night (2004).mkv",
+        "fp1:owl2",
+        nfo_film("The Owl Night", 2004, "t:owl night:2004"),
+    )
+    .await;
+    assert_eq!(named, plain, "a version joins the item its name finds");
+    assert_eq!(
+        db.item(&plain).await.unwrap().unwrap().title,
+        "The Owl Night"
+    );
+    // ... and the other: a third version, by its name alone, joins the item the NFO renamed.
+    let (_, third) = add_printed(
+        db,
+        l,
+        &b,
+        "extra/Owl Night (2004).mkv",
+        "fp1:owl3",
+        MatchTarget::Movie(facts(
+            "Owl Night",
+            FieldSource::Filename,
+            &["t:owl night:2004"],
+        )),
+    )
+    .await;
+    assert_eq!(third, plain);
+
+    // A title a person set counts as more than a name, too.
+    let (_, kept) = add_printed(
+        db,
+        l,
+        &a,
+        "glass.mkv",
+        "fp1:glass",
+        MatchTarget::Movie(facts("glass", FieldSource::Filename, &["t:glass:"])),
+    )
+    .await;
+    assert!(
+        db.lock_item_field(&kept, &ItemEdit::Title("Glasswater".into()))
+            .await
+            .unwrap()
+    );
+    let (_, other) = add_printed(
+        db,
+        l,
+        &b,
+        "glass.mkv",
+        "fp1:glass2",
+        nfo_film("Mirror Lake", 1987, "t:glass:"),
+    )
+    .await;
+    assert_ne!(other, kept);
 }
 
 /// The admin queue of devices asking to pair from the local network (SRV-039).

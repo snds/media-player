@@ -240,3 +240,108 @@ async fn a_new_type_reads_every_file_again_and_leaves_nothing_empty() {
         assert!(db.item(&film.id).await.unwrap().is_none());
     }
 }
+
+fn nfo(title: &str) -> String {
+    format!("<movie><title>{title}</title><year>2003</year></movie>")
+}
+
+/// The titles of a library's films, sorted, with how many files each has.
+async fn films_and_files(db: &Db, library_id: &str) -> Vec<(String, usize)> {
+    let mut out = Vec::new();
+    for film in top_level(db, library_id).await {
+        let files = db.item_files(&film.id, 10).await.unwrap().len();
+        out.push((film.title, files));
+    }
+    out.sort();
+    out
+}
+
+/// Found by the web app's end-to-end test: `clip.mkv` and `clip.nfo` in two folders, the NFO files
+/// naming two films. Adding the second folder left one film, named by the second NFO, holding both
+/// files, because both files' names read as the film "clip" and that name was a key to join by.
+/// With the same bytes in both (as FFmpeg makes two clips of one length) and with different ones.
+#[tokio::test]
+async fn the_same_file_name_in_two_folders_whose_nfo_files_differ_is_two_films() {
+    for same_bytes in [true, false] {
+        let dir = tempfile::tempdir().unwrap();
+        let db = db_in(dir.path()).await;
+        let (a, b) = (dir.path().join("Films A"), dir.path().join("Films B"));
+        let bytes = |which: &str| {
+            if same_bytes {
+                "clip".to_string()
+            } else {
+                format!("clip {which}")
+            }
+        };
+        write(a.join("clip.mkv"), &bytes("a"));
+        write(a.join("clip.nfo"), &nfo("Shelf One"));
+        write(b.join("clip.mkv"), &bytes("b"));
+        write(b.join("clip.nfo"), &nfo("Shelf Two"));
+        let id = library(&db, "movies", &[&a]).await;
+        scan(&db, &id).await;
+        let one = top_level(&db, &id).await.remove(0);
+        assert_eq!(one.title, "Shelf One");
+        let mut write_log = db.sync_write(PROFILE).await.unwrap();
+        write_log
+            .put_watch_state(
+                &one.id,
+                &WatchState {
+                    position_secs: 600,
+                    is_watched: 0,
+                    in_continue: 1,
+                    plays: 0,
+                    last_progress_ms: Some(10),
+                    last_activity_ms: 10,
+                },
+            )
+            .await
+            .unwrap();
+        write_log.commit().await.unwrap();
+
+        db.add_library_folder(&id, &folder(&b)).await.unwrap();
+        let summary = scan(&db, &id).await;
+        assert_eq!(summary.moved, 0, "a copy that's still there isn't a move");
+        let expected = vec![("Shelf One".to_string(), 1), ("Shelf Two".to_string(), 1)];
+        assert_eq!(
+            films_and_files(&db, &id).await,
+            expected,
+            "same bytes: {same_bytes}"
+        );
+        // The first film keeps its ID and its place in Continue watching; the second has none.
+        let films = top_level(&db, &id).await;
+        let kept = films.iter().find(|f| f.title == "Shelf One").unwrap();
+        assert_eq!(kept.id, one.id);
+        let rail = db
+            .continue_watching(PROFILE, ContentFilter::from(LibraryFilter::All), 10)
+            .await
+            .unwrap();
+        assert_eq!(rail.len(), 1);
+        assert_eq!(
+            (rail[0].item.id.as_str(), rail[0].position_secs),
+            (one.id.as_str(), 600)
+        );
+
+        // Another scan of the same library changes nothing.
+        scan(&db, &id).await;
+        assert_eq!(films_and_files(&db, &id).await, expected);
+    }
+}
+
+/// The same, inside one folder, scanned in one go: two `clip.mkv` files in their own subfolders,
+/// with NFO files naming two films, read by two workers in whichever order.
+#[tokio::test]
+async fn the_same_file_name_twice_in_one_folder_whose_nfo_files_differ_is_two_films() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = db_in(dir.path()).await;
+    let media = dir.path().join("films");
+    write(media.join("one/clip.mkv"), "clip one");
+    write(media.join("one/clip.nfo"), &nfo("Shelf One"));
+    write(media.join("two/clip.mkv"), "clip two");
+    write(media.join("two/clip.nfo"), &nfo("Shelf Two"));
+    let id = library(&db, "movies", &[&media]).await;
+    scan(&db, &id).await;
+    assert_eq!(
+        films_and_files(&db, &id).await,
+        vec![("Shelf One".to_string(), 1), ("Shelf Two".to_string(), 1)]
+    );
+}
