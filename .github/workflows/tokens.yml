@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths: ['tokens/**', '.github/workflows/tokens.yml']
   pull_request:
+    # ready_for_review: draft pull requests run nothing (each job's `if`), so a run starts when one
+    # is marked ready.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: ['tokens/**', '.github/workflows/tokens.yml']
 
 permissions:
@@ -15,8 +18,12 @@ concurrency:
   group: tokens-${{ github.ref }}
   cancel-in-progress: true
 
+# Which jobs run when: all three on every pull request that touches the paths above, except drafts,
+# and on every push to main. The macOS job stays on that rule: it's this workflow's only reason to
+# exist for Swift, and tokens change rarely.
 jobs:
   validate:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -39,6 +46,7 @@ jobs:
 
   swift:
     # macOS minutes cost ten times Linux minutes on a private repo, so this runs only when tokens change.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: macos-26
     timeout-minutes: 20
     env:
@@ -52,6 +60,7 @@ jobs:
         run: zsh tokens/scripts/check-swift.sh
 
   kotlin:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
