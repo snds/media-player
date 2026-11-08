@@ -24,6 +24,20 @@ describe('createEventChannel', () => {
     expect(seen).toEqual([position(0), position(250)]);
   });
 
+  it('caps position at 4 Hz: 249 ms apart is dropped, 250 ms is sent', () => {
+    // Written as numbers on purpose, so changing the constant in events.ts fails here.
+    expect(MIN_POSITION_GAP_MS).toBe(250);
+    const { ch, seen, advance } = channel();
+    ch.emit(position(0));
+    advance(249);
+    ch.emit(position(1));
+    advance(1);
+    ch.emit(position(2));
+    advance(250);
+    ch.emit(position(3));
+    expect(seen).toEqual([position(0), position(2), position(3)]);
+  });
+
   it('lets a position through straight after a seek', () => {
     const { ch, seen, advance } = channel();
     ch.emit(position(0));

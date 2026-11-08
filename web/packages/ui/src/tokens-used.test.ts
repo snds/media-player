@@ -6,19 +6,25 @@ import { cssVars, dsTokens } from '@ds/tokens';
 import { describe, expect, it } from 'vitest';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const hello = fs.readFileSync(path.join(here, 'hello.css'), 'utf8');
 const tokensCss = fs.readFileSync(createRequire(import.meta.url).resolve('@ds/tokens/tokens.css'), 'utf8');
+const sheets = fs.readdirSync(here).filter((f) => f.endsWith('.css'));
 
-describe('hello.css', () => {
+it('checks every style sheet in the package', () => {
+  expect(sheets).toEqual(expect.arrayContaining(['hello.css', 'stream-details.css']));
+});
+
+describe.each(sheets)('%s', (file) => {
+  const css = fs.readFileSync(path.join(here, file), 'utf8');
+
   it('uses tokens, and each one exists in the generated tokens.css', () => {
-    const used = [...hello.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1] as string);
+    const used = [...css.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1] as string);
     expect(used.length).toBeGreaterThan(5);
     for (const name of used) expect(tokensCss, name).toContain(`${name}:`);
   });
 
   it('has no raw colour, duration or font value', () => {
-    expect(hello).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\b\d+m?s\b/i);
-    const fontLines = hello.split('\n').filter((l) => /^\s*(font|color|background|letter-spacing|padding|border-radius)/.test(l));
+    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\b\d+m?s\b/i);
+    const fontLines = css.split('\n').filter((l) => /^\s*(font|color|background|letter-spacing|padding|border-radius|gap)/.test(l));
     for (const line of fontLines) expect(line).toContain('var(--');
   });
 });

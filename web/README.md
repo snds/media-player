@@ -7,8 +7,8 @@ Only what exists is listed. Other apps and packages arrive with their tickets.
 apps/browser/           The browser app. A hello screen only.
 packages/api/           Typed API client, generated from the server's OpenAPI document (WEB-010).
 packages/capabilities/  The browser capability probe and the DeviceCaps types (WEB-014).
-packages/player/        The PlayerAdapter interface, its event model and a fake adapter (WEB-013).
-packages/ui/            Hello component and mode helpers.
+packages/player/        The PlayerAdapter interface and events (WEB-013), and the HLS adapter (WEB-051).
+packages/ui/            Hello component, the stream details panel (WEB-056) and mode helpers.
 tooling/                Lint rule and the tests that guard the workspace.
 ```
 
@@ -25,6 +25,7 @@ Run these from this folder. `pnpm install` also installs `../tokens`.
 | `pnpm typecheck` | Runs TypeScript with no output |
 | `pnpm dev` | Starts the dev server on 127.0.0.1 |
 | `pnpm --filter @web/api run generate` | Rewrites the API client types after the server's `openapi.json` changes |
+| `pnpm --filter @web/player run test:browser` | Runs the HLS adapter's contract in headless Chromium, on a checked-in synthetic clip. Uses the same Chromium |
 | `pnpm --filter @web/capabilities run test:browser` | Runs the probe in headless Chromium. Install it first with `pnpm --filter @web/capabilities exec playwright-core install chromium-headless-shell` |
 
 ## Rules
@@ -38,6 +39,6 @@ Run these from this folder. `pnpm install` also installs `../tokens`.
 ## Not done
 
 - **Deploying.** No host is chosen and there are no funds for one, so CI builds and stops there.
-- **Real browsers.** Most tests run in jsdom or Node. Only the capability probe runs in a real browser, headless Chromium. Nothing has been checked in Chrome, Firefox, Safari or Edge.
+- **Real browsers.** Most tests run in jsdom or Node. Only the capability probe and the HLS adapter run in a real browser, headless Chromium. Nothing has been checked in Chrome, Firefox, Safari or Edge.
 - **WebSocket events in the API client.** The server has no event channel yet (SRV-022), so there's nothing to generate.
 - **TV browser targets.** The build uses Vite's default target. TV builds need older Chromium targets (TVW-001).
