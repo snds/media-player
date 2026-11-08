@@ -24,6 +24,11 @@
 //! way to playback the same way a job scan does, through the [`PlaybackGate`]. One scan runs at a
 //! time, and one library is never scanned by two scans at once. Events wait in a bounded queue: if
 //! it fills, the backlog is dropped and each library gets a full scan instead.
+//!
+//! **Limits.** Linux's inotify can run out of watches. The watcher reads the limit, counts the
+//! folders it has to watch, and records each refusal, and keeps a report for the admin overview's
+//! health card ([`crate::watch_limit`], SRV-048). When the limit is raised after a refusal, the
+//! folders it refused are watched again within one refresh, with no restart.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -39,6 +44,7 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 pub use crate::netfs::is_network_folder;
+use crate::watch_limit::{self, InotifyLimits, LimitSource, Measured, Refusal, WatchHealth};
 use crate::{
     PlaybackGate, Probe, SCAN_REPORT_EVERY, ScanEvents, ScanSettings, ScopePath,
     scan_library_settled, scan_paths, stored_relative,
@@ -109,6 +115,9 @@ pub struct WatchStatus {
 /// Decides whether a folder is on a network filesystem.
 pub type NetworkCheck = Arc<dyn Fn(&Path) -> bool + Send + Sync>;
 
+/// Decides whether the system refuses to watch a folder, standing in for Linux at its watch limit.
+pub type RefusalCheck = Arc<dyn Fn(&Path) -> bool + Send + Sync>;
+
 /// Watches every library and reconciles them. Run it with [`LibraryWatcher::run`].
 pub struct LibraryWatcher {
     db: Db,
@@ -119,6 +128,9 @@ pub struct LibraryWatcher {
     events: Option<mp_events::Bus>,
     is_network: NetworkCheck,
     status: Arc<WatchStatus>,
+    limit_source: LimitSource,
+    health: WatchHealth,
+    refuses: Option<RefusalCheck>,
 }
 
 /// One library folder the watcher knows.
@@ -131,8 +143,29 @@ struct Folder {
     is_watched: bool,
     is_network: bool,
     /// The system refused to watch it, such as when Linux's inotify limit is reached. It isn't
-    /// tried again until the server restarts, so the log doesn't fill with the same warning.
+    /// tried again until the limit is raised or the server restarts, so the log doesn't fill with
+    /// the same warning.
     watch_refused: bool,
+    /// The refusal was a limit being reached, not, say, a folder that can't be read.
+    limit_refused: bool,
+}
+
+/// What the watcher knows about the system's watch limits (SRV-048).
+#[derive(Default)]
+struct Limits {
+    /// The limits, as last read.
+    system: InotifyLimits,
+    in_container: bool,
+    /// Folders inside the local library folders, as last counted.
+    folders: Option<u64>,
+    /// Count them again at the next refresh.
+    recount: bool,
+    /// Refusals not tied to one library folder.
+    other_refusals: u64,
+    /// The last limit reached.
+    refusal: Option<Refusal>,
+    /// The watch limit when it was last reached. A higher one means it was raised.
+    watches_at_refusal: Option<u64>,
 }
 
 /// What a path looked like the last time it was checked.
@@ -164,6 +197,7 @@ struct State {
     /// Keyed by folder ID and stored relative path.
     pending: HashMap<(String, String), Pending>,
     queued: BTreeMap<String, Queued>,
+    limits: Limits,
 }
 
 impl LibraryWatcher {
@@ -185,7 +219,29 @@ impl LibraryWatcher {
             events: None,
             is_network: Arc::new(is_network_folder),
             status: Arc::default(),
+            limit_source: LimitSource::for_this_system(),
+            health: WatchHealth::new(),
+            refuses: None,
         }
+    }
+
+    /// Keeps the file watching health report here, for the API to read (SRV-048).
+    pub fn with_health(mut self, health: WatchHealth) -> Self {
+        self.health = health;
+        self
+    }
+
+    /// Replaces where the watch limits are read from. Tests use it to read made-up `/proc` files.
+    pub fn with_limit_source(mut self, source: LimitSource) -> Self {
+        self.limit_source = source;
+        self
+    }
+
+    /// Makes the system seem to refuse watching the folders `check` picks, as Linux does at its
+    /// watch limit. Tests use it, since a real refusal needs Linux and a lowered limit.
+    pub fn with_refusal_check(mut self, check: RefusalCheck) -> Self {
+        self.refuses = Some(check);
+        self
     }
 
     /// Scans report to this bus, so apps see items appear, change and lose files as it happens.
@@ -209,6 +265,12 @@ impl LibraryWatcher {
     pub async fn run(self, stop: CancellationToken) {
         let (sender, mut receiver) = mpsc::channel::<notify::Result<notify::Event>>(EVENT_QUEUE);
         let overflowed = Arc::new(AtomicBool::new(false));
+        let mut state = State {
+            folders: BTreeMap::new(),
+            pending: HashMap::new(),
+            queued: BTreeMap::new(),
+            limits: Limits::default(),
+        };
         let mut watcher = if self.settings.watch {
             let overflow = overflowed.clone();
             let made = notify::recommended_watcher(move |event| {
@@ -222,17 +284,15 @@ impl LibraryWatcher {
                 Ok(watcher) => Some(watcher),
                 Err(error) => {
                     tracing::warn!(%error, "file watching isn't available, so only reconcile finds changes");
+                    if let Some(refusal) = Refusal::of(&error) {
+                        state.limits.other_refusals += 1;
+                        state.limits.refusal = Some(refusal);
+                    }
                     None
                 }
             }
         } else {
             None
-        };
-
-        let mut state = State {
-            folders: BTreeMap::new(),
-            pending: HashMap::new(),
-            queued: BTreeMap::new(),
         };
         watcher = self.refresh(&mut state, watcher).await;
         if self.settings.reconcile_at_start {
@@ -272,7 +332,11 @@ impl LibraryWatcher {
                     }
                     self.check_pending(&mut state).await;
                 }
-                _ = reconcile.tick() => self.queue_full_for_all(&mut state),
+                _ = reconcile.tick() => {
+                    self.queue_full_for_all(&mut state);
+                    // Libraries grow, so the folders are counted again for the limit check.
+                    state.limits.recount = true;
+                }
                 _ = refresh.tick() => watcher = self.refresh(&mut state, watcher).await,
                 ended = async { running.as_mut().expect("guarded").await }, if running.is_some() => {
                     running = None;
@@ -408,6 +472,9 @@ impl LibraryWatcher {
                 return watcher;
             }
         };
+        self.read_limits(state).await;
+        let raised = self.retry_if_limit_raised(state, watcher.as_mut());
+        let mut changed = raised;
         // Folders that went away stop being watched.
         let gone: Vec<String> = state
             .folders
@@ -423,9 +490,11 @@ impl LibraryWatcher {
                 let _ = watcher.unwatch(resolved);
             }
             state.pending.retain(|(id, _), _| *id != folder_id);
+            changed = true;
         }
         for (library_id, folder_id, path) in listed {
             let known = state.folders.get(&folder_id);
+            changed |= known.is_none();
             // A folder already watched, on a share, or refused by the system is settled. One that
             // wasn't there, such as an unplugged disk, is tried again each time.
             if known.is_some_and(|f| f.is_watched || f.is_network || f.watch_refused) {
@@ -456,14 +525,19 @@ impl LibraryWatcher {
                 is_watched: false,
                 is_network,
                 watch_refused: false,
+                limit_refused: false,
             };
             if is_network {
                 tracing::info!(folder_id = %folder_id, "folder is on a network filesystem, so reconcile finds its changes");
             } else if let (Some(w), Some(resolved)) = (watcher.take(), folder.resolved.clone()) {
-                // Watching a big tree can take a while on Linux, which watches each folder in it.
+                let refused = self.refuses.as_ref().is_some_and(|check| check(&resolved)); // Watching a big tree can take a while on Linux, which watches each folder in it.
                 let watched = tokio::task::spawn_blocking(move || {
                     let mut w = w;
-                    let outcome = w.watch(&resolved, RecursiveMode::Recursive);
+                    let outcome = if refused {
+                        Err(notify::Error::new(notify::ErrorKind::MaxFilesWatch))
+                    } else {
+                        w.watch(&resolved, RecursiveMode::Recursive)
+                    };
                     if outcome.is_err() {
                         // Linux may have watched part of the tree before it ran out.
                         let _ = w.unwatch(&resolved);
@@ -478,6 +552,12 @@ impl LibraryWatcher {
                             Ok(()) => folder.is_watched = true,
                             Err(error) => {
                                 folder.watch_refused = true;
+                                if let Some(refusal) = Refusal::of(&error) {
+                                    folder.limit_refused = true;
+                                    state.limits.refusal = Some(refusal);
+                                    state.limits.watches_at_refusal =
+                                        state.limits.system.max_user_watches;
+                                }
                                 tracing::warn!(
                                     folder_id = %folder_id,
                                     %error,
@@ -501,8 +581,123 @@ impl LibraryWatcher {
         self.status
             .network_folders
             .store(count(|f| f.is_network), Ordering::Relaxed);
+        if raised {
+            // Changes made while the folders weren't watched are found by a full scan.
+            self.queue_full_for_all(state);
+        }
+        if changed {
+            state.limits.recount = true;
+        }
+        self.count_folders(state).await;
+        self.publish_health(state);
         self.status.refreshes.fetch_add(1, Ordering::Relaxed);
         watcher
+    }
+
+    /// Reads the system's watch limits, where it has any.
+    async fn read_limits(&self, state: &mut State) {
+        let LimitSource::Inotify { root } = &self.limit_source else {
+            return;
+        };
+        let root = root.clone();
+        let read = tokio::task::spawn_blocking(move || {
+            (
+                watch_limit::read_limits(&root),
+                watch_limit::in_container(&root),
+            )
+        })
+        .await;
+        if let Ok((system, in_container)) = read {
+            state.limits.system = system;
+            state.limits.in_container = in_container;
+        }
+    }
+
+    /// When the watch limit is higher than when it was reached, forgets the refusals so the next
+    /// pass watches those folders again. A folder that was watched but missed some of its folders
+    /// later is watched afresh. Returns whether it did.
+    fn retry_if_limit_raised(
+        &self,
+        state: &mut State,
+        mut watcher: Option<&mut notify::RecommendedWatcher>,
+    ) -> bool {
+        let limits = &mut state.limits;
+        let raised = matches!(
+            (limits.watches_at_refusal, limits.system.max_user_watches),
+            (Some(then), Some(now)) if now > then
+        );
+        // A watcher that never opened needs a restart, which the fix says.
+        if !raised || limits.refusal == Some(Refusal::Instances) {
+            return false;
+        }
+        tracing::info!(
+            watches = limits.system.max_user_watches,
+            "Linux's watch limit was raised, so the folders it refused are watched again"
+        );
+        let rewatch_all = limits.other_refusals > 0;
+        limits.other_refusals = 0;
+        limits.refusal = None;
+        limits.watches_at_refusal = None;
+        for folder in state.folders.values_mut() {
+            if rewatch_all
+                && folder.is_watched
+                && let (Some(w), Some(resolved)) = (watcher.as_deref_mut(), &folder.resolved)
+            {
+                let _ = w.unwatch(resolved);
+                folder.is_watched = false;
+            }
+            if folder.limit_refused {
+                folder.watch_refused = false;
+                folder.limit_refused = false;
+            }
+        }
+        true
+    }
+
+    /// Counts the folders inside the local library folders, which Linux watches one by one, when
+    /// they changed or reconcile asked. Elsewhere nothing needs counting.
+    async fn count_folders(&self, state: &mut State) {
+        let counts =
+            matches!(self.limit_source, LimitSource::Inotify { .. }) && self.settings.watch;
+        if !counts || !(state.limits.recount || state.limits.folders.is_none()) {
+            return;
+        }
+        let roots: Vec<PathBuf> = state
+            .folders
+            .values()
+            .filter(|f| !f.is_network)
+            .filter_map(|f| f.resolved.clone())
+            .collect();
+        if let Ok(counted) =
+            tokio::task::spawn_blocking(move || watch_limit::count_folders(&roots)).await
+        {
+            state.limits.folders = Some(counted);
+            state.limits.recount = false;
+        }
+    }
+
+    /// Works out the health report from what's known now, and keeps it. A changed status goes out
+    /// on the event bus.
+    fn publish_health(&self, state: &State) {
+        let limits = &state.limits;
+        let measured = Measured {
+            watching: self.settings.watch,
+            limits: limits.system,
+            folders: limits.folders,
+            refused_folders: state.folders.values().filter(|f| f.limit_refused).count() as u64,
+            other_refusals: limits.other_refusals,
+            refusal: limits.refusal,
+            in_container: limits.in_container,
+        };
+        let report =
+            watch_limit::assess(&self.limit_source, &measured, self.settings.reconcile_every);
+        if self.health.update(report.clone(), self.events.as_ref()) {
+            tracing::info!(
+                status = report.status.as_str(),
+                summary = %report.summary,
+                "file watching health changed"
+            );
+        }
     }
 
     /// Notes the paths one event names.
@@ -511,6 +706,13 @@ impl LibraryWatcher {
             Ok(event) => event,
             Err(error) => {
                 tracing::warn!(%error, "file watching reported an error");
+                // Linux ran out of watches for a folder made since: reconcile covers it.
+                if let Some(refusal) = Refusal::of(&error) {
+                    state.limits.other_refusals += 1;
+                    state.limits.refusal = Some(refusal);
+                    state.limits.watches_at_refusal = state.limits.system.max_user_watches;
+                    self.publish_health(state);
+                }
                 return;
             }
         };

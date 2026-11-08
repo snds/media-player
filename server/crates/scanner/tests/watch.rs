@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use mp_db::{Db, NewFolder, NewLibrary, NewStream, WatchState};
+use mp_scanner::watch_limit::{LimitSource, LimitStatus, WatchHealth};
 use mp_scanner::watcher::{LibraryWatcher, WatchSettings, WatchStatus};
 use mp_scanner::{
     PlaybackGate, Probe, ProbeError, ProbeReport, ScanProgress, ScanSettings, ScopePath,
@@ -588,4 +589,145 @@ async fn a_scan_of_some_paths_flags_only_files_missing_under_them() {
     for name in ["Films2/c.mkv", "100_ Wolf (2020).mkv"] {
         assert!(!is_missing(&fx, name).await, "{name}");
     }
+}
+
+/// Made-up `/proc/sys/fs/inotify` files, so the limit check runs on any system.
+fn fake_limits(dir: &Path, watches: u64) {
+    let inotify = dir.join("proc/sys/fs/inotify");
+    std::fs::create_dir_all(&inotify).unwrap();
+    std::fs::write(inotify.join("max_user_watches"), format!("{watches}\n")).unwrap();
+    std::fs::write(inotify.join("max_user_instances"), "128\n").unwrap();
+}
+
+/// Health events heard so far, by status.
+fn health_heard(sub: &mut mp_events::Subscription) -> Vec<&'static str> {
+    let mut out = Vec::new();
+    while let Some(Some(next)) = futures_now(sub) {
+        if let mp_events::Next::Event(event) = next
+            && let mp_events::Event::HealthChanged { check, status } = &*event
+        {
+            assert_eq!(*check, mp_events::HealthCheck::FileWatching);
+            out.push(*status);
+        }
+    }
+    out
+}
+
+/// A watcher that reads its limits from `proc_root`, with a short refresh.
+fn limited_watcher(
+    fx: &Fixture,
+    proc_root: &Path,
+    health: &WatchHealth,
+    bus: mp_events::Bus,
+) -> LibraryWatcher {
+    LibraryWatcher::new(
+        fx.db.clone(),
+        Arc::new(SizeProbe::default()),
+        PlaybackGate::default(),
+        WatchSettings {
+            refresh_every: Duration::from_millis(200),
+            ..quick()
+        },
+        Arc::new(scan_settings),
+    )
+    .with_network_check(Arc::new(|_| false))
+    .with_limit_source(LimitSource::Inotify {
+        root: proc_root.to_path_buf(),
+    })
+    .with_health(health.clone())
+    .with_events(bus)
+}
+
+/// When Linux refuses a watch at its limit, the folder is left to reconcile, the health report
+/// says so with the fix, and admins hear of it. Once the limit is raised, the folder is watched
+/// again with no restart, and they hear that too (SRV-048).
+#[tokio::test]
+async fn a_refused_watch_shows_on_the_health_report_and_a_raised_limit_clears_it() {
+    let fx = fixture().await;
+    std::fs::create_dir_all(fx.root.join("Films/One")).unwrap();
+    let proc_root = tempfile::tempdir().unwrap();
+    fake_limits(proc_root.path(), 100);
+    let bus = mp_events::Bus::new(1024);
+    let mut sub = listen(&bus);
+    let health = WatchHealth::new();
+    let refusing = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let watcher =
+        limited_watcher(&fx, proc_root.path(), &health, bus).with_refusal_check(Arc::new({
+            let refusing = refusing.clone();
+            move |_| refusing.load(Ordering::SeqCst)
+        }));
+    let status = watcher.status();
+    let stop = CancellationToken::new();
+    let task = tokio::spawn(watcher.run(stop.clone()));
+
+    wait_for("the refusal to show", || async {
+        health.report().status == LimitStatus::Refused
+    })
+    .await;
+    let report = health.report();
+    assert_eq!(status.watched_folders.load(Ordering::SeqCst), 0);
+    assert_eq!(report.refused_folders, 1);
+    assert_eq!(report.limits.max_user_watches, Some(100));
+    // The library folder, Films and One.
+    assert_eq!(report.folders, Some(3));
+    assert!(report.reconcile_covering);
+    assert_eq!(report.reconcile_every, Some(Duration::from_secs(3600)));
+    assert!(
+        report.summary.contains("every 60 minutes"),
+        "{}",
+        report.summary
+    );
+    let fix = report.fix.expect("a fix");
+    assert!(!fix.on_host);
+    assert!(fix.file_lines[0].starts_with("fs.inotify.max_user_watches = "));
+    assert_eq!(health_heard(&mut sub), vec!["refused"]);
+
+    // The admin raises the limit, and the system would now take the watch.
+    refusing.store(false, Ordering::SeqCst);
+    fake_limits(proc_root.path(), 524_288);
+    wait_for("the folder to be watched again", || async {
+        health.report().status == LimitStatus::Ok
+            && status.watched_folders.load(Ordering::SeqCst) == 1
+    })
+    .await;
+    let report = health.report();
+    assert_eq!(report.refused_folders, 0);
+    assert!(!report.reconcile_covering);
+    assert_eq!(report.fix, None);
+    assert_eq!(health_heard(&mut sub), vec!["ok"]);
+
+    stop.cancel();
+    task.await.unwrap();
+}
+
+/// A limit below what the folders need, with headroom, is low before anything is refused.
+#[tokio::test]
+async fn a_limit_below_what_the_folders_need_is_low() {
+    let fx = fixture().await;
+    for n in 0..10 {
+        std::fs::create_dir_all(fx.root.join(format!("Show/Season {n}"))).unwrap();
+    }
+    let proc_root = tempfile::tempdir().unwrap();
+    // 12 folders need 12 + 1,024.
+    fake_limits(proc_root.path(), 1035);
+    let bus = mp_events::Bus::new(1024);
+    let mut sub = listen(&bus);
+    let health = WatchHealth::new();
+    let watcher = limited_watcher(&fx, proc_root.path(), &health, bus);
+    let status = watcher.status();
+    let stop = CancellationToken::new();
+    let task = tokio::spawn(watcher.run(stop.clone()));
+    wait_for("the watcher to start", || async {
+        status.refreshes.load(Ordering::SeqCst) > 0
+    })
+    .await;
+    let report = health.report();
+    assert_eq!(report.status, LimitStatus::Low);
+    assert_eq!(report.folders, Some(12));
+    assert_eq!(report.watches_needed, Some(1036));
+    assert!(report.fix.is_some());
+    assert!(!report.reconcile_covering);
+    assert_eq!(health_heard(&mut sub), vec!["low"]);
+    stop.cancel();
+    task.await.unwrap();
 }

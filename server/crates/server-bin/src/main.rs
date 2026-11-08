@@ -180,6 +180,8 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
     )
     .with_events(events.bus.clone());
     let shutdown = CancellationToken::new();
+    // What the watcher finds about the system's watch limits, for the admin health route (SRV-048).
+    let watch_health = mp_scanner::watch_limit::WatchHealth::new();
     // Watches local library folders and walks every library now and then (SRV-042). It needs the
     // probe, like a scan job.
     let watcher_task = probe.map(|probe| {
@@ -197,7 +199,8 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
                 move || ScanJobHandler::settings_from(&config.get())
             }),
         )
-        .with_events(events.bus.clone());
+        .with_events(events.bus.clone())
+        .with_health(watch_health.clone());
         tokio::spawn(watcher.run(shutdown.clone()))
     });
     let auth = Auth::new(db.clone());
@@ -263,6 +266,7 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
         limiter: Arc::new(mp_api::RateLimiter::new(config.limits.tracked_keys)),
         web: Arc::new(web),
         resources: mp_api::Resources::default(),
+        watch_health,
     };
     let listener = tokio::net::TcpListener::bind(config.bind)
         .await

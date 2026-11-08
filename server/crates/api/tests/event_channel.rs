@@ -463,6 +463,41 @@ async fn scan_progress_goes_only_to_those_who_may_see_jobs_on_libraries_they_rea
     );
 }
 
+/// A health check's change of status (SRV-048) reaches those who manage the server, and nobody else.
+#[tokio::test]
+async fn a_health_change_goes_only_to_those_who_manage_the_server() {
+    let (app, address) = app_with(quick()).await;
+    let owner = token(app.owner.as_ref().unwrap()).to_owned();
+    let (admin, _) = app.user("ada", "admin").await;
+    let (curator, curator_profile) = app.user("cleo", "curator").await;
+    let mut owner_ws = connect(&app, address, &owner).await;
+    let mut admin_ws = connect(&app, address, token(&admin)).await;
+    let mut curator_ws = connect(&app, address, token(&curator)).await;
+
+    app.events.bus.publish(Event::HealthChanged {
+        check: mp_events::HealthCheck::FileWatching,
+        status: "refused",
+    });
+    for ws in [&mut owner_ws, &mut admin_ws] {
+        let event = next_event(ws).await;
+        assert_eq!(event["type"], "server.health_changed", "{event}");
+        assert_eq!(
+            event["data"]["health"],
+            json!({"check": "file_watching", "status": "refused"}),
+            "{event}"
+        );
+    }
+    // A curator manages metadata, not the server: the next thing it hears is its own.
+    app.events.bus.publish(Event::WatchStateChanged {
+        profile_id: curator_profile["id"].as_str().unwrap().to_owned(),
+        by_device_id: "dev_elsewhere".into(),
+    });
+    assert_eq!(
+        next_event(&mut curator_ws).await["type"],
+        "watch_state.changed"
+    );
+}
+
 fn sync_event(tokens: &Value, seq: u64) -> Value {
     json!({"events": [{
         "device_id": tokens["sync_device_id"],
