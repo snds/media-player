@@ -56,6 +56,7 @@ use tokio::process::{ChildStdin, ChildStdout};
 use tokio::sync::Mutex as AsyncMutex;
 use tokio::sync::watch;
 
+use crate::cache::{CacheMember, MemberView, SegmentCache, SegmentUse};
 use crate::dv_index::{Boundaries, DecodeOffsets, RemuxIndex, SegmentPlan};
 use crate::dv_remux::{
     CHUNK_BYTES, DvJob, bad_output, check_init, feed_writer, next_box, write_whole,
@@ -159,6 +160,8 @@ struct Shared {
     last_requested: AtomicU32,
     /// [`DvSessionConfig::ahead_segments`].
     ahead: u32,
+    /// The limit on every session's segments together, which a cutter asks for room before it writes.
+    cache: Option<Arc<SegmentCache>>,
 }
 
 impl Shared {
@@ -208,6 +211,8 @@ pub struct RemuxSession {
     runs_started: AtomicU32,
     last_touch: Mutex<Instant>,
     stopped: AtomicBool,
+    /// What the player has had, for the segment cache.
+    uses: SegmentUse,
 }
 
 /// The name this had when Dolby Vision was its only route.
@@ -239,6 +244,7 @@ impl RemuxSession {
             frame_rate,
             cached_index,
             start_ms,
+            None,
         )
         .await
     }
@@ -266,12 +272,15 @@ impl RemuxSession {
             frame_rate,
             cached_index,
             start_ms,
+            None,
         )
         .await
     }
 
+    /// Either route. With a `cache`, the session joins it before its first run, and its cutter asks the
+    /// cache for room before every segment it writes.
     #[allow(clippy::too_many_arguments)]
-    async fn start_route(
+    pub(crate) async fn start_route(
         tools: FfmpegTools,
         route: RemuxRoute,
         root: &Path,
@@ -281,6 +290,7 @@ impl RemuxSession {
         frame_rate: Option<f64>,
         cached_index: Option<PathBuf>,
         start_ms: u64,
+        cache: Option<Arc<SegmentCache>>,
     ) -> Result<Arc<RemuxSession>, SessionError> {
         let id = ulid::Ulid::generate().to_string();
         let dir = root.join(&id);
@@ -313,6 +323,7 @@ impl RemuxSession {
                 differ: AtomicU64::new(0),
                 last_requested: AtomicU32::new(first),
                 ahead: config.ahead_segments,
+                cache: cache.clone(),
             }),
             dir,
             frame_rate,
@@ -323,7 +334,12 @@ impl RemuxSession {
             runs_started: AtomicU32::new(0),
             last_touch: Mutex::new(Instant::now()),
             stopped: AtomicBool::new(false),
+            uses: SegmentUse::default(),
         });
+        if let Some(cache) = &cache {
+            let member: Arc<dyn CacheMember> = session.clone();
+            cache.join(Arc::downgrade(&member));
+        }
         {
             let mut run = session.control.lock().await;
             session.start_run(&mut run, first).await;
@@ -568,6 +584,7 @@ impl RemuxSession {
             if path.exists() {
                 self.resume_if_needed(n).await;
                 self.touch();
+                self.uses.served(n);
                 return Ok(path);
             }
             // A request older than the one in charge takes over once that one's done.
@@ -763,6 +780,26 @@ impl RemuxSession {
                 total -= len;
             }
         }
+    }
+}
+
+impl CacheMember for RemuxSession {
+    fn cache_dir(&self) -> &Path {
+        &self.dir
+    }
+
+    fn cache_view(&self) -> MemberView {
+        MemberView {
+            playhead: self.shared.last_requested.load(Ordering::Relaxed),
+            ahead: self.config.ahead_segments,
+            total: self.total_segments(),
+            idle: self.idle(),
+            asks_first: true,
+        }
+    }
+
+    fn segment_use(&self) -> &SegmentUse {
+        &self.uses
     }
 }
 
@@ -1081,6 +1118,11 @@ impl<'a> Cutter<'a> {
             }
             return Ok(());
         }
+        let _room = self
+            .shared
+            .cache
+            .as_ref()
+            .map(|c| c.make_room(bytes.len() as u64));
         write_whole(&self.shared.dir, "init.mp4", &bytes)
             .await
             .map_err(crashed)
@@ -1198,6 +1240,12 @@ impl<'a> Cutter<'a> {
                 tracing::warn!(segment = n, "a run made a segment differently");
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                // Room first, held until the file is whole, so the cache's limit holds.
+                let _room = self
+                    .shared
+                    .cache
+                    .as_ref()
+                    .map(|c| c.make_room(bytes.len() as u64));
                 write_whole(&self.shared.dir, &name, &bytes)
                     .await
                     .map_err(crashed)?;

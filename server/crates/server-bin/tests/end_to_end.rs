@@ -209,14 +209,8 @@ impl Server {
 
 #[cfg(unix)]
 fn fake_ffprobe(dir: &Path) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
     let path = dir.join("fake-ffprobe");
-    std::fs::write(
-        &path,
-        "#!/bin/sh\necho '{\"format\":{\"format_name\":\"matroska\",\"duration\":\"1.5\"},\"streams\":[{\"index\":0,\"codec_type\":\"video\",\"codec_name\":\"hevc\"}]}'\n",
-    )
-    .unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    mp_transcode::testing::write_executable(&path, "#!/bin/sh\necho '{\"format\":{\"format_name\":\"matroska\",\"duration\":\"1.5\"},\"streams\":[{\"index\":0,\"codec_type\":\"video\",\"codec_name\":\"hevc\"}]}'\n").unwrap();
     path
 }
 
@@ -392,14 +386,8 @@ fn a_server_with_ffprobe_alone_starts_and_has_no_sessions() {
 /// A stand-in that answers the questions `FfmpegTools::identify` asks and can't do anything else.
 #[cfg(unix)]
 fn fake_ffmpeg_beside(ffprobe: &Path) {
-    use std::os::unix::fs::PermissionsExt;
     let path = ffprobe.with_file_name("ffmpeg");
-    std::fs::write(
-        &path,
-        "#!/bin/sh\ncase \"$2\" in -version) echo 'ffmpeg version 9.0.2 Copyright'; echo 'configuration: --enable-static';; esac\n",
-    )
-    .unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    mp_transcode::testing::write_executable(&path, "#!/bin/sh\ncase \"$2\" in -version) echo 'ffmpeg version 9.0.2 Copyright'; echo 'configuration: --enable-static';; esac\n").unwrap();
 }
 
 /// With an FFmpeg, its working folder is under the data folder and private, what a crash left there
@@ -596,7 +584,6 @@ fn media_paths_and_tokens_never_reach_the_real_logs() {
 #[cfg(unix)]
 #[test]
 fn a_job_left_running_by_a_killed_server_finishes_after_restart() {
-    use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
     let media = dir.path().join("media");
     std::fs::create_dir_all(&media).unwrap();
@@ -605,12 +592,11 @@ fn a_job_left_running_by_a_killed_server_finishes_after_restart() {
     }
     // Slow enough that the kill lands mid-scan.
     let ffprobe = dir.path().join("slow-ffprobe");
-    std::fs::write(
+    mp_transcode::testing::write_executable(
         &ffprobe,
         "#!/bin/sh\nsleep 2\necho '{\"format\":{},\"streams\":[]}'\n",
     )
     .unwrap();
-    std::fs::set_permissions(&ffprobe, std::fs::Permissions::from_mode(0o755)).unwrap();
     let env = [
         (
             "MP_SERVER_SCAN__FFPROBE_PATH",

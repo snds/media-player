@@ -23,7 +23,7 @@ use mp_db::Db;
 use mp_jobs::{Priority, Queue, Runner};
 use mp_scanner::{FfprobeProbe, PlaybackGate, Probe, SCAN_JOB_KIND, ScanJobHandler};
 use mp_sync::{COMPACT_JOB_KIND, CompactJobHandler, SyncLog};
-use mp_transcode::{FfmpegError, FfmpegTools, SessionConfig, SessionManager};
+use mp_transcode::{CacheLimits, FfmpegError, FfmpegTools, SessionConfig, SessionManager};
 use tokio_util::sync::CancellationToken;
 
 /// How long a session may sit with nobody asking for anything before it's stopped (working number). A
@@ -315,7 +315,16 @@ async fn playback_state(config: &mp_config::Config) -> Result<Playback, String> 
             "removed playback sessions left by the previous process"
         );
     }
-    let manager = SessionManager::new(tools, root, SessionConfig::default());
+    let limits = CacheLimits {
+        max_bytes: config.segment_cache_max_mb * 1024 * 1024,
+        ..CacheLimits::default()
+    };
+    tracing::info!(
+        max_bytes = limits.max_bytes,
+        "playback segments share one limit on disk"
+    );
+    let manager =
+        SessionManager::new(tools, root, SessionConfig::default()).with_cache_limits(limits);
     Ok(Playback::new(Arc::new(manager)))
 }
 

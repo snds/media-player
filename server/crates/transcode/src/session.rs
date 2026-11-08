@@ -12,7 +12,9 @@
 //! [`crate::plain_matroska`] (SRV-283). [`SessionManager`] runs them all, so a plan gets the route it
 //! calls for.
 //!
-//! Not here yet: the cache size cap (SRV-078).
+//! Every HLS session's segments share one limit on disk, [`crate::cache::SegmentCache`] (SRV-078). A
+//! segment it deleted is made again when it's asked for: a transcode session restarts FFmpeg there, as
+//! for a seek.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -25,10 +27,12 @@ use core_mediainfo::{Container, MediaInfo, codec_string};
 use thiserror::Error;
 use tokio::sync::Mutex as AsyncMutex;
 
+use crate::cache::{CacheLimits, CacheMember, CacheUsage, MemberView, SegmentCache, SegmentUse};
+
 use crate::dv_index::{IndexOrigin, cache_path, load_index, load_remux_index};
 use crate::dv_matroska::{DvMatroskaSession, MatroskaConfig, MatroskaSession, StreamFailure};
 use crate::dv_remux::DvJob;
-use crate::dv_session::{DvSession, DvSessionConfig, RemuxSession};
+use crate::dv_session::{DvSession, DvSessionConfig, RemuxRoute, RemuxSession};
 use crate::encoders::SelfTest;
 use crate::ffmpeg::FfmpegTools;
 use crate::pipeline::{Job, PlanError};
@@ -138,6 +142,8 @@ pub struct Session {
     last_requested: AtomicU32,
     last_touch: Mutex<Instant>,
     stopped: AtomicBool,
+    /// What the player has had, and what the segment cache deleted.
+    uses: SegmentUse,
 }
 
 impl Session {
@@ -167,6 +173,7 @@ impl Session {
             last_requested: AtomicU32::new(first),
             last_touch: Mutex::new(Instant::now()),
             stopped: AtomicBool::new(false),
+            uses: SegmentUse::default(),
         });
         {
             let mut run = session.control.lock().await;
@@ -208,12 +215,17 @@ impl Session {
         segment_path(&self.dir, n)
     }
 
-    /// The newest of the unbroken run of finished segments beginning at `from`. `None` if `from`
-    /// itself isn't there.
+    /// Made by a run: there now, or deleted by the cache since, which a run doesn't go back for.
+    fn made(&self, n: u32) -> bool {
+        self.segment_path(n).exists() || self.uses.was_evicted(n)
+    }
+
+    /// The newest of the unbroken run of made segments beginning at `from`. `None` if `from` itself
+    /// isn't made.
     fn frontier(&self, from: u32) -> Option<u32> {
         let mut last = None;
         let mut n = from;
-        while n < self.total && self.segment_path(n).exists() {
+        while n < self.total && self.made(n) {
             last = Some(n);
             n += 1;
         }
@@ -224,6 +236,8 @@ impl Session {
         if let Some(old) = slot.take() {
             old.process.stop().await;
         }
+        // This run makes everything from `start` again, deleted or not.
+        self.uses.clear_evicted_from(start);
         let dir = self.dir.clone();
         let job = self.job.clone();
         let total = self.total;
@@ -425,6 +439,7 @@ impl Session {
             self.check_alive()?;
             if path.exists() {
                 self.resume_if_needed(n).await;
+                self.uses.served(n);
                 return Ok(path);
             }
             self.ensure_covering(n).await?;
@@ -437,7 +452,10 @@ impl Session {
 
     async fn ensure_covering(&self, n: u32) -> Result<(), SessionError> {
         let mut slot = self.control.lock().await;
+        // The cache deleted it after a run made it, and no run goes back. Make it again from there.
+        let evicted = self.uses.was_evicted(n) && !self.segment_path(n).exists();
         let restart = match slot.as_ref() {
+            _ if evicted => true,
             None => true,
             Some(run) => match run.process.state() {
                 ProcessState::Failed(text) => return Err(SessionError::Failed(text)),
@@ -495,6 +513,26 @@ impl Session {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(e) => Err(e.into()),
         }
+    }
+}
+
+impl CacheMember for Session {
+    fn cache_dir(&self) -> &Path {
+        &self.dir
+    }
+
+    fn cache_view(&self) -> MemberView {
+        MemberView {
+            playhead: self.last_requested.load(Ordering::Relaxed),
+            ahead: self.config.ahead_segments,
+            total: self.total,
+            idle: self.idle(),
+            asks_first: false,
+        }
+    }
+
+    fn segment_use(&self) -> &SegmentUse {
+        &self.uses
     }
 }
 
@@ -700,6 +738,7 @@ pub struct SessionManager {
     remux_config: DvSessionConfig,
     matroska_config: MatroskaConfig,
     sessions: Mutex<HashMap<String, ActiveSession>>,
+    cache: Arc<SegmentCache>,
 }
 
 impl SessionManager {
@@ -713,7 +752,24 @@ impl SessionManager {
             remux_config: DvSessionConfig::default(),
             matroska_config: MatroskaConfig::default(),
             sessions: Mutex::new(HashMap::new()),
+            cache: SegmentCache::new(CacheLimits::default()),
         }
+    }
+
+    /// With this limit on every session's segments together, in place of [`CacheLimits::default`].
+    pub fn with_cache_limits(mut self, limits: CacheLimits) -> SessionManager {
+        self.cache = SegmentCache::new(limits);
+        self
+    }
+
+    /// The limit on every session's segments together.
+    pub fn cache(&self) -> &Arc<SegmentCache> {
+        &self.cache
+    }
+
+    /// How full the segment cache is.
+    pub fn cache_usage(&self) -> CacheUsage {
+        self.cache.usage()
     }
 
     /// With these settings for Dolby Vision sessions.
@@ -753,6 +809,8 @@ impl SessionManager {
     /// Starts a transcode session.
     pub async fn start(&self, job: Job, start_ms: u64) -> Result<Arc<Session>, SessionError> {
         let s = Session::start(self.tools.clone(), job, &self.root, self.config, start_ms).await?;
+        let member: Arc<dyn CacheMember> = s.clone();
+        self.cache.join(Arc::downgrade(&member));
         self.remember(ActiveSession::Transcode(s.clone()));
         Ok(s)
     }
@@ -850,15 +908,17 @@ impl SessionManager {
         start_ms: u64,
     ) -> Result<Arc<DvSession>, SessionError> {
         let (index, cached_index) = self.film_index(&job).await?;
-        let s = DvSession::start(
+        let s = RemuxSession::start_route(
             self.tools.clone(),
-            job,
+            RemuxRoute::DolbyVision(job),
             &self.root,
             self.dv_config,
             index,
+            None,
             frame_rate,
             Some(cached_index),
             start_ms,
+            Some(self.cache.clone()),
         )
         .await?;
         self.remember(ActiveSession::DolbyVision(s.clone()));
@@ -888,15 +948,17 @@ impl SessionManager {
             "keyframe index"
         );
         let cached_index = cache_path(&cache_dir, &job.source, job.video_stream);
-        let s = RemuxSession::start_plain(
+        let s = RemuxSession::start_route(
             self.tools.clone(),
-            job,
+            RemuxRoute::Plain(job),
             &self.root,
             self.remux_config,
-            index,
+            index.keyframes,
+            index.decode_offsets,
             frame_rate,
             Some(cached_index),
             start_ms,
+            Some(self.cache.clone()),
         )
         .await?;
         self.remember(ActiveSession::Remux(s.clone()));
@@ -1019,6 +1081,9 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let session = root.path().join(ulid::Ulid::generate().to_string());
         std::fs::create_dir_all(session.join("nested")).unwrap();
+        // Segments a crashed server left, which nothing counts or deletes now (SRV-078).
+        std::fs::write(session.join("seg00000.m4s"), [0u8; 64]).unwrap();
+        std::fs::write(session.join("seg00001.m4s.tmp"), [0u8; 64]).unwrap();
         let keyframes = root.path().join("keyframes");
         std::fs::create_dir(&keyframes).unwrap();
         let file = root.path().join(ulid::Ulid::generate().to_string() + "x");

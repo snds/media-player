@@ -691,7 +691,6 @@ async fn a_crash_restarts_and_the_output_is_still_right() {
 #[tokio::test]
 async fn the_self_test_tells_a_working_ffmpeg_from_a_broken_one() {
     use mp_transcode::dv_remux;
-    use std::os::unix::fs::PermissionsExt;
     let Some(tools) = tools() else { return };
     let dir = tempfile::tempdir().unwrap();
     let build = tools.identify().await.unwrap();
@@ -701,8 +700,7 @@ async fn the_self_test_tells_a_working_ffmpeg_from_a_broken_one() {
     );
     let script = |name: &str, body: String| {
         let path = dir.path().join(name);
-        std::fs::write(&path, body).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        mp_transcode::testing::write_executable(&path, &body).unwrap();
         path
     };
     let real = tools.ffmpeg.display();

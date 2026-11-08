@@ -191,8 +191,28 @@ pub async fn segment(m: &SessionManager, id: &str, file: &str) -> Response {
     let Some(n) = file.strip_suffix(".m4s").and_then(|n| n.parse().ok()) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    send_file(s.segment(n).await).await
+    // The segment cache may delete it between being found and being read (SRV-078). Asking again makes
+    // it again.
+    for _ in 0..SEGMENT_TRIES {
+        let path = match s.segment(n).await {
+            Ok(p) => p,
+            Err(e) => return failed(&e),
+        };
+        match tokio::fs::read(path).await {
+            Ok(bytes) => return ([(header::CONTENT_TYPE, VIDEO)], bytes).into_response(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        }
+    }
+    tracing::warn!(
+        segment = n,
+        "a segment kept being deleted before it could be sent"
+    );
+    StatusCode::INTERNAL_SERVER_ERROR.into_response()
 }
+
+/// How many times a segment is asked for before giving up, if it keeps going before it's read.
+const SEGMENT_TRIES: usize = 3;
 
 fn matroska_session(m: &SessionManager, id: &str) -> Option<Arc<DvMatroskaSession>> {
     match m.get(id) {

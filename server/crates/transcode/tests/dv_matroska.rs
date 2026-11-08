@@ -1651,10 +1651,8 @@ async fn the_self_test_passes_and_fails_for_the_right_reasons() {
     // An FFmpeg that isn't one. A shell script, so only where those run.
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
         let fake = dir.path().join("ffmpeg");
-        std::fs::write(&fake, "#!/bin/sh\nexit 1\n").unwrap();
-        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        mp_transcode::testing::write_executable(&fake, "#!/bin/sh\nexit 1\n").unwrap();
         let err = self_test_with(&FfmpegTools::beside(&fake), dir.path(), Options::default())
             .await
             .unwrap_err();
