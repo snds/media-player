@@ -226,11 +226,21 @@ fn the_cores_own_channel_pulls_when_another_device_changes_watch_state() {
     phone.dispatch(Action::SyncNow);
     // The fake tells every channel, as `watch_state.changed`; the TV pulls by itself.
     assert!(wait_until(|| play(&tv, "film").position_secs == 2400));
-    assert!(told.load(Ordering::SeqCst) > 0, "the host heard of it");
-    let screens: Vec<ScreenId> = tv.take_changes().into_iter().map(|c| c.screen).collect();
-    assert!(screens.contains(&ScreenId::PlayState {
-        item: "film".to_owned()
-    }));
+    // The screen change is named when the round ends, a moment after the position lands,
+    // so wait for it rather than read it once.
+    let film = ScreenId::PlayState {
+        item: "film".to_owned(),
+    };
+    let screens = std::sync::Mutex::new(Vec::new());
+    assert!(
+        wait_until(|| {
+            let mut seen = screens.lock().unwrap();
+            seen.extend(tv.take_changes().into_iter().map(|c| c.screen));
+            seen.contains(&film) && told.load(Ordering::SeqCst) > 0
+        }),
+        "the film's screen changed and the host heard of it: {:?}",
+        screens.lock().unwrap()
+    );
     channel.close();
     no_violations(&sim);
 }
