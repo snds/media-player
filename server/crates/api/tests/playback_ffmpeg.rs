@@ -976,27 +976,30 @@ async fn direct_play_with_the_real_probe_gives_the_file_back_and_says_what_it_co
     assert_eq!(status, 201, "{answer}");
     assert_eq!(answer["mode"], "direct_play", "{answer}");
     let second_started = Instant::now();
-    let (status, _) = start(&served, bearer, &body).await;
+    let (status, again) = start(&served, bearer, &body).await;
     let second = second_started.elapsed();
-    assert_eq!(status, 201);
+    assert_eq!(status, 201, "{again}");
     eprintln!(
         "  a start on a {} KiB clip: {} ms with the probe, {} ms with its answer remembered",
         clip.len() / 1024,
         first.as_millis(),
         second.as_millis()
     );
-    let (status, bytes) = fetch(
+    // The second start on this device replaced the first, so only the second's file reads (SRV-290).
+    let (status, _) = fetch(
         served.addr,
         answer["urls"]["play"].as_str().unwrap(),
         bearer,
     )
     .await;
+    assert_eq!(status, 404);
+    let (status, bytes) = fetch(served.addr, again["urls"]["play"].as_str().unwrap(), bearer).await;
     assert_eq!(status, 200);
     assert!(bytes == clip, "the bytes differ");
     assert!(
         served
             .manager
-            .get(answer["session_id"].as_str().unwrap())
+            .get(again["session_id"].as_str().unwrap())
             .is_none()
     );
     served.app.playback.stop_all().await;

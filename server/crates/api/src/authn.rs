@@ -160,8 +160,8 @@ where
 
 /// Who is fetching media: a bearer token, or a signed media link in the `sig` query parameter (SRV-223).
 ///
-/// A link is checked against the route it's on: a session's link only opens that session's routes, and
-/// a file's only that file. It names a device, and the device is looked up afresh, so the caller is just
+/// A link is checked against the route it's on: a session's link only opens that session's routes,
+/// direct play's file among them. It names a device, and the device is looked up afresh, so the caller is just
 /// who that device's token would be, and a signed-out device or a disabled account is refused at once.
 /// When a request has a link, the link is all that counts, and a bearer token beside it is ignored. A
 /// bearer token anywhere in a URL never counts, `sig` included, since it isn't a link.
@@ -206,17 +206,14 @@ where
         let Path(params) = Path::<HashMap<String, String>>::from_request_parts(parts, state)
             .await
             .map_err(|_| AuthError::TokenInvalid)?;
-        let (target, id) = if let Some(id) = params.get("session_id") {
-            (MediaTarget::Session, id)
-        } else if let Some(id) = params.get("file_id") {
-            (MediaTarget::File, id)
-        } else {
+        // Only a session's routes take a link. Direct play's file is one of them (SRV-290).
+        let Some(id) = params.get("session_id") else {
             return Err(AuthError::TokenInvalid.into());
         };
-        let device_id = app
-            .auth
-            .media_links()
-            .verify(&link, target, id, mp_db::now_ms())?;
+        let device_id =
+            app.auth
+                .media_links()
+                .verify(&link, MediaTarget::Session, id, mp_db::now_ms())?;
         let principal = app.auth.principal_for_device(&device_id).await?;
         Ok(Self {
             principal,

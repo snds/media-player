@@ -49,8 +49,8 @@ async fn starting_sessions_logs_nothing_private() {
         .await;
     assert_eq!(status, 201, "{answer}");
     let id = answer["session_id"].as_str().unwrap().to_owned();
-    // The file itself, then a file that's changed, then a stored path that climbs out.
-    let uri = format!("/media/files/{other}");
+    // The file itself, through its session, then a file that's changed.
+    let uri = answer["urls"]["play"].as_str().unwrap().to_owned();
     let (status, _, _) = app.send("GET", &uri, None, Some(&bearer)).await;
     assert_eq!(status, 200);
     std::fs::write(folder_of(&films).join("SECRETOTHER.mkv"), b"changed").unwrap();

@@ -26,12 +26,17 @@ const METHODS: &[&str] = &["get", "put", "post", "delete", "patch", "head", "opt
 /// Where media lives, outside `/api/v1/` (style guide sections 2 and 10). The rest of `/media/` stays
 /// unusable until someone adds it here.
 const MEDIA_SESSIONS: &str = "/media/sessions/{session_id}/";
-/// The original file, for direct play (SRV-076). The only other way into `/media/`.
+/// The original file as a download (SRV-290). The only other way into `/media/`.
 const MEDIA_FILE: &str = "/media/files/{file_id}";
+/// Direct play's file, a route of its session (SRV-290).
+const MEDIA_SESSION_FILE: &str = "/media/sessions/{session_id}/file";
 /// Routes the API has and `mp_transcode::http`'s router with no sign-in doesn't, and won't. Starting a session
-/// needs a caller, and sending a file needs a library check, so neither makes sense without sign-in.
-const ONLY_IN_THE_API: &[(&str, &str)] =
-    &[("post", "/api/v1/playback/sessions"), ("get", MEDIA_FILE)];
+/// needs a caller, and sending a file needs a library check, so none makes sense without sign-in.
+const ONLY_IN_THE_API: &[(&str, &str)] = &[
+    ("post", "/api/v1/playback/sessions"),
+    ("get", MEDIA_FILE),
+    ("get", MEDIA_SESSION_FILE),
+];
 /// The answers a player gets on those routes as a plain status code, because it can't read a problem
 /// document (style guide section 10). The other errors, sign-in above all, stay problem documents.
 const MEDIA_PLAIN_ERRORS: &[&str] = &["404", "409", "416", "500", "504", "505"];
@@ -225,10 +230,10 @@ fn the_routes_only_in_the_api_exist_and_are_signed_in() {
     }
 }
 
-/// What each media or playback route takes: the bearer token, and on a `GET` under `/media/` a signed
-/// media link as the one other way in (SRV-223). Nothing else.
+/// What each media or playback route takes: the bearer token, and on a `GET` of a session's route a signed
+/// media link as the one other way in (SRV-223). The download is the app's, so it takes only the token.
 fn security_for(method: &str, path: &str) -> Value {
-    if method == "get" && path.starts_with("/media/") {
+    if method == "get" && path.starts_with(MEDIA_SESSIONS) {
         serde_json::json!([{"access_token": []}, {"media_link": []}])
     } else {
         serde_json::json!([{"access_token": []}])
@@ -236,7 +241,7 @@ fn security_for(method: &str, path: &str) -> Value {
 }
 
 /// A signed media link is a secret in a URL, which the style guide allows only for media. So it's only on
-/// `GET` under `/media/`, and it's the one query value anywhere that opens anything.
+/// `GET` of a session's routes, and it's the one query value anywhere that opens anything.
 #[test]
 fn only_media_gets_take_a_signed_link() {
     let spec = spec();
@@ -251,11 +256,11 @@ fn only_media_gets_take_a_signed_link() {
             .unwrap()
             .iter()
             .any(|s| s.get("media_link").is_some());
-        let media_get = method == "get" && path.starts_with("/media/");
+        let media_get = method == "get" && path.starts_with(MEDIA_SESSIONS);
         assert_eq!(takes_a_link, media_get, "{method} {path}");
         seen += usize::from(takes_a_link);
     }
-    // The router's routes but stopping, which is six, and the original file.
+    // The router's routes but stopping, which is six, and direct play's file. Not the download.
     assert_eq!(seen, 7);
     assert_eq!(
         Route::ALL.len(),
