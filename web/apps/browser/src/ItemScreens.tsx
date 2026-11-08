@@ -1,16 +1,18 @@
 // Home, library and details screens (WEB-032, WEB-033, WEB-034) on the server's items route, so every
 // profile can browse, not only admins. Plain layouts on the existing tokens; the look waits for DS-005.
+// The cards, rails and the details page's header are the shared media components in @web/ui (WEB-019).
 // Every list of cards is one tab stop (a roving tabindex) that arrows, Home and End move through, for a
 // keyboard or a TV remote's D-pad, and every card tells a screen reader its place.
-import { createEffect, createMemo, createSignal, For, on, onMount, Show, type JSX } from 'solid-js';
+import { createMemo, createSignal, For, Show, type JSX } from 'solid-js';
 import type { Library, MediaFile } from '@web/api';
+import { DetailsHeader } from '@web/ui/details-header';
+import type { PosterCardContent } from '@web/ui/poster-card';
+import { Rail } from '@web/ui/rail';
 import {
   cardLabel,
-  columnsOf,
   defaultVersion,
   factsLine,
   filterItems,
-  gridMove,
   hasMixedKinds,
   isPlayable,
   itemName,
@@ -30,108 +32,21 @@ import {
 import { fileName } from './server';
 import { VirtualGrid, type GridHandle } from './VirtualGrid';
 
-/** What a list can move focus to from outside, such as the A–Z jump. */
-export interface ListHandle {
-  focus(index: number): void;
-}
-
-/**
- * A list of cards: a row (a rail) or a grid that wraps. One tab stop; arrows move along it, and in a grid
- * Up and Down move a row, using the layout to know how many cards fit across.
- */
-export function CardList<T>(props: {
-  /** The list's accessible name. */
-  label: string;
-  items: readonly T[];
-  layout: 'row' | 'grid';
-  name: (item: T) => string;
-  /** A fuller name for a screen reader, such as the card's place in the row. Without it, the visible name. */
-  aria?: (item: T, index: number, total: number) => string;
-  note?: (item: T) => string | undefined;
-  onOpen: (item: T) => void;
-  handle?: (handle: ListHandle) => void;
-}): JSX.Element {
-  const buttons: HTMLButtonElement[] = [];
-  const [active, setActive] = createSignal(0);
-  // A shorter list after a filter or a fresh answer: keep the tab stop on a card that's there.
-  createEffect(
-    on(
-      () => props.items.length,
-      (n) => {
-        if (active() >= n) setActive(Math.max(0, n - 1));
-      },
-    ),
-  );
-
-  const focus = (index: number) => {
-    setActive(index);
-    buttons[index]?.focus();
-  };
-  onMount(() => props.handle?.({ focus }));
-
-  const columns = () => {
-    const n = props.items.length;
-    if (props.layout === 'row') return n;
-    return columnsOf(buttons.slice(0, n).map((b) => b.offsetTop));
-  };
-
-  const onKey = (index: number, event: KeyboardEvent) => {
-    const to = gridMove(event.key, index, props.items.length, columns());
-    if (to === undefined) return;
-    event.preventDefault();
-    focus(to);
-  };
-
-  return (
-    <ul class={props.layout === 'row' ? 'app__rail' : 'app__grid'} aria-label={props.label}>
-      <For each={props.items}>
-        {(item, index) => (
-          <li>
-            <button
-              ref={(el) => (buttons[index()] = el)}
-              class="app__card-item"
-              type="button"
-              tabIndex={index() === active() ? 0 : -1}
-              aria-label={props.aria?.(item, index(), props.items.length)}
-              onFocus={() => setActive(index())}
-              onKeyDown={(event) => onKey(index(), event)}
-              onClick={() => props.onOpen(item)}
-            >
-              <span class="app__card-title">{props.name(item)}</span>
-              <Show when={props.note?.(item)}>{(note) => <span class="app__card-note">{note()}</span>}</Show>
-            </button>
-          </li>
-        )}
-      </For>
-    </ul>
-  );
-}
-
 /** A card's small line: a film's or show's year. Seasons and episodes have none. */
 const yearNote = (item: Item) => (item.year != null && item.kind !== 'episode' && item.kind !== 'season' ? String(item.year) : undefined);
 
-/** Cards for items, named as GP-4 asks. */
-function ItemCards(props: {
-  label: string;
-  items: readonly Item[];
-  layout: 'row' | 'grid';
-  notes?: ReadonlyMap<string, string | undefined>;
-  onOpen: (item: Item) => void;
-  handle?: (handle: ListHandle) => void;
-}): JSX.Element {
-  return (
-    <CardList
-      label={props.label}
-      items={props.items}
-      layout={props.layout}
-      name={itemName}
-      note={(item) => props.notes?.get(item.id) ?? yearNote(item)}
-      aria={(item, i, n) => cardLabel(item, i, n, props.notes?.get(item.id))}
-      onOpen={props.onOpen}
-      {...(props.handle ? { handle: props.handle } : {})}
-    />
-  );
-}
+/** One item's card, named as GP-4 asks: title, kind, year, any extra words, and its place in the list. */
+const itemCard =
+  (extras?: ReadonlyMap<string, { extra?: string | undefined; progress?: number | undefined }>) =>
+  (item: Item, index: number, total: number): PosterCardContent => {
+    const more = extras?.get(item.id);
+    return {
+      title: itemName(item),
+      note: more?.extra ?? yearNote(item),
+      label: cardLabel(item, index, total, more?.extra),
+      progress: more?.progress,
+    };
+  };
 
 /**
  * Home (WEB-032, GP-4): the libraries first (library-first navigation, D6), then the rails in the core
@@ -155,13 +70,7 @@ export function HomeScreen(props: {
           Libraries
         </h2>
         <Show when={props.libraries.length > 0} fallback={<p class="app__body">There are no libraries here yet.</p>}>
-          <CardList
-            label="Libraries"
-            items={props.libraries}
-            layout="row"
-            name={(l) => l.name}
-            onOpen={props.onLibrary}
-          />
+          <Rail label="Libraries" items={props.libraries} card={(l) => ({ title: l.name })} onOpen={props.onLibrary} />
         </Show>
       </section>
       <For each={rails()}>
@@ -170,11 +79,10 @@ export function HomeScreen(props: {
             <h2 class="app__heading" id={`rail-${rail.id}`}>
               {rail.title}
             </h2>
-            <ItemCards
+            <Rail
               label={rail.title}
               items={rail.cards.map((c) => c.item)}
-              notes={new Map(rail.cards.map((c) => [c.item.id, c.extra]))}
-              layout="row"
+              card={itemCard(new Map(rail.cards.map((c) => [c.item.id, c])))}
               onOpen={props.onItem}
             />
           </section>
@@ -288,11 +196,12 @@ export function DetailsScreen(props: {
       <button class="app__back" type="button" onClick={() => props.onBack()}>
         {props.backLabel}
       </button>
-      <h1 class="app__title" id="details-heading">
-        {itemName(props.detail)}
-      </h1>
-      <Show when={factsLine(props.detail, playing()?.duration_ms)}>{(line) => <p class="app__body">{line()}</p>}</Show>
-      <Show when={props.detail.overview}>{(text) => <p class="app__body">{text()}</p>}</Show>
+      <DetailsHeader
+        headingId="details-heading"
+        title={itemName(props.detail)}
+        facts={factsLine(props.detail, playing()?.duration_ms)}
+        summary={props.detail.overview}
+      />
       <Show when={holdsFiles()}>
         <Show
           when={props.detail.files.length > 0}
@@ -351,7 +260,7 @@ export function DetailsScreen(props: {
             {childWord()}
           </h2>
           <Show when={props.childItems.length > 0} fallback={<p class="app__body">Nothing here yet.</p>}>
-            <ItemCards label={childWord()} items={props.childItems} layout="grid" onOpen={props.onItem} />
+            <Rail label={childWord()} items={props.childItems} card={itemCard()} wrap onOpen={props.onItem} />
           </Show>
         </section>
       </Show>

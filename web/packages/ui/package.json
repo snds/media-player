@@ -9,7 +9,10 @@
     "./button": "./src/Button.tsx",
     "./dialog": "./src/Dialog.tsx",
     "./field": "./src/Field.tsx",
-    "./feedback": "./src/Feedback.tsx"
+    "./feedback": "./src/Feedback.tsx",
+    "./poster-card": "./src/PosterCard.tsx",
+    "./rail": "./src/Rail.tsx",
+    "./details-header": "./src/DetailsHeader.tsx"
   },
   "scripts": {
     "typecheck": "tsc -p ."

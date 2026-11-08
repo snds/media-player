@@ -2,10 +2,12 @@
 // so a library of 10,000 titles scrolls as smoothly as one of ten. It keeps everything the plain grid
 // does: one tab stop (a roving tabindex), arrows by card and by row, Home and End, and each card's place
 // for a screen reader. Page Up and Page Down move a screenful. The focused card is always drawn, even when
-// a wheel scrolls far from it, so focus is never dropped onto nothing.
-import { createComputed, createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, type JSX } from 'solid-js';
+// a wheel scrolls far from it, so focus is never dropped onto nothing. Each card is the shared PosterCard
+// (WEB-019), the same one Home's rails use.
+import { createComputed, createEffect, createMemo, createSignal, For, on, onCleanup, onMount, type JSX } from 'solid-js';
 import { cellOf, columnsFor, drawnIndices, gridHeight, rowsPerPage, scrollToShow, visibleRange } from './grid-window';
-import { gridMove } from './items';
+import { PosterCard } from '@web/ui/poster-card';
+import { gridMove } from '@web/ui/rail';
 
 /** What a grid can move focus to from outside, such as the A–Z jump. */
 export interface GridHandle {
@@ -190,22 +192,19 @@ export function VirtualGrid<T>(props: {
                 aria-setsize={props.loading ? -1 : count()}
                 aria-posinset={index() + 1}
               >
-                <button
-                  ref={(el) => {
+                <PosterCard
+                  ref={(el: HTMLButtonElement) => {
                     button = el;
                     buttons.set(key, el);
                   }}
-                  class="app__card-item"
-                  type="button"
+                  title={props.name(item)}
+                  note={props.note?.(item)}
+                  label={props.aria(item, index(), count())}
                   tabIndex={index() === active() ? 0 : -1}
-                  aria-label={props.aria(item, index(), count())}
                   onFocus={() => setActiveKey(key)}
-                  onKeyDown={(event) => onKey(index(), event)}
+                  onKeyDown={(event: KeyboardEvent) => onKey(index(), event)}
                   onClick={() => props.onOpen(item)}
-                >
-                  <span class="app__card-title">{props.name(item)}</span>
-                  <Show when={props.note?.(item)}>{(note) => <span class="app__card-note">{note()}</span>}</Show>
-                </button>
+                />
               </li>
             );
           }}
