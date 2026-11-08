@@ -1,0 +1,133 @@
+// The app's side of the server, kept apart from the screens so its rules test without a DOM: signing in,
+// reading libraries and files, starting playback with this browser's report, and choosing what the player
+// opens from the answer.
+import {
+  ApiProblem,
+  createApiClient,
+  startPlayback,
+  type ApiClient,
+  type components,
+  type Library,
+  type MediaFile,
+  type PlaybackAnswer,
+  type StartPlaybackResult,
+} from '@web/api';
+import type { DeviceCaps } from '@web/capabilities';
+import type { MediaRef } from '@web/player';
+
+type TokenSet = components['schemas']['TokenSet'];
+
+/** How the app names itself in the server's device list. */
+export const DEVICE_NAME = 'Web browser';
+export const PLATFORM = 'web';
+
+/**
+ * How often a start is tried while the server is still testing what it can do, a second apart. The
+ * client doesn't see the `Retry-After` header, so it asks every second for up to a minute.
+ */
+export const STILL_TESTING_TRIES = 60;
+const WAIT_MS = 1000;
+
+export interface Connection {
+  /** The server's origin. The app is served from it, so this is the page's own origin. */
+  origin: string;
+  client: ApiClient;
+  token: () => string | undefined;
+}
+
+/** A client for this origin. The token is held in memory only, so a reload signs out. */
+export function connect(origin: string, fetchFn?: typeof globalThis.fetch): Connection & { setToken(t: string | undefined): void } {
+  let token: string | undefined;
+  const client = createApiClient({ baseUrl: origin, accessToken: () => token, ...(fetchFn ? { fetch: fetchFn } : {}) });
+  return { origin, client, token: () => token, setToken: (t) => (token = t) };
+}
+
+function fail(response: Response, error: unknown): never {
+  const problem = error && typeof error === 'object' && 'title' in error ? (error as ApiProblem['problem']) : undefined;
+  throw new ApiProblem(response.status, problem);
+}
+
+export async function signIn(client: ApiClient, username: string, password: string): Promise<TokenSet> {
+  const { data, error, response } = await client.POST('/api/v1/auth/password', {
+    body: { username, password, device_name: DEVICE_NAME, platform: PLATFORM },
+  });
+  if (data) return data;
+  return fail(response, error);
+}
+
+export async function listLibraries(client: ApiClient): Promise<Library[]> {
+  const { data, error, response } = await client.GET('/api/v1/libraries');
+  if (data) return data.items;
+  return fail(response, error);
+}
+
+/** Every file in a library, page by page. */
+export async function listFiles(client: ApiClient, libraryId: string): Promise<MediaFile[]> {
+  const files: MediaFile[] = [];
+  let cursor: string | undefined;
+  for (;;) {
+    const { data, error, response } = await client.GET('/api/v1/libraries/{library_id}/files', {
+      params: { path: { library_id: libraryId }, query: { limit: 200, ...(cursor ? { cursor } : {}) } },
+    });
+    if (!data) return fail(response, error);
+    files.push(...data.items);
+    if (!data.next_cursor) return files;
+    cursor = data.next_cursor;
+  }
+}
+
+/** A file's name, without its folders. */
+export function fileName(file: Pick<MediaFile, 'relative_path'>): string {
+  return file.relative_path.split(/[\\/]/).pop() || file.relative_path;
+}
+
+/**
+ * Starts playback, sending this browser's report. A server that has only just started is still testing
+ * what it can do, and says so with a 503 and `PLAYBACK.STILL_TESTING`; that is waited out.
+ */
+export async function start(
+  client: ApiClient,
+  fileId: string,
+  capabilities: DeviceCaps,
+  options: { sleep?: (ms: number) => Promise<void>; onWaiting?: () => void } = {},
+): Promise<StartPlaybackResult> {
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await startPlayback(client, { file_id: fileId, capabilities: capabilities as unknown as Record<string, never> });
+    } catch (error) {
+      const testing = error instanceof ApiProblem && error.status === 503 && error.problem?.code === 'PLAYBACK.STILL_TESTING';
+      if (!testing || attempt >= STILL_TESTING_TRIES) throw error;
+      options.onWaiting?.();
+      await sleep(WAIT_MS);
+    }
+  }
+}
+
+/**
+ * What the player opens. hls.js can send the bearer token with each request, so it gets `urls.play`.
+ * Anything the element fetches by itself, native HLS or a plain file, can't send a header, so it gets
+ * `urls.signed_play`, which needs none (SRV-223). The token never goes into a URL.
+ */
+export function mediaRefFor(answer: PlaybackAnswer, origin: string, engine: string, token: string | undefined): MediaRef {
+  const urls = answer.urls;
+  if (!urls) throw new Error('This answer started nothing, so there is nothing to open.');
+  const kind = urls.kind === 'hls' ? 'hls' : 'file';
+  const absolute = (path: string) => new URL(path, origin).toString();
+  if (kind === 'hls' && engine === 'mse' && token) {
+    return { url: absolute(urls.play), kind, headers: { authorization: `Bearer ${token}` } };
+  }
+  return { url: absolute(urls.signed_play), kind };
+}
+
+/** Stops the session on the server. Best effort: the server stops idle sessions by itself. */
+export async function stopSession(client: ApiClient, answer: PlaybackAnswer): Promise<void> {
+  const id = answer.session_id;
+  if (!id) return;
+  await client.DELETE('/api/v1/playback/sessions/{session_id}', { params: { path: { session_id: id } } }).catch(() => undefined);
+}
+
+/** Plain words for an error, for the screen: the problem's title, never its detail, which is for admins. */
+export function sayError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

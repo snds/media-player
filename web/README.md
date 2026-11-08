@@ -4,12 +4,13 @@ SolidJS, TypeScript and Vite, laid out as in [plans/03](../plans/03-web-and-tv-w
 Only what exists is listed. Other apps and packages arrive with their tickets.
 
 ```
-apps/browser/           The browser app. A hello screen only.
+apps/browser/           The browser app: sign in, libraries, a file's details, then play (plain layouts).
 packages/api/           Typed API client, generated from the server's OpenAPI document (WEB-010).
 packages/capabilities/  The browser capability probe and the DeviceCaps types (WEB-014).
 packages/player/        The PlayerAdapter interface and events (WEB-013), and the HLS adapter (WEB-051).
 packages/ui/            Hello component, the stream details panel (WEB-056) and mode helpers.
 tooling/                Lint rule and the tests that guard the workspace.
+e2e/                    Browse to play against the real server binary, in headless Chromium.
 ```
 
 ## Commands
@@ -23,10 +24,11 @@ Run these from this folder. `pnpm install` also installs `../tokens`.
 | `pnpm test` | Runs Vitest with Solid Testing Library in jsdom |
 | `pnpm lint` | Runs ESLint, including the ban on other UI frameworks |
 | `pnpm typecheck` | Runs TypeScript with no output |
-| `pnpm dev` | Starts the dev server on 127.0.0.1 |
+| `pnpm dev` | Starts the dev server on 127.0.0.1. It passes `/api`, `/media` and `/.well-known` to a server at `MP_SERVER_URL`, by default `http://127.0.0.1:8096` |
 | `pnpm --filter @web/api run generate` | Rewrites the API client types after the server's `openapi.json` changes |
 | `pnpm --filter @web/player run test:browser` | Runs the HLS adapter's contract in headless Chromium, on a checked-in synthetic clip. Uses the same Chromium |
 | `pnpm --filter @web/capabilities run test:browser` | Runs the probe in headless Chromium. Install it first with `pnpm --filter @web/capabilities exec playwright-core install chromium-headless-shell` |
+| `pnpm --filter @web/e2e run test:e2e` | Starts the server binary on a temporary folder with a synthetic library, then signs in, browses and plays in the app in headless Chromium. Needs `cargo build -p mp-server` and `scripts/build-ffmpeg-lgpl.sh` in `../server` first, or `MP_SERVER_BIN` and `MP_TEST_FFMPEG`. `E2E_CHROMIUM` names a Chromium already on the computer |
 
 ## Rules
 
@@ -39,6 +41,7 @@ Run these from this folder. `pnpm install` also installs `../tokens`.
 ## Not done
 
 - **Deploying.** No host is chosen and there are no funds for one, so CI builds and stops there.
-- **Real browsers.** Most tests run in jsdom or Node. Only the capability probe and the HLS adapter run in a real browser, headless Chromium. Nothing has been checked in Chrome, Firefox, Safari or Edge.
+- **Real browsers.** Most tests run in jsdom or Node. Only the capability probe, the HLS adapter and the browse-to-play test run in a real browser, headless Chromium. Nothing has been checked in Chrome, Firefox, Safari or Edge.
 - **WebSocket events in the API client.** The server has no event channel yet (SRV-022), so there's nothing to generate.
+- **Staying signed in.** The app keeps its token in memory only, so a reload signs out, and it doesn't refresh tokens yet.
 - **TV browser targets.** The build uses Vite's default target. TV builds need older Chromium targets (TVW-001).
