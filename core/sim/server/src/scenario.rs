@@ -29,6 +29,8 @@ pub const COVERED: &[&str] = &[
     "create_event_ticket",
     "open_event_channel",
     "pull_sync_events",
+    "push_sync_events",
+    "create_sync_device_id",
 ];
 
 /// How long a ticket from the fake works, like the server's.
@@ -157,6 +159,36 @@ struct State {
     answered: u32,
     /// Event channel tickets not used yet, and when each runs out.
     tickets: BTreeMap<String, Instant>,
+    /// Who each access token is, for sync: its device numbers and its profile's number.
+    sync_who: BTreeMap<String, SyncWho>,
+    next_sync_device: u64,
+    /// Every pushed event, in arrival order. A pull cursor is a place in this list.
+    sync_log: Vec<Value>,
+}
+
+/// One device, as sync sees it.
+#[derive(Clone, Debug)]
+struct SyncWho {
+    devices: Vec<u64>,
+    profile: u64,
+}
+
+/// The server's sanity limit on event times (`core/docs/sync-rules.md` section 7).
+const RETIME_AHEAD_MS: u64 = 3_600_000;
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+}
+
+/// The kept tokens' sync identity: the spec's example `TokenSet`.
+fn kept_who() -> SyncWho {
+    let t = example("TokenSet");
+    SyncWho {
+        devices: vec![t["sync_device_id"].as_u64().unwrap_or(3)],
+        profile: t["profile_sync_id"].as_u64().unwrap_or(1),
+    }
 }
 
 /// The fake server's logic, apart from the network.
@@ -253,6 +285,9 @@ impl FakeApi {
                 sessions: BTreeSet::new(),
                 answered: 0,
                 tickets: BTreeMap::new(),
+                sync_who: BTreeMap::from([(kept_tokens().0, kept_who())]),
+                next_sync_device: kept_who().devices[0] + 1,
+                sync_log: Vec::new(),
             }),
             violations: Mutex::new(Vec::new()),
             events: Arc::new(EventHub::new(spec)),
@@ -389,7 +424,24 @@ impl FakeApi {
                     Answer::ok(401, invalid(n))
                 }
             }
-            "get_session" => Answer::ok(200, example("Session")),
+            "get_session" => {
+                let who = sync_who(state, seen);
+                let mut s = example("Session");
+                s["sync_device_ids"] = json!(who.devices);
+                s["profile"]["sync_id"] = json!(who.profile);
+                Answer::ok(200, s)
+            }
+            "push_sync_events" => self.push_sync(state, n, seen),
+            "create_sync_device_id" => {
+                let device = state.next_sync_device;
+                state.next_sync_device += 1;
+                let who = sync_who(state, seen);
+                if let Some(token) = bearer(seen) {
+                    let entry = state.sync_who.entry(token.to_owned()).or_insert(who);
+                    entry.devices.push(device);
+                }
+                Answer::ok(201, json!({ "sync_device_id": device }))
+            }
             "sign_out" => {
                 if let Some(token) = bearer(seen) {
                     state.tokens.access_ok.remove(token);
@@ -412,7 +464,7 @@ impl FakeApi {
                 t["ticket"] = json!(ticket);
                 Answer::ok(201, t)
             }
-            "pull_sync_events" => Answer::ok(200, example("PullReply")),
+            "pull_sync_events" => pull_sync(state, n, seen),
             "list_libraries" => {
                 let items = if has_library {
                     vec![example("Library")]
@@ -599,6 +651,135 @@ impl FakeApi {
     }
 }
 
+/// Who the caller is. A token the fake didn't issue for sync gets the kept identity.
+fn sync_who(state: &State, seen: &Seen) -> SyncWho {
+    bearer(seen)
+        .and_then(|t| state.sync_who.get(t))
+        .cloned()
+        .unwrap_or_else(kept_who)
+}
+
+fn sync_problem(n: u32, status: u16, code: &str, title: &str) -> Answer {
+    Answer::ok(status, problem(n, status, code, title, false, None))
+}
+
+impl FakeApi {
+    /// `POST /api/v1/sync/events`: stores each new event once, like the server. A repeated
+    /// event ID is acknowledged again with the time stored the first time, and a time over an
+    /// hour ahead of the fake's clock is replaced by its clock. A batch with another profile's
+    /// event, or a device number this token wasn't given, is refused whole. The profile's
+    /// devices then hear of it on the event channel, as `watch_state.changed`.
+    fn push_sync(&self, state: &mut State, n: u32, seen: &Seen) -> Answer {
+        let who = sync_who(state, seen);
+        let body: Value = serde_json::from_slice(&seen.body).unwrap_or(Value::Null);
+        let Some(events) = body["events"].as_array() else {
+            return sync_problem(n, 400, "REQUEST.INVALID_BODY", "The request isn't right.");
+        };
+        for (i, e) in events.iter().enumerate() {
+            let (Some(device), Some(_), Some(profile), Some(_), Some(_)) = (
+                e["device_id"].as_u64(),
+                e["seq"].as_u64(),
+                e["profile_sync_id"].as_u64(),
+                e["time"]["wall_ms"].as_u64(),
+                e["kind"].as_str(),
+            ) else {
+                let title = format!("Event {i} isn't a sync event.");
+                return sync_problem(n, 400, "SYNC.EVENT_INVALID", &title);
+            };
+            if profile != who.profile {
+                return sync_problem(n, 403, "SYNC.WRONG_PROFILE", "Another profile's events.");
+            }
+            if !who.devices.contains(&device) {
+                return sync_problem(n, 403, "SYNC.WRONG_DEVICE", "Another device's number.");
+            }
+        }
+        let now = now_ms();
+        let mut acknowledged = Vec::with_capacity(events.len());
+        for e in events {
+            let key = (&e["device_id"], &e["seq"]);
+            let known = state
+                .sync_log
+                .iter()
+                .find(|old| (&old["device_id"], &old["seq"]) == key);
+            let stored = match known {
+                Some(old) => old["time"].clone(),
+                None => {
+                    let mut e = e.clone();
+                    let wall_ms = e["time"]["wall_ms"].as_u64().unwrap_or_default();
+                    if wall_ms > now.saturating_add(RETIME_AHEAD_MS) {
+                        e["time"] = json!({"wall_ms": now, "counter": 0});
+                    }
+                    let time = e["time"].clone();
+                    state.sync_log.push(e);
+                    time
+                }
+            };
+            acknowledged
+                .push(json!({"device_id": e["device_id"], "seq": e["seq"], "time": stored}));
+        }
+        if !events.is_empty() {
+            let t = example("TokenSet");
+            self.events.send(
+                "watch_state.changed",
+                "watch_state",
+                json!({"profile_id": t["profile_id"], "by_device_id": t["device_id"]}),
+            );
+        }
+        Answer::ok(
+            200,
+            json!({"acknowledged": acknowledged, "server_now_ms": now}),
+        )
+    }
+
+    /// Every event pushed so far, in arrival order, as stored.
+    pub fn sync_log(&self) -> Vec<Value> {
+        self.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .sync_log
+            .clone()
+    }
+}
+
+/// `GET /api/v1/sync/events`: the caller's profile's events after `cursor`, a place in arrival
+/// order, `limit` at most (default 50, at most 200). An empty page means caught up.
+fn pull_sync(state: &State, n: u32, seen: &Seen) -> Answer {
+    let who = sync_who(state, seen);
+    let query = seen.target.split_once('?').map_or("", |(_, q)| q);
+    let param = |name: &str| {
+        query
+            .split('&')
+            .find_map(|p| p.strip_prefix(name)?.strip_prefix('='))
+    };
+    let Ok(cursor) = param("cursor").map_or(Ok(0), str::parse::<usize>) else {
+        return sync_problem(
+            n,
+            400,
+            "PAGE.CURSOR_INVALID",
+            "That sync position isn't valid.",
+        );
+    };
+    let limit = match param("limit").map_or(Ok(50), str::parse::<usize>) {
+        Ok(l) if (1..=200).contains(&l) => l,
+        _ => return sync_problem(n, 400, "REQUEST.OUT_OF_RANGE", "`limit` is 1 to 200."),
+    };
+    let mut events = Vec::new();
+    let mut next = cursor;
+    for (i, e) in state.sync_log.iter().enumerate().skip(cursor) {
+        if events.len() == limit {
+            break;
+        }
+        next = i + 1;
+        if e["profile_sync_id"].as_u64() == Some(who.profile) {
+            events.push(e.clone());
+        }
+    }
+    Answer::ok(
+        200,
+        json!({"events": events, "next_cursor": next.to_string(), "server_now_ms": now_ms()}),
+    )
+}
+
 fn bearer(seen: &Seen) -> Option<&str> {
     seen.header("authorization")?.strip_prefix("Bearer ")
 }
@@ -657,6 +838,19 @@ fn issue(state: &mut State) -> Value {
     state.tokens.refresh_ok.insert(refresh.clone());
     t["access_token"] = json!(access);
     t["refresh_token"] = json!(refresh);
+    // Each new pair is a new device here, with its own sync number.
+    let device = state.next_sync_device;
+    state.next_sync_device += 1;
+    let profile = kept_who().profile;
+    t["sync_device_id"] = json!(device);
+    t["profile_sync_id"] = json!(profile);
+    state.sync_who.insert(
+        access,
+        SyncWho {
+            devices: vec![device],
+            profile,
+        },
+    );
     t
 }
 
@@ -943,5 +1137,82 @@ mod tests {
         for id in COVERED {
             assert!(Spec::embedded().operation(id).is_some(), "{id}");
         }
+    }
+
+    fn sync_event(device: u64, seq: u64, profile: u64) -> Value {
+        json!({"device_id": device, "seq": seq, "time": {"wall_ms": 1_000, "counter": 0},
+               "profile_sync_id": profile, "kind": "progress", "item_id": "film",
+               "position_secs": seq})
+    }
+
+    #[test]
+    fn sync_stores_once_pages_by_cursor_and_refuses_numbers_it_didnt_give() {
+        let api = FakeApi::new(Scenario::SignedIn);
+        let (access, _) = kept_tokens();
+        let t = Some(access.as_str());
+        let who = kept_who();
+        let (me, profile) = (who.devices[0], who.profile);
+        let push = |events: Vec<Value>| {
+            api.answer(&req(
+                "POST",
+                "/api/v1/sync/events",
+                t,
+                json!({ "events": events }),
+            ))
+        };
+        let pushed = push((0..3).map(|s| sync_event(me, s, profile)).collect());
+        assert_eq!(pushed.status, 200);
+        assert_eq!(
+            pushed.body.unwrap()["acknowledged"]
+                .as_array()
+                .unwrap()
+                .len(),
+            3
+        );
+        // A retry is acknowledged and stored once; a far-future time is re-timed.
+        let mut ahead = sync_event(me, 3, profile);
+        ahead["time"]["wall_ms"] = json!(u64::MAX >> 12);
+        let again = push(vec![sync_event(me, 0, profile), ahead]);
+        let acks = again.body.unwrap()["acknowledged"].clone();
+        assert_eq!(acks[0]["time"]["wall_ms"], 1_000);
+        assert!(acks[1]["time"]["wall_ms"].as_u64().unwrap() <= now_ms());
+        assert_eq!(api.sync_log().len(), 4);
+
+        let refused = push(vec![sync_event(me + 50, 0, profile)]);
+        assert_eq!(refused.status, 403);
+        assert_eq!(refused.body.unwrap()["code"], "SYNC.WRONG_DEVICE");
+        let refused = push(vec![sync_event(me, 9, profile + 1)]);
+        assert_eq!(refused.body.unwrap()["code"], "SYNC.WRONG_PROFILE");
+        assert_eq!(api.sync_log().len(), 4, "a refused batch stores nothing");
+
+        // A new number is this token's from then on, and the session lists it.
+        let fresh = api.answer(&req("POST", "/api/v1/sync/device-ids", t, Value::Null));
+        assert_eq!(fresh.status, 201);
+        let fresh = fresh.body.unwrap()["sync_device_id"].as_u64().unwrap();
+        assert_eq!(push(vec![sync_event(fresh, 0, profile)]).status, 200);
+        let session = api.answer(&req("GET", "/api/v1/auth/session", t, Value::Null));
+        assert_eq!(session.body.unwrap()["sync_device_ids"], json!([me, fresh]));
+
+        let pull = |query: &str| {
+            let a = api.answer(&req(
+                "GET",
+                &format!("/api/v1/sync/events{query}"),
+                t,
+                Value::Null,
+            ));
+            (a.status, a.body.unwrap())
+        };
+        let (_, first) = pull("?limit=2");
+        assert_eq!(first["events"].as_array().unwrap().len(), 2);
+        assert_eq!(first["next_cursor"], "2");
+        let (_, rest) = pull("?cursor=2&limit=200");
+        assert_eq!(rest["events"].as_array().unwrap().len(), 3);
+        assert_eq!(rest["next_cursor"], "5");
+        let (_, done) = pull("?cursor=5");
+        assert!(done["events"].as_array().unwrap().is_empty());
+        assert_eq!(done["next_cursor"], "5");
+        assert_eq!(pull("?limit=0").0, 400);
+        assert_eq!(pull("?cursor=abc").0, 400);
+        assert_eq!(api.violations(), Vec::<String>::new());
     }
 }

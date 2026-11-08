@@ -168,6 +168,28 @@ pub const PULL_SYNC_EVENTS: Operation = Operation {
     success: &[200],
 };
 
+/// `POST /api/v1/sync/events`
+pub const PUSH_SYNC_EVENTS: Operation = Operation {
+    id: "push_sync_events",
+    method: "POST",
+    path: "/api/v1/sync/events",
+    path_params: &[],
+    query_params: &[],
+    needs_token: true,
+    success: &[200],
+};
+
+/// `POST /api/v1/sync/device-ids`
+pub const CREATE_SYNC_DEVICE_ID: Operation = Operation {
+    id: "create_sync_device_id",
+    method: "POST",
+    path: "/api/v1/sync/device-ids",
+    path_params: &[],
+    query_params: &[],
+    needs_token: true,
+    success: &[201],
+};
+
 /// Every operation above, in the generator's order.
 pub const ALL_OPERATIONS: &[Operation] = &[
     GET_SERVER_DISCOVERY,
@@ -183,6 +205,8 @@ pub const ALL_OPERATIONS: &[Operation] = &[
     CREATE_EVENT_TICKET,
     OPEN_EVENT_CHANNEL,
     PULL_SYNC_EVENTS,
+    PUSH_SYNC_EVENTS,
+    CREATE_SYNC_DEVICE_ID,
 ];
 
 /// One item that changed.
@@ -497,6 +521,13 @@ pub struct MediaStream {
     /// Picture width in pixels.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width: Option<i64>,
+}
+
+/// A new number to write events under.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NewSyncDeviceId {
+    /// The number.
+    pub sync_device_id: i64,
 }
 
 /// What happened to a request in the pairing queue.
@@ -835,6 +866,22 @@ pub struct PullReply {
     pub server_now_ms: u64,
 }
 
+/// What came of a push.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PushReply {
+    /// Every event in the batch, retries included.
+    pub acknowledged: Vec<SyncAck>,
+    /// The server's clock. Clients use it to spot and fix a wrong clock of their own.
+    pub server_now_ms: u64,
+}
+
+/// A batch of events from one device.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PushRequest {
+    /// The events. Each must carry the caller's profile and one of this device's numbers.
+    pub events: Vec<SyncEvent>,
+}
+
 /// A request to swap a refresh token.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RefreshRequest {
@@ -934,6 +981,17 @@ pub struct StartPlaybackRequest {
     /// Where to start, on the film's own clock. A player resuming after a long pause sends its position.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_ms: Option<u64>,
+}
+
+/// The server has this event, and this is the time it stored.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SyncAck {
+    /// The event's device.
+    pub device_id: u64,
+    /// The event's sequence number.
+    pub seq: u64,
+    /// The stored time. It differs from what was sent when the event's time was over an hour ahead of the server's clock.
+    pub time: SyncTime,
 }
 
 /// One change to one item or playlist. Device and sequence number together are its unique ID, and pushing the same ID twice does nothing.

@@ -681,6 +681,23 @@ mod tests {
         }
     }
 
+    /// The shared wire examples (CORE-158). The core's client checks the same file, so the two
+    /// sides can't read an event differently without one of them failing.
+    #[test]
+    fn the_shared_wire_examples_read_both_ways() {
+        let text = include_str!("../../../../../core/crates/sync/wire-examples.json");
+        let doc: serde_json::Value = serde_json::from_str(text).unwrap();
+        let examples = doc["examples"].as_array().unwrap();
+        assert_eq!(examples.len(), 10);
+        for x in examples {
+            let wire: SyncEvent = serde_json::from_value(x["wire"].clone()).unwrap();
+            let core: Event = serde_json::from_value(x["core"].clone()).unwrap();
+            assert_eq!(to_core(0, &wire).unwrap(), core, "{}", x["what"]);
+            assert_eq!(from_core(core), wire, "{}", x["what"]);
+            assert_eq!(serde_json::to_value(&wire).unwrap(), x["wire"]);
+        }
+    }
+
     #[test]
     fn missing_or_oversized_fields_are_refused_by_name() {
         for (case, field) in [

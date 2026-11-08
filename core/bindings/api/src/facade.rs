@@ -24,18 +24,28 @@
 //!   stop. Ticks write nothing. The plan is the latest one `PlanPlayback` made: before the
 //!   session starts it is the session's `decision`; while the session runs, a new plan is a
 //!   `switch`. No line names the item, so no title or address reaches the log.
+//!
+//! **Syncing with a server (CORE-159).** `Action::UseServer` names the server and token, and
+//! `Action::SyncNow` pushes and pulls. The rules are in [`crate::remote`]. A round changes the
+//! `SyncStatus` screen, and the `PlayState` screen of every item a pulled event touched.
 
 use crate::live::{LiveState, Touched, channel_state};
+use crate::remote::{self, ServerLink};
 use crate::types::*;
 use core_api_client::events::{ChannelState, DecodeError, EventSink, ReceivedEvent, decode_event};
+use core_api_client::{ApiClient, PlainHttp};
 use core_diagnostics::session::{PlanNote, SessionEvent};
 use core_diagnostics::{Level, LogEntry, LogLimits, LogRing};
 use core_sync::{
-    DeviceId, EngineConfig, ItemId, MemoryStore, PlaybackSession, PlayerReport, ProfileId,
-    StoreError, SyncEngine, UserAction,
+    Cursor, DeviceId, EngineConfig, ItemId, MemoryStore, Payload, PlaybackSession, PlayerReport,
+    ProfileId, StoreError, SyncEngine, UserAction,
 };
-use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex};
+
+/// The most pages one sync round pulls, 200 events each. A server still sending after that is
+/// pulled again by the next round, so a broken cursor can't spin forever.
+const MAX_PULL_PAGES: u32 = 10_000;
 
 /// The host's clock. WebAssembly has no system clock of its own, so each host brings one.
 pub trait TimeSource: Send + Sync {
@@ -62,6 +72,10 @@ struct Inner {
     sessions_started: u32,
     /// What the event channel brought (CORE-022).
     live: LiveState,
+    /// The profile number the engine writes under.
+    profile: ProfileId,
+    /// The server `UseServer` named, if any (CORE-159).
+    link: Option<ServerLink>,
 }
 
 struct ActiveSession {
@@ -77,6 +91,16 @@ pub struct Core {
     inner: Mutex<Inner>,
     log: Mutex<LogRing>,
     time: Box<dyn TimeSource>,
+    /// Held for a whole sync round, so only one runs at a time. `inner` is never held
+    /// across the network.
+    sync_round: Mutex<()>,
+}
+
+/// What a sync round changed.
+#[derive(Default)]
+struct RoundReport {
+    items: BTreeSet<String>,
+    unreadable: usize,
 }
 
 impl std::fmt::Debug for Core {
@@ -150,7 +174,9 @@ fn user_action(action: Action) -> Option<(String, UserAction)> {
         Action::Player { .. }
         | Action::PlayerFailed { .. }
         | Action::ServerEvent { .. }
-        | Action::EventChannel { .. } => return None,
+        | Action::EventChannel { .. }
+        | Action::UseServer { .. }
+        | Action::SyncNow => return None,
     })
 }
 
@@ -353,10 +379,139 @@ impl Core {
                 next_plan: None,
                 sessions_started: 0,
                 live: LiveState::default(),
+                profile,
+                link: None,
             }),
             log: Mutex::new(LogRing::default()),
             time,
+            sync_round: Mutex::new(()),
         })
+    }
+
+    /// The client for the server `UseServer` named, for the core's own event channel.
+    pub(crate) fn server_client(&self) -> Option<Arc<ApiClient<PlainHttp>>> {
+        self.lock().link.as_ref().map(|l| Arc::clone(&l.client))
+    }
+
+    fn use_server(&self, server_url: String, access_token: String) {
+        let mut inner = self.lock();
+        let url = server_url.trim().trim_end_matches('/').to_owned();
+        match &inner.link {
+            Some(link) if link.url == url => {
+                link.client.set_access_token(Some(access_token));
+            }
+            Some(link) if link.bound => {
+                inner.problem = Some(remote::other_server());
+            }
+            _ => {
+                let client = ApiClient::new(&url, PlainHttp::default());
+                client.set_access_token(Some(access_token));
+                inner.link = Some(ServerLink {
+                    url,
+                    client: Arc::new(client),
+                    bound: false,
+                });
+            }
+        }
+        inner.touch(ScreenId::SyncStatus);
+    }
+
+    /// One sync round: bind to the server's numbers if not yet, push, then pull until caught
+    /// up. The outcome shows on `SyncStatus`.
+    fn sync_now(&self) {
+        let _one_round = self
+            .sync_round
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut report = RoundReport::default();
+        let outcome = self.sync_round(&mut report);
+        let now = self.time.now_ms();
+        let mut lines = Vec::new();
+        let mut inner = self.lock();
+        inner.problem = outcome.err();
+        if let Some(problem) = &inner.problem {
+            lines.push(problem_entry(problem, now));
+        }
+        if report.unreadable > 0 {
+            lines.push(LogEntry::new(
+                now,
+                Level::Warn,
+                "sync",
+                &format!(
+                    "{} sync events from the server could not be read, so they were skipped.",
+                    report.unreadable
+                ),
+            ));
+        }
+        for item in std::mem::take(&mut report.items) {
+            inner.touch(ScreenId::PlayState { item });
+        }
+        inner.touch(ScreenId::SyncStatus);
+        drop(inner);
+        self.write_log(lines);
+    }
+
+    fn sync_round(&self, report: &mut RoundReport) -> Result<(), CoreError> {
+        let store = |e: StoreError| store_problem(&e);
+        let (client, bound) = {
+            let inner = self.lock();
+            let link = inner.link.as_ref().ok_or_else(remote::not_linked)?;
+            (Arc::clone(&link.client), link.bound)
+        };
+        if !bound {
+            // The profile's number from the session, and a fresh device number.
+            let session = client.session().map_err(remote::api_problem)?;
+            let profile = ProfileId(remote::server_number(session.profile.sync_id)?);
+            let fresh = client
+                .create_sync_device_id()
+                .map_err(remote::api_problem)?;
+            let device = DeviceId(remote::server_number(fresh.sync_device_id)?);
+            let mut inner = self.lock();
+            let Inner {
+                engine,
+                profile: profile_now,
+                link,
+                ..
+            } = &mut *inner;
+            let link = link
+                .as_mut()
+                .filter(|l| Arc::ptr_eq(&l.client, &client))
+                .ok_or_else(remote::other_server)?;
+            if !remote::rebind(engine, *profile_now, device, profile).map_err(store)? {
+                return Err(remote::other_server());
+            }
+            *profile_now = profile;
+            link.bound = true;
+        }
+        let me = self.lock().engine.device();
+        let batch = self.lock().engine.next_push().map_err(store)?;
+        if !batch.is_empty() {
+            let acks = core_api_client::sync::push(&client, &batch)
+                .map_err(|e| remote::call_problem(&e))?;
+            self.lock().engine.acknowledge(&acks).map_err(store)?;
+        }
+        for _ in 0..MAX_PULL_PAGES {
+            let cursor: Cursor = self.lock().engine.cursor().map_err(store)?;
+            let pulled = core_api_client::sync::pull(&client, cursor)
+                .map_err(|e| remote::call_problem(&e))?;
+            let now = self.time.now_ms();
+            self.lock()
+                .engine
+                .apply_pull(&pulled.page, now)
+                .map_err(store)?;
+            report.unreadable += pulled.unreadable;
+            // This device's own events coming back change nothing it shows.
+            for e in pulled.page.events.iter().filter(|e| e.id.device != me) {
+                if let Payload::Item { item, .. } = &e.payload {
+                    report.items.insert(item.0.clone());
+                }
+            }
+            let read = pulled.page.events.len() + pulled.unreadable;
+            if read == 0 || pulled.page.next_cursor == cursor {
+                break;
+            }
+        }
+        Ok(())
     }
 
     fn log(&self) -> std::sync::MutexGuard<'_, LogRing> {
@@ -408,6 +563,14 @@ impl Core {
     }
 
     pub fn dispatch(&self, action: Action) {
+        let action = match action {
+            Action::UseServer {
+                server_url,
+                access_token,
+            } => return self.use_server(server_url, access_token),
+            Action::SyncNow => return self.sync_now(),
+            other => other,
+        };
         let now = self.time.now_ms();
         let mut lines = Vec::new();
         let mut inner = self.lock();

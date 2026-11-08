@@ -64,9 +64,14 @@ assert!(sim.violations().is_empty());
 - Signing out through the API closes the channel with 4001 after `connection.closing`, like the server.
 - Client frames must be masked and at most 4 KiB, like the server. Anything else is written down as a violation.
 
+## Sync
+
+Since CORE-159 the fake keeps a sync log, like the server: pushes are stored once per event ID, in arrival order, and pulls page through them by `cursor` and `limit` (1 to 200). A repeated event is acknowledged again with the time stored first, and a time over an hour ahead of the fake's clock is replaced by its clock. Each sign-in is a new device with its own sync number, and `POST /api/v1/sync/device-ids` gives another; a push with a number that token wasn't given, or another profile, gets `403`. The session lists the token's numbers. A push tells every open event channel `watch_state.changed`. Tests read the log with `sim.api.sync_log()`.
+
 ## What it doesn't do yet
 
-- Only the 13 calls the client covers. Media routes, sync pushes, devices and admin calls get `404`. A sync pull answers the spec's example page.
+- Only the 15 calls the client covers. Media routes, devices and admin calls get `404`.
 - Plain HTTP only, like the client. No TLS.
-- One page of results. `limit` and `cursor` are accepted and ignored.
+- Library lists are one page. `limit` and `cursor` are accepted and ignored there.
+- Refreshing a token makes a new sync device, where the server keeps the old one.
 - No 50k-item library (CORE-091), server restart or clock skew yet.
