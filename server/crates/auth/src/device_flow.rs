@@ -5,6 +5,14 @@
 //! binds one profile, gives no admin rights and is recorded, and the lookup gives the client what
 //! it needs for "only approve a device you can see". Off-network warnings need a real network to
 //! test, and are listed as open.
+//!
+//! **Asking on the local network (SRV-039).** A device that found the server with mDNS can ask to pair
+//! without anyone typing its code. Underneath it's the same device code, marked `lan`, with a public
+//! request ID, the model it claims and the address it asked from. Admins see these in a queue, and
+//! approving one runs the same steps as approving a typed code, so the device polls for its tokens in
+//! the same way. Threat model INV-9: the device's screen still shows its short code, and the queue
+//! shows it too, beside how many others already go by the same name. The API only accepts these from
+//! local addresses, and limits them per address and in all.
 
 use mp_db::{DbError, NewAudit, NewDevice, NewDeviceCode, now_ms};
 
@@ -27,6 +35,12 @@ const STARTS_PER_ADDRESS: i64 = 30;
 /// 10-minute life, this leaves guessing hopeless (threat model INV-1).
 const WRONG_CODES_ALLOWED: i64 = 10;
 const SHORT_CODE_TRIES: usize = 8;
+/// Requests waiting in the admin queue at once, so a flood can't bury the real TV (INV-9).
+pub const MAX_QUEUED_REQUESTS: i64 = 20;
+/// Requests waiting from one address at once.
+pub const MAX_QUEUED_PER_ADDRESS: i64 = 3;
+/// The prefix of a queued request's public ID.
+pub const REQUEST_ID_PREFIX: &str = "pair";
 
 /// What a device shows and keeps after starting.
 #[derive(Debug, Clone)]
@@ -48,6 +62,34 @@ pub struct DeviceCodeLookup {
     pub expires_at_ms: i64,
 }
 
+/// A request from the local network, once queued.
+#[derive(Debug, Clone)]
+#[allow(missing_docs)]
+pub struct StartedLanRequest {
+    pub request_id: String,
+    pub started: StartedDeviceCode,
+}
+
+/// One request in the admin queue. Nothing in it lets anyone pair: the device keeps its secret.
+#[derive(Debug, Clone)]
+#[allow(missing_docs)]
+pub struct QueuedRequest {
+    pub request_id: String,
+    pub device_name: String,
+    pub platform: String,
+    pub model: Option<String>,
+    pub address: String,
+    /// The short code the device shows, so the admin can check it's the screen in front of them.
+    pub user_code: String,
+    pub requested_at_ms: i64,
+    pub expires_at_ms: i64,
+    /// Devices signed in, and other requests waiting, that go by the same name.
+    pub same_name_count: i64,
+}
+
+/// What a decision on a code changed in the admin queue: the request's ID, if it was queued.
+pub type QueueChange = Option<String>;
+
 /// How a poll ended, when it ended in tokens.
 pub type PollOutcome = IssuedTokens;
 
@@ -64,7 +106,59 @@ impl Auth {
     ) -> Result<StartedDeviceCode, AuthError> {
         let name = clean_name("device_name", &device.name)?;
         let platform = clean_name("platform", &device.platform)?;
+        self.store_code(name, platform, None, address, now_ms())
+            .await
+    }
+
+    /// A device on the local network asks to pair and waits in the admin queue (SRV-039). The caller
+    /// checks the address is local. On top of the limits for any code, the queue holds at most
+    /// [`MAX_QUEUED_PER_ADDRESS`] from one address (an IPv6 /64 counts as one) and [`MAX_QUEUED_REQUESTS`] in all.
+    pub async fn start_lan_request(
+        &self,
+        device: DeviceInfo,
+        model: Option<&str>,
+        address: &str,
+    ) -> Result<StartedLanRequest, AuthError> {
+        let name = clean_name("device_name", &device.name)?;
+        let platform = clean_name("platform", &device.platform)?;
+        let model = model
+            .filter(|m| !m.trim().is_empty())
+            .map(|m| clean_name("model", m))
+            .transpose()?;
         let now = now_ms();
+        // Counted per address group, like every other limit per address (SRV-262).
+        let group = address_group(address);
+        remove_expired(&self.db, now).await?;
+        let full = self.db.pending_lan_request_count(None, now).await? >= MAX_QUEUED_REQUESTS
+            || self.db.pending_lan_request_count(Some(&group), now).await?
+                >= MAX_QUEUED_PER_ADDRESS;
+        if full {
+            return Err(AuthError::DeviceCode(DeviceCodeProblem::TooManyPending));
+        }
+        let request_id = mp_db::new_id(REQUEST_ID_PREFIX);
+        let lan = mp_db::LanRequest {
+            request_id: request_id.clone(),
+            model,
+            requester_address: address.to_string(),
+            requester_group: group,
+        };
+        let started = self
+            .store_code(name, platform, Some(lan), address, now)
+            .await?;
+        Ok(StartedLanRequest {
+            request_id,
+            started,
+        })
+    }
+
+    async fn store_code(
+        &self,
+        name: String,
+        platform: String,
+        lan: Option<mp_db::LanRequest>,
+        address: &str,
+        now: i64,
+    ) -> Result<StartedDeviceCode, AuthError> {
         let key = format!("devstart:{}", address_group(address));
         self.check_locks(&[&key], now).await?;
         self.count_failure(&key, STARTS_PER_ADDRESS, now).await?;
@@ -82,6 +176,7 @@ impl Auth {
                 platform: platform.clone(),
                 poll_interval_secs: POLL_INTERVAL_SECS,
                 expires_at_ms: now + CODE_LIFE_SECS * 1000,
+                lan: lan.clone(),
             };
             match self.db.insert_device_code(&stored).await {
                 Ok(()) => {
@@ -229,7 +324,7 @@ impl Auth {
     /// Approves a pairing, binding the new device to one profile the caller may bind to.
     ///
     /// The device gets [`DeviceScope::Viewing`], or [`DeviceScope::Unattended`] if asked or if the
-    /// account is R7. It never gets the approver's rights.
+    /// account is R7. It never gets the approver's rights. Returns the queued request this was, if any.
     pub async fn approve_device_code(
         &self,
         principal: &Principal,
@@ -237,8 +332,22 @@ impl Auth {
         profile_id: &str,
         unattended: bool,
         address: &str,
-    ) -> Result<(), AuthError> {
+    ) -> Result<QueueChange, AuthError> {
         let row = self.find_pending(principal, typed_code, address).await?;
+        self.approve_row(principal, row, profile_id, unattended)
+            .await
+    }
+
+    /// Approves a code however it was found: the one place that decides which profile and scope a
+    /// paired device gets.
+    async fn approve_row(
+        &self,
+        principal: &Principal,
+        row: mp_db::DeviceCodeRow,
+        profile_id: &str,
+        unattended: bool,
+    ) -> Result<QueueChange, AuthError> {
+        principal.require(Permission::ApproveDevices)?;
         let profile = self
             .db
             .profile(profile_id)
@@ -286,20 +395,94 @@ impl Auth {
                 detail_json: None,
             })
             .await?;
-        Ok(())
+        Ok(row.request_id)
     }
 
-    /// Says no to a pairing.
+    /// Says no to a pairing. Returns the queued request this was, if any.
     pub async fn deny_device_code(
         &self,
         principal: &Principal,
         typed_code: &str,
         address: &str,
-    ) -> Result<(), AuthError> {
+    ) -> Result<QueueChange, AuthError> {
         let row = self.find_pending(principal, typed_code, address).await?;
+        self.deny_row(row).await
+    }
+
+    async fn deny_row(&self, row: mp_db::DeviceCodeRow) -> Result<QueueChange, AuthError> {
         if !self.db.deny_device_code(&row.user_code, now_ms()).await? {
             return Err(AuthError::NotFound);
         }
+        Ok(row.request_id)
+    }
+
+    /// One page of the admin queue, oldest first. Only for accounts that manage every device.
+    pub async fn lan_queue(
+        &self,
+        principal: &Principal,
+        after: Option<&str>,
+        limit: i64,
+    ) -> Result<Vec<QueuedRequest>, AuthError> {
+        principal.require(Permission::ManageDevices)?;
+        let now = now_ms();
+        let rows = self.db.pending_lan_requests_page(after, limit, now).await?;
+        let mut queue = Vec::with_capacity(rows.len());
+        for row in rows {
+            let request_id = row.request_id.unwrap_or_default();
+            let same_name_count = self
+                .db
+                .devices_named(&row.device_name, &request_id, now)
+                .await?;
+            queue.push(QueuedRequest {
+                request_id,
+                user_code: display_user_code(&row.user_code),
+                device_name: row.device_name,
+                platform: row.platform,
+                model: row.model,
+                address: row.requester_address.unwrap_or_default(),
+                requested_at_ms: row.created_at_ms,
+                expires_at_ms: row.expires_at_ms,
+                same_name_count,
+            });
+        }
+        Ok(queue)
+    }
+
+    /// A queued request still waiting, for an admin. Anything else is [`AuthError::NotFound`].
+    async fn queued(
+        &self,
+        principal: &Principal,
+        request_id: &str,
+    ) -> Result<mp_db::DeviceCodeRow, AuthError> {
+        principal.require(Permission::ManageDevices)?;
+        self.db
+            .pending_lan_request(request_id, now_ms())
+            .await?
+            .ok_or(AuthError::NotFound)
+    }
+
+    /// Approves a request from the admin queue, the same way as a typed code.
+    pub async fn approve_lan_request(
+        &self,
+        principal: &Principal,
+        request_id: &str,
+        profile_id: &str,
+        unattended: bool,
+    ) -> Result<(), AuthError> {
+        let row = self.queued(principal, request_id).await?;
+        self.approve_row(principal, row, profile_id, unattended)
+            .await?;
+        Ok(())
+    }
+
+    /// Says no to a request from the admin queue. The device gets nothing.
+    pub async fn deny_lan_request(
+        &self,
+        principal: &Principal,
+        request_id: &str,
+    ) -> Result<(), AuthError> {
+        let row = self.queued(principal, request_id).await?;
+        self.deny_row(row).await?;
         Ok(())
     }
 }

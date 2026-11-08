@@ -1425,6 +1425,7 @@ public enum ErrorCode: UInt16, Equatable, Hashable {
     case syncCompactFailed = 88
     case deviceOnlyApproveWhatYouCanSee = 89
     case requestRateLimited = 90
+    case deviceLanPairingUnavailable = 91
 }
 #if compiler(>=6)
 extension ErrorCode: Sendable {}
@@ -1527,6 +1528,7 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
         case 88: return .syncCompactFailed
         case 89: return .deviceOnlyApproveWhatYouCanSee
         case 90: return .requestRateLimited
+        case 91: return .deviceLanPairingUnavailable
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -1712,6 +1714,8 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
             writeInt(&buf, Int32(89))
         case .requestRateLimited:
             writeInt(&buf, Int32(90))
+        case .deviceLanPairingUnavailable:
+            writeInt(&buf, Int32(91))
         }
     }
 }

@@ -239,6 +239,7 @@ fn sample_body(method: &str, path: &str) -> Option<Value> {
         "/api/v1/device-codes/approve" => {
             json!({"user_code": "BCDF-GHJK", "profile_id": "prf_x"})
         }
+        "/api/v1/pairing-requests/{request_id}/approve" => json!({"profile_id": "prf_x"}),
         "/api/v1/admin/config" => json!({"settings": {}}),
         "/api/v1/sync/events" => json!({"events": []}),
         "/api/v1/playback/sessions" => {
@@ -286,6 +287,7 @@ fn operations_on(
                 .replace("{library_id}", library_id)
                 .replace("{job_id}", "job_x")
                 .replace("{device_id}", "dev_x")
+                .replace("{request_id}", "pair_x")
                 .replace("{session_id}", session_id)
                 .replace("{file_id}", "file_x")
                 .replace("{item_id}", "itm_x")

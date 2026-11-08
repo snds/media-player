@@ -149,6 +149,8 @@ fn every_example_in_the_spec_reads_into_the_generated_types() {
         MediaFileList,
         MediaStream,
         NewSyncDeviceId,
+        PairingChangeView,
+        PairingQueueChanged,
         PasswordSignIn,
         PlaybackAlternative,
         PlaybackAlternativeKind,

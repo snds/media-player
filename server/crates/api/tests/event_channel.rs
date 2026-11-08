@@ -3,7 +3,8 @@
 //! Signing in by one-time ticket or bearer token, and nothing else. A profile with a ceiling, or without a
 //! library, never hears of items it can't reach. Watch state goes to the profile's other devices. A client
 //! that stops reading is dropped at its queue's bound, one that stops answering is dropped at the idle
-//! limit, and signing a device out closes its connection.
+//! limit, and signing a device out closes its connection. Changes to the pairing queue (SRV-039) reach
+//! admins and nobody else.
 
 mod common;
 
@@ -42,7 +43,11 @@ fn quick() -> EventSettings {
 }
 
 async fn app_with(settings: EventSettings) -> (App, SocketAddr) {
-    let app = common::claimed_with_events(Layers::default(), settings).await;
+    app_with_layers(Layers::default(), settings).await
+}
+
+async fn app_with_layers(layers: Layers, settings: EventSettings) -> (App, SocketAddr) {
+    let app = common::claimed_with_events(layers, settings).await;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let router = app.router.clone();
@@ -541,6 +546,149 @@ async fn a_sync_push_tells_the_profiles_other_devices_and_nobody_else() {
     assert_eq!(
         event["data"]["watch_state"]["by_device_id"],
         owner_tablet["device_id"]
+    );
+}
+
+/// A TV on the local network asks to pair. Returns what it got.
+async fn lan_tv_asks(app: &App, address: &str) -> Value {
+    let (status, _, started) = app
+        .request(App::build(
+            "POST",
+            "/api/v1/device-codes/local-requests",
+            Some(json!({"device_name": "TV", "platform": "tvos"})),
+            None,
+            Some(address),
+        ))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{started}");
+    started
+}
+
+fn assert_pairing(event: &Value, request_id: &Value, change: &str) {
+    assert_eq!(event["type"], "pairing.queue_changed", "{event}");
+    assert_eq!(
+        event["data"]["pairing"]["request_id"], *request_id,
+        "{event}"
+    );
+    assert_eq!(event["data"]["pairing"]["change"], change, "{event}");
+    assert_eq!(
+        event["data"]["pairing"].as_object().unwrap().len(),
+        2,
+        "it names the request and nothing else: {event}"
+    );
+}
+
+#[tokio::test]
+async fn admins_hear_when_the_pairing_queue_changes_and_nobody_else_does() {
+    let layers = Layers::default()
+        .with_file_text("[discovery]\nadvertise = true\n")
+        .unwrap();
+    let (app, address) = app_with_layers(layers, quick()).await;
+    let owner = token(app.owner.as_ref().unwrap()).to_owned();
+    let (admin, admin_profile) = app.user("ada", "admin").await;
+    let (member, _) = app.user("sam", "member").await;
+    let member_tablet = app.sign_in("sam").await;
+    let mut owner_ws = connect(&app, address, &owner).await;
+    let mut admin_ws = connect(&app, address, token(&admin)).await;
+    let mut member_ws = connect(&app, address, token(&member)).await;
+
+    let first = lan_tv_asks(&app, "192.168.1.40").await;
+    for ws in [&mut owner_ws, &mut admin_ws] {
+        assert_pairing(&next_event(ws).await, &first["request_id"], "requested");
+    }
+    let uri = format!(
+        "/api/v1/pairing-requests/{}/deny",
+        first["request_id"].as_str().unwrap()
+    );
+    let (status, _, _) = app.send("POST", &uri, None, Some(token(&admin))).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    for ws in [&mut owner_ws, &mut admin_ws] {
+        assert_pairing(&next_event(ws).await, &first["request_id"], "denied");
+    }
+
+    // Approved from the queue, or by its typed code: either way admins hear of it.
+    let second = lan_tv_asks(&app, "192.168.1.41").await;
+    assert_pairing(
+        &next_event(&mut admin_ws).await,
+        &second["request_id"],
+        "requested",
+    );
+    let uri = format!(
+        "/api/v1/pairing-requests/{}/approve",
+        second["request_id"].as_str().unwrap()
+    );
+    let (status, _, body) = app
+        .send(
+            "POST",
+            &uri,
+            Some(json!({"profile_id": admin_profile["id"]})),
+            Some(token(&admin)),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
+    assert_pairing(
+        &next_event(&mut admin_ws).await,
+        &second["request_id"],
+        "approved",
+    );
+    let third = lan_tv_asks(&app, "192.168.1.42").await;
+    assert_pairing(
+        &next_event(&mut admin_ws).await,
+        &third["request_id"],
+        "requested",
+    );
+    let (status, _, body) = app
+        .send(
+            "POST",
+            "/api/v1/device-codes/approve",
+            Some(json!({"user_code": third["user_code"], "profile_id": admin_profile["id"]})),
+            Some(token(&admin)),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
+    assert_pairing(
+        &next_event(&mut admin_ws).await,
+        &third["request_id"],
+        "approved",
+    );
+
+    // A member heard none of it: the next thing it gets is its own profile's watch state.
+    let (status, _, _) = app
+        .send(
+            "POST",
+            "/api/v1/sync/events",
+            Some(sync_event(&member_tablet, 1)),
+            Some(token(&member_tablet)),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let event = next_event(&mut member_ws).await;
+    assert_eq!(event["type"], "watch_state.changed", "{event}");
+
+    // A typed code that was never queued leaves the queue as it was, so admins hear nothing of it.
+    let (status, _, plain) = app
+        .send(
+            "POST",
+            "/api/v1/device-codes",
+            Some(json!({"device_name": "Phone", "platform": "ios"})),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let (status, _, _) = app
+        .send(
+            "POST",
+            "/api/v1/device-codes/deny",
+            Some(json!({"user_code": plain["user_code"]})),
+            Some(token(&admin)),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let fourth = lan_tv_asks(&app, "192.168.1.43").await;
+    assert_pairing(
+        &next_event(&mut admin_ws).await,
+        &fourth["request_id"],
+        "requested",
     );
 }
 

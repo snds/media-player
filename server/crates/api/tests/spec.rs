@@ -20,6 +20,9 @@ const PUBLIC_ROUTES: &[&str] = &[
     "/api/v1/auth/refresh",
     "/api/v1/device-codes",
     "/api/v1/device-codes/token",
+    // SRV-039: a TV on the local network asks to pair. Only local addresses, only while the server
+    // announces itself, limited per address, and it gets nothing until an admin approves.
+    "/api/v1/device-codes/local-requests",
 ];
 const METHODS: &[&str] = &["get", "put", "post", "delete", "patch", "head", "options"];
 

@@ -48,7 +48,7 @@ pub use types::*;
 /// 2.3 added `Action::UseServer` and `Action::SyncNow`, at the end, and on the Swift and
 /// Kotlin handle `startEventChannel` and `stopEventChannel` (CORE-159).
 ///
-/// 2.4 is Lane A's (#40).
+/// 2.4 added `ErrorCode::DeviceLanPairingUnavailable`, at the end (SRV-039).
 ///
 /// 2.5 added the Swift and Kotlin constructor `startWithDataDir`, which keeps the sync state
 /// in a folder the app gives (CORE-161). Nothing else in the surface changed: `Action`'s Rust

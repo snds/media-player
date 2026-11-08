@@ -56,6 +56,8 @@ password_per_account = 10
 # Event channel tickets.
 event_tickets_per_address = 120
 event_tickets_per_account = 60
+# Asking to pair from the local network (SRV-039), on top of device_codes_per_address.
+pairing_requests_per_address = 10
 # The most callers remembered at once. When full, finished windows are forgotten first, then the
 # oldest. Read once at startup.
 tracked_keys = 10000
