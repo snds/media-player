@@ -7,6 +7,8 @@
 // of state is applied as it comes, with no read. Between events a playing session's position counts on by
 // itself. Only while the channel is closed is the list read again every 2 seconds. Loaded only when an
 // admin opens it.
+//
+// For an account that also manages the server, the server health card (SRV-048, HealthCard.tsx) comes first.
 import { ApiProblem, type ApiClient } from '@web/api';
 import { Button } from '@web/ui/button';
 import { Meter, ProgressBar, Status } from '@web/ui/feedback';
@@ -25,6 +27,7 @@ import {
   type SessionSummary,
 } from './admin';
 import type { LiveEvent } from './live-events';
+import { HealthCard, type HealthEvent } from './HealthCard';
 import { NotAllowed } from './NotAllowed';
 
 export type SessionEvent = Extract<LiveEvent, { type: 'playback.session_changed' }>;
@@ -39,6 +42,12 @@ export interface OverviewProps {
   live: () => boolean;
   /** Calls `fn` with each `playback.session_changed` event. Returns a cancel. */
   onSessionEvent: (fn: (event: SessionEvent) => void) => () => void;
+  /** Whether the server lets this sign-in read its health checks (`manage_server`): then the health card shows. */
+  health?: boolean | undefined;
+  /** Calls `fn` with each `server.health_changed` event. Returns a cancel. Needed with `health`. */
+  onHealthEvent?: ((fn: (event: HealthEvent) => void) => () => void) | undefined;
+  /** Puts text on the clipboard, for the health card's fix. The browser's own by default. */
+  copy?: ((text: string) => Promise<void>) | undefined;
   onBack: () => void;
 }
 
@@ -203,6 +212,11 @@ export function OverviewScreen(props: OverviewProps): JSX.Element {
           <p class="app__error" role="alert">
             {trouble()}
           </p>
+        </Show>
+
+        {/* SRV-048: first, so a fix that's needed is seen; calm and short when nothing is. */}
+        <Show when={props.health && props.onHealthEvent}>
+          {(onHealthEvent) => <HealthCard client={client} onHealthEvent={onHealthEvent()} resync={props.resync} copy={props.copy} />}
         </Show>
 
         <section class="app__section" aria-labelledby="overview-playing">

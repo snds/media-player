@@ -33,15 +33,13 @@ beforeAll(async () => {
   const tools = ffmpegTools();
   appDir = await buildApp('mp-e2e-library-editing-');
   shelf = realpathSync(mkdtempSync(path.join(tmpdir(), 'mp-e2e-shelf-')));
-  // Different names and lengths. With the same file name in both folders (clip.mkv and clip.nfo), the
-  // server on this Mac kept one film for the two once the second folder was added (reported for SRV-040).
-  for (const [folder, title, seconds] of [
-    ['Films A', FIRST, 2],
-    ['Films B', SECOND, 3],
+  for (const [folder, title] of [
+    ['Films A', FIRST],
+    ['Films B', SECOND],
   ] as const) {
     mkdirSync(path.join(shelf, folder));
-    makeClip(tools.ffmpeg, path.join(shelf, folder, `${title}.mkv`), seconds);
-    writeFileSync(path.join(shelf, folder, `${title}.nfo`), `<movie><title>${title}</title><year>2003</year></movie>`);
+    makeClip(tools.ffmpeg, path.join(shelf, folder, 'clip.mkv'), 2);
+    writeFileSync(path.join(shelf, folder, 'clip.nfo'), `<movie><title>${title}</title><year>2003</year></movie>`);
   }
   server = await startServer(bin, tools.ffprobe, appDir, { MP_SERVER_LIBRARY__BROWSE_ROOTS: shelf });
   try {

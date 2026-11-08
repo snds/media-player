@@ -242,6 +242,89 @@ async fn folders_are_added_taken_out_and_brought_back() {
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
+/// A scan's probe that says every file is a short Matroska film.
+struct FilmProbe;
+
+#[async_trait::async_trait]
+impl mp_scanner::Probe for FilmProbe {
+    async fn probe(&self, _path: &Path) -> Result<mp_scanner::ProbeReport, mp_scanner::ProbeError> {
+        Ok(mp_scanner::ProbeReport {
+            container: Some("matroska".into()),
+            duration_ms: Some(1000),
+            ..Default::default()
+        })
+    }
+}
+
+async fn scan(app: &App, library_id: &str) {
+    mp_scanner::scan_library(
+        &app.db,
+        std::sync::Arc::new(FilmProbe),
+        mp_scanner::PlaybackGate::default(),
+        &mp_scanner::ScanSettings {
+            probe_workers: 2,
+            walk_queue_capacity: 4,
+            probe_timeout: std::time::Duration::from_secs(10),
+            playback_cooldown: std::time::Duration::from_millis(1),
+        },
+        library_id,
+        &tokio_util::sync::CancellationToken::new(),
+        std::sync::Arc::new(mp_scanner::ScanProgress::default()),
+    )
+    .await
+    .unwrap();
+}
+
+/// What the web app's end-to-end test found: `clip.mkv` and `clip.nfo` in each of two folders, the
+/// NFO files naming two films. After the second folder is added and scanned, the library lists two
+/// films, each with its own file, and counts two.
+#[tokio::test]
+async fn the_same_file_names_in_an_added_folder_make_their_own_film() {
+    let app = common::claimed(Layers::default()).await;
+    for (name, title) in [("a", "Shelf One"), ("b", "Shelf Two")] {
+        let dir = folder(&app.media.join(name));
+        // The same bytes in both, as two test clips of one length are.
+        std::fs::write(dir.join("clip.mkv"), b"clip").unwrap();
+        std::fs::write(
+            dir.join("clip.nfo"),
+            format!("<movie><title>{title}</title><year>2003</year></movie>"),
+        )
+        .unwrap();
+    }
+    let library = app.create_library("Films", &app.media.join("a")).await;
+    let id = library["id"].as_str().unwrap();
+    scan(&app, id).await;
+    let (status, _, body) = app
+        .call(
+            "POST",
+            &format!("/api/v1/libraries/{id}/folders"),
+            Some(json!({"path": app.media.join("b").to_str().unwrap()})),
+            true,
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    scan(&app, id).await;
+
+    let (status, _, body) = app.get(&format!("/api/v1/libraries/{id}/items")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let mut titles: Vec<&str> = body["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["title"].as_str().unwrap())
+        .collect();
+    titles.sort_unstable();
+    assert_eq!(titles, ["Shelf One", "Shelf Two"]);
+    for item in body["items"].as_array().unwrap() {
+        let (_, _, detail) = app
+            .get(&format!("/api/v1/items/{}", item["id"].as_str().unwrap()))
+            .await;
+        assert_eq!(detail["files"].as_array().unwrap().len(), 1, "{detail}");
+    }
+    let (_, _, body) = app.get(&format!("/api/v1/libraries/{id}")).await;
+    assert_eq!(body["item_count"], 2, "{body}");
+}
+
 #[tokio::test]
 async fn deleting_a_library_frees_its_folder_and_its_description_says_history_stays() {
     let app = common::claimed(Layers::default()).await;

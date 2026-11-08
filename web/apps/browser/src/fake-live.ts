@@ -85,6 +85,7 @@ export const scanProgress = (libraryId: string, state: string, filesSeen: number
   wrap('library.scan_progressed', {
     scan: { library_id: libraryId, job_id: 'job_1', state, files_seen: filesSeen, files_done: filesDone, files_expected: filesExpected },
   });
+export const healthChanged = (status: string, check = 'file_watching') => wrap('server.health_changed', { health: { check, status } });
 export const sessionChanged = (sessionId: string, change: string, playState = 'playing', positionMs = 0) =>
   wrap('playback.session_changed', {
     playback_session: {
