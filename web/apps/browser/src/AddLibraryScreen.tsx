@@ -1,5 +1,5 @@
 // WEB-072: "Add a library", for accounts the server lets manage libraries. Name, the folder's full path on
-// the server (typed: the server can't list its folders yet), and what it holds, or let the server work it
+// the server (typed, or picked by browsing the server's folders), and what it holds, or let the server work it
 // out. Each error sits under its field, is tied to it for screen readers, and the first wrong field gets
 // focus. Once added, the app goes to Home, where the first scan's items show as they're found. Loaded only
 // when an admin opens it.
@@ -8,6 +8,7 @@ import { Button } from '@web/ui/button';
 import { Status } from '@web/ui/feedback';
 import { Select, TextField } from '@web/ui/field';
 import { createSignal, For, Show, untrack, type JSX } from 'solid-js';
+import { FolderField } from './FolderField';
 import { addLibrary, checkForm, CONTENT_CHOICES, sayAddError, type FormErrors } from './add-library';
 
 export interface AddLibraryProps {
@@ -70,16 +71,12 @@ export function AddLibraryScreen(props: AddLibraryProps): JSX.Element {
           ref={(el) => (nameField = el)}
         />
 
-        <TextField
-          label="Folder on the server"
-          hint="The full path as the server's computer sees it, such as /mnt/media/films or D:\Films. Type it: this page can't browse the server's folders yet."
+        <FolderField
+          client={client}
+          hint="The full path as the server's computer sees it, such as /mnt/media/films or D:\Films. Type it, or browse the server's folders."
           error={errors().folder}
           id="add-library-folder"
           name="folder"
-          autocomplete="off"
-          autocapitalize="off"
-          autocorrect="off"
-          spellcheck={false}
           ref={(el) => (folderField = el)}
         />
 

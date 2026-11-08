@@ -11,6 +11,7 @@ import { itemName, type HomeRails, type Item, type ItemDetail } from './items';
 import { EventChannel, type SocketLike } from './live-channel';
 import { scanLine, type LiveEvent } from './live-events';
 import { LiveTabs, type BroadcastLike, type LiveMessage } from './live-tabs';
+import type { LibraryNote } from './libraries';
 import { NotAllowed } from './NotAllowed';
 import { ProfilePicker } from './ProfilePicker';
 import { ProgressReporter, watchPlayback } from './progress';
@@ -236,8 +237,8 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     return scan ? scanLine(name, scan, scan.adding) : undefined;
   };
   // The open Manage libraries screen's ear for library events.
-  const libraryListeners = new Set<(libraryId: string) => void>();
-  const onLibraryEvent = (fn: (libraryId: string) => void) => {
+  const libraryListeners = new Set<(note: LibraryNote) => void>();
+  const onLibraryEvent = (fn: (note: LibraryNote) => void) => {
     libraryListeners.add(fn);
     return () => void libraryListeners.delete(fn);
   };
@@ -723,15 +724,23 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
         if (event.profileId !== server.scope?.profileId) return;
         refreshSoon(true, now.name === 'item');
         return;
+      case 'library.changed': {
+        // Made, renamed, retyped, given or relieved of a folder, or deleted (SRV-040): Home's libraries and
+        // rails, and that library if it's on screen, are read again.
+        for (const fn of libraryListeners) fn({ libraryId: event.libraryId, kind: 'changed' });
+        const onScreen = now.name === 'home' || (now.name === 'library' && now.library.id === event.libraryId);
+        refreshSoon(true, onScreen);
+        return;
+      }
       case 'library.items_changed': {
-        for (const fn of libraryListeners) fn(event.libraryId);
+        for (const fn of libraryListeners) fn({ libraryId: event.libraryId, kind: 'items' });
         const touched = new Set(event.items.flatMap((i) => (i.parentId ? [i.id, i.parentId] : [i.id])));
         const onScreen = (now.name === 'library' && now.library.id === event.libraryId) || (now.name === 'item' && touched.has(now.detail.id));
         refreshSoon(true, onScreen);
         return;
       }
       case 'library.scan_progressed': {
-        for (const fn of libraryListeners) fn(event.libraryId);
+        for (const fn of libraryListeners) fn({ libraryId: event.libraryId, kind: 'scan', ended: event.state !== 'running' });
         // A library this browser hasn't listed: it's new, and its name is read once.
         if (!libraryNames().has(event.libraryId)) {
           newLibraries.add(event.libraryId);
@@ -815,7 +824,15 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     const move = moves;
     if (!r) return;
     const still = () => reads === r && moves === move;
-    if (shown.name === 'library') {
+    if (shown.name === 'home') {
+      // Home's list of libraries: one added, renamed or deleted elsewhere shows here without a reload.
+      await r.read('libraries', () => listLibraries(server.client), (libraries, from) => {
+        const now = untrack(screen);
+        if (from !== 'network' || !still() || now.name !== 'home') return;
+        for (const l of libraries) nameLibrary(l.id, l.name);
+        setScreen({ ...now, libraries });
+      });
+    } else if (shown.name === 'library') {
       const id = shown.library.id;
       await r.read(`items:${id}`, () => listItems(server.client, id), (items, from) => {
         const now = untrack(screen);
@@ -1036,6 +1053,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
                   for (const l of libraries) nameLibrary(l.id, l.name);
                 }}
                 onAdd={openAddLibrary}
+                now={deps.now ?? Date.now}
                 onBack={backHome}
               />
             </Suspense>

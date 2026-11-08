@@ -2,7 +2,7 @@
 // library from it, sees it listed with its folder and what the server found there, puts one more file in
 // the folder, presses Scan now, watches that library's own scan line, and sees the new file's item on Home
 // with no reload. Its own server and a synthetic folder of short test patterns made by FFmpeg, with made-up
-// titles. No real films. Renaming and removing a library aren't tested: the server has no route for them yet.
+// titles. No real films. Renaming, folders and deleting are in library-editing.e2e.test.ts.
 //
 // Needs what browse-to-play.e2e.test.ts needs: the server binary, the LGPL FFmpeg and Playwright's Chromium.
 //   pnpm --filter @web/e2e exec vitest run --config vitest.e2e.config.ts src/manage-libraries.e2e.test.ts
