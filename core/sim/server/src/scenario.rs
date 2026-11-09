@@ -34,6 +34,11 @@ pub const COVERED: &[&str] = &[
     "create_sync_device_id",
     "start_device_code",
     "poll_device_code",
+    "list_library_items",
+    "get_item",
+    "get_home",
+    "search_items",
+    "switch_profile",
 ];
 
 /// How long a ticket from the fake works, like the server's.
@@ -178,6 +183,14 @@ struct State {
     slow_downs: u32,
     /// Device codes without the `mpd_` mark, so a test can tell they are blanked by value.
     plain_device_codes: bool,
+    /// The profile each access token's session is on now, by profile ID (CORE-031). A token
+    /// not listed is on the account's main profile, [`ADULT_PROFILE_ID`].
+    profile_of: BTreeMap<String, String>,
+    /// Catalogue answers a test set, by profile ID and [`catalogue_key`]: `Some` is the body,
+    /// `None` answers `404`. Anything not set gets the profile's default.
+    catalogue: BTreeMap<(String, String), Option<Value>>,
+    /// Every catalogue request answered, as `profile ID` and [`catalogue_key`], in order.
+    catalogue_seen: Vec<(String, String)>,
 }
 
 /// How the fake times sign-in by code. The server gives 5 s between polls and 600 s in all;
@@ -278,6 +291,8 @@ pub struct FakeApi {
     state: Mutex<State>,
     violations: Mutex<Vec<String>>,
     events: Arc<EventHub>,
+    /// Requests a test is holding back: each is answered only once the test lets it go.
+    holds: Mutex<Vec<(String, Arc<Hold>)>>,
 }
 
 /// The tokens an app would have kept from an earlier sign-in: the spec's own example pair.
@@ -372,9 +387,13 @@ impl FakeApi {
                 pairing_timing: PairingTiming::default(),
                 slow_downs: 0,
                 plain_device_codes: false,
+                profile_of: BTreeMap::new(),
+                catalogue: BTreeMap::new(),
+                catalogue_seen: Vec::new(),
             }),
             violations: Mutex::new(Vec::new()),
             events: Arc::new(EventHub::new(spec)),
+            holds: Mutex::new(Vec::new()),
         }
     }
 
@@ -401,6 +420,7 @@ impl FakeApi {
 
     /// Answers one request, and checks the answer against the spec.
     pub fn answer(&self, seen: &Seen) -> Answer {
+        self.wait_if_held(seen);
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.answered += 1;
         let n = state.answered;
@@ -513,12 +533,10 @@ impl FakeApi {
                     Answer::ok(401, invalid(n))
                 }
             }
-            "get_session" => {
-                let who = sync_who(state, seen);
-                let mut s = example("Session");
-                s["sync_device_ids"] = json!(who.devices);
-                s["profile"]["sync_id"] = json!(who.profile);
-                Answer::ok(200, s)
+            "get_session" => Answer::ok(200, session_of(state, seen)),
+            "switch_profile" => switch_profile(state, n, seen),
+            "list_libraries" | "list_library_items" | "get_item" | "get_home" | "search_items" => {
+                self.catalogue_answer(state, n, &op.id, params, seen)
             }
             "push_sync_events" => self.push_sync(state, n, seen),
             "create_sync_device_id" => {
@@ -567,14 +585,6 @@ impl FakeApi {
             "pull_sync_events" => pull_sync(state, n, seen),
             "start_device_code" => start_pairing(state, n, seen),
             "poll_device_code" => poll_pairing(state, n, seen),
-            "list_libraries" => {
-                let items = if has_library {
-                    vec![example("Library")]
-                } else {
-                    vec![]
-                };
-                Answer::ok(200, json!({ "items": items }))
-            }
             "get_library" if has_library && param("library_id") == id_of("Library") => {
                 Answer::ok(200, example("Library"))
             }
@@ -1159,6 +1169,303 @@ fn poll_pairing(state: &mut State, n: u32, seen: &Seen) -> Answer {
         Answered::Approved => {
             state.pairings.remove(&code);
             Answer::ok(200, issue(state))
+        }
+    }
+}
+
+/// The child's profile on the fake's one account (CORE-031): rating ceiling 7, so the example
+/// film (`rating_min_age` 13) is out of its reach, and the PIN [`CHILD_PIN`] to leave it.
+pub const CHILD_PROFILE_ID: &str = "prf_sim_child_0000000000000000";
+
+/// The PIN that leaves the child's profile.
+pub const CHILD_PIN: &str = "4071";
+
+/// The child's number in sync events.
+const CHILD_SYNC_ID: u64 = 7;
+
+/// The account's main, grown-up profile: the spec's example `Session` profile.
+pub fn adult_profile_id() -> String {
+    example("Session")["profile"]["id"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// What a catalogue answer is stored under: the path, plus the one query value that picks the
+/// answer (`parent_id` for an item list, `q` for a search), such as `/api/v1/home`,
+/// `/api/v1/libraries/lib_1/items?parent_id=itm_2` or `/api/v1/search?q=hill`.
+pub fn catalogue_key(target: &str) -> String {
+    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    let picked = query.split('&').find_map(|pair| {
+        let (name, value) = pair.split_once('=')?;
+        let wanted = (path.ends_with("/items") && name == "parent_id")
+            || (path == "/api/v1/search" && name == "q");
+        wanted.then(|| format!("{name}={}", crate::spec::decode(value)))
+    });
+    match picked {
+        Some(picked) => format!("{path}?{picked}"),
+        None => path.to_owned(),
+    }
+}
+
+/// A request a test holds back, and lets go when it likes.
+#[derive(Debug, Default)]
+struct Hold {
+    /// The request has arrived and is waiting.
+    arrived: (Mutex<bool>, std::sync::Condvar),
+    /// The test let it go.
+    released: (Mutex<bool>, std::sync::Condvar),
+}
+
+fn set_flag(flag: &(Mutex<bool>, std::sync::Condvar)) {
+    *flag.0.lock().unwrap_or_else(|e| e.into_inner()) = true;
+    flag.1.notify_all();
+}
+
+fn wait_flag(flag: &(Mutex<bool>, std::sync::Condvar), limit: Duration) -> bool {
+    let set = flag.0.lock().unwrap_or_else(|e| e.into_inner());
+    let (set, _) = flag
+        .1
+        .wait_timeout_while(set, limit, |set| !*set)
+        .unwrap_or_else(|e| e.into_inner());
+    *set
+}
+
+/// The test's handle on a held request, from [`FakeApi::hold_next`].
+#[derive(Debug)]
+pub struct HeldRequest(Arc<Hold>);
+
+impl HeldRequest {
+    /// Waits, up to 10 s, until the request has arrived. True if it did.
+    pub fn wait_arrived(&self) -> bool {
+        wait_flag(&self.0.arrived, Duration::from_secs(10))
+    }
+
+    /// Lets it be answered, as the server is at that moment.
+    pub fn release(&self) {
+        set_flag(&self.0.released);
+    }
+}
+
+impl Drop for HeldRequest {
+    fn drop(&mut self) {
+        self.release();
+    }
+}
+
+/// The session for this token: its sync numbers and the profile it is on now.
+fn session_of(state: &State, seen: &Seen) -> Value {
+    let who = sync_who(state, seen);
+    let mut s = example("Session");
+    s["sync_device_ids"] = json!(who.devices);
+    if profile_on(state, seen) == CHILD_PROFILE_ID {
+        s["profile"] = child_profile();
+        s["effective_role"] = json!("member");
+    }
+    s["profile"]["sync_id"] = json!(who.profile);
+    s
+}
+
+/// The child's profile, from the example profile.
+fn child_profile() -> Value {
+    let mut p = example("Session")["profile"].clone();
+    p["id"] = json!(CHILD_PROFILE_ID);
+    p["name"] = json!("Robin");
+    p["is_child"] = json!(true);
+    p["is_primary"] = json!(false);
+    p["has_pin"] = json!(true);
+    p["can_download"] = json!(false);
+    p["rating_ceiling_age"] = json!(7);
+    p["sync_id"] = json!(CHILD_SYNC_ID);
+    p
+}
+
+fn profile_on(state: &State, seen: &Seen) -> String {
+    bearer(seen)
+        .and_then(|t| state.profile_of.get(t))
+        .cloned()
+        .unwrap_or_else(adult_profile_id)
+}
+
+/// `PUT /api/v1/auth/session/profile`, like the server (SRV-037): leaving the child's profile
+/// needs its PIN; the main profile has none. The token stays the same, and from now on
+/// answers for the new profile.
+fn switch_profile(state: &mut State, n: u32, seen: &Seen) -> Answer {
+    let body: Value = serde_json::from_slice(&seen.body).unwrap_or(Value::Null);
+    let Some(target) = body["profile_id"].as_str() else {
+        let p = problem(
+            n,
+            400,
+            "REQUEST.INVALID_BODY",
+            "The request isn't right.",
+            false,
+            None,
+        );
+        return Answer::ok(400, p);
+    };
+    let adult = adult_profile_id();
+    if target != adult && target != CHILD_PROFILE_ID {
+        let p = problem(n, 404, "PROFILE.NOT_FOUND", "No such profile.", false, None);
+        return Answer::ok(404, p);
+    }
+    let now = profile_on(state, seen);
+    if now == CHILD_PROFILE_ID && target != now && body["pin"].as_str() != Some(CHILD_PIN) {
+        let p = problem(
+            n,
+            403,
+            "AUTH.BAD_CREDENTIALS",
+            "That PIN isn't right.",
+            false,
+            None,
+        );
+        return Answer::ok(403, p);
+    }
+    let Some(token) = bearer(seen).map(str::to_owned) else {
+        return Answer::ok(401, invalid(n));
+    };
+    let sync_id = if target == CHILD_PROFILE_ID {
+        CHILD_SYNC_ID
+    } else {
+        kept_who().profile
+    };
+    let mut who = sync_who(state, seen);
+    who.profile = sync_id;
+    state.sync_who.insert(token.clone(), who);
+    state.profile_of.insert(token, target.to_owned());
+    Answer::ok(200, session_of(state, seen))
+}
+
+impl FakeApi {
+    /// Holds a request until the test lets it go, if one is held for its path.
+    fn wait_if_held(&self, seen: &Seen) {
+        let key = catalogue_key(&seen.target);
+        let hold = {
+            let mut holds = self.holds.lock().unwrap_or_else(|e| e.into_inner());
+            let at = holds.iter().position(|(k, _)| *k == key);
+            at.map(|at| holds.remove(at).1)
+        };
+        if let Some(hold) = hold {
+            set_flag(&hold.arrived);
+            wait_flag(&hold.released, Duration::from_secs(10));
+        }
+    }
+
+    /// The next request for `key` (see [`catalogue_key`]) waits until the test calls
+    /// [`HeldRequest::release`], or drops the handle. Its answer is made then, from the server
+    /// as it is at that moment: a profile switched meanwhile changes what it says, as on the
+    /// real server.
+    pub fn hold_next(&self, key: &str) -> HeldRequest {
+        let hold = Arc::new(Hold::default());
+        self.holds
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push((key.to_owned(), Arc::clone(&hold)));
+        HeldRequest(hold)
+    }
+
+    /// From now on, `profile_id` gets `body` for `key` (see [`catalogue_key`]), or `404` with
+    /// `None`. The body is checked against the spec when it is sent, like every answer.
+    pub fn set_catalogue(&self, profile_id: &str, key: &str, body: Option<Value>) {
+        self.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .catalogue
+            .insert((profile_id.to_owned(), key.to_owned()), body);
+    }
+
+    /// Every catalogue request so far, as `(profile ID, key)`, oldest first.
+    pub fn catalogue_requests(&self) -> Vec<(String, String)> {
+        self.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .catalogue_seen
+            .clone()
+    }
+
+    /// The profile this token's session is on now.
+    pub fn profile_of(&self, token: &str) -> String {
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state
+            .profile_of
+            .get(token)
+            .cloned()
+            .unwrap_or_else(adult_profile_id)
+    }
+
+    /// The libraries, items, item details, home rails and search results, for the profile this
+    /// token is on. A test's own answer wins; otherwise the main profile sees the example
+    /// library with the example film, and the child sees the library but not the film, which
+    /// is above its rating ceiling.
+    fn catalogue_answer(
+        &self,
+        state: &mut State,
+        n: u32,
+        op: &str,
+        params: &[(String, String)],
+        seen: &Seen,
+    ) -> Answer {
+        let profile = profile_on(state, seen);
+        let key = catalogue_key(&seen.target);
+        state.catalogue_seen.push((profile.clone(), key.clone()));
+        let not_found =
+            |code: &str, title: &str| Answer::ok(404, problem(n, 404, code, title, false, None));
+        let missing = || match op {
+            "get_item" => not_found("ITEM.NOT_FOUND", "That item doesn't exist."),
+            _ => not_found("LIBRARY.NOT_FOUND", "That library doesn't exist."),
+        };
+        if let Some(set) = state.catalogue.get(&(profile.clone(), key)) {
+            return match set {
+                Some(body) => Answer::ok(200, body.clone()),
+                None => missing(),
+            };
+        }
+        let param = |name: &str| {
+            params
+                .iter()
+                .find(|(k, _)| k == name)
+                .map_or("", |(_, v)| v.as_str())
+        };
+        let has_library = self.scenario != Scenario::EmptyServer;
+        let sees_film =
+            has_library && self.scenario != Scenario::EmptyLibrary && profile != CHILD_PROFILE_ID;
+        let films = if sees_film {
+            vec![example("Item")]
+        } else {
+            vec![]
+        };
+        match op {
+            "list_libraries" => {
+                let items = if has_library {
+                    vec![example("Library")]
+                } else {
+                    vec![]
+                };
+                Answer::ok(200, json!({ "items": items }))
+            }
+            "list_library_items" if has_library && param("library_id") == id_of("Library") => {
+                let items = if seen.target.contains("parent_id=") {
+                    vec![]
+                } else {
+                    films
+                };
+                Answer::ok(200, json!({ "items": items }))
+            }
+            "get_item" if sees_film && param("item_id") == id_of("Item") => {
+                Answer::ok(200, example("ItemDetail"))
+            }
+            "get_home" => Answer::ok(
+                200,
+                json!({ "continue_watching": [], "next_up": [], "recently_added": films }),
+            ),
+            "search_items" => Answer::ok(
+                200,
+                json!({
+                    "movies": { "items": films },
+                    "shows": { "items": [] },
+                    "episodes": { "items": [] },
+                }),
+            ),
+            _ => missing(),
         }
     }
 }

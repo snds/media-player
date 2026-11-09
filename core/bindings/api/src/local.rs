@@ -20,7 +20,11 @@
 //!   number is gone, and making one up would reuse a number.
 //! - **A sign-out erases it all** (CORE-169): the file is wiped in place so no old bytes stay,
 //!   and any copy set aside as unreadable is deleted, since it holds the same account.
+//! - **The metadata cache lives in the same store** (CORE-031): cache tables in the SQLite file,
+//!   `cache/…` entries in the browser's store, and a map beside the sync state in memory. So it
+//!   goes where the sync state goes, and a sign-out erases it with everything else.
 
+use core_store::{CacheBackend, CacheMeta, CacheOwner, MemoryCache};
 use core_sync::{
     ClockState, Cursor, DeviceId, EngineConfig, Event, EventId, Hlc, MemoryStore, ProfileId,
     StoreError, SyncEngine, SyncStore, Target,
@@ -40,7 +44,8 @@ pub(crate) struct Binding {
 /// The facade's store: SQLite on disk, the browser's key-value store, or memory.
 #[derive(Debug)]
 pub(crate) enum LocalStore {
-    Memory(MemoryStore),
+    /// The sync state, and the metadata cache beside it.
+    Memory(MemoryStore, MemoryCache),
     #[cfg(not(target_arch = "wasm32"))]
     Disk(core_store::SqliteStore),
     Kv(core_store::KvStore),
@@ -49,7 +54,7 @@ pub(crate) enum LocalStore {
 macro_rules! each {
     ($self:ident, $s:ident => $e:expr) => {
         match $self {
-            LocalStore::Memory($s) => $e,
+            LocalStore::Memory($s, _) => $e,
             LocalStore::Kv($s) => $e,
             #[cfg(not(target_arch = "wasm32"))]
             LocalStore::Disk($s) => $e,
@@ -59,7 +64,7 @@ macro_rules! each {
 
 impl LocalStore {
     pub fn memory() -> LocalStore {
-        LocalStore::Memory(MemoryStore::new())
+        LocalStore::Memory(MemoryStore::new(), MemoryCache::default())
     }
 
     /// Replaces everything with `events`, all unsent, saves `clock`, and records `binding`, as
@@ -72,7 +77,7 @@ impl LocalStore {
         binding: &Binding,
     ) -> Result<(), StoreError> {
         match self {
-            LocalStore::Memory(store) => {
+            LocalStore::Memory(store, _) => {
                 let mut fresh = MemoryStore::new();
                 fresh.commit_local(events, clock)?;
                 *store = fresh;
@@ -96,8 +101,9 @@ impl LocalStore {
     /// entry, set-aside copies included.
     pub fn erase(&mut self) -> Result<(), StoreError> {
         match self {
-            LocalStore::Memory(store) => {
+            LocalStore::Memory(store, cache) => {
                 *store = MemoryStore::new();
+                *cache = MemoryCache::default();
                 Ok(())
             }
             LocalStore::Kv(store) => {
@@ -155,6 +161,42 @@ impl SyncStore for LocalStore {
     }
     fn events_for(&self, target: &Target) -> Result<Vec<Event>, StoreError> {
         each!(self, s => s.events_for(target))
+    }
+}
+
+/// The metadata cache (CORE-031), in whichever store this is.
+macro_rules! cache_of {
+    ($self:ident, $c:ident => $e:expr) => {
+        match $self {
+            LocalStore::Memory(_, $c) => $e,
+            LocalStore::Kv($c) => $e,
+            #[cfg(not(target_arch = "wasm32"))]
+            LocalStore::Disk($c) => $e,
+        }
+    };
+}
+
+impl CacheBackend for LocalStore {
+    fn cache_index(&self) -> Result<Vec<CacheMeta>, StoreError> {
+        cache_of!(self, c => c.cache_index())
+    }
+    fn cache_body(&self, profile: &str, key: &str) -> Result<Option<String>, StoreError> {
+        cache_of!(self, c => c.cache_body(profile, key))
+    }
+    fn cache_put(&mut self, meta: &CacheMeta, body: Option<&str>) -> Result<(), StoreError> {
+        cache_of!(self, c => c.cache_put(meta, body))
+    }
+    fn cache_delete(&mut self, profile: &str, key: &str) -> Result<(), StoreError> {
+        cache_of!(self, c => c.cache_delete(profile, key))
+    }
+    fn cache_clear(&mut self) -> Result<(), StoreError> {
+        cache_of!(self, c => c.cache_clear())
+    }
+    fn cache_owner(&self) -> Result<Option<CacheOwner>, StoreError> {
+        cache_of!(self, c => c.cache_owner())
+    }
+    fn set_cache_owner(&mut self, owner: Option<&CacheOwner>) -> Result<(), StoreError> {
+        cache_of!(self, c => c.set_cache_owner(owner))
     }
 }
 

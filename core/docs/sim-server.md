@@ -85,9 +85,20 @@ A refresh keeps the device and its sync numbers, as the server does, and signing
 
 `PUT /api/v1/playback/sessions/{id}/progress` behaves like the server's (SRV-292). A session belongs to the profile of the token that started it; the fake has one account, so the profile stands for account and profile. Only that profile may report, and to anyone else the session answers `404 PLAYBACK.SESSION_NOT_FOUND`, the same as a missing or stopped one. A position past the film's end (the example `MediaFile`'s `duration_ms`, 60 s) counts as the end. A state other than `playing`, `paused` or `buffering`, or a missing field, is `400`. Tests read what a session's player last said with `sim.api.progress(id)`, and get a token for another profile with `sim.api.other_profile_token()`.
 
+## Profiles and the catalogue (CORE-031)
+
+The fake's one account has two profiles: the main one (the spec example `Session`'s, `adult_profile_id()`) and a child's (`CHILD_PROFILE_ID`, rating ceiling 7, PIN `CHILD_PIN`). `PUT /api/v1/auth/session/profile` moves a token's session between them, as the server does: the token stays the same and answers for the new profile from then on, its sync profile number changes with it, and leaving the child's profile needs its PIN (`403 AUTH.BAD_CREDENTIALS` without it). The session shows the profile the token is on.
+
+Libraries, a library's items, an item, home and search answer for that profile. By default the main profile sees the example library with the example film (`Item`, `ItemDetail`), and the child sees the library but not the film, which is above its ceiling: empty lists and `404 ITEM.NOT_FOUND`. Tests change this through `sim.api`:
+
+- `set_catalogue(profile_id, key, Some(body) | None)` sets what a profile gets for one answer, or `404`. The key is the path plus the one query value that picks the answer, from `catalogue_key`: `/api/v1/home`, `/api/v1/libraries/{id}/items?parent_id=…`, `/api/v1/search?q=…`. The body is checked against the spec like every answer.
+- `catalogue_requests()` lists each catalogue request answered, as profile and key.
+- `hold_next(key)` holds the next request for a key until the test calls `release()` on the handle (or drops it), and `wait_arrived()` waits for it to come. The answer is made at release, from the server as it is then, so a profile switched meanwhile changes it, as on the real server.
+- `profile_of(token)` says which profile a token's session is on.
+
 ## What it doesn't do yet
 
-- Only the 18 calls the client covers. Media routes, devices and admin calls get `404`; approving or denying a code is a test call, not a route.
+- Only the 23 calls the client covers. Media routes, devices and admin calls get `404`; approving or denying a code is a test call, not a route.
 - Plain HTTP only, like the client. No TLS.
 - Library lists are one page. `limit` and `cursor` are accepted and ignored there.
 - No 50k-item library (CORE-091), server restart or clock skew yet.

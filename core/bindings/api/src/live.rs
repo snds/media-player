@@ -134,8 +134,11 @@ impl LiveState {
                 }
             }
             LiveEvent::Unknown { .. } => self.ignored = self.ignored.saturating_add(1),
-            // The connection's own messages show through the channel state.
-            LiveEvent::Ready(_) | LiveEvent::Closing(_) => touched.live = false,
+            // The connection's own messages show through the channel state, and a library's
+            // change through the metadata cache (CORE-031).
+            LiveEvent::Ready(_) | LiveEvent::Closing(_) | LiveEvent::LibraryChanged(_) => {
+                touched.live = false
+            }
         }
         touched
     }

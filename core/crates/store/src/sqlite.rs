@@ -11,6 +11,7 @@
 //! **Events are JSON** in the `body` column. A change to the serde form of `Event` needs a
 //! migration, and the test `stored_event_format_is_pinned` fails to remind you.
 
+use crate::cache::{CacheBackend, CacheMeta, CacheOwner};
 use crate::migrate::{self, SCHEMA, Schema};
 use core_sync::{
     ClockState, Cursor, DeviceId, Event, EventId, Hlc, ProfileId, StoreError, SyncStore, Target,
@@ -169,7 +170,10 @@ impl SqliteStore {
     /// What a tvOS cache purge does: the log and the cursor go, the durable parts stay.
     pub fn purge_cache(&mut self) -> Result<(), StoreError> {
         self.conn
-            .execute_batch("BEGIN; DELETE FROM event_log; DELETE FROM sync_cursor; COMMIT;")
+            .execute_batch(
+                "BEGIN; DELETE FROM event_log; DELETE FROM sync_cursor;
+                 DELETE FROM catalogue_cache; DELETE FROM catalogue_owner; COMMIT;",
+            )
             .map_err(failed)
     }
 
@@ -244,6 +248,7 @@ impl SqliteStore {
                  BEGIN;
                  DELETE FROM event_queue; DELETE FROM event_log; DELETE FROM sync_cursor;
                  DELETE FROM clock_state; DELETE FROM server_binding;
+                 DELETE FROM catalogue_cache; DELETE FROM catalogue_owner;
                  COMMIT;
                  VACUUM;",
             )
@@ -277,6 +282,98 @@ impl SqliteStore {
             .collect::<rusqlite::Result<Vec<String>>>()
             .map_err(failed)?;
         bodies.iter().map(|b| decode(b)).collect()
+    }
+}
+
+fn read_json<T: for<'de> serde::Deserialize<'de>>(text: &str) -> Result<T, StoreError> {
+    serde_json::from_str(text).map_err(|e| failed(format!("a cached answer is unreadable: {e}")))
+}
+
+/// The metadata cache (CORE-031) in its two cache tables. A write is one statement, so each is
+/// atomic on its own; the cache's rules don't need more, since all of it can be fetched again.
+impl CacheBackend for SqliteStore {
+    fn cache_index(&self) -> Result<Vec<CacheMeta>, StoreError> {
+        let mut stmt = self
+            .conn
+            .prepare_cached("SELECT meta FROM catalogue_cache")
+            .map_err(failed)?;
+        let metas = stmt
+            .query_map([], |row| row.get::<_, String>(0))
+            .map_err(failed)?
+            .collect::<rusqlite::Result<Vec<String>>>()
+            .map_err(failed)?;
+        metas.iter().map(|m| read_json(m)).collect()
+    }
+
+    fn cache_body(&self, profile: &str, key: &str) -> Result<Option<String>, StoreError> {
+        self.conn
+            .prepare_cached("SELECT body FROM catalogue_cache WHERE profile = ?1 AND query = ?2")
+            .and_then(|mut s| s.query_row(params![profile, key], |r| r.get(0)).optional())
+            .map_err(failed)
+    }
+
+    fn cache_put(&mut self, meta: &CacheMeta, body: Option<&str>) -> Result<(), StoreError> {
+        let text = serde_json::to_string(meta).map_err(failed)?;
+        let key = meta.query.key();
+        match body {
+            Some(body) => self
+                .conn
+                .prepare_cached(
+                    "INSERT OR REPLACE INTO catalogue_cache (profile, query, meta, body)
+                     VALUES (?1, ?2, ?3, ?4)",
+                )
+                .and_then(|mut s| s.execute(params![meta.profile, key, text, body])),
+            None => self
+                .conn
+                .prepare_cached(
+                    "UPDATE catalogue_cache SET meta = ?3 WHERE profile = ?1 AND query = ?2",
+                )
+                .and_then(|mut s| s.execute(params![meta.profile, key, text])),
+        }
+        .map_err(failed)?;
+        Ok(())
+    }
+
+    fn cache_delete(&mut self, profile: &str, key: &str) -> Result<(), StoreError> {
+        self.conn
+            .prepare_cached("DELETE FROM catalogue_cache WHERE profile = ?1 AND query = ?2")
+            .and_then(|mut s| s.execute(params![profile, key]))
+            .map_err(failed)?;
+        Ok(())
+    }
+
+    fn cache_clear(&mut self) -> Result<(), StoreError> {
+        self.conn
+            .execute_batch(
+                "BEGIN; DELETE FROM catalogue_cache; DELETE FROM catalogue_owner; COMMIT;",
+            )
+            .map_err(failed)
+    }
+
+    fn cache_owner(&self) -> Result<Option<CacheOwner>, StoreError> {
+        let text: Option<String> = self
+            .conn
+            .query_row("SELECT owner FROM catalogue_owner WHERE id = 1", [], |r| {
+                r.get(0)
+            })
+            .optional()
+            .map_err(failed)?;
+        text.map(|t| read_json(&t)).transpose()
+    }
+
+    fn set_cache_owner(&mut self, owner: Option<&CacheOwner>) -> Result<(), StoreError> {
+        match owner {
+            Some(owner) => {
+                let text = serde_json::to_string(owner).map_err(failed)?;
+                self.conn.execute(
+                    "INSERT OR REPLACE INTO catalogue_owner (id, owner) VALUES (1, ?1)",
+                    [text],
+                )
+            }
+            None => self.conn.execute("DELETE FROM catalogue_owner", []),
+        }
+        .map_err(failed)?;
+        Ok(())
     }
 }
 

@@ -13,7 +13,8 @@ _Written 2026-11-07. Code: [`core/crates/api-client`](../crates/api-client)._
 - Sign-in with a password, refresh, the session and sign-out. The client keeps the access token in memory and sends it as `Authorization: Bearer`. With a refresher it refreshes by itself (below); the refresh token is kept only through a `TokenKeeper`, which the facade puts over the app's secure storage (CORE-024).
 - Signing in with a code (RFC 8628, CORE-023): `start_device_code` and `poll_device_code`. A poll that isn't approved yet comes back as a `400` problem with its `DEVICE.*` code, and the caller decides when to ask again, so the facade gives this client a policy of one try. The approved pair is returned, not used: the facade hands it to the CORE-024 path ([sync-rules.md](sync-rules.md) section 17).
 - The server's discovery document.
-- Libraries, one library, and a library's files. The server has no item model yet.
+- Libraries, one library, and a library's files.
+- The catalogue the metadata cache keeps (CORE-031): libraries, a library's items (with `parent_id` for seasons and episodes), one item's details, the home rails and search, each returned as the server's JSON in one fixed form (keys sorted, no spaces) after checking it reads as the spec's type, so the cache can tell a real change ([sync-rules.md](sync-rules.md) section 18). And switching this device's session to another profile, with its PIN (`switch_profile`).
 - Starting playback with `core_capabilities::DeviceCaps` and an optional `core_decision::UserChoice`, and stopping it.
 - Saying where a session's player is (`report_playback_progress`, SRV-292), for the admins' live list. The facade sends it from its own thread ([sync-rules.md](sync-rules.md) section 13), with a client of its own that tries each request once.
 - The event channel: a one-time ticket, and the WebSocket itself (CORE-022, [event-channel.md](event-channel.md)).
