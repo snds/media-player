@@ -52,6 +52,8 @@ It keeps the TV's content model, words and player features, but changes input an
 
 ## 5. Adapter contract implementation
 
+Generated interfaces to implement (contract v0, CORE-127): Swift [`CoreAdapters.swift`](../../core/bindings/adapters/swift/CoreAdapters.swift), in [`core/bindings/adapters/`](../../core/bindings/adapters/).
+
 | Interface | iOS implementation |
 |---|---|
 | `PlayerEngine` | Same Swift engines as tvOS ([tvos.md §6.1](tvos.md)): `AVPlayerEngine`, `RemuxAVPlayerEngine` (if `APL-132` passes), `NativePipelineEngine`, `MPVEngine` (if D-3 passes). Offline files play through the same engines from local paths. |

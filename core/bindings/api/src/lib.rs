@@ -15,6 +15,7 @@ uniffi::setup_scaffolding!("core_api");
 
 #[macro_use]
 mod macros;
+pub mod adapters;
 mod auth;
 mod device;
 pub mod facade;
@@ -26,6 +27,7 @@ mod report;
 pub mod router;
 pub mod types;
 
+pub use adapters::*;
 pub use auth::{REFRESH_TOKEN_KEY, SecureStore};
 pub use core_api_client::events::{ChannelSettings, EventChannel};
 pub use core_store::{KvStore, KvWrites, SET_ASIDE_PREFIX, set_aside_key};
@@ -91,7 +93,11 @@ pub use types::*;
 /// 2.13 added the remote-control error codes, at the end (SRV-023): `ErrorCode::RemoteTargetGone`,
 /// `RemoteTargetNotListening`, `RemoteNotAllowed`, `RemoteTargetOutsideTimeWindow`,
 /// `RemoteTargetCantPlay`, `RemoteNoAnswer`, `RemoteCommandFailed` and `RemoteCommandNotFound`.
-pub const CORE_ABI: &str = "2.13";
+///
+/// 2.14 added the surface adapter contract v0 (CORE-127): the 15 adapter interfaces from
+/// `core_adapters!` and `AdapterEvents` as Swift protocols and Kotlin interfaces, with their new
+/// types. Only additions; `SecureStore` is unchanged.
+pub const CORE_ABI: &str = "2.14";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

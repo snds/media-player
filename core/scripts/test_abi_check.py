@@ -144,5 +144,53 @@ class StableNumbers(unittest.TestCase):
         self.assertIn("Action", enums.wire)
 
 
+import sys  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import publish_adapters  # noqa: E402
+
+SWIFT = """\
+/**
+ * A doc.
+ */
+public protocol PlayerEngine: AnyObject, Sendable {
+    func capabilities()  -> PlayerEngineCaps
+
+    func stop() throws
+}
+open class PlayerEngineImpl: PlayerEngine {
+    func x() { }
+}
+public struct PlayerEngineCaps: Equatable {
+    public var engineId: String
+    public init(engineId: String) {
+        self.engineId = engineId
+    }
+}
+public struct Unrelated {
+}
+"""
+
+
+class PublishAdapters(unittest.TestCase):
+    """CORE-127: the excerpts in core/bindings/adapters."""
+
+    def test_takes_each_declaration_with_its_doc_and_nothing_else(self):
+        out = publish_adapters.blocks(SWIFT, publish_adapters.SWIFT_DECL, ["PlayerEngine", "PlayerEngineCaps"])
+        self.assertTrue(out.startswith("/**\n * A doc.\n */\npublic protocol PlayerEngine"), out)
+        self.assertIn("    func stop() throws\n}\n\npublic struct PlayerEngineCaps", out)
+        self.assertTrue(out.endswith("        self.engineId = engineId\n    }\n}\n"), out)
+        self.assertNotIn("Impl", out)
+        self.assertNotIn("Unrelated", out)
+
+    def test_a_missing_declaration_stops_it(self):
+        with self.assertRaises(SystemExit):
+            publish_adapters.blocks(SWIFT, publish_adapters.SWIFT_DECL, ["DisplayCaps"])
+
+    def test_kotlin_calls_errors_exceptions(self):
+        self.assertEqual(publish_adapters.kotlin_name("AdapterError"), "AdapterException")
+        self.assertEqual(publish_adapters.kotlin_name("FactName"), "FactName")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -8,8 +8,12 @@ whose first line is the CORE_ABI it was written for.
   abi-check.py write  <swift-dir>                 refresh the snapshot after a change
   abi-check.py check  <swift-dir> [base-snapshot] what CI runs
 
+`write` also refreshes the published adapter interfaces in core/bindings/adapters (CORE-127,
+publish_adapters.py), which sit next to core/generated/swift's parent.
+
 `check` fails when:
-  1. the snapshot does not match the generated Swift (run `write` and commit it), or
+  1. the snapshot, or core/bindings/adapters, does not match the generated code (run `write`
+     and commit it), or
   2. an enum breaks the stable-number rule on its own (see below), or
   3. against the base branch's snapshot, the surface changed but CORE_ABI did not go up:
      any removed or changed line needs a MAJOR bump, additions alone need at least MINOR.
@@ -225,10 +229,16 @@ def main(argv: list[str]) -> int:
         print(__doc__, file=sys.stderr)
         return 2
     abi, body = core_abi(), surface(Path(argv[2]))
+    # The published adapter interfaces (CORE-127) are part of the same surface: kept with it.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import publish_adapters
+
+    generated = Path(argv[2]).resolve().parent
     if argv[1] == "write":
         problems = rule_problems(Enums(body))
         SNAPSHOT.write_text(render(abi, body))
         print(f"wrote {SNAPSHOT} for core-abi {ver(abi)} ({len(body)} lines)")
+        publish_adapters.write(generated)
         for p in problems:
             print(f"  ! {p}", file=sys.stderr)
         return 1 if problems else 0
@@ -238,6 +248,17 @@ def main(argv: list[str]) -> int:
             f"FAIL {SNAPSHOT.relative_to(ROOT.parent)} is out of date with the generated Swift or CORE_ABI.\n"
             "     Run: core/scripts/generate-bindings.sh && core/scripts/abi-check.py write core/generated/swift\n"
             "     then commit it, with a CORE_ABI bump if the surface changed.",
+            file=sys.stderr,
+        )
+        return 1
+    stale = publish_adapters.stale(generated)
+    if stale:
+        for s in stale:
+            print(f"  ! core/bindings/adapters/{s}", file=sys.stderr)
+        print(
+            "FAIL core/bindings/adapters is out of date with the generated code.\n"
+            "     Run: core/scripts/generate-bindings.sh && core/scripts/abi-check.py write core/generated/swift\n"
+            "     then commit it.",
             file=sys.stderr,
         )
         return 1

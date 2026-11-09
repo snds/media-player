@@ -49,6 +49,8 @@ The Jellyfin and Emby phone apps are WebViews with scroll jank and no offline br
 
 ## 5. Adapter contract implementation
 
+Generated interfaces to implement (contract v0, CORE-127): Kotlin [`CoreAdapters.kt`](../../core/bindings/adapters/kotlin/CoreAdapters.kt), in [`core/bindings/adapters/`](../../core/bindings/adapters/).
+
 | Interface | Android mobile implementation |
 |---|---|
 | `PlayerEngine` | Same `Media3Engine` / `MpvEngine` as TV, chosen per file by the core. Offline packages play through either engine (`AND-086`). |

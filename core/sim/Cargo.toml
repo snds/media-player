@@ -14,6 +14,8 @@ name = "core-sim"
 path = "src/main.rs"
 
 [dependencies]
+# The adapter contract (CORE-127): the fakes and contract suites implement and check its traits.
+core-api.workspace = true
 core-store.workspace = true
 # rule-variants is the only place wrong rules are compiled in. Nothing else may enable it.
 core-sync = { workspace = true, features = ["rule-variants"] }

@@ -48,6 +48,8 @@ The Mac is also where many owners run the server, so it is the natural place to 
 
 ## 5. Adapter contract implementation
 
+Generated interfaces to implement (contract v0, CORE-127): Swift [`CoreAdapters.swift`](../../core/bindings/adapters/swift/CoreAdapters.swift), in [`core/bindings/adapters/`](../../core/bindings/adapters/).
+
 | Interface | macOS implementation |
 |---|---|
 | `PlayerEngine` | `AVPlayerEngine`, `RemuxAVPlayerEngine` (if `APL-132` passes), `NativePipelineEngine` (compressed samples into `AVSampleBufferDisplayLayer`, validated by VLC 4's move to that layer, [standalone-players.md lesson 5](../../research/teardown/decompile/standalone-players.md)), `MPVEngine` via **OpenGL render API with IINA-style `itur_2100_PQ` + EDR layer**, not Metal, unless MPVKit's Metal path is proven (decision D-3). |

@@ -49,6 +49,8 @@ It must be honest: it plays fewer formats than native apps, so it always says wh
 
 ## 5. Adapter contract implementation
 
+Generated interfaces to implement (contract v0, CORE-127): TypeScript [`adapters.ts`](../../core/bindings/adapters/ts/adapters.ts), in [`core/bindings/adapters/`](../../core/bindings/adapters/).
+
 | Interface | Browser implementation | Notes / limits |
 |---|---|---|
 | `PlayerEngine` | `<video>` + **hls.js over MSE**; native HLS in Safari; **ManagedMediaSource** path in hls.js 1.5+ on iPhone ([WEB-051](../../backlog/web.md)). Direct file URL only for MP4/WebM the browser plays. | MKV is always remuxed to fMP4 HLS by the server ([SRV-074](../../backlog/server.md)). |
