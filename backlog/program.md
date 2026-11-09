@@ -8,9 +8,9 @@ Goal: settle the five open decisions in program plan §3 before Phase 1 starts.
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
 | PGM-001 | Decide business model: open source, open core, or proprietary | decision | P0 | 0 | M | — | D9, A8 | A written decision with reasons, signed off by Sean; licence of our own code named. |
-| PGM-002 | Decide product name and trademark search | decision | P0 | 0 | M | PGM-001 | DS-005 | Name chosen; trademark and app-store name searches show no blocking conflict. |
-| PGM-003 | Decide whether music mode ships in v1 | decision | P0 | 0 | S | — | J8, D16 | Decision recorded; app backlogs re-prioritized to match. |
-| PGM-004 | Write the "free forever" charter | docs | P0 | 0 | S | PGM-001 | D9, A13 | Public-ready charter lists what stays free, including remote access to your own media. |
+| PGM-002 | Decide product name and trademark search | decision | P0 | 0 | M | PGM-001 | DS-005 | Name chosen; trademark and app-store name searches show no blocking conflict. Update 2026-11-09: Sean agreed to send Lanthorn, Parlour and Hearth to a trademark search; the name is still his choice. |
+| PGM-003 | Decide whether music mode ships in v1 | decision | P0 | 0 | S | — | J8, D16 | Decision recorded; app backlogs re-prioritized to match. Met on 2026-11-09: Sean said yes; music ships in v1 as a trimmed mode (web, iPhone, Android phone first; car apps in 1.1; standalone app after 1.0). App backlogs still to re-prioritize. |
+| PGM-004 | Write the "free forever" charter | docs | P0 | 0 | S | PGM-001 | D9, A13 | Public-ready charter lists what stays free, including remote access to your own media. Update 2026-11-09: Sean accepted the charter's five recommendations. Left: lawyer's read, and publish only once CLD-070's tests exist. |
 | PGM-005 | Decide funding model from the six options | decision | P0 | 0 | M | PGM-001 | D9 | One model chosen; CLD-003 and AND-013 updated to match. |
 
 ### PGM-E02 — Legal and licensing

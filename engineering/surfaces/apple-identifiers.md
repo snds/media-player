@@ -1,6 +1,6 @@
 # Apple bundle IDs, extensions and entitlements
 
-_Status: **Plan, awaits Sean's review.** Written 2026-11-04 by Claude. Nothing is registered._
+_Status: **Accepted by Sean on 2026-11-09.** Written 2026-11-04 by Claude. Nothing is registered: IDs wait on the product name, prefix and Apple account._
 _Ticket: [APL-009](../../backlog/apple.md#epic-apl-e01--phase-0-spikes-and-decisions). Related: [APL-006](../../backlog/apple.md#epic-apl-e01--phase-0-spikes-and-decisions) (account), [APL-010](../../backlog/apple.md#epic-apl-e01--phase-0-spikes-and-decisions) (universal purchase), [DR-03](../../product/00-product-plan.md#121-seans-original-five-plans00-3) (name)._
 
 ## 1. The answer first

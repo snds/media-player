@@ -1,6 +1,6 @@
 # Free-forever charter
 
-_Status: **Draft, awaits Sean.** Tickets: [CLD-001](../backlog/cloud.md#cld-e01--charter-privacy-and-decisions) and [PGM-004](../backlog/program.md#pgm-e01--decisions-that-shape-scope). Written 2026-11-04. Not published. Nothing is built yet, so nothing below is true of a shipping product._
+_Status: **Part 2's five recommendations accepted by Sean on 2026-11-09; music joins the free list (PGM-003).** Not published: it needs a lawyer's read and the CLD-070 tests first. Tickets: [CLD-001](../backlog/cloud.md#cld-e01--charter-privacy-and-decisions) and [PGM-004](../backlog/program.md#pgm-e01--decisions-that-shape-scope). Written 2026-11-04._
 
 ## Answer first
 
