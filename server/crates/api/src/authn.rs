@@ -18,7 +18,7 @@ use std::net::SocketAddr;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use axum::extract::{ConnectInfo, FromRef, FromRequestParts, Path};
+use axum::extract::{ConnectInfo, FromRef, FromRequestParts, MatchedPath, Path};
 use axum::http::request::Parts;
 use axum::http::{StatusCode, header};
 use mp_auth::policy::{Permission, Principal};
@@ -28,6 +28,7 @@ use sha2::{Digest, Sha256};
 use crate::AppState;
 use crate::problem::ApiError;
 use crate::rate_limit::{ClientAddr, Limit, enforce};
+use crate::scoped_tokens;
 
 impl From<AuthError> for ApiError {
     fn from(error: AuthError) -> Self {
@@ -61,6 +62,21 @@ impl From<AuthError> for ApiError {
                 "This device was signed out.",
             )
             .with_fix("sign_in"),
+            AuthError::ScopedTokenRevoked => ApiError::new(
+                StatusCode::UNAUTHORIZED,
+                "AUTH.TOKEN_REVOKED",
+                "This token was revoked.",
+            ),
+            AuthError::ScopedTokenExpired => ApiError::new(
+                StatusCode::UNAUTHORIZED,
+                "AUTH.TOKEN_EXPIRED",
+                "This token has run out. Ask for a new one.",
+            ),
+            AuthError::OutsideTokenScopes => ApiError::new(
+                StatusCode::FORBIDDEN,
+                "AUTH.FORBIDDEN",
+                "This token's scopes don't allow that.",
+            ),
             AuthError::Forbidden => ApiError::new(
                 StatusCode::FORBIDDEN,
                 "AUTH.FORBIDDEN",
@@ -181,7 +197,25 @@ where
 
 /// The caller behind the request's bearer token, counted against no limit. Only media reads use this
 /// directly, because they're never counted. Everything else goes through [`Signed`].
+///
+/// Every way in with a bearer token comes through here, so this is where a scoped token (SRV-221) is
+/// held to its routes: one its scopes don't open is refused before the handler runs, whatever the
+/// handler would check.
 async fn bearer_principal(parts: &Parts, state: &AppState) -> Result<Principal, AuthError> {
+    let principal = bearer_caller(parts, state).await?;
+    if let Some(scopes) = &principal.token_scopes {
+        let route = parts
+            .extensions
+            .get::<MatchedPath>()
+            .map(MatchedPath::as_str);
+        if !route.is_some_and(|route| scoped_tokens::opens(scopes, &parts.method, route)) {
+            return Err(AuthError::OutsideTokenScopes);
+        }
+    }
+    Ok(principal)
+}
+
+async fn bearer_caller(parts: &Parts, state: &AppState) -> Result<Principal, AuthError> {
     let token = parts
         .headers
         .get(header::AUTHORIZATION)
@@ -317,6 +351,8 @@ needs!(
     ManageLibraries,
     ViewJobs,
     ViewAudit,
+    ScanLibraries,
+    ManageScopedTokens,
     ChangeOwnPassword,
     UseOwnSession,
 );

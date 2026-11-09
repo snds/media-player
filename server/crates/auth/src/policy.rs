@@ -147,11 +147,19 @@ pub enum Permission {
     ChangeOwnPassword,
     /// Add profiles to this account, including child profiles.
     ManageOwnProfiles,
+    /// Start a scan of a library, and nothing else about libraries (SRV-221). Kept apart from
+    /// [`Permission::ManageLibraries`] so a scoped token can scan without being able to change or delete.
+    ScanLibraries,
+    /// See other people's playback sessions, for accounts the caller may manage, without stopping them
+    /// (SRV-221). [`Permission::ManagePlayback`] sees and stops.
+    ViewPlayback,
+    /// Create scoped tokens for this account (SRV-221).
+    ManageScopedTokens,
 }
 
 impl Permission {
     /// Every permission.
-    pub const ALL: [Permission; 16] = [
+    pub const ALL: [Permission; 19] = [
         Permission::ManageOwnership,
         Permission::ManageUsers,
         Permission::ManageServer,
@@ -168,6 +176,9 @@ impl Permission {
         Permission::ManageOwnDevices,
         Permission::ChangeOwnPassword,
         Permission::ManageOwnProfiles,
+        Permission::ScanLibraries,
+        Permission::ViewPlayback,
+        Permission::ManageScopedTokens,
     ];
 
     /// The stored and API form.
@@ -189,6 +200,9 @@ impl Permission {
             Permission::ManageOwnDevices => "manage_own_devices",
             Permission::ChangeOwnPassword => "change_own_password",
             Permission::ManageOwnProfiles => "manage_own_profiles",
+            Permission::ScanLibraries => "scan_libraries",
+            Permission::ViewPlayback => "view_playback",
+            Permission::ManageScopedTokens => "manage_scoped_tokens",
         }
     }
 }
@@ -205,7 +219,10 @@ pub fn role_allows(role: Role, permission: Permission) -> bool {
         | P::ViewJobs
         | P::ViewAudit
         | P::ManageDevices
-        | P::ManagePlayback => matches!(role, R::Owner | R::Admin),
+        | P::ManagePlayback
+        | P::ScanLibraries
+        | P::ViewPlayback
+        | P::ManageScopedTokens => matches!(role, R::Owner | R::Admin),
         // R4 is a proposal in experience/05 section 2.2, and [`Principal::may_bind`] holds them
         // to their own profiles.
         P::ApproveDevices => matches!(role, R::Owner | R::Admin | R::Member),
@@ -265,6 +282,105 @@ impl DeviceScope {
     }
 }
 
+/// One thing a scoped token may do (SRV-221). A script, tool or plugin gets a token with a few of
+/// these, never a person's own token.
+///
+/// Each scope grants a short list of permissions ([`TokenScope::grants`]), and the API keeps the list of
+/// routes each one opens. A scoped token needs both: the route must be on its scopes' list, and every
+/// permission the route checks must be one its scopes grant. On top of that the token acts as its
+/// account and profile, looked up on every request, so it never does more than they could.
+///
+/// Append only: a stored scope must always read back. Plugins (SRV-130) and receivers (SRV-226) will add
+/// scopes of their own here; a receiver's will also name the one session it may touch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum TokenScope {
+    /// Read libraries and their items, and search them, within the profile's libraries and ceiling.
+    LibraryRead,
+    /// Start a library scan and follow its job. For download tools that add files.
+    LibraryScan,
+    /// See playback sessions, as an admin's overview does. For dashboards.
+    PlaybackRead,
+}
+
+impl TokenScope {
+    /// Every scope, in order.
+    pub const ALL: [TokenScope; 3] = [
+        TokenScope::LibraryRead,
+        TokenScope::LibraryScan,
+        TokenScope::PlaybackRead,
+    ];
+
+    /// The stored and API form.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            TokenScope::LibraryRead => "library_read",
+            TokenScope::LibraryScan => "library_scan",
+            TokenScope::PlaybackRead => "playback_read",
+        }
+    }
+
+    /// Reads the stored form.
+    pub fn parse(text: &str) -> Option<TokenScope> {
+        TokenScope::ALL.into_iter().find(|s| s.as_str() == text)
+    }
+
+    /// The permissions this scope grants. Nothing else: no scope grants anything about accounts,
+    /// devices, sign-in, settings or tokens.
+    pub fn grants(self) -> &'static [Permission] {
+        match self {
+            TokenScope::LibraryRead => &[Permission::BrowseLibraries],
+            TokenScope::LibraryScan => &[Permission::ScanLibraries, Permission::ViewJobs],
+            TokenScope::PlaybackRead => &[Permission::ViewPlayback],
+        }
+    }
+}
+
+/// The scopes of one scoped token: sorted, each once, and never empty.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TokenScopes(Vec<TokenScope>);
+
+impl TokenScopes {
+    /// The set of these scopes. `None` when there are none, because a token that may do nothing is a
+    /// mistake.
+    pub fn new(scopes: impl IntoIterator<Item = TokenScope>) -> Option<TokenScopes> {
+        let mut scopes: Vec<TokenScope> = scopes.into_iter().collect();
+        scopes.sort_unstable();
+        scopes.dedup();
+        (!scopes.is_empty()).then_some(TokenScopes(scopes))
+    }
+
+    /// Reads the stored form: names joined by single spaces. Any name this build doesn't know fails
+    /// the whole set, so a stored token never quietly gains or loses a scope.
+    pub fn parse(stored: &str) -> Option<TokenScopes> {
+        let scopes: Option<Vec<TokenScope>> = stored.split(' ').map(TokenScope::parse).collect();
+        TokenScopes::new(scopes?)
+    }
+
+    /// The stored form.
+    pub fn stored(&self) -> String {
+        self.0
+            .iter()
+            .map(|s| s.as_str())
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    /// The scopes, in order.
+    pub fn iter(&self) -> impl Iterator<Item = TokenScope> + '_ {
+        self.0.iter().copied()
+    }
+
+    /// Whether one of these scopes is this one.
+    pub fn contains(&self, scope: TokenScope) -> bool {
+        self.0.contains(&scope)
+    }
+
+    /// Whether one of these scopes grants this permission.
+    pub fn grant(&self, permission: Permission) -> bool {
+        self.0.iter().any(|s| s.grants().contains(&permission))
+    }
+}
+
 /// Who is making a request, worked out afresh from the database on every request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Principal {
@@ -291,6 +407,9 @@ pub struct Principal {
     /// Whether the profile has time windows and none holds now (SRV-037). Worked out when the caller
     /// is looked up, on the server's clock, so a window ending mid-film counts from the next request.
     pub outside_time_window: bool,
+    /// Set when the caller is a scoped token (SRV-221), not a person's device. Then `device_id` is the
+    /// token's ID, and the caller may do only what these scopes grant.
+    pub token_scopes: Option<TokenScopes>,
 }
 
 impl Principal {
@@ -306,9 +425,19 @@ impl Principal {
         }
     }
 
-    /// Whether this caller may do this.
+    /// Whether this caller may do this. A scoped token also needs one of its scopes to grant it.
     pub fn allows(&self, permission: Permission) -> bool {
-        role_allows(self.effective_role(), permission) && self.device_scope.allows(permission)
+        role_allows(self.effective_role(), permission)
+            && self.device_scope.allows(permission)
+            && self
+                .token_scopes
+                .as_ref()
+                .is_none_or(|scopes| scopes.grant(permission))
+    }
+
+    /// Whether this caller is a scoped token rather than a person's device (SRV-221).
+    pub fn is_scoped_token(&self) -> bool {
+        self.token_scopes.is_some()
     }
 
     /// Refuses unless this caller may do this.
@@ -392,12 +521,25 @@ impl Principal {
     /// Whether this caller may act on an account with this role. The owner may act on anyone.
     /// An admin may act on anyone below admin, so only the owner makes or changes an admin.
     pub fn may_manage(&self, target: Role) -> bool {
-        self.allows(Permission::ManageUsers)
-            && match self.effective_role() {
-                Role::Owner => target != Role::Owner,
-                Role::Admin => !matches!(target, Role::Owner | Role::Admin),
-                _ => false,
-            }
+        self.allows(Permission::ManageUsers) && self.outranks(target)
+    }
+
+    /// Whether this caller's role is above an account with this role: the owner is above everyone
+    /// else, and an admin above anyone below admin. Every "act on another account" rule uses this
+    /// beside a permission.
+    fn outranks(&self, target: Role) -> bool {
+        match self.effective_role() {
+            Role::Owner => target != Role::Owner,
+            Role::Admin => !matches!(target, Role::Owner | Role::Admin),
+            _ => false,
+        }
+    }
+
+    /// Whether this caller may see, but not stop, a playback session of this account (SRV-221): the
+    /// same accounts as [`Principal::may_stop_playback_of`], with [`Permission::ViewPlayback`].
+    pub fn may_see_playback_of(&self, target_user_id: &str, target_role: Role) -> bool {
+        self.allows(Permission::ViewPlayback)
+            && (target_user_id == self.user_id || self.outranks(target_role))
     }
 
     /// Whether this caller may see and stop a playback session of this account (SRV-286). The same
@@ -513,6 +655,7 @@ mod tests {
             device_scope: scope,
             fresh_auth_at_ms: None,
             outside_time_window: false,
+            token_scopes: None,
         }
     }
 
@@ -554,6 +697,9 @@ mod tests {
             (P::ManageOwnDevices, [1, 1, 1, 1, 1, 0, 0, 0]),
             (P::ChangeOwnPassword, [1, 1, 1, 1, 1, 0, 0, 0]),
             (P::ManageOwnProfiles, [1, 1, 1, 1, 0, 0, 0, 0]),
+            (P::ScanLibraries, [1, 1, 0, 0, 0, 0, 0, 0]),
+            (P::ViewPlayback, [1, 1, 0, 0, 0, 0, 0, 0]),
+            (P::ManageScopedTokens, [1, 1, 0, 0, 0, 0, 0, 0]),
         ];
         assert_eq!(
             table.len(),
@@ -689,6 +835,96 @@ mod tests {
         let tool = principal(Role::Automation, DeviceScope::Full, false);
         assert!(tool.profile_scope().is_err());
         assert!(tool.library_scope().is_err());
+    }
+
+    fn scoped(role: Role, is_child: bool, scopes: &[TokenScope]) -> Principal {
+        Principal {
+            token_scopes: TokenScopes::new(scopes.iter().copied()),
+            ..principal(role, DeviceScope::Full, is_child)
+        }
+    }
+
+    /// SRV-221: a scoped token gets exactly what its scopes grant and its account's role allows, and
+    /// nothing about accounts, devices, sign-in, settings or tokens, even from the owner.
+    #[test]
+    fn a_scoped_token_has_only_what_its_scopes_grant_and_its_role_allows() {
+        let all = scoped(Role::Owner, false, &TokenScope::ALL);
+        let granted: Vec<Permission> = TokenScope::ALL
+            .iter()
+            .flat_map(|s| s.grants().iter().copied())
+            .collect();
+        for permission in Permission::ALL {
+            assert_eq!(
+                all.allows(permission),
+                granted.contains(&permission),
+                "{permission:?}"
+            );
+        }
+        for never in [
+            Permission::ManageOwnership,
+            Permission::ManageUsers,
+            Permission::ManageServer,
+            Permission::ManageLibraries,
+            Permission::ManageDevices,
+            Permission::ManagePlayback,
+            Permission::ApproveDevices,
+            Permission::UseOwnSession,
+            Permission::ManageOwnDevices,
+            Permission::ChangeOwnPassword,
+            Permission::ManageOwnProfiles,
+            Permission::ManageScopedTokens,
+            Permission::SyncOwnProfile,
+        ] {
+            assert!(!granted.contains(&never), "no scope grants {never:?}");
+        }
+        assert!(all.profile_scope().is_err(), "no sync");
+        let read = scoped(Role::Owner, false, &[TokenScope::LibraryRead]);
+        assert!(read.allows(Permission::BrowseLibraries));
+        assert!(!read.allows(Permission::ScanLibraries));
+        assert!(!read.allows(Permission::ViewPlayback));
+        // Never more than the account: a member's token can't scan or see others' playback.
+        let member = scoped(Role::Member, false, &TokenScope::ALL);
+        assert!(member.allows(Permission::BrowseLibraries));
+        assert!(!member.allows(Permission::ScanLibraries));
+        assert!(!member.allows(Permission::ViewPlayback));
+        assert!(!member.may_see_playback_of("usr_b", Role::Guest));
+        // On a child's profile it acts as the child, ceiling and libraries included.
+        let child = scoped(Role::Owner, true, &TokenScope::ALL);
+        assert_eq!(child.effective_role(), Role::Child);
+        assert!(!child.allows(Permission::ScanLibraries));
+        assert_eq!(child.content_scope().unwrap().max_age, Some(10));
+        assert_eq!(
+            child.library_scope().unwrap(),
+            LibraryScope::Granted("prf_a".into())
+        );
+        let mut late = child.clone();
+        late.outside_time_window = true;
+        assert!(late.library_scope().is_err());
+        // A playback reader sees the same accounts an admin may stop, and stops none.
+        let watcher = scoped(Role::Admin, false, &[TokenScope::PlaybackRead]);
+        assert!(watcher.may_see_playback_of("usr_b", Role::Member));
+        assert!(watcher.may_see_playback_of("usr_a", Role::Admin));
+        assert!(!watcher.may_see_playback_of("usr_b", Role::Admin));
+        assert!(!watcher.may_stop_playback_of("usr_b", Role::Member));
+        assert!(!watcher.may_manage(Role::Member));
+    }
+
+    #[test]
+    fn scopes_round_trip_and_an_unknown_one_spoils_the_set() {
+        for scope in TokenScope::ALL {
+            assert_eq!(TokenScope::parse(scope.as_str()), Some(scope));
+        }
+        let set = TokenScopes::new([
+            TokenScope::PlaybackRead,
+            TokenScope::LibraryRead,
+            TokenScope::PlaybackRead,
+        ])
+        .unwrap();
+        assert_eq!(set.stored(), "library_read playback_read");
+        assert_eq!(TokenScopes::parse(&set.stored()), Some(set));
+        assert_eq!(TokenScopes::parse("library_read root"), None);
+        assert_eq!(TokenScopes::parse(""), None);
+        assert_eq!(TokenScopes::new([]), None);
     }
 
     #[test]

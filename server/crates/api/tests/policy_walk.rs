@@ -121,7 +121,11 @@ fn decision(operation: &str) -> Option<Decision> {
         | "list_user_profiles"
         | "create_user_profile"
         | "change_password"
-        | "get_server_health" => Refused,
+        | "get_server_health"
+        | "list_scoped_tokens"
+        | "create_scoped_token"
+        | "get_scoped_token"
+        | "revoke_scoped_token" => Refused,
         "get_session"
         | "confirm_password"
         | "sign_out"
@@ -622,6 +626,7 @@ fn sample_body(operation: &str, file_id: &str) -> Option<Value> {
         "approve_device_code" => json!({"user_code": "BCDF-GHJK", "profile_id": "prf_x"}),
         "approve_pairing_request" => json!({"profile_id": "prf_x"}),
         "update_config" => json!({"settings": {}}),
+        "create_scoped_token" => json!({"name": "x", "scopes": ["library_read"]}),
         "push_sync_events" => json!({"events": []}),
         "confirm_password" => json!({"password": "wrong"}),
         "change_password" => {
@@ -689,6 +694,7 @@ fn requests_for(w: &World, operation: &str, path: &str, method: &str) -> Vec<Req
     uris = expand(uris, "request_id", &["pair_x".to_owned()]);
     uris = expand(uris, "job_id", &["job_x".to_owned()]);
     uris = expand(uris, "folder_id", &["fld_x".to_owned()]);
+    uris = expand(uris, "token_id", &["stk_x".to_owned()]);
     uris = expand(uris, "file", &["00000.m4s".to_owned()]);
     uris = expand(uris, "subtitle", &["0.vtt".to_owned()]);
 

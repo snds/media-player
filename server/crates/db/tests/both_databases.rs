@@ -311,6 +311,7 @@ async fn exercise(db: &Db) {
     fixed_by_hand(db).await;
     pairing_queue(db).await;
     one_ceiling_rule(db).await;
+    scoped_tokens(db).await;
 
     // A scan of part of a folder flags only what's under it (SRV-042): not a sibling folder whose
     // name starts the same, and a `%` or `_` in a name matches only itself.
@@ -2244,4 +2245,106 @@ async fn postgres_runs_the_same_suite_when_available() {
         .unwrap();
     exercise(&db).await;
     db.close().await;
+}
+
+/// SRV-221: a scoped token is found by its hash with its account and profile, pages by ID, keeps its
+/// row when revoked, and is touched at most once a minute.
+async fn scoped_tokens(db: &Db) {
+    let created = db
+        .create_user(
+            mp_db::NewUser {
+                username: "token-maker".into(),
+                display_name: "Maker".into(),
+                role: "admin".into(),
+                password_hash: None,
+                parent_user_id: None,
+            },
+            mp_db::NewProfile {
+                name: "Maker".into(),
+                all_libraries: true,
+                ..Default::default()
+            },
+            None,
+        )
+        .await
+        .unwrap();
+    let new = |n: u32| mp_db::NewScopedToken {
+        token_hash: format!("scopedhash{n}"),
+        name: format!("Tool {n}"),
+        scopes: "library_read library_scan".into(),
+        user_id: created.user.id.clone(),
+        profile_id: created.profile.id.clone(),
+        expires_at_ms: now_ms() + 60_000,
+    };
+    let first = db.create_scoped_token(&new(1)).await.unwrap();
+    let second = db.create_scoped_token(&new(2)).await.unwrap();
+    assert!(first.id.starts_with("stk_"));
+    assert!(matches!(
+        db.create_scoped_token(&new(1)).await,
+        Err(DbError::Conflict)
+    ));
+    let session = db
+        .session_for_scoped_token("scopedhash1")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(session.token_id, first.id);
+    assert_eq!(session.role, "admin");
+    assert_eq!(session.profile_id, created.profile.id);
+    assert_eq!(session.all_libraries, 1);
+    assert_eq!(session.last_used_at_ms, None);
+    let as_session = session.as_session();
+    assert_eq!(as_session.kind, "scoped");
+    assert_eq!(as_session.device_id, first.id);
+    assert_eq!(as_session.fresh_auth_at_ms, None);
+    assert!(
+        db.session_for_scoped_token("nothing")
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    let page = db
+        .scoped_tokens_page(&created.user.id, None, 1)
+        .await
+        .unwrap();
+    assert_eq!(page.len(), 1);
+    let rest = db
+        .scoped_tokens_page(&created.user.id, Some(&page[0].id), 10)
+        .await
+        .unwrap();
+    assert_eq!(rest.len(), 1);
+    let mut ids = vec![first.id.clone(), second.id.clone()];
+    ids.sort();
+    assert_eq!(vec![page[0].id.clone(), rest[0].id.clone()], ids);
+    assert!(
+        db.scoped_tokens_page("usr_none", None, 10)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    let now = now_ms();
+    db.touch_scoped_token(&first.id, now).await.unwrap();
+    db.touch_scoped_token(&first.id, now + 1_000).await.unwrap();
+    let row = db.scoped_token(&first.id).await.unwrap().unwrap();
+    assert_eq!(row.last_used_at_ms, Some(now), "at most once a minute");
+
+    assert!(db.revoke_scoped_token(&first.id).await.unwrap());
+    assert!(!db.revoke_scoped_token(&first.id).await.unwrap());
+    assert!(!db.revoke_scoped_token("stk_none").await.unwrap());
+    let session = db
+        .session_for_scoped_token("scopedhash1")
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(session.revoked_at_ms.is_some());
+    assert!(
+        db.scoped_token(&first.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .revoked_at_ms
+            .is_some()
+    );
 }

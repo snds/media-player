@@ -1471,6 +1471,7 @@ mod tests {
             device_scope: DeviceScope::Full,
             fresh_auth_at_ms: None,
             outside_time_window: false,
+            token_scopes: None,
         };
         let (first, second) = (who("a"), who("b"));
         playback.register_session(&id, &first).unwrap();
