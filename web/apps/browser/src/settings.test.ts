@@ -22,7 +22,7 @@ import {
   SettingsError,
   settingsKey,
   SettingsStore,
-  subtitleCss,
+  cueAttributes,
   tidyLanguage,
   toServer,
   type Settings,
@@ -65,7 +65,7 @@ describe('tidyLanguage', () => {
 describe('readSettings', () => {
   it('keeps every known value', () => {
     const saved = {
-      subtitles: { size: 'largest', colour: 'yellow', background: 'solid', edge: 'outline' },
+      subtitles: { size: 'largest', colour: 'yellow', background: 'solid', edge: 'outline', position: 'top' },
       quality: '4000',
       audioLanguage: 'ja',
       subtitleLanguage: 'pt-BR',
@@ -84,7 +84,7 @@ describe('readSettings', () => {
 });
 
 const chosen: Settings = {
-  subtitles: { size: 'large', colour: 'yellow', background: 'see-through', edge: 'outline' },
+  subtitles: { size: 'large', colour: 'yellow', background: 'see-through', edge: 'outline', position: 'bottom' },
   quality: '8000',
   audioLanguage: 'pt-BR',
   subtitleLanguage: 'en',
@@ -346,21 +346,42 @@ describe('languageChoice', () => {
   });
 });
 
-describe('subtitleCss', () => {
-  it('turns a style into what the preview and a cue layer draw with', () => {
-    expect(subtitleCss(DEFAULTS.subtitles)).toEqual({
-      'font-size': '100%',
-      color: 'white',
-      'background-color': 'rgb(0 0 0 / 0.6)',
-      'text-shadow': 'none',
+describe('cueAttributes', () => {
+  it('puts a style on an element as the data attributes subtitle-style.css draws', () => {
+    expect(cueAttributes(DEFAULTS.subtitles)).toEqual({
+      'data-cue-size': 'medium',
+      'data-cue-colour': 'white',
+      'data-cue-background': 'see-through',
+      'data-cue-edge': 'none',
+      'data-cue-position': 'bottom',
     });
-    const big = subtitleCss({ size: 'largest', colour: 'black', background: 'light', edge: 'shadow' });
-    expect(big['font-size']).toBe('200%');
-    expect(big.color).toBe('black');
-    expect(big['background-color']).toBe('white');
-    // Black words get a light shadow, so the edge shows.
-    expect(big['text-shadow']).toContain('white');
-    expect(subtitleCss({ ...DEFAULTS.subtitles, edge: 'outline' })['text-shadow'].split(',')).toHaveLength(4);
+    expect(cueAttributes({ size: 'largest', colour: 'black', background: 'light', edge: 'shadow', position: 'top' })['data-cue-position']).toBe('top');
+  });
+});
+
+describe('the subtitle position (WEB-055)', () => {
+  it('reads top or bottom from the server, and anything else as the bottom', () => {
+    expect(fromServer({ subtitles: { position: 'top' } }).subtitles.position).toBe('top');
+    expect(fromServer({ subtitles: { position: 'middle' } }).subtitles.position).toBe('bottom');
+    expect(fromServer({ subtitles: {} }).subtitles.position).toBe('bottom');
+  });
+
+  it('is written only once someone moves them, so a profile that never did still counts as never saved', () => {
+    const untouched = toServer(DEFAULTS, {});
+    expect('position' in (untouched['subtitles'] as Record<string, unknown>)).toBe(false);
+    expect(isUnsaved(untouched)).toBe(true);
+    const moved = toServer({ ...DEFAULTS, subtitles: { ...DEFAULTS.subtitles, position: 'top' } }, {});
+    expect((moved['subtitles'] as Record<string, unknown>)['position']).toBe('top');
+    expect(isUnsaved(moved)).toBe(false);
+    // Moved back: kept as the server has it, so the bottom is saved too.
+    const back = toServer(DEFAULTS, moved);
+    expect((back['subtitles'] as Record<string, unknown>)['position']).toBe('bottom');
+  });
+
+  it("on a child's profile, the position is part of the style it may save", () => {
+    const doc = toServer({ ...chosen, subtitles: { ...chosen.subtitles, position: 'top' } }, { quality_cap_kbps: 1500 }, true);
+    expect((doc['subtitles'] as Record<string, unknown>)['position']).toBe('top');
+    expect(doc['quality_cap_kbps']).toBe(1500);
   });
 });
 

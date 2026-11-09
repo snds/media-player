@@ -121,9 +121,12 @@ describe('WEB-037: Settings sync through the real server', () => {
     await tab2.getByLabel('Background').selectOption('solid');
     await tab2.getByLabel('Edge').selectOption('outline');
     const after = await drawn(tab2);
-    expect(after.fontSize).toBeCloseTo(before.fontSize * 2, 1);
-    expect(after.color).toBe('rgb(255, 255, 0)');
-    expect(after.background).toBe('rgb(0, 0, 0)');
+    // Drawn with Cinema's tokens on the picture (WEB-055): the type scale's title-1 step against title-3's,
+    // yellow as Cinema's warning, solid black as its surface-0.
+    expect(before.fontSize).toBe(20);
+    expect(after.fontSize).toBe(32);
+    expect(after.color).toBe('rgb(234, 211, 122)');
+    expect(after.background).toBe('rgb(21, 16, 12)');
     expect(after.shadow).not.toBe('none');
     // The browser's "see-through" is the server's "see_through".
     await tab2.getByLabel('Background').selectOption('see-through');
@@ -155,7 +158,7 @@ describe('WEB-037: Settings sync through the real server', () => {
       expect(await value(page, 'Quality')).toBe('4000');
       expect(await value(page, 'Audio language')).toBe('ja');
       expect(await page.getByLabel('Subtitle language code').inputValue()).toBe('pt-BR');
-      expect((await drawn(page)).color).toBe('rgb(255, 255, 0)');
+      expect((await drawn(page)).color).toBe('rgb(234, 211, 122)');
       await page.getByText('Updated with changes from another device.').waitFor();
     }
     // Focus stayed where it was.
