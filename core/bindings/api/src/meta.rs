@@ -47,6 +47,7 @@ pub struct Adapter {
 
 macro_rules! describe_adapters {
     ($(
+        $side:ident
         $(#[doc = $td:literal])*
         trait $name:ident {
             $( $(#[doc = $md:literal])* fn $m:ident ( $($a:ident : $at:ty),* ) -> $r:ty ; )*

@@ -703,13 +703,15 @@ api_enum! {
 // ---- The interfaces ------------------------------------------------------------------------
 
 /// The adapter contract, listed once. Each generator expands it: [`define_adapters`] into Rust
-/// traits (UniFFI's foreign traits under the `uniffi` feature), `meta` into the list the
-/// TypeScript generator reads. Every method takes `&self`; arguments and returns are written as
-/// UniFFI sees them. A new method or adapter is a MINOR `CORE_ABI` bump; changing one is MAJOR.
+/// traits (UniFFI callback interfaces or foreign traits under the `uniffi` feature), `meta` into
+/// the list the TypeScript generator reads. `host` marks what the app implements, `core` what
+/// the core implements and hands to the app. Every method takes `&self`; arguments and returns
+/// are written as UniFFI sees them. A new method or adapter is a MINOR `CORE_ABI` bump; changing one is MAJOR.
 #[macro_export]
 macro_rules! core_adapters {
     ($callback:ident) => {
         $callback! {
+            core
             /// Where an adapter sends its events. The core implements it and passes it to
             /// `listen`; a second `listen` replaces the first. Never call it from inside a call
             /// the core made; any thread is fine.
@@ -717,6 +719,7 @@ macro_rules! core_adapters {
                 fn on_event(event: AdapterEvent) -> ();
             }
 
+            host
             /// Loads, plays, seeks and reports (core/05 section 3.1). Subtitles are drawn by the
             /// engine side; the core only selects and times them.
             trait PlayerEngine {
@@ -736,6 +739,7 @@ macro_rules! core_adapters {
                 fn stop() -> Result<(), AdapterError>;
             }
 
+            host
             /// What the screen accepts, and switching its mode (3.2).
             trait DisplayCaps {
                 fn capabilities() -> DisplayCapsReport;
@@ -747,6 +751,7 @@ macro_rules! core_adapters {
                 fn restore() -> Result<(), AdapterError>;
             }
 
+            host
             /// What the audio route accepts (3.3).
             trait AudioOutputCaps {
                 fn capabilities() -> AudioOutputReport;
@@ -755,6 +760,7 @@ macro_rules! core_adapters {
                 fn prepare(request: AudioRequest) -> Result<u32, AdapterError>;
             }
 
+            host
             /// Now Playing and the system's media controls (3.4).
             trait MediaSession {
                 fn capabilities() -> MediaSessionCaps;
@@ -765,6 +771,7 @@ macro_rules! core_adapters {
                 fn clear() -> Result<(), AdapterError>;
             }
 
+            host
             /// Where the core's files go, and how long they last (3.6).
             trait FileStore {
                 fn capabilities() -> FileStoreCaps;
@@ -772,6 +779,7 @@ macro_rules! core_adapters {
                 fn free_mib() -> Result<u32, AdapterError>;
             }
 
+            host
             /// The local network and the connection (3.7). HTTP and WebSocket run in the core.
             trait NetworkAccess {
                 fn capabilities() -> NetworkCaps;
@@ -783,6 +791,7 @@ macro_rules! core_adapters {
                 fn reachability() -> Result<NetState, AdapterError>;
             }
 
+            host
             /// Downloads and sync while the app is not in front (3.8).
             trait BackgroundWork {
                 fn capabilities() -> BackgroundCaps;
@@ -793,6 +802,7 @@ macro_rules! core_adapters {
                 fn cancel(work: u32) -> Result<(), AdapterError>;
             }
 
+            host
             /// Home rows, Top Shelf, widgets, and links into the app (3.9).
             trait LauncherIntegration {
                 fn capabilities() -> LauncherCaps;
@@ -801,6 +811,7 @@ macro_rules! core_adapters {
                 fn publish(feed: BrowseFeed) -> Result<(), AdapterError>;
             }
 
+            host
             /// What input exists and what keys mean (3.10). Focus stays in the surface.
             trait InputModel {
                 fn capabilities() -> InputCaps;
@@ -809,6 +820,7 @@ macro_rules! core_adapters {
                 fn text_entry_routes() -> Result<Vec<TextEntryRoute>, AdapterError>;
             }
 
+            host
             /// Screen readers and accessibility settings (3.11).
             trait A11yBridge {
                 fn capabilities() -> A11yCaps;
@@ -819,6 +831,7 @@ macro_rules! core_adapters {
                 fn announce(text: String, politeness: Politeness) -> Result<(), AdapterError>;
             }
 
+            host
             /// Local notifications (3.12). Push registration is reserved.
             trait Notifications {
                 fn capabilities() -> NotificationCaps;
@@ -828,6 +841,7 @@ macro_rules! core_adapters {
                 fn cancel(id: String) -> Result<(), AdapterError>;
             }
 
+            host
             /// Sending playback to another screen (3.13). The receiver side is reserved.
             trait CastHandoff {
                 fn capabilities() -> CastCaps;
@@ -838,6 +852,7 @@ macro_rules! core_adapters {
                 fn send(session_id: String, target_id: String) -> Result<u32, AdapterError>;
             }
 
+            host
             /// Store purchases, if the business model needs them (3.14).
             trait Entitlements {
                 fn capabilities() -> EntitlementCaps;
@@ -845,6 +860,7 @@ macro_rules! core_adapters {
                 fn current() -> Result<Entitlement, AdapterError>;
             }
 
+            host
             /// Where telemetry goes: the local ring buffer unless the person opted in (3.15).
             trait TelemetrySink {
                 fn capabilities() -> TelemetryCaps;
@@ -852,6 +868,7 @@ macro_rules! core_adapters {
                 fn emit(event_json: String) -> Result<(), AdapterError>;
             }
 
+            host
             /// Start, foreground, background, suspend, low memory (3.16). Events only.
             trait Lifecycle {
                 fn capabilities() -> LifecycleCaps;
@@ -866,19 +883,37 @@ macro_rules! core_adapters {
 /// trait, so Swift and Kotlin get a protocol or interface to implement.
 macro_rules! define_adapters {
     ($(
+        $side:ident
         $(#[doc = $td:literal])*
         trait $name:ident {
             $( $(#[doc = $md:literal])* fn $m:ident ( $($a:ident : $at:ty),* ) -> $r:ty ; )*
         }
     )*) => {
         $(
-            $(#[doc = $td])*
-            #[cfg_attr(feature = "uniffi", uniffi::export(with_foreign))]
-            #[allow(clippy::unused_unit)]
-            pub trait $name: Send + Sync {
-                $( $(#[doc = $md])* fn $m(&self, $($a: $at),*) -> $r; )*
+            define_adapter! {
+                $side
+                $(#[doc = $td])*
+                #[allow(clippy::unused_unit)]
+                pub trait $name: Send + Sync {
+                    $( $(#[doc = $md])* fn $m(&self, $($a: $at),*) -> $r; )*
+                }
             }
         )*
+    };
+}
+
+/// One trait from [`core_adapters!`]. `host` traits are implemented by the app only, so they are
+/// UniFFI callback interfaces: one-way, with no wrapper class or handle map for a Rust object
+/// passed back out, which keeps the shipped library small (CORE-014). `core` traits are
+/// implemented by the core and handed to the app, so they are foreign traits.
+macro_rules! define_adapter {
+    (host $item:item) => {
+        #[cfg_attr(feature = "uniffi", uniffi::export(callback_interface))]
+        $item
+    };
+    (core $item:item) => {
+        #[cfg_attr(feature = "uniffi", uniffi::export(with_foreign))]
+        $item
     };
 }
 

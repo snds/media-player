@@ -94,10 +94,11 @@ pub use types::*;
 /// `RemoteTargetNotListening`, `RemoteNotAllowed`, `RemoteTargetOutsideTimeWindow`,
 /// `RemoteTargetCantPlay`, `RemoteNoAnswer`, `RemoteCommandFailed` and `RemoteCommandNotFound`.
 ///
-/// 2.14 added the surface adapter contract v0 (CORE-127): the 15 adapter interfaces from
-/// `core_adapters!` and `AdapterEvents` as Swift protocols and Kotlin interfaces, with their new
-/// types. Only additions; `SecureStore` is unchanged.
-pub const CORE_ABI: &str = "2.14";
+/// 2.15 added the surface adapter contract v0 (CORE-127): the 15 adapter interfaces from
+/// `core_adapters!` as Swift protocols and Kotlin interfaces the app implements, the
+/// `AdapterEvents` the core hands to them, and their new types. Only additions; `SecureStore`
+/// is unchanged.
+pub const CORE_ABI: &str = "2.15";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.
