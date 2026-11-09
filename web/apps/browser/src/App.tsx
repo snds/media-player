@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, lazy, Match, onCleanup, onMount, Show, Suspense, Switch, untrack, type JSX } from 'solid-js';
 import { ApiProblem, type Library, type MediaFile, type StartPlaybackResult } from '@web/api';
+import type { FixMatchResult } from './fix-match';
 import type { HealthEvent } from './HealthCard';
 import type { SessionEvent } from './OverviewScreen';
 import type { DeviceCaps } from '@web/capabilities';
@@ -779,6 +780,26 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
 
   const onItem = (item: Item) => openItem(item, backFrom(screen()));
 
+  /**
+   * A fix applied on an item's page (WEB-080). The server's `library.items_changed` reads the page, the
+   * library and Home again; this asks too, in the same gathered read, so the page is right even with the
+   * event channel closed. The page stays mounted, so focus stays on Fix match. If this item went (its last
+   * file moved, and it had no watch history), its page is gone: the item the file moved to opens instead.
+   */
+  const onFixed = (s: Extract<Screen, { name: 'item' }>, result: FixMatchResult, said: string) => {
+    const self = result.items.find((i) => i.id === s.detail.id);
+    const target = result.moved_files[0]?.to_item_id;
+    if (self?.outcome === 'removed' && target) {
+      void run('Loading…', async () => {
+        await cacheFirst(`item:${target}`, () => fetchItemPage(target), (page): Screen => ({ name: 'item', ...page, back: s.back }));
+        setNotice(said);
+      });
+      return;
+    }
+    setNotice(said);
+    refreshSoon(true, true);
+  };
+
   /** The admin overview (WEB-076). It reads its own data while it's open, when session events say to. */
   const openOverview = () => {
     setError(undefined);
@@ -1307,6 +1328,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
               onBack={() => s().back.go()}
               onItem={onItem}
               onPlay={(file) => go({ name: 'player', detail: s().detail, childItems: s().childItems, back: s().back, file })}
+              fixMatch={mayManageLibraries() ? { client: server.client, onApplied: (result, said) => onFixed(s(), result, said) } : undefined}
             />
           )}
         </Match>

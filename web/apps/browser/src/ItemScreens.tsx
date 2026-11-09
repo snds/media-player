@@ -3,8 +3,8 @@
 // The cards, rails and the details page's header are the shared media components in @web/ui (WEB-019).
 // Every list of cards is one tab stop (a roving tabindex) that arrows, Home and End move through, for a
 // keyboard or a TV remote's D-pad, and every card tells a screen reader its place.
-import { createMemo, createSignal, For, Show, type JSX } from 'solid-js';
-import type { Library, MediaFile } from '@web/api';
+import { createMemo, createSignal, For, lazy, Show, Suspense, type JSX } from 'solid-js';
+import type { ApiClient, Library, MediaFile } from '@web/api';
 import { DetailsHeader } from '@web/ui/details-header';
 import type { PosterCardContent } from '@web/ui/poster-card';
 import { Rail } from '@web/ui/rail';
@@ -29,8 +29,19 @@ import {
   type KindFilter,
   type SortKey,
 } from './items';
+import type { FixMatchResult } from './fix-match';
 import { fileName } from './server';
 import { VirtualGrid, type GridHandle } from './VirtualGrid';
+
+// Fix match (WEB-080) is for admins only, so it's a separate download, fetched when the dialog opens.
+const FixMatch = lazy(() => import('./FixMatchDialog').then((m) => ({ default: m.FixMatchDialog })));
+
+/** What the details page needs to offer Fix match. Given only to accounts that may manage libraries. */
+export interface FixMatchAccess {
+  client: ApiClient;
+  /** Called once a fix is applied, with what it did and a sentence that says so. */
+  onApplied: (result: FixMatchResult, said: string) => void;
+}
 
 /** A card's small line: a film's or show's year. Seasons and episodes have none. */
 const yearNote = (item: Item) => (item.year != null && item.kind !== 'episode' && item.kind !== 'season' ? String(item.year) : undefined);
@@ -184,7 +195,12 @@ export function DetailsScreen(props: {
   onBack: () => void;
   onItem: (item: Item) => void;
   onPlay: (file: MediaFile) => void;
+  /** Offers Fix match (WEB-080). Left out for anyone who may not manage libraries. */
+  fixMatch?: FixMatchAccess | undefined;
 }): JSX.Element {
+  const [fixing, setFixing] = createSignal(false);
+  // A season's match follows its show's, so it has nothing to fix on its own.
+  const mayFix = () => !!props.fixMatch && props.detail.kind !== 'season';
   // The viewer's pick, if any; otherwise the default. A fresh answer without the picked version falls back.
   const [picked, setPicked] = createSignal<string>();
   const playing = () => props.detail.files.find((f) => f.id === picked() && isPlayable(f)) ?? defaultVersion(props.detail.files);
@@ -263,6 +279,39 @@ export function DetailsScreen(props: {
             <Rail label={childWord()} items={props.childItems} card={itemCard()} wrap onOpen={props.onItem} />
           </Show>
         </section>
+      </Show>
+      <Show when={mayFix()}>
+        <section class="app__section" aria-labelledby="fix-match-heading">
+          <h2 class="app__heading" id="fix-match-heading">
+            Wrong match?
+          </h2>
+          <p class="app__body">
+            If this isn't the right {props.detail.kind === 'movie' ? 'film' : props.detail.kind}, or its files belong to something else, fix it here.
+          </p>
+          <div class="app__actions">
+            <button class="app__back" type="button" id="fix-match-open" aria-haspopup="dialog" onClick={() => setFixing(true)}>
+              Fix match
+            </button>
+          </div>
+        </section>
+      </Show>
+      <Show when={fixing() && props.fixMatch}>
+        {(access) => (
+          <Suspense fallback={<p class="app__status" role="status">Loading Fix match…</p>}>
+            <FixMatch
+              client={access().client}
+              detail={props.detail}
+              onClose={() => setFixing(false)}
+              onApplied={(result, said) => {
+                // Read before the dialog goes: its accessor is stale once `fixing` is false.
+                const done = access().onApplied;
+                setFixing(false);
+                done(result, said);
+              }}
+              finalFocus={() => document.getElementById('fix-match-open')}
+            />
+          </Suspense>
+        )}
       </Show>
     </section>
   );
