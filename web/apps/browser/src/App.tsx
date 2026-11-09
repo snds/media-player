@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch, untrack, type JSX } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch, untrack, type Accessor, type JSX } from 'solid-js';
 import { ApiProblem, type Library, type MediaFile, type StartPlaybackResult } from '@web/api';
 import type { FixMatchResult } from './fix-match';
 import type { HealthEvent } from './HealthCard';
@@ -64,6 +64,8 @@ const ManageLibraries = lazy(() => import('./LibrariesScreen').then((m) => ({ de
 const Search = lazy(() => import('./SearchBox').then((m) => ({ default: m.SearchBox })));
 // The profile's own settings (WEB-037), fetched only when opened.
 const Settings = lazy(() => import('./SettingsScreen').then((m) => ({ default: m.SettingsScreen })));
+// The player's subtitle menu (WEB-054, WEB-055), fetched only when a film with subtitles starts.
+const Subtitles = lazy(() => import('./SubtitleMenu').then((m) => ({ default: m.SubtitleMenu })));
 // PIN entry (WEB-036, SRV-037) in the shared Dialog, fetched the first time a PIN is asked for.
 const PinEntry = lazy(() => import('./PinDialog').then((m) => ({ default: m.PinDialog })));
 // "It's outside viewing hours" (WEB-036), fetched only when a child's profile is outside its hours.
@@ -1467,6 +1469,7 @@ export function App(props: { mode: DSMode; deps: AppDeps; theme?: ThemeKeeper | 
                 setOutsideNow(true);
                 go({ name: 'outside' });
               }}
+              settingsChanges={settingsChanges}
             />
           )}
         </Match>
@@ -1502,6 +1505,8 @@ function Player(props: {
   onBack: () => void;
   /** The server refused the start because the profile is outside its viewing hours (SRV-037). */
   onOutside: () => void;
+  /** Goes up when the profile's settings change elsewhere, so the subtitles take the new style. */
+  settingsChanges?: Accessor<number> | undefined;
 }): JSX.Element {
   const [result, setResult] = createSignal<StartPlaybackResult>();
   const [status, setStatus] = createSignal('Asking the server how to play this…');
@@ -1596,6 +1601,21 @@ function Player(props: {
         <p class="app__error" role="alert">
           {error()}
         </p>
+      </Show>
+      <Show when={video && result()?.started && result()?.answer.subtitles?.length ? result()?.answer.subtitles : undefined}>
+        {(tracks) => (
+          <Suspense fallback={<p class="app__status">Loading the subtitles…</p>}>
+            <Subtitles
+              video={video!}
+              tracks={tracks()}
+              origin={props.server.origin}
+              fetch={(input) => props.server.authorizedFetch(input)}
+              client={props.server.client}
+              profileId={props.server.scope?.profileId}
+              changes={props.settingsChanges}
+            />
+          </Suspense>
+        )}
       </Show>
       <Show when={result()}>{(r) => <StreamDetails answer={r().answer} />}</Show>
     </section>

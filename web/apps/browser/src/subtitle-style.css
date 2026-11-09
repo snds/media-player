@@ -1,0 +1,171 @@
+/* WEB-055, DS-005: how subtitles look, in the person's saved style (WEB-037), with Warm Cinema's tokens only.
+   The same rules draw the Settings preview (.app__subtitle-sample) and the cues over the film (the player's
+   <video>, through ::cue), so the preview is what the player shows. Each element wears its choices as
+   data-cue-* attributes (settings.ts cueAttributes).
+
+   Subtitles sit on the picture, which is dark in every look, so both elements carry data-theme="cinema" and
+   these tokens take Cinema's values whatever the app's look. There are no subtitle tokens yet (DS-023), so
+   each colour the person names is drawn with the nearest one: white is on-media, yellow is warning, cyan is
+   success, black is surface-0, the see-through background is scrim-media.
+
+   Size: a step of the type scale, the TV scale when the film fills the screen. The family is always the sans,
+   since the title steps are set in the serif. */
+.app__subtitle-sample,
+.app__video::cue {
+  font-family: var(--font-sans);
+}
+
+.app__subtitle-sample[data-cue-size='small'],
+.app__video[data-cue-size='small']::cue {
+  font: var(--type-body);
+  font-family: var(--font-sans);
+}
+
+.app__subtitle-sample[data-cue-size='medium'],
+.app__video[data-cue-size='medium']::cue {
+  font: var(--type-title-3);
+  font-family: var(--font-sans);
+}
+
+.app__subtitle-sample[data-cue-size='large'],
+.app__video[data-cue-size='large']::cue {
+  font: var(--type-title-2);
+  font-family: var(--font-sans);
+}
+
+.app__subtitle-sample[data-cue-size='largest'],
+.app__video[data-cue-size='largest']::cue {
+  font: var(--type-title-1);
+  font-family: var(--font-sans);
+}
+
+.app__video:fullscreen[data-cue-size='small']::cue {
+  font: var(--type-tv-title-3);
+  font-family: var(--font-sans);
+}
+
+.app__video:fullscreen[data-cue-size='medium']::cue {
+  font: var(--type-tv-title-2);
+  font-family: var(--font-sans);
+}
+
+.app__video:fullscreen[data-cue-size='large']::cue {
+  font: var(--type-tv-title-1);
+  font-family: var(--font-sans);
+}
+
+.app__video:fullscreen[data-cue-size='largest']::cue {
+  font: var(--type-tv-display);
+  font-family: var(--font-sans);
+}
+
+/* Colour. */
+.app__subtitle-sample[data-cue-colour='white'],
+.app__video[data-cue-colour='white']::cue {
+  color: var(--on-media);
+}
+
+.app__subtitle-sample[data-cue-colour='yellow'],
+.app__video[data-cue-colour='yellow']::cue {
+  color: var(--warning);
+}
+
+.app__subtitle-sample[data-cue-colour='cyan'],
+.app__video[data-cue-colour='cyan']::cue {
+  color: var(--success);
+}
+
+.app__subtitle-sample[data-cue-colour='black'],
+.app__video[data-cue-colour='black']::cue {
+  color: var(--surface-0);
+}
+
+/* What's behind the words. */
+.app__subtitle-sample[data-cue-background='none'],
+.app__video[data-cue-background='none']::cue {
+  background: transparent;
+}
+
+.app__subtitle-sample[data-cue-background='see-through'],
+.app__video[data-cue-background='see-through']::cue {
+  background: var(--scrim-media);
+}
+
+.app__subtitle-sample[data-cue-background='solid'],
+.app__video[data-cue-background='solid']::cue {
+  background: var(--surface-0);
+}
+
+.app__subtitle-sample[data-cue-background='light'],
+.app__video[data-cue-background='light']::cue {
+  background: var(--on-media);
+}
+
+/* The edge around each letter, scaled to the text with em, in the dark tone; in the light tone for black
+   words, so it still shows. */
+.app__subtitle-sample[data-cue-edge='none'],
+.app__video[data-cue-edge='none']::cue {
+  text-shadow: none;
+}
+
+.app__subtitle-sample[data-cue-edge='outline'],
+.app__video[data-cue-edge='outline']::cue {
+  text-shadow:
+    0.06em 0 var(--surface-0),
+    -0.06em 0 var(--surface-0),
+    0 0.06em var(--surface-0),
+    0 -0.06em var(--surface-0);
+}
+
+.app__subtitle-sample[data-cue-edge='shadow'],
+.app__video[data-cue-edge='shadow']::cue {
+  text-shadow: 0.08em 0.08em 0.12em var(--surface-0);
+}
+
+.app__subtitle-sample[data-cue-edge='raised'],
+.app__video[data-cue-edge='raised']::cue {
+  text-shadow:
+    -0.04em -0.04em 0 var(--on-media),
+    0.06em 0.06em 0 var(--surface-0);
+}
+
+.app__subtitle-sample[data-cue-edge='depressed'],
+.app__video[data-cue-edge='depressed']::cue {
+  text-shadow:
+    0.04em 0.04em 0 var(--on-media),
+    -0.06em -0.06em 0 var(--surface-0);
+}
+
+.app__subtitle-sample[data-cue-colour='black'][data-cue-edge='outline'],
+.app__video[data-cue-colour='black'][data-cue-edge='outline']::cue {
+  text-shadow:
+    0.06em 0 var(--on-media),
+    -0.06em 0 var(--on-media),
+    0 0.06em var(--on-media),
+    0 -0.06em var(--on-media);
+}
+
+.app__subtitle-sample[data-cue-colour='black'][data-cue-edge='shadow'],
+.app__video[data-cue-colour='black'][data-cue-edge='shadow']::cue {
+  text-shadow: 0.08em 0.08em 0.12em var(--on-media);
+}
+
+.app__subtitle-sample[data-cue-colour='black'][data-cue-edge='raised'],
+.app__video[data-cue-colour='black'][data-cue-edge='raised']::cue {
+  text-shadow:
+    -0.04em -0.04em 0 var(--surface-0),
+    0.06em 0.06em 0 var(--on-media);
+}
+
+.app__subtitle-sample[data-cue-colour='black'][data-cue-edge='depressed'],
+.app__video[data-cue-colour='black'][data-cue-edge='depressed']::cue {
+  text-shadow:
+    0.04em 0.04em 0 var(--surface-0),
+    -0.06em -0.06em 0 var(--on-media);
+}
+
+/* Where they sit. Over the film the player moves each cue (subtitles.ts placeCues); in the preview, its stage
+   puts the words at its top or its foot. */
+.app__subtitle-stage:has(> [data-cue-position='top']) {
+  align-items: start;
+}
