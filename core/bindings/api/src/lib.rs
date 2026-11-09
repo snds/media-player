@@ -74,7 +74,10 @@ pub use types::*;
 ///
 /// 2.9 added `ErrorCode::PolicyOutsideTimeWindow`, at the end: a child's profile outside its time
 /// windows (SRV-037).
-pub const CORE_ABI: &str = "2.9";
+///
+/// 2.10 added `ErrorCode::ProfileQualityAboveLimit` and `ErrorCode::ProfileSettingLocked`, at the
+/// end: a profile's personal settings, kept on the server (SRV-294).
+pub const CORE_ABI: &str = "2.10";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

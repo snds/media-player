@@ -33,6 +33,7 @@ mod paging;
 mod plan_search;
 mod playback;
 pub mod problem;
+mod profile_settings;
 pub mod rate_limit;
 mod refresh_cookie;
 mod resources;
@@ -208,6 +209,10 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(routes::users::set_profile_library_access))
         .routes(routes!(routes::users::set_profile_pin))
         .routes(routes!(routes::users::set_profile_time_windows))
+        .routes(routes!(
+            routes::profile_settings::get_profile_settings,
+            routes::profile_settings::set_profile_settings
+        ))
         .routes(routes!(routes::auth::switch_profile))
         .routes(routes!(
             routes::sync::push_sync_events,

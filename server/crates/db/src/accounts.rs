@@ -386,6 +386,32 @@ impl Db {
         Ok(())
     }
 
+    /// A profile's personal settings document as stored (SRV-294), or `None` if never saved. A
+    /// profile that doesn't exist is `None` too.
+    pub async fn profile_settings(&self, profile_id: &str) -> Result<Option<String>, DbError> {
+        Ok(sqlx::query_scalar::<_, Option<String>>(
+            "SELECT settings_json FROM profiles WHERE id = $1",
+        )
+        .bind(profile_id)
+        .fetch_optional(&self.pool)
+        .await?
+        .flatten())
+    }
+
+    /// Replaces a profile's personal settings document (SRV-294). The caller has checked it.
+    pub async fn set_profile_settings(
+        &self,
+        profile_id: &str,
+        settings_json: &str,
+    ) -> Result<(), DbError> {
+        sqlx::query("UPDATE profiles SET settings_json = $1 WHERE id = $2")
+            .bind(settings_json)
+            .bind(profile_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
     /// The libraries granted to a profile by name, in ID order.
     pub async fn library_access(&self, profile_id: &str) -> Result<Vec<String>, DbError> {
         Ok(sqlx::query_scalar::<_, String>(

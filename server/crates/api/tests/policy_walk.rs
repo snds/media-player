@@ -118,7 +118,9 @@ fn decision(operation: &str) -> Option<Decision> {
         | "create_event_ticket"
         | "create_sync_device_id"
         | "push_sync_events"
-        | "switch_profile" => Account,
+        | "switch_profile"
+        | "get_profile_settings"
+        | "set_profile_settings" => Account,
         "get_server_discovery"
         | "get_openapi_document"
         | "get_setup_status"
@@ -596,6 +598,11 @@ fn sample_body(operation: &str, file_id: &str) -> Option<Value> {
         "set_profile_pin" => json!({"pin": "1234"}),
         "set_profile_time_windows" => json!({"time_windows": null}),
         "switch_profile" => json!({"profile_id": "prf_x", "pin": "1234"}),
+        // The defaults with a bigger text size: a change a child may make to its own profile.
+        "set_profile_settings" => json!({
+            "version": 1,
+            "subtitles": {"size": "large", "colour": "white", "background": "see_through", "edge": "none"},
+        }),
         "look_up_device_code" | "deny_device_code" => json!({"user_code": "BCDF-GHJK"}),
         "approve_device_code" => json!({"user_code": "BCDF-GHJK", "profile_id": "prf_x"}),
         "approve_pairing_request" => json!({"profile_id": "prf_x"}),
@@ -656,7 +663,12 @@ fn requests_for(w: &World, operation: &str, path: &str, method: &str) -> Vec<Req
         &[family.to_owned(), grown_ups.to_owned()],
     );
     uris = expand(uris, "user_id", &["usr_x".to_owned()]);
-    uris = expand(uris, "profile_id", &["prf_x".to_owned()]);
+    // A child reads and saves its own settings (SRV-294), so those are walked on its own profile too.
+    let mut profiles = vec!["prf_x".to_owned()];
+    if operation.ends_with("_profile_settings") {
+        profiles.push(w.kid["profile_id"].as_str().unwrap().to_owned());
+    }
+    uris = expand(uris, "profile_id", &profiles);
     uris = expand(uris, "device_id", &["dev_x".to_owned()]);
     uris = expand(uris, "request_id", &["pair_x".to_owned()]);
     uris = expand(uris, "job_id", &["job_x".to_owned()]);
