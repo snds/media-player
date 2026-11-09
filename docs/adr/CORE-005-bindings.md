@@ -1,6 +1,6 @@
 # CORE-005: Binding strategy and UniFFI pin
 
-_Status: **Draft, awaits Sean.** Written 2026-11-04 by Claude. Nothing here is decided until Sean says so._
+_Status: **Accepted by Sean on 2026-11-09.** Written 2026-11-04 by Claude._
 _Ticket: [CORE-005](../../backlog/core.md#epic-core-e01--foundations-and-spikes). Register: [DR-11 / E2](../../product/00-product-plan.md#123-engineering-decisions-e1e16), still open. Evidence: [CORE-002 spike result](../../spikes/core-bindings/RESULT.md)._
 
 ## 1. The recommendation
@@ -11,7 +11,7 @@ Use WebAssembly in a Web Worker for browsers and TVs, and Tauri's in-process mes
 Keep one interface crate, `bindings/api`, as the only source of all three.
 Check for a new UniFFI version every quarter, but upgrade only when a release gives us something we need.
 
-**What remains before CORE-005 is met.** The ticket needs a decision record "merged with pinned version and upgrade policy". This file is not committed and not reviewed. Sean needs to accept or change it, and then merge it through a pull request.
+**Status.** Sean accepted this record as written on 2026-11-09. The `=0.32.2` pin is in `core/Cargo.toml`. Real-device runs stay open (DR-48).
 
 ## 2. Why: what the spike showed
 
