@@ -87,7 +87,11 @@ pub use types::*;
 /// 2.12 added the metadata cache (CORE-031): `Action::RefreshCatalogue` and
 /// `Action::SwitchProfile`, `ScreenId::Catalogue`, `ViewState::Catalogue`, each at the end, and the
 /// new enum `CatalogueQuery`.
-pub const CORE_ABI: &str = "2.12";
+///
+/// 2.13 added the remote-control error codes, at the end (SRV-023): `ErrorCode::RemoteTargetGone`,
+/// `RemoteTargetNotListening`, `RemoteNotAllowed`, `RemoteTargetOutsideTimeWindow`,
+/// `RemoteTargetCantPlay`, `RemoteNoAnswer`, `RemoteCommandFailed` and `RemoteCommandNotFound`.
+pub const CORE_ABI: &str = "2.13";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

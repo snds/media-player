@@ -17,6 +17,7 @@ pub(crate) mod media;
 pub(crate) mod pairing_requests;
 pub(crate) mod playback;
 pub(crate) mod profile_settings;
+pub(crate) mod remote;
 pub(crate) mod search;
 pub(crate) mod setup;
 pub(crate) mod sync;

@@ -136,7 +136,7 @@ flowchart LR
 | TOK-12 | **PINs treated as passwords.** A profile PIN is short, and core/04 §5 also enforces it on the client | Medium | SRV-037, SRV-036 | The server must enforce all limits, because client checks are for speed only. A child token has no right to mint an adult token without the PIN. Throttle PIN attempts |
 | TOK-13 | **OIDC mistakes.** Wrong issuer, missing PKCE or linking accounts by email | Medium | SRV-034 | Link on issuer plus subject only, and never by email. Use PKCE, state and nonce |
 | TOK-14 | **Discovery reveals too much.** SRV-024 is unauthenticated, and [core/04 §6](core/04-identity-pairing-networking.md#6-server-feature-negotiation) adds modules and an "owner policy summary" | Medium | SRV-024 | Unauthenticated: identity, API versions, auth methods. Move policy and modules behind sign-in. Weigh exposing the exact version |
-| TOK-15 | **Remote control abuse.** A device on a shared network drives a TV | Low | Core/04 §7.1 | Test that guests can't target household devices unless allowed |
+| TOK-15 | **Remote control abuse.** A device on a shared network drives a TV | Low | Core/04 §7.1 | Test that guests can't target household devices unless allowed. Since SRV-023: only devices of the same account can be controlled, so a guest's account can't; a child's profile controls only its own profile's devices. Tested in `server/crates/api/tests/remote_control.rs`. No owner setting lets a guest in yet |
 | TOK-16 | **Forged supporter licence** ([plan 08](../plans/08-cloud-services.md), conditional) | Low | Ed25519 signed tokens | It must never affect free features. Only matters once DR-49 is settled |
 
 ## 8. Nearby risks to hand to PGM-030

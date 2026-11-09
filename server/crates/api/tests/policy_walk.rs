@@ -75,8 +75,14 @@ fn decision(operation: &str) -> Option<Decision> {
         | "get_media_stream"
         | "get_media_stream_status"
         | "stop_playback_session"
-        | "report_playback_progress" => ContentById,
-        "list_libraries" | "list_library_items" | "search_items" | "get_home" => ContentList,
+        | "report_playback_progress"
+        | "send_playback_command"
+        | "hand_off_playback_session" => ContentById,
+        "list_libraries"
+        | "list_library_items"
+        | "search_items"
+        | "get_home"
+        | "list_remote_targets" => ContentList,
         "pull_sync_events" => OwnHistory,
         "open_event_channel" => Channel,
         "list_audit_events"
@@ -123,7 +129,8 @@ fn decision(operation: &str) -> Option<Decision> {
         | "push_sync_events"
         | "switch_profile"
         | "get_profile_settings"
-        | "set_profile_settings" => Account,
+        | "set_profile_settings"
+        | "answer_remote_command" => Account,
         "get_server_discovery"
         | "get_openapi_document"
         | "get_setup_status"
@@ -591,6 +598,9 @@ fn sample_body(operation: &str, file_id: &str) -> Option<Value> {
     Some(match operation {
         "start_playback_session" => start_body(file_id, &hdr10_tv()),
         "report_playback_progress" => json!({"position_ms": 1000, "state": "playing"}),
+        "send_playback_command" => json!({"action": "play"}),
+        "hand_off_playback_session" => json!({"target_device_id": "dev_x"}),
+        "answer_remote_command" => json!({"result": "done"}),
         "create_library" => json!({"name": "x", "folders": ["/x"]}),
         "update_library" => json!({"name": "x"}),
         "add_library_folder" => json!({"path": "/x"}),
@@ -674,6 +684,7 @@ fn requests_for(w: &World, operation: &str, path: &str, method: &str) -> Vec<Req
     }
     uris = expand(uris, "profile_id", &profiles);
     uris = expand(uris, "device_id", &["dev_x".to_owned()]);
+    uris = expand(uris, "command_id", &["cmd_x".to_owned()]);
     uris = expand(uris, "request_id", &["pair_x".to_owned()]);
     uris = expand(uris, "job_id", &["job_x".to_owned()]);
     uris = expand(uris, "folder_id", &["fld_x".to_owned()]);
@@ -1079,9 +1090,11 @@ async fn outside_its_time_window_a_child_reaches_no_content_through_any_route() 
                     ));
                 }
                 let content = matches!(decision, Decision::ContentById | Decision::ContentList);
+                // Pausing or stopping a device of its own profile from afar is let through too
+                // (SRV-023), since it only ends or holds playback; here it finds none to act on.
                 let lets_through = matches!(
                     operation,
-                    "stop_playback_session" | "report_playback_progress"
+                    "stop_playback_session" | "report_playback_progress" | "send_playback_command"
                 );
                 if !content || lets_through {
                     if content && status.is_success() {

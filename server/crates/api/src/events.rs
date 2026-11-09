@@ -24,6 +24,8 @@
 //!   may stop. Each account's role is looked up once per check of the device.
 //! - Health checks (SRV-048): only accounts with [`Permission::ManageServer`], the same ones that
 //!   may read `GET /api/v1/admin/health`.
+//! - Remote-control commands (SRV-023): only the device they're for. Who may send one is checked
+//!   in `crate::remote` before it's published.
 //!
 //! Every [`EventSettings::recheck_every`] the device is looked up again. A device signed out, or an
 //! account disabled, closes the connection, and a changed ceiling or library grant applies from then.
@@ -47,8 +49,8 @@ use axum::response::Response;
 use mp_auth::policy::Role;
 use mp_auth::{AuthError, Permission, Principal};
 use mp_events::{
-    Bus, CloseReason, Event, HealthCheck, LibraryChange, Listener, Next, PairingChange, ScanState,
-    SessionChange, Subscription,
+    Bus, CloseReason, Event, HealthCheck, LibraryChange, Listener, Next, PairingChange,
+    RemoteAction, RemoteCommand, ScanState, SessionChange, Subscription,
 };
 use sha2::{Digest, Sha256};
 
@@ -58,7 +60,8 @@ use crate::routes::events::{
     ChangedItem, CloseReasonView, ConnectionClosing, ConnectionReady, EventData, HealthCheckView,
     ItemChangeView, LibraryChangeView, LibraryChanged, LibraryItemsChanged, LibraryScanProgress,
     PairingChangeView, PairingQueueChanged, PlaybackSessionChanged, ProfileSettingsChanged,
-    ScanStateView, ServerEvent, ServerHealthChanged, SessionChangeView, WatchStateChanged,
+    RemoteCommandMessage, ScanStateView, ServerEvent, ServerHealthChanged, SessionChangeView,
+    WatchStateChanged,
 };
 use crate::routes::items::kind_view;
 use crate::routes::playback::play_state_view;
@@ -110,6 +113,8 @@ pub struct Events {
     /// The bus everything publishes to.
     pub bus: Bus,
     pub(crate) tickets: Tickets,
+    /// Remote-control commands waiting for their target's answer (SRV-023).
+    pub(crate) commands: crate::remote::Waiting,
     settings: EventSettings,
 }
 
@@ -119,8 +124,15 @@ impl Events {
         Self {
             bus: Bus::new(settings.queue_capacity),
             tickets: Tickets::new(settings.ticket_life),
+            commands: crate::remote::Waiting::default(),
             settings,
         }
+    }
+
+    /// How long a remote-control command waits for its target's answer, in place of
+    /// [`crate::remote::ANSWER_WAIT`], so a test of a target that never answers takes a moment.
+    pub fn set_command_answer_wait(&self, wait: Duration) {
+        self.commands.set_wait(wait);
     }
 
     /// Its settings.
@@ -512,6 +524,13 @@ impl Viewer {
                     )
                 })
             }
+            Event::RemoteCommand(command) => {
+                // The bus hands it only to its target, and this holds even if that changes.
+                if command.target_device_id != self.principal.device_id {
+                    return None;
+                }
+                Some(remote_message(command))
+            }
         }
     }
 
@@ -578,6 +597,61 @@ fn message(event_type: &'static str, data: EventData) -> ServerEvent {
         occurred_at_ms: mp_db::now_ms(),
         data,
     }
+}
+
+/// The message a remote-control command's target gets (SRV-023).
+fn remote_message(command: &RemoteCommand) -> ServerEvent {
+    let mut view = RemoteCommandMessage {
+        command_id: command.command_id.clone(),
+        from_device_id: command.from_device_id.clone(),
+        answer_by_ms: command.answer_by_ms,
+        session_id: None,
+        position_ms: None,
+        file_id: None,
+        item_id: None,
+        from_session_id: None,
+    };
+    let event_type = match &command.action {
+        RemoteAction::Play { session_id } => {
+            view.session_id = Some(session_id.clone());
+            "remote.play"
+        }
+        RemoteAction::Pause { session_id } => {
+            view.session_id = Some(session_id.clone());
+            "remote.pause"
+        }
+        RemoteAction::Seek {
+            session_id,
+            position_ms,
+        } => {
+            view.session_id = Some(session_id.clone());
+            view.position_ms = Some(*position_ms);
+            "remote.seek"
+        }
+        RemoteAction::Stop { session_id } => {
+            view.session_id = Some(session_id.clone());
+            "remote.stop"
+        }
+        RemoteAction::Handoff {
+            from_session_id,
+            file_id,
+            item_id,
+            position_ms,
+        } => {
+            view.from_session_id = Some(from_session_id.clone());
+            view.file_id = Some(file_id.clone());
+            view.item_id = item_id.clone();
+            view.position_ms = Some(*position_ms);
+            "remote.handoff"
+        }
+    };
+    message(
+        event_type,
+        EventData {
+            remote: Some(view),
+            ..Default::default()
+        },
+    )
 }
 
 fn text(event: &ServerEvent) -> Message {
