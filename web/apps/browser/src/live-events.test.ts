@@ -5,7 +5,7 @@ import { decodeEvent, KNOWN_VERSION, scanLine } from './live-events';
 const message = (type: string, data: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
   JSON.stringify({ type, version: 1, id: 'evt_1', occurred_at_ms: 1_800_000_000_000, data, ...extra });
 
-describe('decodeEvent: reads the eight event types', () => {
+describe('decodeEvent: reads the nine event types', () => {
   it('connection.ready', () => {
     expect(decodeEvent(message('connection.ready', { ready: { device_id: 'dev_1', heartbeat_secs: 30, idle_timeout_secs: 75 } }))).toEqual({
       type: 'connection.ready',
@@ -98,6 +98,16 @@ describe('decodeEvent: reads the eight event types', () => {
     expect(decodeEvent(message('server.health_changed', { health: { status: 'ok' } }))).toBeUndefined();
     expect(decodeEvent(message('server.health_changed', { health: { check: 'file_watching' } }))).toBeUndefined();
     expect(decodeEvent(message('server.health_changed', { library: { library_id: 'lib_1' } }))).toBeUndefined();
+  });
+
+  it('profile.settings_changed, and nothing without a profile or device', () => {
+    expect(decodeEvent(message('profile.settings_changed', { profile_settings: { profile_id: 'prf_1', by_device_id: 'dev_2' } }))).toEqual({
+      type: 'profile.settings_changed',
+      profileId: 'prf_1',
+      byDeviceId: 'dev_2',
+    });
+    expect(decodeEvent(message('profile.settings_changed', { profile_settings: { profile_id: 'prf_1' } }))).toBeUndefined();
+    expect(decodeEvent(message('profile.settings_changed', { watch_state: { profile_id: 'prf_1', by_device_id: 'dev_2' } }))).toBeUndefined();
   });
 
   it('watch_state.changed', () => {

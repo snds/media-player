@@ -247,14 +247,6 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   let readsOnDisk = false;
   // The last profile chosen in this browser (WEB-036).
   const memory = new ProfileMemory(deps.memory);
-  // Settings on a shared computer (WEB-037): held in this tab only, never in the browser's storage (WEB-105),
-  // and emptied when the sign-in ends.
-  const tabSettings = new Map<string, string>();
-  const tabSettingsStore: StorageLike = {
-    getItem: (key) => tabSettings.get(key) ?? null,
-    setItem: (key, value) => void tabSettings.set(key, value),
-    removeItem: (key) => void tabSettings.delete(key),
-  };
   // The profile this device is bound to, for "Watching as" and the switch form.
   const [profile, setProfile] = createSignal<Profile>();
   // What the server says this sign-in may do here, read with the profile. Only hides what it would refuse.
@@ -419,7 +411,6 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   /** The device was revoked, or its refresh token stopped working: back to the form, cache deleted. */
   const ended = (reason: EndReason, scope: CacheScope | undefined) => {
     stopLive();
-    tabSettings.clear();
     const leaving = reads;
     reads = undefined;
     entry = undefined;
@@ -843,7 +834,6 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
       forgetProfileState();
       // Nobody is remembered after signing out, nor the way back from a child's profile.
       memory.forget();
-      tabSettings.clear();
       go({ name: 'sign-in' });
       // Revokes this device on the server, and forgets the tokens here.
       await server.signOut();
@@ -871,6 +861,8 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   const [resyncs, setResyncs] = createSignal(0);
   // Counts `pairing.queue_changed` events, so the open queue reads its list again.
   const [pairingChanges, setPairingChanges] = createSignal(0);
+  // Counts saves of this profile's settings on another device or in another tab, so open Settings reads again (WEB-037).
+  const [settingsChanges, setSettingsChanges] = createSignal(0);
 
   /** Starts this tab's part in the event connection for the device signed in now, once per device. */
   function startLive() {
@@ -1008,6 +1000,10 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
       case 'playback.session_changed':
         // Only accounts that may see the session get it; only the open overview acts on it.
         for (const fn of sessionListeners) fn(event);
+        return;
+      case 'profile.settings_changed':
+        // Saved elsewhere (SRV-294). Only open Settings acts on it, by reading them again.
+        if (event.profileId === server.scope?.profileId) setSettingsChanges((n) => n + 1);
         return;
       case 'server.health_changed':
         // Only accounts that manage the server get it; only the open health card acts on it, by reading again.
@@ -1379,11 +1375,17 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
                   <Suspense fallback={<p class="app__status">Loading your settings…</p>}>
                     <Settings
                       owner={scope()}
-                      // Only a sign-in the server says isn't on a shared computer writes to the browser's storage.
-                      storage={server.sharedComputer === false ? deps.memory : tabSettingsStore}
+                      client={server.client}
+                      // Settings an older version kept on this browser move to the server once. Only a sign-in
+                      // the server says isn't on a shared computer reads the browser's storage for them.
+                      legacy={server.sharedComputer === false ? deps.memory : undefined}
                       shared={server.sharedComputer !== false}
+                      child={profile()?.is_child ?? false}
                       profileName={profile()?.name ?? ''}
                       maxKbps={profile()?.max_bitrate_kbps}
+                      changes={settingsChanges}
+                      // The server tells this device's other tabs nothing of a save from here, so this tab does.
+                      onSaved={() => live?.tell({ type: 'profile.settings_changed', profileId: scope().profileId, byDeviceId: server.deviceId ?? '' })}
                       onBack={backToProfile}
                     />
                   </Suspense>

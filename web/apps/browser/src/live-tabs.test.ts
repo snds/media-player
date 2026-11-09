@@ -111,6 +111,29 @@ describe('LiveTabs: one connection per device across tabs', () => {
     expect(a.heard).toEqual([]);
   });
 
+  it("tell() reaches every other tab of the device, leader included, and never another device's", async () => {
+    const locks = fakeLocks();
+    const bus = fakeBroadcastBus();
+    const a = tab(locks, bus);
+    const b = tab(locks, bus);
+    const c = tab(locks, bus);
+    const other = tab(locks, bus, 'dev_2');
+    await settle();
+    expect(a.tabs.isLeader).toBe(true);
+    const saved: LiveEvent = { type: 'profile.settings_changed', profileId: 'prf_1', byDeviceId: 'dev_1' };
+    b.tabs.tell(saved);
+    await settle();
+    expect(a.heard).toEqual([{ kind: 'event', event: saved }]);
+    expect(c.heard).toEqual([{ kind: 'event', event: saved }]);
+    // Not to itself, and not to another device's tabs.
+    expect(b.heard).toEqual([]);
+    expect(other.heard).toEqual([]);
+    // A tab may only pass on an event: it can't sign the leader out.
+    bus.channel().postMessage({ device: 'dev_1', message: { kind: 'signed-out' }, fromTab: true });
+    await settle();
+    expect(a.heard).toHaveLength(1);
+  });
+
   it('a leader does not take a broadcast as news: only what its own connection hears', async () => {
     const locks = fakeLocks();
     const bus = fakeBroadcastBus();

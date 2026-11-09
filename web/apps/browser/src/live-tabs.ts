@@ -43,7 +43,7 @@ export interface LiveTabsOptions {
   onMessage(message: LiveMessage): void;
 }
 
-const isMessage = (v: unknown): v is { device: string; message: LiveMessage } =>
+const isMessage = (v: unknown): v is { device: string; message: LiveMessage; fromTab?: true } =>
   typeof v === 'object' && v !== null && typeof (v as { device?: unknown }).device === 'string' && typeof (v as { message?: unknown }).message === 'object';
 
 export class LiveTabs {
@@ -66,7 +66,9 @@ export class LiveTabs {
     const { broadcast, locks } = this.options;
     if (broadcast) {
       broadcast.onmessage = (event) => {
-        if (this.stopped || this.leading || !isMessage(event.data) || event.data.device !== this.deviceId) return;
+        if (this.stopped || !isMessage(event.data) || event.data.device !== this.deviceId) return;
+        // The leader hears the server itself, so of the broadcasts it takes only what another tab did.
+        if (this.leading && !(event.data.fromTab === true && event.data.message.kind === 'event')) return;
         this.options.onMessage(event.data.message);
       };
     }
@@ -103,7 +105,21 @@ export class LiveTabs {
     }
   }
 
-  /** Holds the lock, leading, until stop(). */
+  /**
+   * Tells this device's other tabs, leader or not, of something this tab did that the server won't tell
+   * them: it doesn't send an event back to the device that caused it (a settings save, SRV-294), and every
+   * tab here is that device.
+   */
+  tell(event: LiveEvent): void {
+    if (this.stopped) return;
+    try {
+      this.options.broadcast?.postMessage({ device: this.deviceId, message: { kind: 'event', event }, fromTab: true });
+    } catch {
+      // A closed channel: the other tabs read it again when they next open it.
+    }
+  }
+
+    /** Holds the lock, leading, until stop(). */
   private hold(takingOver: boolean): Promise<void> | undefined {
     if (this.stopped) return undefined;
     return new Promise<void>((resolve) => {

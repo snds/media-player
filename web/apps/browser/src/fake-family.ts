@@ -7,6 +7,7 @@
 // server is in web/e2e.
 import type { components } from '@web/api';
 import { accessOnly, discovery, fakeFetch, films, item, json, problem, profile, rails, session } from './fake-server';
+import { fakeSettings } from './fake-settings';
 
 type Handler = (request: Request, body: unknown) => Response | Promise<Response>;
 type Profile = components['schemas']['Profile'];
@@ -132,6 +133,10 @@ export function family(options: FamilyOptions = {}) {
       return json(200, view(mia));
     },
     'PUT /api/v1/profiles/prf_1/time-windows': () => problem(400, 'REQUEST.INVALID', "Only a child's profile has viewing hours"),
+    // Each profile's personal settings (SRV-294), with the child's locked as the server locks them.
+    ...fakeSettings(sam.id).routes,
+    ...fakeSettings(mia.id, { child: true }).routes,
+    ...fakeSettings(ben.id).routes,
     'GET /api/v1/admin/config': () =>
       options.timeZone === undefined
         ? problem(403, 'AUTH.FORBIDDEN', "This account can't do that")

@@ -1,10 +1,14 @@
 // WEB-037: a profile's own settings — how subtitles look, the quality to stream at, and the languages to
 // prefer — kept apart from the screen so they test without a DOM.
 //
-// The server has no route to store them yet: a profile has no preferences in the API, and the sync events
-// carry watch state only. So they're kept on this browser, under the server, account and profile, and
-// never written on a shared computer (WEB-105). When the server can hold them, `SettingsStore` is the one
-// place that changes, and the acceptance line ("settings sync to other devices") can be met.
+// They're kept on the server (SRV-294, `GET` and `PUT /api/v1/profiles/{profile_id}/settings`), so every
+// device of the profile has them. The server's document says the same things in its own words: see
+// `fromServer` and `toServer`. Fields this app doesn't know are kept and sent back as they came, so a newer
+// app's choices survive a save from this one. Settings an older version of this screen kept on this browser
+// (`mp-settings:<server>:<user>:<profile>`) go to the server once, the first time the screen opens, if the
+// server has none for the profile; then they're deleted from the browser. A shared computer never reads or
+// writes the browser's storage for them (WEB-105).
+import type { ApiClient, components } from '@web/api';
 import type { StorageLike } from './session';
 
 export const TEXT_SIZES = [
@@ -70,7 +74,28 @@ export type TextSize = (typeof TEXT_SIZES)[number]['value'];
 export type TextColour = (typeof TEXT_COLOURS)[number]['value'];
 export type Background = (typeof BACKGROUNDS)[number]['value'];
 export type Edge = (typeof EDGES)[number]['value'];
-export type Quality = (typeof QUALITIES)[number]['value'];
+/**
+ * `auto`, or a ceiling in kbps as digits. Usually one of QUALITIES, but another device, or a limit lowered
+ * after a save, can leave any value from 100 to 1000000 on the server, and it's kept as it is.
+ */
+export type Quality = (typeof QUALITIES)[number]['value'] | `${number}`;
+
+/** The lowest and highest ceilings the server takes, in kbps. */
+export const MIN_QUALITY_KBPS = 100;
+export const MAX_QUALITY_KBPS = 1_000_000;
+
+const isQuality = (v: unknown): v is Quality =>
+  v === 'auto' || (typeof v === 'string' && /^\d{3,7}$/.test(v) && Number(v) >= MIN_QUALITY_KBPS && Number(v) <= MAX_QUALITY_KBPS);
+
+/** A rate in words: `8 Mbps`, `2.5 Mbps`, `800 kbps`. */
+export const rateWords = (kbps: number) => (kbps >= 1000 ? `${Number((kbps / 1000).toFixed(1))} Mbps` : `${kbps} kbps`);
+
+/** The quality choices to offer: the usual ones, and the saved one too when it isn't one of them. */
+export function qualityOptions(current: Quality): { value: Quality; label: string }[] {
+  const usual: { value: Quality; label: string }[] = QUALITIES.map((q) => ({ value: q.value, label: q.label }));
+  if (usual.some((q) => q.value === current)) return usual;
+  return [...usual, { value: current, label: `Up to ${rateWords(Number(current))}` }];
+}
 
 export interface SubtitleStyle {
   size: TextSize;
@@ -125,7 +150,7 @@ export function readSettings(value: unknown): Settings {
       background: oneOf(BACKGROUNDS, s['background'], DEFAULTS.subtitles.background),
       edge: oneOf(EDGES, s['edge'], DEFAULTS.subtitles.edge),
     },
-    quality: oneOf(QUALITIES, v['quality'], DEFAULTS.quality),
+    quality: isQuality(v['quality']) ? v['quality'] : DEFAULTS.quality,
     audioLanguage: lang(v['audioLanguage']),
     subtitleLanguage: lang(v['subtitleLanguage']),
   };
@@ -138,34 +163,228 @@ export interface SettingsOwner {
   profileId: string;
 }
 
+/** Where an older version of this screen kept a profile's settings on this browser. Read once, then deleted. */
 export const settingsKey = (owner: SettingsOwner) => `mp-settings:${owner.serverId}:${owner.userId}:${owner.profileId}`;
 
-/** Thrown by `save` when the browser refuses to store them, so the screen can say so. */
-export class NotSaved extends Error {}
+/** The server's document. Fields it doesn't know (and this app doesn't either) are kept in it as they came. */
+export type ServerSettings = components['schemas']['ProfileSettings'];
+type Doc = Record<string, unknown>;
 
-/** One profile's settings in a browser store. */
+const isDoc = (v: unknown): v is Doc => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** The server writes `see_through` for this app's `see-through`; the rest are spelt the same. */
+const toServerBackground = (b: Background) => (b === 'see-through' ? 'see_through' : b);
+const fromServerBackground = (b: unknown) => (b === 'see_through' ? 'see-through' : b);
+
+/** The server's document in this app's words. Anything missing, unknown or damaged reads as its default. */
+export function fromServer(doc: unknown): Settings {
+  const d = isDoc(doc) ? doc : {};
+  const s = isDoc(d['subtitles']) ? d['subtitles'] : {};
+  const kbps = d['quality_cap_kbps'];
+  return readSettings({
+    subtitles: { ...s, background: fromServerBackground(s['background']) },
+    quality: typeof kbps === 'number' && Number.isInteger(kbps) ? String(kbps) : 'auto',
+    audioLanguage: d['audio_language'],
+    subtitleLanguage: d['subtitle_language'],
+  });
+}
+
+/**
+ * These settings as the server's document, over `base` (the last document the server gave): every field
+ * this app doesn't know is sent back as it came, at the top and inside `subtitles`. With `styleOnly` (a
+ * child's own profile), only how subtitles look is taken from `settings`; the rest is `base`'s, which the
+ * server takes as unchanged.
+ */
+export function toServer(settings: Settings, base: Doc, styleOnly = false): Doc {
+  const doc = JSON.parse(JSON.stringify(base)) as Doc;
+  const version = doc['version'];
+  doc['version'] = typeof version === 'number' && Number.isInteger(version) && version >= 1 ? version : 1;
+  doc['subtitles'] = {
+    ...(isDoc(doc['subtitles']) ? doc['subtitles'] : {}),
+    size: settings.subtitles.size,
+    colour: settings.subtitles.colour,
+    background: toServerBackground(settings.subtitles.background),
+    edge: settings.subtitles.edge,
+  };
+  if (!styleOnly) {
+    doc['quality_cap_kbps'] = settings.quality === 'auto' ? null : Number(settings.quality);
+    doc['audio_language'] = settings.audioLanguage || null;
+    doc['subtitle_language'] = settings.subtitleLanguage || null;
+  }
+  return doc;
+}
+
+const KNOWN_TOP = ['version', 'subtitles', 'quality_cap_kbps', 'audio_language', 'subtitle_language'];
+const KNOWN_STYLE = ['size', 'colour', 'background', 'edge'];
+
+/**
+ * Whether the server has nothing saved for the profile. It answers a profile that never saved with the
+ * defaults, so a document that is exactly the defaults, with nothing else in it, counts as none.
+ */
+export function isUnsaved(doc: Doc): boolean {
+  const style = isDoc(doc['subtitles']) ? doc['subtitles'] : {};
+  return (
+    Object.keys(doc).every((k) => KNOWN_TOP.includes(k)) &&
+    Object.keys(style).every((k) => KNOWN_STYLE.includes(k)) &&
+    JSON.stringify(fromServer(doc)) === JSON.stringify(DEFAULTS)
+  );
+}
+
+/** A refusal or failure, said in plain words, and the field it's about, if one. */
+export interface SettingsProblem {
+  message: string;
+  field?: 'quality' | 'audioLanguage' | 'subtitleLanguage' | undefined;
+  /** A child's profile: only how subtitles look can change. */
+  locked?: boolean | undefined;
+  /** The server couldn't be reached, so trying again may work. */
+  unreachable?: boolean | undefined;
+}
+
+/** Thrown by `load`, `reload` and `save`, with what to say. */
+export class SettingsError extends Error {
+  constructor(readonly problem: SettingsProblem) {
+    super(problem.message);
+    this.name = 'SettingsError';
+  }
+}
+
+/** What the screen says beside Quality when the server refuses a ceiling above the profile's limit. */
+export function qualityLimitMessage(maxKbps: number | null | undefined): string {
+  const limit = maxKbps ? `up to ${rateWords(maxKbps)}` : 'only up to a limit the server sets';
+  return `This profile can stream ${limit}, so its quality can't be set higher. Pick a lower one, or Automatic.`;
+}
+
+/** Why a child's profile can change only how subtitles look. */
+export const LOCKED_MESSAGE =
+  'On a kids profile, only how subtitles look can be changed here. A grown-up sets the quality and languages from their own profile.';
+
+const LANGUAGE_REFUSED = "The server didn't take this language code. Check it, or pick a language from the list.";
+const UNREACHABLE = "the server couldn't be reached. Check the connection, then try again.";
+
+function saveProblem(status: number, problem: components['schemas']['Problem'] | undefined, maxKbps: number | null | undefined): SettingsProblem {
+  const code = problem?.code;
+  if (code === 'PROFILE.QUALITY_ABOVE_LIMIT') return { field: 'quality', message: qualityLimitMessage(maxKbps) };
+  if (code === 'PROFILE.SETTING_LOCKED') return { locked: true, message: LOCKED_MESSAGE };
+  const fields = (problem?.errors ?? []).map((e) => e.field);
+  if (fields.includes('audio_language')) return { field: 'audioLanguage', message: LANGUAGE_REFUSED };
+  if (fields.includes('subtitle_language')) return { field: 'subtitleLanguage', message: LANGUAGE_REFUSED };
+  if (fields.includes('quality_cap_kbps')) return { field: 'quality', message: "The server didn't take this quality. Pick another, or Automatic." };
+  if (status === 413) return { message: "Your settings weren't saved: they're larger than the server keeps for a profile." };
+  return { message: `Your settings weren't saved. ${problem?.title ?? `The server answered ${status}.`}` };
+}
+
+export interface SettingsStoreOptions {
+  /**
+   * This browser's localStorage, where an older version of this screen kept them: read once, sent to the
+   * server if it has none, then deleted. Undefined on a shared computer, so it's never touched there.
+   */
+  legacy?: StorageLike | undefined;
+  /** A child's own profile: only how subtitles look can change. */
+  styleOnly?: boolean | undefined;
+  /** The profile's quality limit, to say it in words and to keep moved settings under it. */
+  maxKbps?: number | null | undefined;
+}
+
+/** One profile's settings, on the server. */
 export class SettingsStore {
+  /** The last document the server gave, so fields this app doesn't know go back with the next save. */
+  private base: Doc = toServer(DEFAULTS, {});
+
   constructor(
-    private readonly storage: StorageLike | undefined,
+    private readonly client: ApiClient,
     private readonly owner: SettingsOwner,
+    private readonly options: SettingsStoreOptions = {},
   ) {}
 
-  load(): Settings {
-    try {
-      const raw = this.storage?.getItem(settingsKey(this.owner));
-      return raw ? readSettings(JSON.parse(raw)) : DEFAULTS;
-    } catch {
-      // Refused or damaged: the defaults, which is what a new profile gets.
-      return DEFAULTS;
-    }
+  /** Reads them from the server. The first time, settings left on this browser go to the server if it has none. */
+  async load(): Promise<Settings> {
+    const doc = await this.read();
+    this.base = (await this.moveFromBrowser(doc)) ?? doc;
+    return fromServer(this.base);
   }
 
-  save(settings: Settings): void {
-    if (!this.storage) throw new NotSaved('This browser has nowhere to keep settings.');
+  /** Reads them again, after another device saved. */
+  async reload(): Promise<Settings> {
+    this.base = await this.read();
+    return fromServer(this.base);
+  }
+
+  /** Saves them, and gives back what the server kept (it tidies language codes, for one). */
+  async save(settings: Settings): Promise<Settings> {
+    this.base = await this.write(toServer(settings, this.base, this.options.styleOnly));
+    return fromServer(this.base);
+  }
+
+  private async read(): Promise<Doc> {
+    let answer;
     try {
-      this.storage.setItem(settingsKey(this.owner), JSON.stringify(settings));
+      answer = await this.client.GET('/api/v1/profiles/{profile_id}/settings', { params: { path: { profile_id: this.owner.profileId } } });
     } catch {
-      throw new NotSaved('This browser refused to store them.');
+      throw new SettingsError({ message: `Your settings couldn't be read: ${UNREACHABLE}`, unreachable: true });
+    }
+    if (isDoc(answer.data)) return answer.data;
+    throw new SettingsError({ message: `Your settings couldn't be read. ${answer.error?.title ?? `The server answered ${answer.response.status}.`}` });
+  }
+
+  private async write(doc: Doc): Promise<Doc> {
+    let answer;
+    try {
+      answer = await this.client.PUT('/api/v1/profiles/{profile_id}/settings', {
+        params: { path: { profile_id: this.owner.profileId } },
+        body: doc as ServerSettings,
+      });
+    } catch {
+      throw new SettingsError({ message: `Your settings weren't saved: ${UNREACHABLE}`, unreachable: true });
+    }
+    if (isDoc(answer.data)) return answer.data;
+    throw new SettingsError(saveProblem(answer.response.status, answer.error, this.options.maxKbps));
+  }
+
+  /**
+   * Settings an older version of this screen kept on this browser, moved to the server if it has none for
+   * this profile. Gives the server's document after the move, or undefined when nothing moved. The copy on
+   * the browser is deleted once the server has them, has its own, or refuses them; it stays only when the
+   * server couldn't be reached, to try again at the next open.
+   */
+  private async moveFromBrowser(doc: Doc): Promise<Doc | undefined> {
+    const storage = this.options.legacy;
+    if (!storage) return undefined;
+    const key = settingsKey(this.owner);
+    let raw: string | null;
+    try {
+      raw = storage.getItem(key);
+    } catch {
+      return undefined;
+    }
+    if (!raw) return undefined;
+    const forget = () => {
+      try {
+        storage.removeItem(key);
+      } catch {
+        // Refused: the server's copy is no longer empty, so it isn't moved again anyway.
+      }
+    };
+    if (!isUnsaved(doc)) {
+      forget();
+      return undefined;
+    }
+    let local: Settings;
+    try {
+      local = readSettings(JSON.parse(raw));
+    } catch {
+      forget();
+      return undefined;
+    }
+    // Kept under the profile's limit, so the server takes it.
+    const max = this.options.maxKbps;
+    if (max && local.quality !== 'auto' && Number(local.quality) > max) local = { ...local, quality: `${max}` };
+    try {
+      const saved = await this.write(toServer(local, doc, this.options.styleOnly));
+      forget();
+      return saved;
+    } catch (error) {
+      if (!(error instanceof SettingsError && error.problem.unreachable)) forget();
+      return undefined;
     }
   }
 }
@@ -207,6 +426,8 @@ export function subtitleCss(style: SubtitleStyle): { 'font-size': string; color:
 
 /** What's wrong with the form, by field. */
 export interface SettingsErrors {
+  /** Only from the server: a ceiling above the profile's limit. */
+  quality?: string | undefined;
   audioLanguage?: string;
   subtitleLanguage?: string;
 }
@@ -253,6 +474,5 @@ export function checkSettings(form: SettingsForm): { settings: Settings } | { er
 export function qualityHint(maxKbps: number | null | undefined): string {
   const base = 'The highest quality to stream at when a film starts.';
   if (!maxKbps) return base;
-  const mbps = maxKbps >= 1000 ? `${Number((maxKbps / 1000).toFixed(1))} Mbps` : `${maxKbps} kbps`;
-  return `${base} The server limits this profile to ${mbps}, so anything higher plays at ${mbps}.`;
+  return `${base} The server limits this profile to ${rateWords(maxKbps)}, so it can't be set higher.`;
 }
