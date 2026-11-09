@@ -318,6 +318,8 @@ pub(crate) struct PlayDefaults {
     pub quality_cap_kbps: Option<u32>,
     /// The preferred audio language.
     pub audio_language: Option<String>,
+    /// The preferred subtitle language (SRV-100).
+    pub subtitle_language: Option<String>,
 }
 
 /// The defaults a play start takes from what's stored.
@@ -330,6 +332,10 @@ pub(crate) fn play_defaults(stored: Option<&str>, limit_kbps: Option<i64>) -> Pl
             .and_then(|k| u32::try_from(k).ok()),
         audio_language: doc
             .get("audio_language")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        subtitle_language: doc
+            .get("subtitle_language")
             .and_then(Value::as_str)
             .map(str::to_owned),
     }

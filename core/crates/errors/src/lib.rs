@@ -354,6 +354,12 @@ macro_rules! error_catalogue {
             // Remote control (SRV-023). An answer to a command nobody is waiting on from this
             // device: answered already, given up on, or another device's. Sent from a `404`.
             RemoteCommandNotFound = 106, "REMOTE.COMMAND_NOT_FOUND", ServerProblem, Info, false, None, Everyone;
+            // Subtitles (SRV-100). The track is pictures (PGS, VobSub, DVB), which can't be turned
+            // into WebVTT. The film plays on; the app offers another track. Sent from a `409`.
+            SubtitleImageOnly = 107, "SUBTITLE.IMAGE_ONLY", ServerProblem, Warn, false, GoBack, Everyone;
+            // Subtitles (SRV-100). The track couldn't be read, pulled out of the film or turned
+            // into WebVTT. The film plays on; the app offers another track. Sent from a `409`.
+            SubtitleUnreadable = 108, "SUBTITLE.UNREADABLE", ServerProblem, Warn, false, GoBack, Everyone;
         }
     };
 }

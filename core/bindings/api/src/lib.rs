@@ -94,6 +94,9 @@ pub use types::*;
 /// `RemoteTargetNotListening`, `RemoteNotAllowed`, `RemoteTargetOutsideTimeWindow`,
 /// `RemoteTargetCantPlay`, `RemoteNoAnswer`, `RemoteCommandFailed` and `RemoteCommandNotFound`.
 ///
+/// 2.14 added the subtitle error codes, at the end (SRV-100): `ErrorCode::SubtitleImageOnly` and
+/// `ErrorCode::SubtitleUnreadable`.
+///
 /// 2.15 added the surface adapter contract v0 (CORE-127): the 15 adapter interfaces from
 /// `core_adapters!` as Swift protocols and Kotlin interfaces the app implements, the
 /// `AdapterEvents` the core hands to them, and their new types. Only additions; `SecureStore`

@@ -30,6 +30,7 @@ mp-library = { path = "crates/library" }
 mp-metadata = { path = "crates/metadata" }
 mp-net = { path = "crates/net" }
 mp-scanner = { path = "crates/scanner" }
+mp-subtitles = { path = "crates/subtitles" }
 mp-sync = { path = "crates/sync" }
 mp-transcode = { path = "crates/transcode" }
 # The shared core's merge rules. One copy of them, used by the apps and this server (plan 01 section 5.1).

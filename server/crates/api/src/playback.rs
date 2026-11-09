@@ -50,6 +50,8 @@ use mp_transcode::pipeline::probe_source;
 use mp_transcode::{EncoderInfo, FfmpegError, FfmpegTools, SelfTest, SessionManager};
 use tokio_util::sync::CancellationToken;
 
+use crate::subtitles::SubtitleOffer;
+
 /// How often a running Matroska stream checks that its device is still signed in. SRV-035 gives a
 /// revoked device 60 seconds, and two checks fit in that (working number).
 pub const STREAM_RECHECK_EVERY: Duration = Duration::from_secs(30);
@@ -277,6 +279,10 @@ pub(crate) struct StartFacts {
     pub start_ms: u64,
     /// How it's converted. `None` for direct play.
     pub conversion: Option<Conversion>,
+    /// The subtitles the start offered, which the session's subtitle route gives (SRV-100). Kept with
+    /// the session, so the IDs it handed out mean the same tracks for as long as it lasts, whatever a
+    /// scan finds meanwhile.
+    pub subtitles: Vec<SubtitleOffer>,
 }
 
 /// Where the player last said it was.
@@ -897,6 +903,33 @@ impl Playback {
             }
             _ => None,
         }
+    }
+
+    /// One subtitle a session offered, and the library file the session plays, if this caller may reach
+    /// this session: the same owner check as [`Playback::owned_by`], for direct play too. Being refused,
+    /// there being no session and there being no such subtitle all come out the same. The caller still
+    /// checks the file is in reach.
+    pub(crate) fn subtitle_of(
+        &self,
+        session_id: &str,
+        caller: &Principal,
+        id: u32,
+    ) -> Option<(Option<String>, SubtitleOffer)> {
+        let book = self.book.lock().ok()?;
+        let entry = book.entries.get(session_id)?;
+        if entry.owner != Owner::of(caller) {
+            return None;
+        }
+        let file_id = match &entry.kind {
+            EntryKind::Ffmpeg { file_id } => {
+                // As `owned_by`: a server with no FFmpeg has no such session.
+                self.manager.as_ref()?;
+                file_id.clone()
+            }
+            EntryKind::Direct { file_id, .. } => Some(file_id.clone()),
+        };
+        let offer = entry.facts.subtitles.iter().find(|o| o.id == id)?.clone();
+        Some((file_id, offer))
     }
 
     pub(crate) fn stream_recheck(&self) -> Duration {

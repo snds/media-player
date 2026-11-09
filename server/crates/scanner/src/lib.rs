@@ -1065,6 +1065,7 @@ impl WorkerContext {
                 let last = (!moved)
                     .then_some(known.match_signature.as_deref())
                     .flatten();
+                self.keep_subtitles(&candidate, &known.id).await?;
                 return self.match_file(&candidate, &known.id, &tags, last).await;
             }
             if fingerprint.is_none() {
@@ -1112,10 +1113,31 @@ impl WorkerContext {
             self.counters.probed.fetch_add(1, Ordering::Relaxed);
             tracing::debug!(file_id = %file_id, "probed");
         }
+        self.keep_subtitles(&candidate, &file_id).await?;
         // New or changed, so always matched again. A file that can't be probed still gets an
         // item from its name and NFO, so it shows up, and says why it won't play.
         self.match_file(&candidate, &file_id, &report.tags, None)
             .await
+    }
+
+    /// Stores the subtitle files beside a video as they are now (SRV-100), on every scan that sees the
+    /// video, changed or not. So a subtitle file added, changed or taken away beside an unchanged film
+    /// is caught by the next scan of that film, and a film that moved takes the ones beside its new
+    /// path. A folder that's slow to list leaves what's stored, for the next scan.
+    async fn keep_subtitles(&self, candidate: &Candidate, file_id: &str) -> Result<(), ScanError> {
+        if mp_library::file_kind(&candidate.absolute) != Some(mp_library::FileKind::Video) {
+            return Ok(());
+        }
+        let root = candidate.root.clone();
+        let relative = candidate.relative.clone();
+        let Some(found) = self
+            .off_thread(move || sidecar::subtitle_sidecars(&root, &relative))
+            .await
+        else {
+            return Ok(());
+        };
+        self.db.replace_subtitle_sidecars(file_id, &found).await?;
+        Ok(())
     }
 
     /// Matches one file to an item, unless `last`, the signature of its last match, shows that

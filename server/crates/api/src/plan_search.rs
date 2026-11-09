@@ -10,6 +10,17 @@
 //! starts, and reported back through `excluded_routes`, as `SessionError::failed_route` does for one that
 //! fails at start. Then it decides again.
 //!
+//! **Subtitles (SRV-100).** The server's output carries no subtitle track. What it can do is hand the
+//! player any text track as WebVTT, from its own route, for the player to draw over the picture: a track
+//! inside the film, which FFmpeg pulls out, or a file beside it. [`SubtitleServing`] says which tracks
+//! that is for this film. So a plan that converts a text track to WebVTT is built, and so is one where
+//! the player draws a text track itself through the server's output, or a file beside the film, when the
+//! player draws WebVTT, because WebVTT is what it gets. A track inside the original file, played as it
+//! is, needs nothing from the server. Drawing a track into the picture (burn-in, SRV-102) isn't built,
+//! and picture subtitles (PGS, VobSub, DVB) can't become WebVTT, so through the server those are still
+//! ruled out, and the film plays without them, with the subtitle error saying why. The same check is
+//! made of every other track a subtitle error offers, so it never offers one that can't be shown.
+//!
 //! **One step past that, and why.** `FailedRoute::Repackage` also stops the engine writing that container
 //! when it re-encodes (`Ctx::transcode_container`). So reporting a plain remux as failed can leave nothing,
 //! even on a server with a working encoder: an AV1 film in Matroska on a device that reads only HLS would be
@@ -18,11 +29,12 @@
 //! quality, and [`ServerNote`] tells the client. `USER.REQUESTED` comes out of the reasons, because nobody
 //! asked for it. A plain remux that was started and failed is handled the same way.
 
+use core_capabilities::Tri;
 use core_decision::{
-    Delivery, FailedRoute, PlanStatus, PlaybackPlan, ReasonCode, Request, SubAction, VideoAction,
-    decide,
+    Delivery, FailedRoute, PlanStatus, PlaybackPlan, ReasonCode, Request, SubAction,
+    SubtitleNextStep, VideoAction, decide,
 };
-use core_mediainfo::{Container, MediaInfo, VideoCodec};
+use core_mediainfo::{Container, MediaInfo, SubFormat, VideoCodec};
 
 /// How many plans to look at before giving up (working number). Each one that's turned down has to rule out
 /// a route, and a real file has few. The bound is for what nobody foresaw.
@@ -41,35 +53,78 @@ pub(crate) enum ServerNote {
     /// The picture is being converted only because a plain remux wasn't built for this file, or was tried
     /// and failed.
     ConvertedForLackOfRemux,
-    /// Carrying this subtitle track through the server's output isn't built.
+    /// This server can't give the player this subtitle track: it's pictures and has to go through the
+    /// server, or it's text the server can't read or pull out.
     SubtitlesNotCarried {
+        /// The track.
+        track: u32,
+    },
+    /// Drawing subtitles into the picture isn't built (SRV-102).
+    SubtitleBurnInNotBuilt {
         /// The track.
         track: u32,
     },
 }
 
-/// What this server has no way of doing in this plan, if anything: the route to report. `media` is the
-/// version the plan plays.
+/// Which of a film's subtitle tracks this server can hand a player as WebVTT, and which aren't inside the
+/// film itself. The default is a film whose tracks are all inside it and none of which can be served, which
+/// is what a server knew before SRV-100.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct SubtitleServing {
+    /// Tracks the subtitle route gives as WebVTT.
+    pub as_webvtt: Vec<u32>,
+    /// Tracks that are files beside the film, so a player gets them only from the subtitle route.
+    pub beside: Vec<u32>,
+}
+
+impl SubtitleServing {
+    fn serves(&self, track: u32) -> bool {
+        self.as_webvtt.contains(&track)
+    }
+}
+
+/// Whether the engine the plan is for draws WebVTT, or may (unknown means try).
+fn draws_webvtt(plan: &PlaybackPlan, request: &Request) -> bool {
+    let engines = &request.caps.engines;
+    let engine = engines
+        .iter()
+        .find(|e| plan.engine.as_deref() == Some(e.engine.as_str()))
+        .or_else(|| engines.first());
+    engine.is_some_and(|e| {
+        core_capabilities::lookup(&e.subtitle_render, &SubFormat::WebVtt).0 != Tri::No
+    })
+}
+
+/// What this server has no way of doing in this plan, if anything: the route to report.
 ///
 /// Subtitles come first. A plan that repackages only to convert subtitles shouldn't lose its repackaging
 /// over it: with that way ruled out, it may not need the server at all.
-pub(crate) fn not_built(plan: &PlaybackPlan, media: Option<&MediaInfo>) -> Option<FailedRoute> {
+pub(crate) fn not_built(
+    plan: &PlaybackPlan,
+    request: &Request,
+    serving: &SubtitleServing,
+) -> Option<FailedRoute> {
     let through_server = plan.delivery != Delivery::DirectPlay;
     match plan.subtitles {
         SubAction::BurnIn { track } => return Some(FailedRoute::SubtitleBurnIn { track }),
-        SubAction::ConvertToWebVtt { track } => {
+        SubAction::ConvertToWebVtt { track } if !serving.serves(track) => {
             return Some(FailedRoute::SubtitleConvert { track });
         }
-        // No server output maps subtitle tracks, so the engine would have nothing to draw.
-        SubAction::ClientRender { track, .. } if through_server => {
-            return Some(FailedRoute::SubtitleRender { track });
+        SubAction::ClientRender { track, .. } => {
+            // In the original file, played as it is, the player finds the track itself. Anything else
+            // reaches the player only as the WebVTT the subtitle route gives.
+            let in_what_plays = !through_server && !serving.beside.contains(&track);
+            let as_webvtt = serving.serves(track) && draws_webvtt(plan, request);
+            if !in_what_plays && !as_webvtt {
+                return Some(FailedRoute::SubtitleRender { track });
+            }
         }
         _ => {}
     }
     match plan.delivery {
         Delivery::DirectStream { container }
             if !matches!(plan.video, VideoAction::DvRewrite { .. })
-                && !plain_remux_built(container, plan.video, media) =>
+                && !plain_remux_built(container, plan.video, media_of(plan, request)) =>
         {
             Some(FailedRoute::Repackage { container })
         }
@@ -128,6 +183,7 @@ pub(crate) enum Step {
 /// A bounded walk through plans.
 pub(crate) struct PlanSearch {
     request: Request,
+    serving: SubtitleServing,
     looked_at: usize,
     plain_remux_ruled_out: Vec<FailedRoute>,
     converting: bool,
@@ -139,12 +195,24 @@ impl PlanSearch {
     pub(crate) fn new(request: Request) -> PlanSearch {
         PlanSearch {
             request,
+            serving: SubtitleServing::default(),
             looked_at: 0,
             plain_remux_ruled_out: Vec::new(),
             converting: false,
             served_a_conversion: false,
             notes: Vec::new(),
         }
+    }
+
+    /// With these subtitle tracks servable, in place of none.
+    pub(crate) fn with_subtitles(mut self, serving: SubtitleServing) -> PlanSearch {
+        self.serving = serving;
+        self
+    }
+
+    /// What the subtitle route can give for this film.
+    pub(crate) fn serving(&self) -> &SubtitleServing {
+        &self.serving
     }
 
     fn note(&mut self, note: ServerNote) {
@@ -162,9 +230,10 @@ impl PlanSearch {
                 self.note(ServerNote::PlainRemuxNotBuilt);
                 self.plain_remux_ruled_out.push(route);
             }
-            FailedRoute::SubtitleBurnIn { track }
-            | FailedRoute::SubtitleConvert { track }
-            | FailedRoute::SubtitleRender { track } => {
+            FailedRoute::SubtitleBurnIn { track } => {
+                self.note(ServerNote::SubtitleBurnInNotBuilt { track });
+            }
+            FailedRoute::SubtitleConvert { track } | FailedRoute::SubtitleRender { track } => {
                 self.note(ServerNote::SubtitlesNotCarried { track });
             }
             _ => {}
@@ -187,7 +256,7 @@ impl PlanSearch {
                 self.served_a_conversion = false;
                 return Step::Unplayable(plan);
             }
-            let Some(route) = not_built(&plan, media_of(&plan, &self.request)) else {
+            let Some(route) = not_built(&plan, &self.request, &self.serving) else {
                 self.served_a_conversion = self.converting;
                 return Step::Serve(plan);
             };
@@ -256,16 +325,31 @@ impl PlanSearch {
     }
 }
 
+/// Whether the server could really run what this choice gives: it's decided again, knowing nothing of what
+/// isn't built, and looked at.
+fn runs(request: &Request, choice: &core_decision::UserChoice, serving: &SubtitleServing) -> bool {
+    let mut asked = request.clone();
+    asked.choice = choice.clone();
+    let result = decide(&asked);
+    result.status == PlanStatus::Ready && not_built(&result, &asked, serving).is_none()
+}
+
 /// Only the alternatives the server could really run. Each says what its own choice gives, and core works
-/// that out knowing nothing of what's not built, so each is decided again and looked at.
-pub(crate) fn runnable_alternatives(plan: &mut PlaybackPlan, request: &Request) {
-    plan.alternatives.retain(|alternative| {
-        let mut asked = request.clone();
-        asked.choice = alternative.choice.clone();
-        let result = decide(&asked);
-        result.status == PlanStatus::Ready
-            && not_built(&result, media_of(&result, &asked)).is_none()
-    });
+/// that out knowing nothing of what's not built, so each is decided again and looked at. The same goes for
+/// the other tracks a subtitle error offers: one that would only be ruled out in turn isn't offered.
+pub(crate) fn runnable_alternatives(
+    plan: &mut PlaybackPlan,
+    request: &Request,
+    serving: &SubtitleServing,
+) {
+    plan.alternatives
+        .retain(|alternative| runs(request, &alternative.choice, serving));
+    if let Some(error) = plan.subtitle_error.as_mut() {
+        error.next_steps.retain(|step| match step {
+            SubtitleNextStep::OtherTrack { choice, .. } => runs(request, choice, serving),
+            _ => true,
+        });
+    }
 }
 
 #[cfg(test)]
@@ -672,10 +756,11 @@ mod tests {
         ));
     }
 
-    /// Subtitles that can't come through the server's output don't stop the film, and nothing claims
-    /// they'll show.
+    /// Subtitles the server can't give the player, here because it has nothing to pull them out with,
+    /// don't stop the film, and nothing claims they'll show. Burning them in isn't built either, and that's
+    /// said too.
     #[test]
-    fn subtitles_through_the_server_turn_into_a_subtitle_error() {
+    fn subtitles_the_server_cant_give_turn_into_a_subtitle_error() {
         let subtitle = SubtitleTrack {
             index: 2,
             format: SubFormat::Srt,
@@ -701,7 +786,12 @@ mod tests {
                 .notes()
                 .contains(&ServerNote::SubtitlesNotCarried { track: 2 })
         );
-        assert!(not_built(&plan, Some(&h264_in_matroska(vec![]))).is_none());
+        assert!(
+            search
+                .notes()
+                .contains(&ServerNote::SubtitleBurnInNotBuilt { track: 2 })
+        );
+        assert!(not_built(&plan, search.request(), &SubtitleServing::default()).is_none());
     }
 
     /// The same subtitles, when the original file is what plays: they're in it, so they stay.
@@ -729,6 +819,174 @@ mod tests {
             plan.subtitles,
             SubAction::ClientRender { track: 2, .. }
         ));
+    }
+
+    fn track(index: u32, format: SubFormat) -> SubtitleTrack {
+        SubtitleTrack {
+            index,
+            format,
+            language: None,
+            default: false,
+            forced: false,
+            hearing_impaired: false,
+        }
+    }
+
+    /// The search for a film with these subtitles, wanting `chosen`, on a device that reads only HLS, with
+    /// an encoder, so burning in is on the engine's list.
+    fn through_the_server(
+        subtitles: Vec<SubtitleTrack>,
+        chosen: u32,
+        serving: SubtitleServing,
+    ) -> PlanSearch {
+        let mut wanted = request(
+            caps(vec![Container::FragmentedMp4Hls]),
+            h264_in_matroska(subtitles),
+            vec![VideoCodec::H264],
+        );
+        wanted.choice.subtitles = core_decision::SubtitleChoice::Track(chosen);
+        PlanSearch::new(wanted).with_subtitles(serving)
+    }
+
+    /// SRV-100: a text track the subtitle route gives as WebVTT shows through the server's output, with
+    /// the picture still only copied, and nothing to say.
+    #[test]
+    fn a_text_track_the_server_gives_as_webvtt_shows_through_its_output() {
+        let serving = SubtitleServing {
+            as_webvtt: vec![2],
+            beside: vec![],
+        };
+        let mut search = through_the_server(vec![track(2, SubFormat::Srt)], 2, serving);
+        let Step::Serve(plan) = search.next() else {
+            panic!("no plan")
+        };
+        assert!(
+            matches!(plan.subtitles, SubAction::ClientRender { track: 2, .. }),
+            "{:?}",
+            plan.subtitles
+        );
+        assert!(plan.subtitle_error.is_none());
+        assert_eq!(plan.video, VideoAction::Copy);
+        assert!(search.notes().is_empty(), "{:?}", search.notes());
+
+        // A device that draws only WebVTT gets the same track converted. That's built too.
+        let mut wanted = search.request().clone();
+        wanted.caps.engines[0].subtitle_render = vec![fact(SubFormat::WebVtt)];
+        let mut search = PlanSearch::new(wanted).with_subtitles(search.serving().clone());
+        let Step::Serve(plan) = search.next() else {
+            panic!("no plan")
+        };
+        assert_eq!(plan.subtitles, SubAction::ConvertToWebVtt { track: 2 });
+        assert!(search.notes().is_empty(), "{:?}", search.notes());
+    }
+
+    /// A player that draws SubRip and not WebVTT can't use what the route gives. Then the track only
+    /// shows where the player finds it itself: in the original file.
+    #[test]
+    fn a_player_that_doesnt_draw_webvtt_gets_no_served_track() {
+        let serving = SubtitleServing {
+            as_webvtt: vec![2],
+            beside: vec![],
+        };
+        let mut search = through_the_server(vec![track(2, SubFormat::Srt)], 2, serving);
+        search.request.caps.engines[0].subtitle_render = vec![fact(SubFormat::Srt)];
+        let Step::Serve(plan) = search.next() else {
+            panic!("no plan")
+        };
+        assert_eq!(plan.subtitles, SubAction::Off);
+        assert!(
+            search
+                .notes()
+                .contains(&ServerNote::SubtitlesNotCarried { track: 2 })
+        );
+    }
+
+    /// Picture subtitles can't become WebVTT, so through the server they're still ruled out, burning in
+    /// with them, and the film plays on with the subtitle error. The other track it offers is one the
+    /// server can give, and never another picture track it can't.
+    #[test]
+    fn picture_subtitles_through_the_server_are_ruled_out_and_only_tracks_that_show_are_offered() {
+        let serving = SubtitleServing {
+            as_webvtt: vec![4],
+            beside: vec![],
+        };
+        let mut search = through_the_server(
+            vec![
+                track(2, SubFormat::Pgs),
+                track(3, SubFormat::Pgs),
+                track(4, SubFormat::Srt),
+            ],
+            2,
+            serving,
+        );
+        search.request.caps.engines[0]
+            .subtitle_render
+            .push(fact(SubFormat::Pgs));
+        let Step::Serve(mut plan) = search.next() else {
+            panic!("no plan")
+        };
+        assert_eq!(plan.subtitles, SubAction::Off);
+        let notes = search.notes();
+        assert!(notes.contains(&ServerNote::SubtitlesNotCarried { track: 2 }));
+        assert!(notes.contains(&ServerNote::SubtitleBurnInNotBuilt { track: 2 }));
+        let others = |plan: &PlaybackPlan| -> Vec<u32> {
+            plan.subtitle_error
+                .as_ref()
+                .unwrap()
+                .next_steps
+                .iter()
+                .filter_map(|s| match s {
+                    SubtitleNextStep::OtherTrack { track, .. } => Some(*track),
+                    _ => None,
+                })
+                .collect()
+        };
+        assert!(
+            others(&plan).contains(&3),
+            "core offers the other picture track"
+        );
+        runnable_alternatives(&mut plan, search.request(), search.serving());
+        assert_eq!(others(&plan), [4]);
+        let steps = &plan.subtitle_error.as_ref().unwrap().next_steps;
+        assert!(
+            steps
+                .iter()
+                .any(|s| matches!(s, SubtitleNextStep::TurnSubtitlesOff { .. })),
+            "turning them off is always offered"
+        );
+    }
+
+    /// A file beside the film isn't in it, so even direct play gets it only as WebVTT, and a player that
+    /// can't draw that can't have it.
+    #[test]
+    fn a_file_beside_the_film_comes_only_as_webvtt_even_in_direct_play() {
+        let beside = SubtitleServing {
+            as_webvtt: vec![10_000],
+            beside: vec![10_000],
+        };
+        let mut wanted = request(
+            caps(vec![Container::Matroska]),
+            h264_in_matroska(vec![track(10_000, SubFormat::Srt)]),
+            vec![],
+        );
+        wanted.choice.subtitles = core_decision::SubtitleChoice::Track(10_000);
+        let mut search = PlanSearch::new(wanted.clone()).with_subtitles(beside.clone());
+        let Step::Serve(plan) = search.next() else {
+            panic!("no plan")
+        };
+        assert_eq!(plan.delivery, Delivery::DirectPlay);
+        assert!(matches!(
+            plan.subtitles,
+            SubAction::ClientRender { track: 10_000, .. }
+        ));
+
+        wanted.caps.engines[0].subtitle_render = vec![fact(SubFormat::Srt)];
+        let mut search = PlanSearch::new(wanted).with_subtitles(beside);
+        let Step::Serve(plan) = search.next() else {
+            panic!("no plan")
+        };
+        assert_eq!(plan.delivery, Delivery::DirectPlay);
+        assert_eq!(plan.subtitles, SubAction::Off);
     }
 
     /// A start that fails and names a route gets another plan. One that fails the same way again can't
@@ -787,7 +1045,7 @@ mod tests {
             |plan: &PlaybackPlan| -> Vec<_> { plan.alternatives.iter().map(|a| a.kind).collect() };
         assert!(kinds(&plan).contains(&core_decision::AlternativeKind::ConvertAudioOnly));
         assert!(kinds(&plan).contains(&core_decision::AlternativeKind::ConvertOnServer));
-        runnable_alternatives(&mut plan, &asked);
+        runnable_alternatives(&mut plan, &asked, &SubtitleServing::default());
         assert!(kinds(&plan).contains(&core_decision::AlternativeKind::ConvertAudioOnly));
         assert!(kinds(&plan).contains(&core_decision::AlternativeKind::ConvertOnServer));
 
@@ -800,7 +1058,7 @@ mod tests {
         av1.versions[0].media = av1_in_matroska();
         let mut plan = decide(&av1);
         if kinds(&plan).contains(&core_decision::AlternativeKind::ConvertAudioOnly) {
-            runnable_alternatives(&mut plan, &av1);
+            runnable_alternatives(&mut plan, &av1, &SubtitleServing::default());
             assert!(!kinds(&plan).contains(&core_decision::AlternativeKind::ConvertAudioOnly));
         }
     }
