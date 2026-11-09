@@ -91,7 +91,11 @@ pub use types::*;
 /// 2.13 added the remote-control error codes, at the end (SRV-023): `ErrorCode::RemoteTargetGone`,
 /// `RemoteTargetNotListening`, `RemoteNotAllowed`, `RemoteTargetOutsideTimeWindow`,
 /// `RemoteTargetCantPlay`, `RemoteNoAnswer`, `RemoteCommandFailed` and `RemoteCommandNotFound`.
-pub const CORE_ABI: &str = "2.13";
+///
+/// 2.15 added fix match's own refusals, at the end (SRV-055, SRV-056):
+/// `ErrorCode::ItemMoveWouldHideWatchHistory`, `ItemFileHoldsSeveralEpisodes` and
+/// `ItemSplitLeavesNoFiles`. The server sent all three as `REQUEST.NOT_ALLOWED` before.
+pub const CORE_ABI: &str = "2.15";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

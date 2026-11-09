@@ -1,4 +1,4 @@
-core-abi 2.13
+core-abi 2.15
 == core_api.swift
 import Foundation
 #if canImport(core_apiFFI)
@@ -1623,6 +1623,9 @@ public enum ErrorCode: UInt16, Equatable, Hashable {
     case remoteNoAnswer = 104
     case remoteCommandFailed = 105
     case remoteCommandNotFound = 106
+    case itemMoveWouldHideWatchHistory = 109
+    case itemFileHoldsSeveralEpisodes = 110
+    case itemSplitLeavesNoFiles = 111
 }
 #if compiler(>=6)
 extension ErrorCode: Sendable {}
@@ -1741,6 +1744,9 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
         case 104: return .remoteNoAnswer
         case 105: return .remoteCommandFailed
         case 106: return .remoteCommandNotFound
+        case 107: return .itemMoveWouldHideWatchHistory
+        case 108: return .itemFileHoldsSeveralEpisodes
+        case 109: return .itemSplitLeavesNoFiles
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -1958,6 +1964,12 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
             writeInt(&buf, Int32(105))
         case .remoteCommandNotFound:
             writeInt(&buf, Int32(106))
+        case .itemMoveWouldHideWatchHistory:
+            writeInt(&buf, Int32(107))
+        case .itemFileHoldsSeveralEpisodes:
+            writeInt(&buf, Int32(108))
+        case .itemSplitLeavesNoFiles:
+            writeInt(&buf, Int32(109))
         }
     }
 }

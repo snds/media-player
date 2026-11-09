@@ -247,6 +247,8 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(routes::fix_match::list_match_candidates))
         .routes(routes!(routes::fix_match::preview_fix_match))
         .routes(routes!(routes::fix_match::apply_fix_match))
+        .routes(routes!(routes::bulk_edit::preview_bulk_edit))
+        .routes(routes!(routes::bulk_edit::apply_bulk_edit))
         .routes(routes!(routes::search::search_items))
         .routes(routes!(routes::home::get_home))
         .routes(routes!(routes::jobs::get_job))

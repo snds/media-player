@@ -69,10 +69,18 @@ pub struct ApiError {
     code: &'static str,
     title: String,
     retryable: bool,
-    detail: Option<String>,
     errors: Vec<FieldError>,
     fix: Option<&'static str>,
     retry_after_secs: Option<u32>,
+    /// Rarely set, so kept behind one pointer: an error travels in every `Result`.
+    extra: Option<Box<Extra>>,
+}
+
+/// The parts of an [`ApiError`] few errors have.
+#[derive(Debug, Clone, Default)]
+struct Extra {
+    detail: Option<String>,
+    params: BTreeMap<String, String>,
 }
 
 impl ApiError {
@@ -83,10 +91,10 @@ impl ApiError {
             code,
             title: title.into(),
             retryable: false,
-            detail: None,
             errors: Vec::new(),
             fix: None,
             retry_after_secs: None,
+            extra: None,
         }
     }
 
@@ -111,7 +119,17 @@ impl ApiError {
 
     /// Adds admin-only detail.
     pub fn with_detail(mut self, detail: impl Into<String>) -> Self {
-        self.detail = Some(detail.into());
+        self.extra.get_or_insert_default().detail = Some(detail.into());
+        self
+    }
+
+    /// Adds a value for the client's own message, such as how many profiles a refusal concerns,
+    /// so a client never has to read it out of the text.
+    pub fn with_param(mut self, name: impl Into<String>, value: impl ToString) -> Self {
+        self.extra
+            .get_or_insert_default()
+            .params
+            .insert(name.into(), value.to_string());
         self
     }
 
@@ -163,6 +181,7 @@ impl From<DbError> for ApiError {
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let slug = self.code.to_ascii_lowercase().replace(['.', '_'], "-");
+        let extra = self.extra.map(|e| *e).unwrap_or_default();
         let problem = Problem {
             type_uri: format!("urn:mp-server:error:{slug}"),
             title: self.title,
@@ -171,9 +190,9 @@ impl IntoResponse for ApiError {
             retryable: self.retryable,
             correlation_id: current_correlation_id(),
             fix: self.fix.map(str::to_string),
-            detail: self.detail,
+            detail: extra.detail,
             errors: self.errors,
-            params: BTreeMap::new(),
+            params: extra.params,
         };
         let status = self.status;
         let mut response = (

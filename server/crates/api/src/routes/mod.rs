@@ -2,6 +2,7 @@
 
 pub(crate) mod audit;
 pub(crate) mod auth;
+pub(crate) mod bulk_edit;
 pub(crate) mod config;
 pub(crate) mod device_codes;
 pub(crate) mod devices;
