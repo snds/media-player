@@ -1,40 +1,42 @@
+/* WEB-056, DS-005: the stream-details panel. Technical lines (codes) are in DM Mono, prose in DM Sans. */
 .stream-details {
-  padding: var(--size-space-lg);
-  border-radius: var(--size-radius-lg);
-  background: var(--color-surface-overlay);
-  color: var(--color-text-primary);
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  color: var(--ink);
 }
 
 .stream-details__title {
   margin: 0;
-  font: var(--type-title);
-  letter-spacing: var(--type-title-letter-spacing);
+  font: var(--type-headline);
+  letter-spacing: var(--type-headline-tracking);
 }
 
 .stream-details__mode {
-  margin-block: var(--size-space-md) 0;
+  margin-block: var(--space-4) 0;
   font: var(--type-label);
-  letter-spacing: var(--type-label-letter-spacing);
+  letter-spacing: var(--type-label-tracking);
 }
 
 .stream-details__meaning {
-  margin-block: var(--size-space-xs) 0;
+  margin-block: var(--space-1) 0;
   font: var(--type-body);
-  letter-spacing: var(--type-body-letter-spacing);
-  color: var(--color-text-secondary);
+  letter-spacing: var(--type-body-tracking);
+  color: var(--ink-muted);
 }
 
 .stream-details__facts {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: var(--size-space-xs) var(--size-space-md);
-  margin-block: var(--size-space-md) 0;
+  gap: var(--space-1) var(--space-4);
+  margin-block: var(--space-4) 0;
   font: var(--type-body);
-  letter-spacing: var(--type-body-letter-spacing);
+  letter-spacing: var(--type-body-tracking);
 }
 
 .stream-details__facts dt {
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
 }
 
 .stream-details__facts dd {
@@ -42,32 +44,37 @@
 }
 
 .stream-details__subtitle {
-  margin-block: var(--size-space-lg) 0;
+  margin-block: var(--space-6) 0;
   font: var(--type-label);
-  letter-spacing: var(--type-label-letter-spacing);
+  letter-spacing: var(--type-label-tracking);
 }
 
 .stream-details__reasons {
-  margin: var(--size-space-sm) 0 0;
-  padding-inline-start: var(--size-space-md);
+  margin: var(--space-2) 0 0;
+  padding-inline-start: var(--space-4);
   list-style: none;
 }
 
 .stream-details__reason {
   display: grid;
-  gap: var(--size-space-xs);
-  padding-block: var(--size-space-sm);
-  border-block-start: 1px solid var(--color-border-subtle);
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+  border-block-start: 1px solid var(--border);
 }
 
-.stream-details__audience,
-.stream-details__code {
+.stream-details__audience {
   font: var(--type-caption);
-  letter-spacing: var(--type-caption-letter-spacing);
-  color: var(--color-text-secondary);
+  letter-spacing: var(--type-caption-tracking);
+  color: var(--ink-muted);
+}
+
+.stream-details__code {
+  font: var(--type-mono);
+  letter-spacing: var(--type-mono-tracking);
+  color: var(--ink-muted);
 }
 
 .stream-details__message {
   font: var(--type-body);
-  letter-spacing: var(--type-body-letter-spacing);
+  letter-spacing: var(--type-body-tracking);
 }

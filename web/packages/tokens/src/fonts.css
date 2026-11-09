@@ -1,0 +1,15 @@
+/*
+ * DS-005: Warm Cinema's three families, served by our own server from the @fontsource packages (SIL Open
+ * Font License 1.1), never from Google Fonts: the product doesn't depend on a third party to draw itself.
+ * Only the weights the system uses. A browser fetches a face only when text on the page needs it, and only
+ * the subsets (unicode-range) that text is in, so none of this is in the first download until it's drawn.
+ *   DM Serif Display 400: titles (never bold).
+ *   DM Sans 400, 500, 700: interface and reading.
+ *   DM Mono 400, 500: technical lines and format badges.
+ */
+@import '@fontsource/dm-serif-display/400.css';
+@import '@fontsource/dm-sans/400.css';
+@import '@fontsource/dm-sans/500.css';
+@import '@fontsource/dm-sans/700.css';
+@import '@fontsource/dm-mono/400.css';
+@import '@fontsource/dm-mono/500.css';

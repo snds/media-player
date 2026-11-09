@@ -83,7 +83,7 @@ function setup(permissions: string[] = ADMIN, routes: Record<string, Route> = {}
     setTimer: time.setTimer,
     live: { openSocket: sockets.open, random: () => 0 },
   };
-  render(() => <App mode={{ form: 'desktop', theme: 'dark', motion: 'full' }} deps={deps} />);
+  render(() => <App mode={{ form: 'desktop', theme: 'cinema', motion: 'full' }} deps={deps} />);
   const reads = () => server.calls.filter((c) => c.path.startsWith('/api/v1/pairing-requests?')).length;
   const posts = () => server.calls.filter((c) => c.method === 'POST' && c.path.startsWith('/api/v1/pairing-requests/'));
   const advance = (ms: number) => {

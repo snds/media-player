@@ -1,34 +1,60 @@
-/* WEB-019: PosterCard. The same look the browser app's cards had, now in one place; DS-005 brings the real one. */
+/* WEB-019, DS-005: PosterCard, in Warm Cinema's shape (bundle.css .wc-poster): the 2:3 art with the 12px
+   radius, then the title in DM Sans bold and the note in muted ink. A card without art shows its title on
+   an art stand-in, so the grid keeps its rhythm. */
 .ui-poster-card {
   display: grid;
-  gap: var(--size-space-xs);
+  gap: var(--space-2);
   align-content: start;
   box-sizing: border-box;
   inline-size: 100%;
-  min-block-size: calc(var(--size-hit-min) * 2);
-  padding: var(--size-space-sm);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--poster-card-radius);
-  background: var(--color-surface-overlay);
-  color: var(--color-text-primary);
-  font: var(--type-label);
-  letter-spacing: var(--type-label-letter-spacing);
+  min-block-size: calc(var(--target-touch) * 2);
+  margin: 0;
+  padding: var(--space-0\.5);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  font: var(--type-headline);
+  letter-spacing: var(--type-headline-tracking);
   text-align: start;
   cursor: pointer;
 }
 
+/* The ring is drawn on the art, as on TV; a card without art draws it round the card. */
 .ui-poster-card:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline: none;
 }
 
-/* Artwork, when there is some: a 2:3 poster across the card. */
+.ui-poster-card[data-art='none']:focus-visible,
+.ui-poster-card:focus-visible .ui-poster-card__art {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  box-shadow: var(--shadow-2);
+}
+
+/* Artwork, when there is some: a 2:3 poster across the card. Never tinted, never written over. */
 .ui-poster-card__art {
   display: block;
   inline-size: 100%;
   aspect-ratio: 2 / 3;
   object-fit: cover;
-  border-radius: var(--size-radius-sm);
-  background: var(--color-surface-raised);
+  border-radius: var(--radius-md);
+  background: var(--media-2);
+  box-shadow: var(--shadow-1);
+  transition: box-shadow var(--motion-settle);
+}
+
+/* No art: the card is a quiet well, its title on it. */
+.ui-poster-card[data-art='none'] {
+  padding: var(--space-3\.5);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-1);
+}
+
+/* Projector draws edges, not shadows. */
+[data-theme='projector'] .ui-poster-card__art,
+[data-theme='projector'] .ui-poster-card[data-art='none'] {
+  box-shadow: inset 0 0 0 1px var(--border-control);
 }
 
 /* A long title wraps to two lines and is cut there; the card's spoken name keeps all of it. */
@@ -43,21 +69,28 @@
 
 .ui-poster-card__note,
 .ui-poster-card__watched {
-  color: var(--color-text-secondary);
-  font: var(--type-caption);
-  letter-spacing: var(--type-caption-letter-spacing);
+  color: var(--ink-muted);
+  font: var(--type-body-small);
+  letter-spacing: var(--type-body-small-tracking);
 }
 
 .ui-poster-card__progress {
   display: block;
-  block-size: var(--size-space-xs);
-  border-radius: var(--size-radius-sm);
-  background: var(--color-border-subtle);
+  block-size: var(--progress-height);
+  border-radius: var(--radius-xs);
+  background: var(--progress-track);
   overflow: hidden;
 }
 
 .ui-poster-card__progress-fill {
   display: block;
   block-size: 100%;
-  background: var(--color-accent);
+  border-radius: var(--radius-xs);
+  background: var(--progress-fill);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-poster-card__art {
+    transition: none;
+  }
 }

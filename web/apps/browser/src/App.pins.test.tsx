@@ -30,7 +30,7 @@ function setup(options: FamilyOptions = {}) {
     now: time.now,
     setTimer: time.setTimer,
   };
-  render(() => <App mode={{ form: 'desktop', theme: 'dark', motion: 'full' }} deps={deps} />);
+  render(() => <App mode={{ form: 'desktop', theme: 'cinema', motion: 'full' }} deps={deps} />);
   return { ...server, memory, time };
 }
 
@@ -99,7 +99,7 @@ describe("leaving a child's profile needs the child's PIN", () => {
     const time = manualTime();
     render(() => (
       <App
-        mode={{ form: 'desktop', theme: 'dark', motion: 'full' }}
+        mode={{ form: 'desktop', theme: 'cinema', motion: 'full' }}
         deps={{ origin: ORIGIN, fetch: again.fetch, probe: async () => ({}) as DeviceCaps, createPlayer: () => new FakeAdapter() as PlayerAdapter, memory: t.memory, now: time.now, setTimer: time.setTimer }}
       />
     ));
@@ -119,7 +119,7 @@ describe("leaving a child's profile needs the child's PIN", () => {
     const again = family({ jar: t.jar, pins: t.pins });
     render(() => (
       <App
-        mode={{ form: 'desktop', theme: 'dark', motion: 'full' }}
+        mode={{ form: 'desktop', theme: 'cinema', motion: 'full' }}
         deps={{ origin: ORIGIN, fetch: again.fetch, probe: async () => ({}) as DeviceCaps, createPlayer: () => new FakeAdapter() as PlayerAdapter, memory: memoryStorage(), setTimer: () => () => {} }}
       />
     ));

@@ -1,48 +1,50 @@
-/* WEB-037: the Settings screen. Fetched with the screen, not in the first download. Tokens only. The preview's
-   words take their colour, size, background and edge from the person's choices, set on the element by the
-   screen; this sheet only lays it out. */
+/* WEB-037, DS-005: the Settings screen. Fetched with the screen, not in the first download. Tokens only. The
+   preview's words take their colour, size, background and edge from the person's choices, set on the element
+   by the screen; this sheet only lays it out. */
 .app__settings-group {
   display: grid;
-  gap: var(--size-space-md);
+  gap: var(--space-4);
   margin: 0;
-  padding: var(--size-space-md);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--size-radius-md);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 
 .app__settings-legend {
-  padding-inline: var(--size-space-xs);
+  padding-inline: var(--space-1);
+  color: var(--ink);
   font: var(--type-headline);
-  letter-spacing: var(--type-headline-letter-spacing);
+  letter-spacing: var(--type-headline-tracking);
 }
 
 .app__subtitle-preview {
   display: grid;
-  gap: var(--size-space-sm);
+  gap: var(--space-2);
   margin: 0;
 }
 
-/* A stand-in for the picture: subtitles sit near its foot, centred, as a player draws them. */
+/* A stand-in for the picture (art stays dark in every mode): subtitles sit near its foot, centred, as a
+   player draws them. */
 .app__subtitle-stage {
   display: grid;
   align-items: end;
   justify-items: center;
-  min-block-size: calc(var(--size-hit-min) * 3);
-  padding: var(--size-space-md);
-  border-radius: var(--size-radius-sm);
-  background: var(--color-surface-overlay);
+  min-block-size: calc(var(--target-touch) * 3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--media-hero);
   font: var(--type-headline);
-  letter-spacing: var(--type-headline-letter-spacing);
+  letter-spacing: var(--type-headline-tracking);
   text-align: center;
 }
 
 .app__subtitle-sample {
-  padding-inline: var(--size-space-xs);
-  border-radius: var(--size-radius-sm);
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-xs);
 }
 
 .app__settings-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--size-space-sm);
+  gap: var(--space-3);
 }

@@ -12,15 +12,16 @@
     "./feedback": "./src/Feedback.tsx",
     "./poster-card": "./src/PosterCard.tsx",
     "./rail": "./src/Rail.tsx",
-    "./details-header": "./src/DetailsHeader.tsx"
+    "./details-header": "./src/DetailsHeader.tsx",
+    "./mode": "./src/mode.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."
   },
   "dependencies": {
     "@ark-ui/solid": "5.39.3",
-    "@ds/tokens": "link:../../../tokens",
     "@web/api": "workspace:*",
+    "@web/tokens": "workspace:*",
     "solid-js": "1.9.18"
   },
   "devDependencies": {

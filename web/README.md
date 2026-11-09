@@ -16,12 +16,13 @@ e2e/                    Browse to play, live updates, the admin overview and the
 
 ## Commands
 
-Run these from this folder. `pnpm install` also installs `../tokens`.
+Run these from this folder.
 
 | Command | What it does |
 |---|---|
-| `pnpm install` | Installs this workspace and the tokens package |
-| `pnpm build` | Regenerates tokens from `../tokens/src`, then builds the app |
+| `pnpm install` | Installs this workspace |
+| `pnpm build` | Regenerates tokens from `packages/tokens/warm-cinema/tokens.json`, then builds the app |
+| `pnpm --filter @web/tokens run drift` | Fails if the generated token CSS no longer matches the design system's `tokens.json` |
 | `pnpm test` | Runs Vitest with Solid Testing Library in jsdom |
 | `pnpm lint` | Runs ESLint, including the ban on other UI frameworks |
 | `pnpm typecheck` | Runs TypeScript with no output |
@@ -35,7 +36,7 @@ Run these from this folder. `pnpm install` also installs `../tokens`.
 ## Rules
 
 - **One UI paradigm (WEB-005).** `tooling/eslint/no-ui-frameworks.js` fails lint on React, jQuery, Vue, Svelte, Angular and others, in every import form. `tooling/test/no-ui-frameworks.test.ts` proves it, and also checks every `package.json` and the lockfile.
-- **Tokens only (WEB-006).** Styles use `var(--token)` from `@ds/tokens/tokens.css`, which is generated. `pnpm build` regenerates it, so a token change reaches the build with no hand edit. `pnpm test` fails if the committed files have drifted from the source, and a test changes a token in a temp copy and checks the built CSS.
+- **Tokens only (WEB-006, DS-005).** The look is Sean's Warm Cinema design system. Its files sit unchanged in `packages/tokens/warm-cinema/` (`tokens.json`, the brand book `README.md`, the reference `bundle.css`), with `motion.json` copied from the brand book's motion table, since `tokens.json` has no motion. `packages/tokens/lib/generate.mjs`, our own generator (Terrazzo, DS-165's pick, reads only the W3C format, which this file isn't), writes `generated/tokens.css`: cinema on `:root`, matinee and projector on `[data-theme]`, and the system's light or more-contrast setting when no `data-theme` is set. Styles use only the semantic tokens (`--surface-0`, `--ink`, `--accent`…), never a ramp step, which `packages/ui/src/tokens-used.test.ts` holds for every sheet. `pnpm build` regenerates the CSS; `pnpm test` fails if the committed files have drifted, changes a token in a temp copy and checks the built CSS, and measures WCAG contrast for every pair the brand book lists in every mode (`packages/tokens/test/contrast.test.ts`). The fonts (DM Serif Display, DM Sans, DM Mono) come from the @fontsource packages and are served by our own server, never Google Fonts; a face is fetched only when text needs it. The person's mode (Automatic, Cinema, Matinee, Projector) is a Settings choice kept on the server with the profile's settings.
 
 - **One set of components (WEB-018).** Screens use `packages/ui`'s components rather than their own buttons, fields, dialogs and status lines. Each has its own import (`@web/ui/button`, `@web/ui/dialog`, `@web/ui/field`, `@web/ui/feedback`), never the package's main entry, so a component used only by a screen fetched later stays in that screen's download: Ark UI and Zag.js never reach the first download, and `tooling/test/bundle-budget.test.ts` fails if they do. Ark UI (MIT) gives the behaviour: the Dialog is Ark's (focus kept inside, Escape, the page behind hidden from screen readers, focus put back), and the fields are Ark's Field (the label, hint and error tied to the control). Where the browser's own control already behaves right and Ark's would need a drawn look that isn't designed yet (DS-005), the component is the native one: the button, select, checkbox, progress bar and meter. Styles come from tokens only. Each component's tests run axe-core (every rule but colour contrast, which jsdom can't measure) and keyboard tests with user-event in jsdom; `src/test-layout.ts` gives jsdom's elements a box, since Ark's focus handling ignores anything with no size.
 - **Media components (WEB-019).** Home's rails, the library grid and the details page draw their cards and header with `@web/ui/poster-card` (**PosterCard**: title, note, artwork with the title tile as its fallback, a Watched mark and a progress bar), `@web/ui/rail` (**Rail**: one tab stop, arrows, Home and End, or a wrapped grid with Up and Down; its key rules are `gridMove` and `columnsOf`, which the virtualised library grid uses too) and `@web/ui/details-header` (**DetailsHeader**). They are plain Solid with no Ark UI, so Home carries them in the first download. A card's spoken name is the screen's label, or its title and note as separate words, with "watched" added; the progress bar is a picture only, so the screen says the time left in words.

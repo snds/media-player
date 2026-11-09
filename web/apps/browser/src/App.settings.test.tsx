@@ -59,7 +59,7 @@ function load(world: World, bound = profile(), live?: { sockets: ReturnType<type
       ? { live: { openSocket: live.sockets.open, random: () => 0, ...(live.bus ? { broadcast: () => live.bus!.channel() } : {}) } }
       : {}),
   };
-  render(() => <App mode={{ form: 'desktop', theme: 'dark', motion: 'full' }} deps={deps} />);
+  render(() => <App mode={{ form: 'desktop', theme: 'cinema', motion: 'full' }} deps={deps} />);
   return server;
 }
 

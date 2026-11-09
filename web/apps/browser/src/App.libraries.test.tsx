@@ -111,7 +111,7 @@ function setup(permissions: string[] = ADMIN) {
     live: { openSocket: sockets.open, random: () => 0 },
     now: () => Date.parse('2026-11-08T12:00:00Z'),
   };
-  render(() => <App mode={{ form: 'desktop', theme: 'dark', motion: 'full' }} deps={deps} />);
+  render(() => <App mode={{ form: 'desktop', theme: 'cinema', motion: 'full' }} deps={deps} />);
   return { state, calls: server.calls, sockets };
 }
 

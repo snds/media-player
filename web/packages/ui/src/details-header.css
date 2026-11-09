@@ -1,20 +1,34 @@
-/* WEB-019: DetailsHeader. The same look the details page had, now in one place; DS-005 brings the real one. */
+/* WEB-019, DS-005: DetailsHeader. The page's one serif title, then the facts and summary in muted ink. */
 .ui-details-header {
   display: grid;
-  gap: var(--size-space-md);
+  gap: var(--space-2);
+}
+
+/* The overline: a kicker above the title, amber, written in sentence case and shown in capitals by style. */
+.ui-details-header__overline {
+  margin: 0;
+  color: var(--accent-text);
+  font: var(--type-overline);
+  letter-spacing: var(--type-overline-tracking);
+  text-transform: uppercase;
 }
 
 .ui-details-header__title {
   margin: 0;
-  font: var(--type-title);
-  letter-spacing: var(--type-title-letter-spacing);
+  color: var(--ink);
+  font: var(--type-title-1);
+  letter-spacing: var(--type-title-1-tracking);
   overflow-wrap: anywhere;
 }
 
 .ui-details-header__facts,
 .ui-details-header__summary {
   margin: 0;
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
   font: var(--type-body);
-  letter-spacing: var(--type-body-letter-spacing);
+  letter-spacing: var(--type-body-tracking);
+}
+
+.ui-details-header__summary {
+  max-inline-size: 52ch;
 }

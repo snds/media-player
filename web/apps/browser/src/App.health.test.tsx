@@ -98,7 +98,7 @@ function appSetup(permissions = OWNER) {
     setTimer: time.setTimer,
     live: { openSocket: sockets.open, random: () => 0 },
   };
-  render(() => <App mode={{ form: 'desktop', theme: 'dark', motion: 'full' }} deps={deps} />);
+  render(() => <App mode={{ form: 'desktop', theme: 'cinema', motion: 'full' }} deps={deps} />);
   const reads = () => server.calls.filter((c) => c.path.startsWith('/api/v1/admin/health')).length;
   return { state, reads, sockets };
 }

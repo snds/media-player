@@ -45,6 +45,7 @@ const form = (over: Partial<SettingsForm> = {}): SettingsForm => ({
   audioCode: '',
   subtitleChoice: '',
   subtitleCode: '',
+  appearance: 'auto',
   ...over,
 });
 
@@ -68,6 +69,7 @@ describe('readSettings', () => {
       quality: '4000',
       audioLanguage: 'ja',
       subtitleLanguage: 'pt-BR',
+      appearance: 'matinee',
     };
     expect(readSettings(saved)).toEqual(saved);
   });
@@ -86,6 +88,7 @@ const chosen: Settings = {
   quality: '8000',
   audioLanguage: 'pt-BR',
   subtitleLanguage: 'en',
+  appearance: 'auto',
 };
 
 const defaultStyle = () => serverDefaults()['subtitles'] as Record<string, unknown>;
@@ -127,6 +130,20 @@ describe("the server's words", () => {
     expect(doc['quality_cap_kbps']).toBe(1500);
     expect(doc['audio_language']).toBe('fr');
     expect(doc['subtitle_language']).toBeNull();
+  });
+
+  it("DS-005: keeps the appearance as `appearance`, written once chosen, and reads anything unknown as Automatic", () => {
+    expect(fromServer({ ...serverDefaults(), appearance: 'projector' }).appearance).toBe('projector');
+    expect(fromServer({ ...serverDefaults(), appearance: 'drive-in' }).appearance).toBe('auto');
+    expect(toServer({ ...DEFAULTS, appearance: 'matinee' }, serverDefaults())['appearance']).toBe('matinee');
+    // Never chosen: the document stays as the server gave it.
+    expect('appearance' in toServer(DEFAULTS, serverDefaults())).toBe(false);
+    // Chosen once and set back to Automatic: written, so other devices follow.
+    expect(toServer(DEFAULTS, { ...serverDefaults(), appearance: 'cinema' })['appearance']).toBe('auto');
+    // A child's profile sends back what's there: the grown-ups set it.
+    expect(toServer({ ...DEFAULTS, appearance: 'matinee' }, { ...serverDefaults(), appearance: 'cinema' }, true)['appearance']).toBe('cinema');
+    expect(isUnsaved({ ...serverDefaults(), appearance: 'auto' })).toBe(true);
+    expect(isUnsaved({ ...serverDefaults(), appearance: 'matinee' })).toBe(false);
   });
 
   it('counts only the bare defaults as nothing saved', () => {
@@ -359,7 +376,7 @@ describe('qualityHint', () => {
 describe('settings.css', () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const css = fs.readFileSync(path.join(here, 'settings.css'), 'utf8');
-  const tokens = fs.readFileSync(createRequire(import.meta.url).resolve('@ds/tokens/tokens.css'), 'utf8');
+  const tokens = fs.readFileSync(createRequire(import.meta.url).resolve('@web/tokens/tokens.css'), 'utf8');
 
   it('uses tokens only, each of which exists', () => {
     const used = [...css.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]!);

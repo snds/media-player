@@ -37,7 +37,7 @@ function setup(options: FamilyOptions & { memory?: ReturnType<typeof memoryStora
     setTimer: () => () => {},
     ...(options.cache ? { cache: options.cache } : {}),
   };
-  render(() => <App mode={{ form: 'desktop', theme: 'dark', motion: 'full' }} deps={deps} />);
+  render(() => <App mode={{ form: 'desktop', theme: 'cinema', motion: 'full' }} deps={deps} />);
   return { ...server, memory };
 }
 

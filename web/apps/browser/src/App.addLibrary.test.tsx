@@ -38,7 +38,7 @@ function setup(permissions: string[] = ADMIN) {
     createPlayer: () => new FakeAdapter({ durationMs: 6000 }) as PlayerAdapter,
     sleep: async () => {},
   };
-  render(() => <App mode={{ form: 'desktop', theme: 'dark', motion: 'full' }} deps={deps} />);
+  render(() => <App mode={{ form: 'desktop', theme: 'cinema', motion: 'full' }} deps={deps} />);
   return { state, calls: server.calls };
 }
 

@@ -264,4 +264,34 @@ describe('WEB-037: Settings sync through the real server', () => {
     expect([refused.response.status, refused.error?.code]).toEqual([403, 'PROFILE.SETTING_LOCKED']);
     await context.close();
   });
+
+  it("DS-005: the appearance is kept by the real server as `appearance`, drawn at once, and on the profile's next start", async () => {
+    // A light system: Automatic draws matinee until the profile's own choice is read.
+    const context = await browser.newContext({ colorScheme: 'light' });
+    const page = await context.newPage();
+    const theme = () => page.evaluate(() => document.documentElement.dataset['theme']);
+    await page.goto(`${front.origin}/`);
+    expect(await theme()).toBe('matinee');
+    await signIn(page, OWNER);
+    await page.getByRole('heading', { name: 'Libraries' }).waitFor();
+    await openSettings(page);
+    await page.getByLabel('Look').selectOption('projector');
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await page.getByText('Saved. Your other devices get them too.').waitFor();
+    expect(await theme()).toBe('projector');
+    expect((await ownerSettings()) as Record<string, unknown>).toMatchObject({ appearance: 'projector' });
+    // Projector's ground, as Chromium draws it: tokens.css switched with the attribute.
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(10, 7, 5)');
+    // The next start of the app reads it back from the server.
+    await page.reload();
+    await page.getByRole('heading', { name: 'Libraries' }).waitFor();
+    await expect.poll(theme, { timeout: 10_000 }).toBe('projector');
+    // Set back to Automatic, so other tests see the defaults' look.
+    await openSettings(page);
+    await page.getByLabel('Look').selectOption('auto');
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await page.getByText('Saved. Your other devices get them too.').waitFor();
+    expect(await theme()).toBe('matinee');
+    await context.close();
+  });
 });
