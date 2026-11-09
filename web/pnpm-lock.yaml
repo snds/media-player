@@ -29,9 +29,6 @@ importers:
 
   apps/browser:
     dependencies:
-      '@ds/tokens':
-        specifier: link:../../../tokens
-        version: link:../../../tokens
       '@web/api':
         specifier: workspace:*
         version: link:../../packages/api
@@ -44,6 +41,9 @@ importers:
       '@web/player':
         specifier: workspace:*
         version: link:../../packages/player
+      '@web/tokens':
+        specifier: workspace:*
+        version: link:../../packages/tokens
       '@web/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -148,17 +148,33 @@ importers:
         specifier: 8.3.5
         version: 8.3.5(@types/node@24.19.2)
 
+  packages/tokens:
+    dependencies:
+      '@fontsource/dm-mono':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/dm-sans':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/dm-serif-display':
+        specifier: 5.3.0
+        version: 5.3.0
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+
   packages/ui:
     dependencies:
       '@ark-ui/solid':
         specifier: 5.39.3
         version: 5.39.3(solid-js@1.9.18)
-      '@ds/tokens':
-        specifier: link:../../../tokens
-        version: link:../../../tokens
       '@web/api':
         specifier: workspace:*
         version: link:../api
+      '@web/tokens':
+        specifier: workspace:*
+        version: link:../tokens
       solid-js:
         specifier: 1.9.18
         version: 1.9.18
@@ -187,12 +203,12 @@ importers:
 
   tooling:
     devDependencies:
-      '@ds/tokens':
-        specifier: link:../../tokens
-        version: link:../../tokens
       '@types/node':
         specifier: 24.19.2
         version: 24.19.2
+      '@web/tokens':
+        specifier: workspace:*
+        version: link:../packages/tokens
       vite:
         specifier: 8.3.5
         version: 8.3.5(@types/node@24.19.2)
@@ -399,6 +415,15 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@fontsource/dm-mono@5.3.0':
+    resolution: {integrity: sha512-OINjI8C1S/wpchhQxl7njZdMn4+hnDCpQ4YtvvOpKNARo+0J8O1x1IcrChxNjHOhfVv1by8C/FQoy3hXK+C1Ug==}
+
+  '@fontsource/dm-sans@5.3.0':
+    resolution: {integrity: sha512-lYJtMXXO28q1z+yz+z8XKd0s4hXaa9QdkETzkyD760sidCv5heI86weYA0sx0Nc4pAMAQTUuyf4gO44cYKKS9g==}
+
+  '@fontsource/dm-serif-display@5.3.0':
+    resolution: {integrity: sha512-ecRclUcYeto9fB7ghkB36H4MtUoaUYFjjornWYYeLCMHzaWEDPk2kIWgZOq0mKBNRxclRSieKcFeLonlMYDTKg==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2112,6 +2137,12 @@ snapshots:
       '@floating-ui/utils': 0.2.12
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@fontsource/dm-mono@5.3.0': {}
+
+  '@fontsource/dm-sans@5.3.0': {}
+
+  '@fontsource/dm-serif-display@5.3.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

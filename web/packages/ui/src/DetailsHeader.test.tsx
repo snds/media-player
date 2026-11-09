@@ -28,6 +28,21 @@ describe('WEB-019: DetailsHeader', () => {
     expect([...screen.getByRole('region').querySelectorAll('h1, p')].map((e) => e.textContent)).toEqual(['The Quiet Hill', '1998 · PG', 'A hill, quietly.']);
   });
 
+  it('DS-005: puts the overline above the title, written as given (capitals are only its style)', async () => {
+    render(() => (
+      <main>
+        <section aria-labelledby="d">
+          <DetailsHeader headingId="d" overline="Film" title="The Quiet Hill" facts="1998 · PG" />
+        </section>
+      </main>
+    ));
+    const lines = [...screen.getByRole('region').querySelectorAll('h1, p')];
+    expect(lines.map((e) => e.textContent)).toEqual(['Film', 'The Quiet Hill', '1998 · PG']);
+    expect(lines[0]!.className).toBe('ui-details-header__overline');
+    expect(screen.getByRole('heading', { level: 1, name: 'The Quiet Hill' })).toBeTruthy();
+    expect(await axeViolations()).toEqual([]);
+  });
+
   it('leaves out a facts line or summary with nothing to say, rather than an empty line', () => {
     render(() => <DetailsHeader headingId="d" title="Clip" facts="" summary={null} />);
     expect(document.querySelectorAll('p')).toHaveLength(0);

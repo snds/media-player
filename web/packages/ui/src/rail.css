@@ -1,25 +1,27 @@
-/* WEB-019: Rail. One row that scrolls sideways, as on TV; with data-wrap, a short grid that wraps. */
+/* WEB-019, DS-005: Rail. One row that scrolls sideways, as on TV (bundle.css .wc-rail__row); with data-wrap, a
+   short grid that wraps. Room is kept round each card for its focus ring. */
 .ui-rail {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(calc(var(--size-hit-min) * 4), max-content);
-  gap: var(--poster-card-gap);
+  grid-auto-columns: minmax(calc(var(--target-touch) * 4), max-content);
+  gap: var(--space-3);
   margin: 0;
-  padding: var(--size-space-xs);
+  padding: var(--space-2) var(--space-2) var(--space-3);
   overflow-x: auto;
   /* A card the arrows move to scrolls in whole, with its focus ring. */
-  scroll-padding-inline: var(--size-space-xs);
+  scroll-padding-inline: var(--space-2);
   list-style: none;
+  scrollbar-width: none;
 }
 
 /* The arrow keys read how many fit across from the layout. */
 .ui-rail[data-wrap='true'] {
   grid-auto-flow: row;
-  grid-template-columns: repeat(auto-fill, minmax(calc(var(--size-hit-min) * 4), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--target-touch) * 4), 1fr));
   overflow-x: visible;
 }
 
 /* A rail's card is at most a few cards wide, so a very long title wraps instead of stretching the row. */
 .ui-rail:not([data-wrap='true']) .ui-poster-card {
-  max-inline-size: calc(var(--size-hit-min) * 8);
+  max-inline-size: calc(var(--target-touch) * 8);
 }

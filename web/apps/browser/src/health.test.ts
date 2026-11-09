@@ -76,7 +76,7 @@ describe('SRV-048: the file watching card', () => {
 describe('health.css', () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const css = fs.readFileSync(path.join(here, 'health.css'), 'utf8');
-  const tokens = fs.readFileSync(createRequire(import.meta.url).resolve('@ds/tokens/tokens.css'), 'utf8');
+  const tokens = fs.readFileSync(createRequire(import.meta.url).resolve('@web/tokens/tokens.css'), 'utf8');
 
   it('uses tokens only, each of which exists', () => {
     const used = [...css.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]!);

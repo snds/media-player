@@ -12,7 +12,7 @@ import { App, endedMessage, type AppDeps } from './App';
 import { accessOnly, answer, clip, cookieServer, detail, discovery, films, item, json, problem, profile, rails, results, session } from './fake-server';
 import { manualTime, memoryStorage } from './fake-session';
 
-const css = fs.readFileSync(createRequire(import.meta.url).resolve('@ds/tokens/tokens.css'), 'utf8');
+const css = fs.readFileSync(createRequire(import.meta.url).resolve('@web/tokens/tokens.css'), 'utf8');
 const read = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 beforeAll(() => {
@@ -64,7 +64,7 @@ function setup(overrides: Record<string, Route> = {}, engine = 'mse', cache?: Pr
     ...(cache ? { cache } : {}),
     ...extra,
   };
-  render(() => <App mode={{ form: 'desktop', theme: 'dark', motion: 'full' }} deps={deps} />);
+  render(() => <App mode={{ form: 'desktop', theme: 'cinema', motion: 'full' }} deps={deps} />);
   return { calls: server.calls, players, probes: () => probes, jar: server.jar };
 }
 
@@ -1025,33 +1025,45 @@ describe('search in the account bar (WEB-035)', () => {
   });
 });
 
-describe('tokens.css responds to the mode attributes in a DOM', () => {
-  it('data-theme changes colours', () => {
-    applyMode({ form: 'desktop', theme: 'dark', motion: 'full' });
-    const dark = read('--color-surface-base');
-    applyMode({ form: 'desktop', theme: 'light', motion: 'full' });
-    expect(dark).toBe('#121212');
-    expect(read('--color-surface-base')).toBe('#f5f5f5');
+describe('DS-005: tokens.css switches Warm Cinema modes on data-theme, in a DOM', () => {
+  afterEach(() => delete document.documentElement.dataset['theme']);
+
+  it('is cinema with no data-theme (jsdom reports no light or contrast preference)', () => {
+    delete document.documentElement.dataset['theme'];
+    expect(read('--surface-0')).toBe('#15100C');
+    expect(read('--ink')).toBe('#F3E9DC');
   });
 
-  it('data-form changes sizes', () => {
-    applyMode({ form: 'handheld', theme: 'dark', motion: 'full' });
-    expect(read('--size-type-body')).toBe('1rem');
-    applyMode({ form: 'tv', theme: 'dark', motion: 'full' });
-    expect(read('--size-type-body')).toBe('1.875rem');
+  it('data-theme changes colours, and only colours and shadows', () => {
+    applyMode({ form: 'desktop', theme: 'cinema', motion: 'full' });
+    expect(read('--surface-0')).toBe('#15100C');
+    expect(read('--accent-text')).toBe('#E0A458');
+    const radius = read('--radius-md');
+    applyMode({ form: 'desktop', theme: 'matinee', motion: 'full' });
+    expect(read('--surface-0')).toBe('#FBF7F1');
+    expect(read('--accent-text')).toBe('#84541D');
+    expect(read('--shadow-1').replace(/,\s*/g, ', ')).toBe('0 1px 2px #2a1f170f, 0 1px 3px #2a1f171a');
+    applyMode({ form: 'desktop', theme: 'projector', motion: 'full' });
+    expect(read('--surface-0')).toBe('#0A0705');
+    expect(read('--shadow-1')).toBe('none');
+    expect(read('--radius-md')).toBe(radius);
+    expect(radius).toBe('12px');
   });
 
-  it('combined attributes beat single ones', () => {
-    applyMode({ form: 'tv', theme: 'high-contrast', motion: 'full' });
-    expect(read('--focus-ring-width')).toBe('8px');
-    applyMode({ form: 'tv', theme: 'dark', motion: 'reduced' });
-    expect(read('--motion-rail-distance')).toBe('0px');
+  it('a container with its own data-theme draws in it', () => {
+    applyMode({ form: 'desktop', theme: 'cinema', motion: 'full' });
+    const box = document.createElement('div');
+    box.dataset['theme'] = 'matinee';
+    document.body.append(box);
+    try {
+      expect(getComputedStyle(box).getPropertyValue('--surface-0').trim()).toBe('#FBF7F1');
+    } finally {
+      box.remove();
+    }
   });
 
-  it('light set directly on TV still shows dark values', () => {
-    const root = document.documentElement;
-    root.dataset['form'] = 'tv';
-    root.dataset['theme'] = 'light';
-    expect(read('--color-surface-base')).toBe('#121212');
+  it('matinee set on TV draws cinema', () => {
+    applyMode({ form: 'tv', theme: 'matinee', motion: 'full' });
+    expect(read('--surface-0')).toBe('#15100C');
   });
 });

@@ -65,7 +65,7 @@ function setup(options: Options = {}) {
       ...(options.bus ? { broadcast: () => options.bus!.channel() } : {}),
     },
   };
-  const view = render(() => <App mode={{ form: 'desktop', theme: 'dark', motion: 'full' }} deps={deps} />);
+  const view = render(() => <App mode={{ form: 'desktop', theme: 'cinema', motion: 'full' }} deps={deps} />);
   return { calls: server.calls, state, sockets, view, tickets: () => tickets, jar: server.jar };
 }
 

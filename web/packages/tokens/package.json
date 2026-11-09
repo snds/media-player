@@ -1,0 +1,27 @@
+{
+  "name": "@web/tokens",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "description": "DS-005: the Warm Cinema design system's tokens as CSS custom properties, and its fonts, self-hosted.",
+  "exports": {
+    ".": "./generated/tokens.ts",
+    "./tokens.css": "./generated/tokens.css",
+    "./fonts.css": "./src/fonts.css",
+    "./generate": "./lib/generate.mjs"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "drift": "node scripts/drift.mjs",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@fontsource/dm-mono": "5.3.0",
+    "@fontsource/dm-sans": "5.3.0",
+    "@fontsource/dm-serif-display": "5.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2"
+  }
+}

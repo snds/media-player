@@ -1,0 +1,12 @@
+{
+ "note": "tokens.json has no motion family, so these are copied from the Motion table in README.md. With prefers-reduced-motion, movement goes and only fades of 120 ms or less stay: every timing becomes the reduced one.",
+ "reduced": "120ms ease-out",
+ "tokens": [
+  { "name": "motion-instant", "duration": "0ms", "easing": "linear", "usage": "Focus moves on TV: the outline jumps, it never slides." },
+  { "name": "motion-quick", "duration": "120ms", "easing": "ease-out", "usage": "Hover and pressed colour changes." },
+  { "name": "motion-settle", "duration": "160ms", "easing": "ease-out", "usage": "Card shadow on focus, chip selection." },
+  { "name": "motion-enter", "duration": "240ms", "easing": "cubic-bezier(0.2, 0, 0, 1)", "usage": "Dialog and sheet in (fade plus 8px rise)." },
+  { "name": "motion-exit", "duration": "160ms", "easing": "ease-in", "usage": "Dialog and sheet out." },
+  { "name": "motion-dim", "duration": "600ms", "easing": "ease-in-out", "usage": "Player chrome fading away during playback." }
+ ]
+}

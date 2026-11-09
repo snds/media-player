@@ -1,117 +1,158 @@
+/* DS-005: the browser app in Warm Cinema. Semantic tokens only (tokens-used.test.ts holds this): the page on
+   surface-0, panels on surface-1, cards without art and fields on surface-3, the one main action in amber.
+   12px corners, a 3px focus ring 3px out, 44px targets, one serif title per view, no gradients. */
 body {
   margin: 0;
-  background: var(--color-surface-base);
+  background: var(--surface-0);
+  color: var(--ink);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Plain layouts on the existing tokens. The real look waits for the visual direction (DS-005). */
 .app {
   display: grid;
-  gap: var(--size-space-md);
+  gap: var(--space-4);
   justify-items: center;
   align-content: start;
   box-sizing: border-box;
   min-block-size: 100vh;
-  padding-block: var(--size-safe-area-block);
-  padding-inline: var(--size-safe-area-inline);
-  color: var(--color-text-primary);
+  padding-block: var(--space-5);
+  padding-inline: var(--space-5);
+  background: var(--surface-0);
+  color: var(--ink);
   font: var(--type-body);
-  letter-spacing: var(--type-body-letter-spacing);
+  letter-spacing: var(--type-body-tracking);
 }
 
 .app__card {
   display: grid;
-  gap: var(--size-space-md);
+  gap: var(--space-4);
   align-content: start;
   box-sizing: border-box;
   inline-size: min(100%, 60rem);
-  padding: var(--size-space-lg);
-  border-radius: var(--size-radius-lg);
-  background: var(--color-surface-raised);
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
 }
 
+/* Projector sets layers apart by edges, not shade alone. */
+[data-theme='projector'] .app__card {
+  border-color: var(--border-control);
+}
+
+/* The one serif title in the view. */
 .app__title {
   margin: 0;
-  font: var(--type-title);
-  letter-spacing: var(--type-title-letter-spacing);
+  color: var(--ink);
+  font: var(--type-title-1);
+  letter-spacing: var(--type-title-1-tracking);
 }
 
 .app__body,
 .app__status {
   margin: 0;
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
 }
 
+/* A problem, in words, on the danger tint. */
 .app__error {
   margin: 0;
-  padding: var(--size-space-sm) var(--size-space-md);
-  border-radius: var(--size-radius-md);
-  background: var(--color-surface-overlay);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--danger-surface);
+  color: var(--danger);
 }
 
 .app__form {
   display: grid;
-  gap: var(--size-space-md);
+  gap: var(--space-4);
 }
 
 .app__field {
   display: grid;
-  gap: var(--size-space-xs);
+  gap: var(--space-2);
+  color: var(--ink);
   font: var(--type-label);
-  letter-spacing: var(--type-label-letter-spacing);
+  letter-spacing: var(--type-label-tracking);
 }
 
 .app__field input,
 .app__field select {
-  min-block-size: var(--size-hit-min);
-  padding-inline: var(--size-space-sm);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--size-radius-sm);
-  background: var(--color-surface-base);
-  color: var(--color-text-primary);
+  box-sizing: border-box;
+  min-block-size: var(--target-touch);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
+  color: var(--ink);
   font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+}
+
+.app__field input::placeholder {
+  color: var(--ink-subtle);
 }
 
 .app__check {
   display: flex;
-  gap: var(--size-space-sm);
+  gap: var(--space-2);
   align-items: center;
-  min-block-size: var(--size-hit-min);
+  min-block-size: var(--target-touch);
   font: var(--type-label);
-  letter-spacing: var(--type-label-letter-spacing);
+  letter-spacing: var(--type-label-tracking);
 }
 
 .app__list {
   display: grid;
-  gap: var(--size-space-xs);
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* The app's own buttons, in Button's shapes: the main action in amber, the rest quiet with an edge. */
 .app__button,
 .app__item,
 .app__back {
-  min-block-size: var(--size-hit-min);
-  padding-inline: var(--size-space-md);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--size-radius-md);
-  background: var(--color-surface-overlay);
-  color: var(--color-text-primary);
+  box-sizing: border-box;
+  min-block-size: var(--target-touch);
+  padding-inline: var(--space-5);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
   font: var(--type-label);
-  letter-spacing: var(--type-label-letter-spacing);
+  letter-spacing: var(--type-label-tracking);
   text-align: start;
   cursor: pointer;
+  transition:
+    background-color var(--motion-quick),
+    border-color var(--motion-quick);
+}
+
+.app__item:hover:not(:disabled),
+.app__back:hover:not(:disabled) {
+  background: var(--fill-quiet);
 }
 
 .app__button {
   justify-self: start;
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-text-on-accent);
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: var(--type-headline);
+  letter-spacing: var(--type-headline-tracking);
+}
+
+.app__button:hover:not(:disabled) {
+  background: var(--accent-hover);
 }
 
 .app__item {
   inline-size: 100%;
+  padding-inline: var(--space-4);
 }
 
 .app__back {
@@ -124,20 +165,21 @@ body {
 .app__field input:focus-visible,
 .app__field select:focus-visible,
 .app__letter:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .app__button:disabled,
 .app__item:disabled {
-  cursor: default;
-  color: var(--color-text-secondary);
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
 }
 
 /* The account bar: who's watching, Switch profile and Sign out. */
 .app__bar {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--size-space-sm);
+  gap: var(--space-3);
   align-items: center;
   justify-content: end;
   inline-size: min(100%, 60rem);
@@ -147,7 +189,7 @@ body {
 .app__profiles {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--size-space-md);
+  gap: var(--space-4);
   justify-content: center;
   margin: 0;
   padding: 0;
@@ -156,80 +198,92 @@ body {
 
 .app__profile {
   display: grid;
-  gap: var(--size-space-xs);
+  gap: var(--space-2);
   justify-items: center;
-  min-inline-size: calc(var(--size-hit-min) * 3);
-  padding: var(--size-space-sm);
+  min-inline-size: calc(var(--target-touch) * 3);
+  padding: var(--space-2);
   border: 1px solid transparent;
-  border-radius: var(--size-radius-md);
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--color-text-primary);
+  color: var(--ink);
   font: var(--type-label);
-  letter-spacing: var(--type-label-letter-spacing);
+  letter-spacing: var(--type-label-tracking);
   cursor: pointer;
 }
 
+.app__profile:hover:not([aria-disabled='true']) {
+  background: var(--fill-quiet);
+}
+
 .app__profile:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .app__profile[aria-disabled='true'] {
   cursor: default;
 }
 
+/* The profile tile is amber, with dark ink. */
 .app__avatar {
   display: grid;
   place-items: center;
-  inline-size: calc(var(--size-hit-min) * 2);
-  block-size: calc(var(--size-hit-min) * 2);
-  border-radius: 50%;
-  background: var(--color-surface-overlay);
-  font: var(--type-headline);
-  letter-spacing: var(--type-headline-letter-spacing);
+  inline-size: calc(var(--target-touch) * 2);
+  block-size: calc(var(--target-touch) * 2);
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: var(--type-title-2);
+  letter-spacing: var(--type-title-2-tracking);
 }
 
+/* A tag such as "Kids": a quiet chip, its word the meaning. */
 .app__tag {
-  padding-inline: var(--size-space-xs);
-  border-radius: var(--size-radius-sm);
-  background: var(--color-accent);
-  color: var(--color-text-on-accent);
+  padding: var(--space-0\.5) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--fill-quiet);
+  color: var(--ink);
   font: var(--type-caption);
-  letter-spacing: var(--type-caption-letter-spacing);
+  letter-spacing: var(--type-caption-tracking);
 }
 
 .app__facts {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: var(--size-space-xs) var(--size-space-md);
+  gap: var(--space-1) var(--space-4);
   margin: 0;
 }
 
 .app__facts dt {
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
 }
 
 .app__facts dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
+/* The picture stays dark in every mode. */
 .app__video {
   inline-size: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: var(--size-radius-md);
-  background: var(--color-scrim);
+  border-radius: var(--radius-md);
+  background: var(--media-4);
 }
 
-/* Home, library and details (WEB-032, WEB-033, WEB-034). Cards are plain until DS-005 sets the look. */
+/* Home, library and details (WEB-032, WEB-033, WEB-034). */
 .app__section {
   display: grid;
-  gap: var(--size-space-sm);
+  gap: var(--space-3);
 }
 
+/* Section and rail headings: DM Sans bold, so the page's title is its only serif. */
 .app__heading {
   margin: 0;
   padding: 0;
+  color: var(--ink);
   font: var(--type-headline);
-  letter-spacing: var(--type-headline-letter-spacing);
+  letter-spacing: var(--type-headline-tracking);
 }
 
 /*
@@ -241,15 +295,15 @@ body {
 .app__vgrid-scroll {
   position: relative;
   block-size: 70vh;
-  min-block-size: calc(var(--size-hit-min) * 8);
+  min-block-size: calc(var(--target-touch) * 8);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--size-space-xs);
+  padding: var(--space-2);
 }
 
 .app__vgrid {
   position: relative;
-  gap: var(--poster-card-gap);
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -263,8 +317,8 @@ body {
 
 .app__vgrid-probe {
   position: absolute;
-  inline-size: calc(var(--size-hit-min) * 4);
-  block-size: calc(var(--size-hit-min) * 3);
+  inline-size: calc(var(--target-touch) * 4);
+  block-size: calc(var(--target-touch) * 3);
   visibility: hidden;
   pointer-events: none;
 }
@@ -275,36 +329,37 @@ body {
 }
 
 .app__card-note {
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
   font: var(--type-caption);
-  letter-spacing: var(--type-caption-letter-spacing);
+  letter-spacing: var(--type-caption-tracking);
 }
 
 /* Search in the account bar (WEB-035): the field, and its results below it over the screen. */
 .app__search {
   position: relative;
   display: grid;
-  gap: var(--size-space-xs);
+  gap: var(--space-1);
   flex: 1 1 16rem;
   max-inline-size: 28rem;
 }
 
 .app__search-field {
   display: flex;
-  gap: var(--size-space-sm);
+  gap: var(--space-2);
   align-items: center;
 }
 
 .app__search-field input {
   flex: 1;
-  min-block-size: var(--size-hit-min);
+  min-block-size: var(--target-touch);
 }
 
 .app__search-said {
   margin: 0;
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
 }
 
+/* A menu: surface-1, lifted. */
 .app__search-panel {
   position: absolute;
   inset-block-start: 100%;
@@ -312,10 +367,11 @@ body {
   z-index: 1;
   max-block-size: 70vh;
   overflow-y: auto;
-  padding: var(--size-space-sm);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--size-radius-md);
-  background: var(--color-surface-raised);
+  padding: var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-2);
 }
 
 .app__search-panel[hidden] {
@@ -323,24 +379,25 @@ body {
 }
 
 .app__search-group {
-  margin: var(--size-space-sm) 0 var(--size-space-xs);
+  margin: var(--space-2) 0 var(--space-1);
 }
 
 .app__search-option {
   display: flex;
-  gap: var(--size-space-sm);
+  gap: var(--space-2);
   justify-content: space-between;
   align-items: center;
-  min-block-size: var(--size-hit-min);
-  padding: 0 var(--size-space-sm);
-  border-radius: var(--size-radius-sm);
+  min-block-size: var(--target-touch);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
   cursor: pointer;
 }
 
 /* The highlighted result: the field keeps focus, so the ring is drawn here. */
 .app__search-option[aria-selected='true'] {
-  outline: var(--focus-ring-width) solid var(--color-focus-ring);
-  background: var(--color-surface-overlay);
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: calc(var(--focus-offset) * -1);
+  background: var(--fill-quiet);
 }
 
 .app__search [role='listbox'][aria-busy='true'] {
@@ -350,31 +407,35 @@ body {
 .app__tools {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--size-space-md);
+  gap: var(--space-4);
 }
 
-/* The A-Z jump. */
+/* The A-Z jump: quiet chips with an edge. */
 .app__jump {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--size-space-xs);
+  gap: var(--space-1);
 }
 
 .app__letter {
-  min-inline-size: var(--size-hit-min);
-  min-block-size: var(--size-hit-min);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--size-radius-sm);
+  min-inline-size: var(--target-touch);
+  min-block-size: var(--target-touch);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--color-text-primary);
+  color: var(--ink);
   font: var(--type-label);
-  letter-spacing: var(--type-label-letter-spacing);
+  letter-spacing: var(--type-label-tracking);
   cursor: pointer;
+}
+
+.app__letter:hover:not(:disabled) {
+  background: var(--fill-quiet);
 }
 
 .app__versions {
   display: grid;
-  gap: var(--size-space-md);
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   border: 0;
@@ -382,10 +443,10 @@ body {
 
 .app__version {
   display: grid;
-  gap: var(--size-space-xs);
-  padding: var(--size-space-sm);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--size-radius-md);
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 
 /* The admin overview (WEB-076): a plain table of sessions that scrolls sideways on a narrow screen. */
@@ -397,21 +458,21 @@ body {
   inline-size: 100%;
   border-collapse: collapse;
   font: var(--type-body);
-  letter-spacing: var(--type-body-letter-spacing);
+  letter-spacing: var(--type-body-tracking);
 }
 
 .app__table th,
 .app__table td {
-  padding: var(--size-space-xs) var(--size-space-sm);
-  border-block-end: 1px solid var(--color-border-subtle);
+  padding: var(--space-2) var(--space-3);
+  border-block-end: 1px solid var(--border);
   text-align: start;
   vertical-align: top;
 }
 
 .app__table thead th {
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
   font: var(--type-label);
-  letter-spacing: var(--type-label-letter-spacing);
+  letter-spacing: var(--type-label-tracking);
 }
 
 .app__table tbody th {
@@ -436,7 +497,7 @@ body {
 /* Devices asking to join (WEB-039): one card per request, its code large enough to compare with the TV's. */
 .app__requests {
   display: grid;
-  gap: var(--size-space-md);
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -444,10 +505,11 @@ body {
 
 .app__request {
   display: grid;
-  gap: var(--size-space-sm);
-  padding: var(--size-space-md);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--size-radius-md);
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
 }
 
 /* A device can call itself anything, however long: it wraps rather than pushing the card wider. */
@@ -455,79 +517,78 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* The code typed from a TV (WEB-039) is shown in capitals, whatever case was typed. */
+/* The code typed from a TV (WEB-039) is shown in capitals, whatever case was typed: a technical line, in DM Mono. */
 input.app__code-input {
-  font: var(--type-headline);
-  letter-spacing: var(--type-headline-letter-spacing);
+  font: var(--type-tv-mono);
+  letter-spacing: var(--type-tv-mono-tracking);
   text-transform: uppercase;
 }
 
 .app__code {
-  font: var(--type-headline);
-  letter-spacing: var(--type-headline-letter-spacing);
+  font: var(--type-tv-mono);
+  letter-spacing: var(--type-tv-mono-tracking);
 }
 
-.app__facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--size-space-xs) var(--size-space-md);
-  margin: 0;
-}
-
-.app__facts dt {
-  color: var(--color-text-secondary);
-}
-
-.app__facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
+/* Worth knowing before going on: on the warning tint, with a bar, and in words. */
 .app__warning {
   margin: 0;
-  padding: var(--size-space-sm) var(--size-space-md);
-  border-inline-start: var(--focus-ring-width) solid var(--color-accent);
-  border-radius: var(--size-radius-sm);
-  background: var(--color-surface-overlay);
+  padding: var(--space-2) var(--space-4);
+  border-inline-start: var(--space-1) solid var(--warning);
+  border-radius: var(--radius-sm);
+  background: var(--warning-surface);
+  color: var(--warning);
 }
 
 .app__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--size-space-sm);
+  gap: var(--space-3);
 }
 
 .app__heading:focus-visible,
 .app__title:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 /* Manage libraries (WEB-072): a folder with its own action beside it, and the server folder browser. */
 .app__folder-row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--size-space-sm);
+  gap: var(--space-2);
   align-items: center;
   justify-content: space-between;
 }
 
 .app__folder-field {
   display: grid;
-  gap: var(--size-space-sm);
+  gap: var(--space-2);
 }
 
 .app__folder-browser {
   display: grid;
-  gap: var(--size-space-sm);
-  padding: var(--size-space-md);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--size-radius-md);
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 
 .app__folder-browser [tabindex='-1']:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
+/* A folder path is technical: DM Mono. */
 .app__folder {
   overflow-wrap: anywhere;
+  font: var(--type-mono);
+  letter-spacing: var(--type-mono-tracking);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app__button,
+  .app__item,
+  .app__back {
+    transition: none;
+  }
 }

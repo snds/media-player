@@ -1,17 +1,32 @@
+// WEB-006, DS-005: Warm Cinema's tokens reach the web build with no hand edits. The generated CSS is checked
+// in, so this fails when it no longer matches warm-cinema/tokens.json, and a token changed in the source
+// shows up in the built app.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findDrift } from '@ds/tokens/drift';
+import { findDrift } from '@web/tokens/generate';
 import { describe, expect, it } from 'vitest';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const TOKENS = path.resolve(WEB, '../tokens');
 
 describe('WEB-006: generated tokens reach the web build', () => {
-  it('the generated CSS and TS match tokens/src (this fails on drift)', async () => {
-    expect(await findDrift(), 'Run: pnpm --dir tokens run build').toEqual([]);
+  it('the generated CSS and TS match warm-cinema/tokens.json (this fails on drift)', () => {
+    expect(findDrift(), 'Run: pnpm --filter @web/tokens run build').toEqual([]);
+  });
+
+  it('a hand edit to the generated CSS counts as drift', () => {
+    const tmp = fs.mkdtempSync(path.join(process.env['TMPDIR'] ?? os.tmpdir(), 'token-drift-'));
+    try {
+      const root = path.join(tmp, 'tokens');
+      fs.cpSync(path.join(WEB, 'packages/tokens'), root, { recursive: true, filter: (f) => !f.includes('node_modules') });
+      const css = path.join(root, 'generated/tokens.css');
+      fs.writeFileSync(css, fs.readFileSync(css, 'utf8').replace('--radius-md: 12px;', '--radius-md: 4px;'));
+      expect(findDrift(root)).toEqual(['generated/tokens.css']);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 
   it('a change to one source token reaches the built CSS, with no hand edits', () => {
@@ -20,17 +35,15 @@ describe('WEB-006: generated tokens reach the web build', () => {
       // Build output is left behind; packages inside node_modules keep their own dist folders.
       const skip = /(^|\/)(dist|\.tool-build|\.build)(\/|$)/;
       const keep = (rel: string) => rel.includes('node_modules') || !skip.test(rel);
-      const copy = (from: string, to: string) =>
-        fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true, filter: (f) => keep(path.relative(from, f)) });
-      copy(TOKENS, path.join(tmp, 'tokens'));
-      copy(WEB, path.join(tmp, 'web'));
+      fs.cpSync(WEB, path.join(tmp, 'web'), { recursive: true, verbatimSymlinks: true, filter: (f) => keep(path.relative(WEB, f)) });
 
-      const OLD = '--focus-ring-width: 2px';
-      const NEW = '--focus-ring-width: 7px';
-      const src = path.join(tmp, 'tokens/src/system/focus.tokens.json');
-      const json = JSON.parse(fs.readFileSync(src, 'utf8')) as { focus: { ring: { width: { $value: { value: number } } } } };
-      expect(json.focus.ring.width.$value.value).toBe(2);
-      json.focus.ring.width.$value.value = 7;
+      const OLD = '--radius-md: 12px';
+      const NEW = '--radius-md: 7px';
+      const src = path.join(tmp, 'web/packages/tokens/warm-cinema/tokens.json');
+      const json = JSON.parse(fs.readFileSync(src, 'utf8')) as { radius: { tokens: { name: string; value: string }[] } };
+      const md = json.radius.tokens.find((t) => t.name === 'radius-md')!;
+      expect(md.value).toBe('12px');
+      md.value = '7px';
       fs.writeFileSync(src, JSON.stringify(json));
 
       execFileSync('pnpm', ['run', 'build'], { cwd: path.join(tmp, 'web'), stdio: 'pipe' });

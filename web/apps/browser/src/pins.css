@@ -1,9 +1,9 @@
-/* WEB-036: PIN entry and the "outside viewing hours" screen. Fetched with them, not in the first download.
-   Tokens only. */
+/* WEB-036, DS-005: PIN entry and the "outside viewing hours" screen. Fetched with them, not in the first
+   download. Tokens only. */
 .app__pin-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--size-space-sm);
+  gap: var(--space-3);
 }
 
 .app__pin-other {
@@ -12,9 +12,9 @@
 
 .app__hours {
   display: grid;
-  gap: var(--size-space-xs);
+  gap: var(--space-1);
   margin: 0;
-  padding-inline-start: var(--size-space-lg);
+  padding-inline-start: var(--space-6);
   font: var(--type-body);
-  letter-spacing: var(--type-body-letter-spacing);
+  letter-spacing: var(--type-body-tracking);
 }

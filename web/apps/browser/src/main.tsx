@@ -1,9 +1,11 @@
-import '@ds/tokens/tokens.css';
+// DS-005: Warm Cinema's tokens, and its fonts from our own server (fetched only when text needs them).
+import '@web/tokens/tokens.css';
+import '@web/tokens/fonts.css';
 import './app.css';
 import { render } from 'solid-js/web';
 import { openCache } from '@web/data';
 import { chooseHlsMode, HlsAdapter } from '@web/player';
-import { applyMode, detectMode } from '@web/ui';
+import { applyMode, detectMode, themeKeeper } from '@web/ui';
 import { App, type AppDeps } from './App';
 import { linkLanding } from './device-code';
 import type { SocketLike } from './live-channel';
@@ -72,4 +74,6 @@ const deps: AppDeps = {
 };
 
 const mode = applyMode(detectMode());
-render(() => <App mode={mode} deps={deps} />, root);
+// DS-005: Automatic until a profile's own choice is read; then that, following the system when it's Automatic.
+const theme = themeKeeper(mode.form);
+render(() => <App mode={mode} deps={deps} theme={theme} />, root);

@@ -44,6 +44,7 @@ const LAZY_ONLY = [
 type Chunk = Rollup.OutputChunk;
 
 let chunks: Chunk[];
+let assets: Rollup.OutputAsset[];
 let html: string;
 let warnings: string[];
 
@@ -64,6 +65,7 @@ beforeAll(async () => {
   });
   const outputs = (Array.isArray(result) ? result : [result]) as Rollup.RollupOutput[];
   const files = outputs.flatMap((o) => o.output);
+  assets = files.filter((f): f is Rollup.OutputAsset => f.type === 'asset');
   chunks = files.filter((f): f is Chunk => f.type === 'chunk');
   const page = files.find((f) => f.fileName === 'index.html');
   if (!page || page.type !== 'asset') throw new Error('The build made no index.html.');
@@ -118,5 +120,37 @@ describe('WEB-007: download budgets for the browser app', () => {
 
   it('has no dynamic import that splits nothing, because the same module is also imported statically', () => {
     expect(warnings.filter((w) => w.includes('INEFFECTIVE_DYNAMIC_IMPORT') || /dynamic import will not move/i.test(w))).toEqual([]);
+  });
+});
+
+describe("DS-005: Warm Cinema's fonts are our own files, fetched only when text needs them", () => {
+  const css = () => assets.filter((a) => a.fileName.endsWith('.css')).map((a) => String(a.source)).join('\n');
+  const fonts = () => assets.filter((a) => /\.woff2$/.test(a.fileName));
+
+  it('declares the three families from files the build wrote', () => {
+    for (const family of ['DM Serif Display', 'DM Sans', 'DM Mono']) expect(css()).toContain(family);
+    const urls = [...css().matchAll(/url\(\s*["']?\/?([^"')]+\.woff2)/g)].map((m) => m[1]!);
+    expect(urls.length).toBeGreaterThan(5);
+    const written = new Set(fonts().map((f) => f.fileName));
+    for (const u of urls) expect(written, u).toContain(u);
+  });
+
+  it('never loads a font from another site, and never inlines one (the server allows font-src self only)', () => {
+    expect(css()).not.toMatch(/fonts\.(googleapis|gstatic)\.com|@import\s+url\(\s*["']?https?:/);
+    expect(css()).not.toMatch(/url\(\s*["']?(https?:|data:)[^)]*\)\s*format\(\s*["']?woff/);
+  });
+
+  it('carries only the weights the system uses', () => {
+    const faces = [...css().matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]!);
+    const weights = (family: string) =>
+      [...new Set(faces.filter((f) => f.includes(family)).map((f) => /font-weight:\s*(\d+)/.exec(f)?.[1]))].sort();
+    expect(weights('DM Serif Display')).toEqual(['400']);
+    expect(weights('DM Sans')).toEqual(['400', '500', '700']);
+    expect(weights('DM Mono')).toEqual(['400', '500']);
+    expect(faces.some((f) => /font-style:\s*italic/.test(f))).toBe(false);
+  });
+
+  it("doesn't preload a font, so none is in the first download before text asks for it", () => {
+    expect(html).not.toMatch(/rel="preload"[^>]*\bas="font"|\.woff2/);
   });
 });

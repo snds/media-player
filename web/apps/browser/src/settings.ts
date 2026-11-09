@@ -9,6 +9,7 @@
 // server has none for the profile; then they're deleted from the browser. A shared computer never reads or
 // writes the browser's storage for them (WEB-105).
 import type { ApiClient, components } from '@web/api';
+import { readThemeChoice, type ThemeChoice } from '@web/ui/mode';
 import type { StorageLike } from './session';
 
 export const TEXT_SIZES = [
@@ -67,6 +68,18 @@ export const LANGUAGES = [
   { code: 'ar', label: 'Arabic' },
 ] as const;
 
+/**
+ * DS-005: how the app looks on this profile's devices. Automatic follows each device's own light and
+ * contrast settings; the others are Warm Cinema's three modes. Kept on the server as `appearance`, a field
+ * the server doesn't know and keeps as it came (SRV-294).
+ */
+export const APPEARANCES: readonly { value: ThemeChoice; label: string }[] = [
+  { value: 'auto', label: "Automatic: follow this device's light and contrast settings" },
+  { value: 'cinema', label: 'Cinema: dark' },
+  { value: 'matinee', label: 'Matinee: light' },
+  { value: 'projector', label: 'Projector: high contrast' },
+];
+
 /** The select's value for "type a code instead". */
 export const OTHER = 'other';
 
@@ -111,6 +124,8 @@ export interface Settings {
   audioLanguage: string;
   /** A language code. Empty: only subtitles the film needs (forced ones), as the player does today. */
   subtitleLanguage: string;
+  /** How the app looks (DS-005). */
+  appearance: ThemeChoice;
 }
 
 export const DEFAULTS: Settings = {
@@ -118,6 +133,7 @@ export const DEFAULTS: Settings = {
   quality: 'auto',
   audioLanguage: '',
   subtitleLanguage: '',
+  appearance: 'auto',
 };
 
 const oneOf = <T extends string>(list: readonly { value: T }[], value: unknown, fallback: T): T =>
@@ -153,6 +169,7 @@ export function readSettings(value: unknown): Settings {
     quality: isQuality(v['quality']) ? v['quality'] : DEFAULTS.quality,
     audioLanguage: lang(v['audioLanguage']),
     subtitleLanguage: lang(v['subtitleLanguage']),
+    appearance: readThemeChoice(v['appearance']),
   };
 }
 
@@ -186,6 +203,7 @@ export function fromServer(doc: unknown): Settings {
     quality: typeof kbps === 'number' && Number.isInteger(kbps) ? String(kbps) : 'auto',
     audioLanguage: d['audio_language'],
     subtitleLanguage: d['subtitle_language'],
+    appearance: d['appearance'],
   });
 }
 
@@ -210,11 +228,13 @@ export function toServer(settings: Settings, base: Doc, styleOnly = false): Doc 
     doc['quality_cap_kbps'] = settings.quality === 'auto' ? null : Number(settings.quality);
     doc['audio_language'] = settings.audioLanguage || null;
     doc['subtitle_language'] = settings.subtitleLanguage || null;
+    // Written once someone has chosen, so a profile that never did keeps the server's document as it was.
+    if (settings.appearance !== 'auto' || 'appearance' in doc) doc['appearance'] = settings.appearance;
   }
   return doc;
 }
 
-const KNOWN_TOP = ['version', 'subtitles', 'quality_cap_kbps', 'audio_language', 'subtitle_language'];
+const KNOWN_TOP = ['version', 'subtitles', 'quality_cap_kbps', 'audio_language', 'subtitle_language', 'appearance'];
 const KNOWN_STYLE = ['size', 'colour', 'background', 'edge'];
 
 /**
@@ -440,6 +460,7 @@ export interface SettingsForm {
   audioCode: string;
   subtitleChoice: string;
   subtitleCode: string;
+  appearance: ThemeChoice;
 }
 
 /** The select's value and the typed code for a saved language. */
@@ -467,7 +488,9 @@ export function checkSettings(form: SettingsForm): { settings: Settings } | { er
   const audioLanguage = pick(form.audioChoice, form.audioCode, 'audioLanguage');
   const subtitleLanguage = pick(form.subtitleChoice, form.subtitleCode, 'subtitleLanguage');
   if (errors.audioLanguage || errors.subtitleLanguage) return { errors };
-  return { settings: readSettings({ subtitles: form.subtitles, quality: form.quality, audioLanguage, subtitleLanguage }) };
+  return {
+    settings: readSettings({ subtitles: form.subtitles, quality: form.quality, audioLanguage, subtitleLanguage, appearance: form.appearance }),
+  };
 }
 
 /** The hint under quality when the server caps this profile lower than some choices. */

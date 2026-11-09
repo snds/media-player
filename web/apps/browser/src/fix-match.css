@@ -1,9 +1,9 @@
-/* WEB-080: Fix match. Fetched with its dialog, never in the first download. Tokens only. The design system
-   has no "changed" colour yet (DS-005), so a value that changes is told by a heavier type and an accent bar on
-   its leading edge, and in words for a screen reader. */
+/* WEB-080, DS-005: Fix match. Fetched with its dialog, never in the first download. Tokens only. Warm Cinema
+   has no "changed" colour, so a value that changes is told by a heavier type and an amber bar on its leading
+   edge, and in words for a screen reader. */
 .app__fix-group {
   display: grid;
-  gap: var(--size-space-xs);
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   border: 0;
@@ -11,27 +11,34 @@
 
 .app__fix-group legend {
   padding: 0;
-  margin-block-end: var(--size-space-xs);
+  margin-block-end: var(--space-1);
   font: var(--type-label);
-  letter-spacing: var(--type-label-letter-spacing);
+  letter-spacing: var(--type-label-tracking);
 }
 
 .app__fix-option {
   display: grid;
-  gap: var(--size-space-xs);
-  padding: var(--size-space-xs) var(--size-space-sm);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--size-radius-sm);
+  gap: var(--space-1);
+  min-block-size: var(--target-touch);
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+}
+
+.app__fix-option input {
+  accent-color: var(--accent);
 }
 
 .app__fix-option input:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .app__fix-search {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--size-space-sm);
+  gap: var(--space-2);
   align-items: end;
 }
 
@@ -42,25 +49,25 @@
 .app__fix-table {
   inline-size: 100%;
   border-collapse: collapse;
-  font: var(--type-caption);
-  letter-spacing: var(--type-caption-letter-spacing);
+  font: var(--type-body-small);
+  letter-spacing: var(--type-body-small-tracking);
 }
 
 .app__fix-table th,
 .app__fix-table td {
-  padding: var(--size-space-xs);
-  border-block-end: 1px solid var(--color-border-subtle);
+  padding: var(--space-1);
+  border-block-end: 1px solid var(--border);
   text-align: start;
   vertical-align: top;
 }
 
 .app__fix-table thead th,
 .app__fix-table tbody th {
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
 }
 
 .app__fix-table tr[data-changed] td:last-child {
-  border-inline-start: var(--size-space-xs) solid var(--color-accent);
+  border-inline-start: var(--space-1) solid var(--accent-text);
   font: var(--type-label);
-  letter-spacing: var(--type-label-letter-spacing);
+  letter-spacing: var(--type-label-tracking);
 }
