@@ -179,7 +179,7 @@ pub(crate) struct ExternalId {
 /// An item, where its fields came from, and the files that hold it. The same fields as [`Item`],
 /// and three more.
 #[derive(Debug, Serialize, ToSchema)]
-#[schema(example = json!({"id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ", "library_id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ", "kind": "movie", "title": "The Quiet Hill", "sort_title": "quiet hill", "year": 1998, "match_source": "nfo", "match_confidence_pct": 95, "created_at": "2026-11-07T12:00:00Z", "updated_at": "2026-11-07T12:00:00Z", "fields": [{"field": "title", "source": "nfo", "is_locked": false}], "external_ids": [{"provider": "tmdb", "value": "900001"}], "files": []}))]
+#[schema(example = json!({"id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ", "library_id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ", "kind": "movie", "title": "The Quiet Hill", "sort_title": "quiet hill", "year": 1998, "match_source": "nfo", "match_confidence_pct": 95, "created_at": "2026-11-07T12:00:00Z", "updated_at": "2026-11-07T12:00:00Z", "fields": [{"field": "title", "source": "nfo", "is_locked": false}], "external_ids": [{"provider": "tmdb", "value": "900001", "is_locked": false}], "files": []}))]
 pub(crate) struct ItemDetail {
     /// The item's ID. Stays the same when its files move or are renamed.
     pub id: String,

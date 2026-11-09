@@ -2289,6 +2289,7 @@ export interface components {
          *       "created_at": "2026-11-07T12:00:00Z",
          *       "external_ids": [
          *         {
+         *           "is_locked": false,
          *           "provider": "tmdb",
          *           "value": "900001"
          *         }
