@@ -10,6 +10,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* The browser's own radio buttons and checkboxes take the look's accent, not the browser's blue. */
+input[type='radio'],
+input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
 .app {
   display: grid;
   gap: var(--space-4);
@@ -351,7 +357,21 @@ body {
 
 .app__search-field input {
   flex: 1;
+  box-sizing: border-box;
   min-block-size: var(--target-touch);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
+  color: var(--ink);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+}
+
+/* The same field as the shared TextField (field.css), so it isn't the browser's grey or white box. */
+.app__search-field input:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .app__search-said {
