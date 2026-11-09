@@ -1,4 +1,4 @@
-core-abi 2.9
+core-abi 2.10
 == core_api.swift
 import Foundation
 #if canImport(core_apiFFI)
@@ -1246,6 +1246,75 @@ public func FfiConverterTypeCoreError_lift(_ buf: RustBuffer) throws -> CoreErro
 public func FfiConverterTypeCoreError_lower(_ value: CoreError) -> RustBuffer {
     return FfiConverterTypeCoreError.lower(value)
 }
+public enum DeviceSignInState: UInt8, Equatable, Hashable {
+    case idle = 1
+    case starting = 2
+    case waiting = 3
+    case approved = 4
+    case expired = 5
+    case denied = 6
+    case cancelled = 7
+    case networkTrouble = 8
+    case failed = 9
+}
+#if compiler(>=6)
+extension DeviceSignInState: Sendable {}
+#endif
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDeviceSignInState: FfiConverterRustBuffer {
+    typealias SwiftType = DeviceSignInState
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DeviceSignInState {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        case 1: return .idle
+        case 2: return .starting
+        case 3: return .waiting
+        case 4: return .approved
+        case 5: return .expired
+        case 6: return .denied
+        case 7: return .cancelled
+        case 8: return .networkTrouble
+        case 9: return .failed
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+    public static func write(_ value: DeviceSignInState, into buf: inout [UInt8]) {
+        switch value {
+        case .idle:
+            writeInt(&buf, Int32(1))
+        case .starting:
+            writeInt(&buf, Int32(2))
+        case .waiting:
+            writeInt(&buf, Int32(3))
+        case .approved:
+            writeInt(&buf, Int32(4))
+        case .expired:
+            writeInt(&buf, Int32(5))
+        case .denied:
+            writeInt(&buf, Int32(6))
+        case .cancelled:
+            writeInt(&buf, Int32(7))
+        case .networkTrouble:
+            writeInt(&buf, Int32(8))
+        case .failed:
+            writeInt(&buf, Int32(9))
+        }
+    }
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDeviceSignInState_lift(_ buf: RustBuffer) throws -> DeviceSignInState {
+    return try FfiConverterTypeDeviceSignInState.lift(buf)
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDeviceSignInState_lower(_ value: DeviceSignInState) -> RustBuffer {
+    return FfiConverterTypeDeviceSignInState.lower(value)
+}
 public enum DirectCall: Equatable, Hashable {
     case validateServerAddress(address: String
     )
@@ -1465,6 +1534,7 @@ public enum ErrorCode: UInt16, Equatable, Hashable {
     case unsentChanges = 93
     case signInEnded = 94
     case policyOutsideTimeWindow = 95
+    case deviceSignInUnavailable = 96
 }
 #if compiler(>=6)
 extension ErrorCode: Sendable {}
@@ -1572,6 +1642,7 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
         case 93: return .unsentChanges
         case 94: return .signInEnded
         case 95: return .policyOutsideTimeWindow
+        case 96: return .deviceSignInUnavailable
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -1767,6 +1838,8 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
             writeInt(&buf, Int32(94))
         case .policyOutsideTimeWindow:
             writeInt(&buf, Int32(95))
+        case .deviceSignInUnavailable:
+            writeInt(&buf, Int32(96))
         }
     }
 }
@@ -2108,6 +2181,7 @@ public enum ScreenId: Equatable, Hashable {
     case playState(item: String
     )
     case liveEvents
+    case deviceSignIn
 }
 #if compiler(>=6)
 extension ScreenId: Sendable {}
@@ -2124,6 +2198,7 @@ public struct FfiConverterTypeScreenId: FfiConverterRustBuffer {
         case 2: return .playState(item: try FfiConverterString.read(from: &buf)
         )
         case 3: return .liveEvents
+        case 4: return .deviceSignIn
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -2136,6 +2211,8 @@ public struct FfiConverterTypeScreenId: FfiConverterRustBuffer {
             FfiConverterString.write(item, into: &buf)
         case .liveEvents:
             writeInt(&buf, Int32(3))
+        case .deviceSignIn:
+            writeInt(&buf, Int32(4))
         }
     }
 }
@@ -2359,6 +2436,15 @@ public enum ViewState: Equatable, Hashable {
         ignoredEvents: UInt32,
         rejectedEvents: UInt32
     )
+    case deviceSignIn(state: DeviceSignInState,
+        userCode: String?,
+        verificationUri: String?,
+        verificationUriComplete: String?,
+        expiresInSecs: UInt32,
+        secondsLeft: UInt32,
+        pollEverySecs: UInt32,
+        problem: CoreError?
+    )
 }
 #if compiler(>=6)
 extension ViewState: Sendable {}
@@ -2376,6 +2462,8 @@ public struct FfiConverterTypeViewState: FfiConverterRustBuffer {
         case 2: return .playState(item: try FfiConverterString.read(from: &buf), positionSecs: try FfiConverterUInt32.read(from: &buf), watched: try FfiConverterOptionBool.read(from: &buf), rating: try FfiConverterOptionUInt8.read(from: &buf), inContinueWatching: try FfiConverterBool.read(from: &buf)
         )
         case 3: return .liveEvents(channel: try FfiConverterTypeEventChannelState.read(from: &buf), scans: try FfiConverterSequenceTypeScanProgressView.read(from: &buf), changedItems: try FfiConverterSequenceTypeChangedItemView.read(from: &buf), syncPullsWanted: try FfiConverterUInt32.read(from: &buf), ignoredEvents: try FfiConverterUInt32.read(from: &buf), rejectedEvents: try FfiConverterUInt32.read(from: &buf)
+        )
+        case 4: return .deviceSignIn(state: try FfiConverterTypeDeviceSignInState.read(from: &buf), userCode: try FfiConverterOptionString.read(from: &buf), verificationUri: try FfiConverterOptionString.read(from: &buf), verificationUriComplete: try FfiConverterOptionString.read(from: &buf), expiresInSecs: try FfiConverterUInt32.read(from: &buf), secondsLeft: try FfiConverterUInt32.read(from: &buf), pollEverySecs: try FfiConverterUInt32.read(from: &buf), problem: try FfiConverterOptionTypeCoreError.read(from: &buf)
         )
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -2402,6 +2490,16 @@ public struct FfiConverterTypeViewState: FfiConverterRustBuffer {
             FfiConverterUInt32.write(syncPullsWanted, into: &buf)
             FfiConverterUInt32.write(ignoredEvents, into: &buf)
             FfiConverterUInt32.write(rejectedEvents, into: &buf)
+        case let .deviceSignIn(state,userCode,verificationUri,verificationUriComplete,expiresInSecs,secondsLeft,pollEverySecs,problem):
+            writeInt(&buf, Int32(4))
+            FfiConverterTypeDeviceSignInState.write(state, into: &buf)
+            FfiConverterOptionString.write(userCode, into: &buf)
+            FfiConverterOptionString.write(verificationUri, into: &buf)
+            FfiConverterOptionString.write(verificationUriComplete, into: &buf)
+            FfiConverterUInt32.write(expiresInSecs, into: &buf)
+            FfiConverterUInt32.write(secondsLeft, into: &buf)
+            FfiConverterUInt32.write(pollEverySecs, into: &buf)
+            FfiConverterOptionTypeCoreError.write(problem, into: &buf)
         }
     }
 }
@@ -3268,10 +3366,12 @@ public func FfiConverterTypeChangeListener_lower(_ value: ChangeListener) -> UIn
 public protocol CoreHandleProtocol: AnyObject, Sendable {
     func abiVersion()  -> String
     func call(request: DirectCall) async throws  -> DirectReply
+    func cancelDeviceSignIn()
     func dispatch(action: Action)
     func logsJsonLines()  -> String
     func restoreLogs(jsonLines: String)
     func snapshot(screen: ScreenId)  -> ViewState
+    func startDeviceSignIn(serverUrl: String, deviceName: String)
     func startEventChannel() throws
     func stopEventChannel()
     func subscribe(listener: ChangeListener)
@@ -3349,6 +3449,13 @@ open func call(request: DirectCall)async throws  -> DirectReply  {
             errorHandler: FfiConverterTypeCoreError_lift
         )
 }
+open func cancelDeviceSignIn()  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_core_uniffi_fn_method_corehandle_cancel_device_sign_in(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+}
+}
 open func dispatch(action: Action)  {try! rustCall() {
         uniffiCallStatus in
     uniffi_core_uniffi_fn_method_corehandle_dispatch(
@@ -3381,6 +3488,15 @@ open func snapshot(screen: ScreenId) -> ViewState  {
         FfiConverterTypeScreenId_lower(screen),uniffiCallStatus
     )
 })
+}
+open func startDeviceSignIn(serverUrl: String, deviceName: String)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_core_uniffi_fn_method_corehandle_start_device_sign_in(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(serverUrl),
+        FfiConverterString.lower(deviceName),uniffiCallStatus
+    )
+}
 }
 open func startEventChannel()throws   {try rustCallWithError(FfiConverterTypeCoreError_lift) {
         uniffiCallStatus in
@@ -3748,6 +3864,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_core_uniffi_checksum_method_corehandle_call() != 51019) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_core_uniffi_checksum_method_corehandle_cancel_device_sign_in() != 15218) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_core_uniffi_checksum_method_corehandle_dispatch() != 36192) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3758,6 +3877,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_core_uniffi_checksum_method_corehandle_snapshot() != 3297) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_core_uniffi_checksum_method_corehandle_start_device_sign_in() != 29084) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_core_uniffi_checksum_method_corehandle_start_event_channel() != 4474) {

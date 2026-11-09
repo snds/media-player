@@ -229,6 +229,35 @@ api_enum! {
         PlayState { item: String },
         /// What the event channel brought: its state, scans and changed items (CORE-022).
         LiveEvents,
+        /// Signing in with a code (CORE-023): the code to show, and where it stands.
+        DeviceSignIn,
+    }
+}
+
+api_names! {
+    /// Where signing in with a code stands (CORE-023). Each one is a screen an app can draw.
+    #[repr(u8)]
+    pub enum DeviceSignInState {
+        /// Nothing started since the core did.
+        Idle = 1,
+        /// Asking the server for a code.
+        Starting = 2,
+        /// Showing the code, and asking the server at its interval whether someone approved.
+        Waiting = 3,
+        /// Someone approved, and the core is signed in, as after `Action::SignedIn`. Done.
+        Approved = 4,
+        /// The code ran out before anyone approved it. Offer a new one. Done.
+        Expired = 5,
+        /// Someone turned this device down on the server. Done.
+        Denied = 6,
+        /// The app cancelled, or signed out. Done.
+        Cancelled = 7,
+        /// The last try to reach the server failed. The code still shows, and the core keeps
+        /// trying, waiting longer each time, until the code runs out. `problem` says what failed.
+        NetworkTrouble = 8,
+        /// It couldn't start, or the server gave an answer that ends it. `problem` says why, and
+        /// whether starting again can help. Done.
+        Failed = 9,
     }
 }
 
@@ -262,6 +291,28 @@ api_enum! {
             ignored_events: u32,
             /// Messages that weren't valid events.
             rejected_events: u32,
+        },
+        /// Signing in with a code (CORE-023, RFC 8628). Show `user_code` large, with
+        /// `verification_uri` as text and `verification_uri_complete` as a QR code. The code
+        /// fields are set only while `Waiting` or `NetworkTrouble`.
+        DeviceSignIn {
+            state: DeviceSignInState,
+            /// The short code a person types on another device, such as `BCDF-GHJK`.
+            user_code: Option<String>,
+            /// Where they type it, such as `http://192.168.1.20:8096/link`.
+            verification_uri: Option<String>,
+            /// The same address with the code filled in. Show it as a QR code.
+            verification_uri_complete: Option<String>,
+            /// The code's whole life, as the server gave it.
+            expires_in_secs: u32,
+            /// What is left of it when this was read. Count down from it on the app's own timer:
+            /// the screen changes when the state does, not every second.
+            seconds_left: u32,
+            /// The wait before the next question to the server: the server's interval, longer
+            /// after `DEVICE.SLOW_DOWN`, and longer still while the network is in trouble.
+            poll_every_secs: u32,
+            /// Why it is `NetworkTrouble`, `Expired`, `Denied` or `Failed`.
+            problem: Option<CoreError>,
         },
     }
 }
@@ -623,7 +674,7 @@ mod tests {
     #[test]
     fn plain_name_enums_are_numbered_from_one_in_order() {
         // The append-only rule: a case's number is its place, which is what UniFFI sends.
-        let lists: [&[u8]; 7] = [
+        let lists: [&[u8]; 8] = [
             &[
                 EventChannelState::Offline as u8,
                 EventChannelState::Connecting as u8,
@@ -667,6 +718,17 @@ mod tests {
                 PlayerEvent::Stopped as u8,
                 PlayerEvent::Stalled as u8,
                 PlayerEvent::StallEnded as u8,
+            ],
+            &[
+                DeviceSignInState::Idle as u8,
+                DeviceSignInState::Starting as u8,
+                DeviceSignInState::Waiting as u8,
+                DeviceSignInState::Approved as u8,
+                DeviceSignInState::Expired as u8,
+                DeviceSignInState::Denied as u8,
+                DeviceSignInState::Cancelled as u8,
+                DeviceSignInState::NetworkTrouble as u8,
+                DeviceSignInState::Failed as u8,
             ],
         ];
         for list in lists {

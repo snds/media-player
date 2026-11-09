@@ -209,6 +209,31 @@ impl<T: Transport> ApiClient<T> {
         Ok(tokens)
     }
 
+    /// Starts signing in with a code (RFC 8628, CORE-023): the server gives the short code to
+    /// show, the address to show it with, and the secret `device_code` to poll with, which
+    /// must never be shown or written down. Needs no token.
+    pub fn start_device_code(
+        &self,
+        request: &api::StartDeviceCodeRequest,
+    ) -> Result<api::StartedDeviceCode, ApiError> {
+        let r = self.call(&api::START_DEVICE_CODE, &[], &[], Some(body(request)?))?;
+        decode(&r)
+    }
+
+    /// Asks once whether someone approved this device. Approval gives the token pair, once;
+    /// this client does not start using it, because the caller hands it on. Waiting, too fast,
+    /// denied and expired come back as `ApiError::Problem` with `400` and the codes
+    /// `DEVICE.AUTHORIZATION_PENDING`, `DEVICE.SLOW_DOWN`, `DEVICE.ACCESS_DENIED` and
+    /// `DEVICE.CODE_EXPIRED`. The caller decides when to ask again, so give this client a
+    /// policy of one try.
+    pub fn poll_device_code(&self, device_code: &str) -> Result<api::TokenSet, ApiError> {
+        let request = api::PollDeviceCodeRequest {
+            device_code: device_code.to_owned(),
+        };
+        let r = self.call(&api::POLL_DEVICE_CODE, &[], &[], Some(body(&request)?))?;
+        decode(&r)
+    }
+
     /// Who the caller is and what they may do.
     pub fn session(&self) -> Result<api::Session, ApiError> {
         let r = self.call(&api::GET_SESSION, &[], &[], None)?;
