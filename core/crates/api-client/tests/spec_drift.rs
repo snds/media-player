@@ -185,6 +185,7 @@ fn every_example_in_the_spec_reads_into_the_generated_types() {
         ProbeStatus,
         Problem,
         Profile,
+        ProfileSettingsChanged,
         PullReply,
         PushReply,
         PushRequest,

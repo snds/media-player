@@ -1,4 +1,4 @@
-core-abi 2.11
+core-abi 2.12
 == core_api.swift
 import Foundation
 #if canImport(core_apiFFI)
@@ -1613,6 +1613,8 @@ public enum ErrorCode: UInt16, Equatable, Hashable {
     case signInEnded = 94
     case policyOutsideTimeWindow = 95
     case deviceSignInUnavailable = 96
+    case profileQualityAboveLimit = 97
+    case profileSettingLocked = 98
 }
 #if compiler(>=6)
 extension ErrorCode: Sendable {}
@@ -1721,6 +1723,8 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
         case 94: return .signInEnded
         case 95: return .policyOutsideTimeWindow
         case 96: return .deviceSignInUnavailable
+        case 97: return .profileQualityAboveLimit
+        case 98: return .profileSettingLocked
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -1918,6 +1922,10 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
             writeInt(&buf, Int32(95))
         case .deviceSignInUnavailable:
             writeInt(&buf, Int32(96))
+        case .profileQualityAboveLimit:
+            writeInt(&buf, Int32(97))
+        case .profileSettingLocked:
+            writeInt(&buf, Int32(98))
         }
     }
 }

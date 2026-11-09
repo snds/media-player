@@ -49,7 +49,8 @@ pub(crate) struct EventTicket {
 pub(crate) struct ServerEvent {
     /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,
     /// `library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`,
-    /// `playback.session_changed` or `server.health_changed`. Each fills one member of `data`.
+    /// `playback.session_changed`, `server.health_changed` or `profile.settings_changed`. Each fills
+    /// one member of `data`.
     #[serde(rename = "type")]
     pub event_type: &'static str,
     /// The version of this type's `data`. It changes only when a change would break a reader.
@@ -93,6 +94,22 @@ pub(crate) struct EventData {
     /// For `server.health_changed`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub health: Option<ServerHealthChanged>,
+    /// For `profile.settings_changed`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile_settings: Option<ProfileSettingsChanged>,
+}
+
+/// A profile's personal settings were saved on another device (SRV-294). Only devices of the account
+/// the profile belongs to get it, and only those that may read that profile's settings: the profile's
+/// own devices, and the account's devices that manage its profiles. Fetch
+/// `GET /api/v1/profiles/{profile_id}/settings` again: this names the profile, nothing more.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({"profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ", "by_device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ"}))]
+pub(crate) struct ProfileSettingsChanged {
+    /// The profile.
+    pub profile_id: String,
+    /// The device that saved them.
+    pub by_device_id: String,
 }
 
 /// A server health check changed status (SRV-048). Only accounts that manage the server get it,

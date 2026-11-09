@@ -325,3 +325,75 @@ impl Auth {
         Ok(())
     }
 }
+
+/// How much of a profile's personal settings (SRV-294) a caller may change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettingsAccess {
+    /// All of them.
+    All,
+    /// Only how subtitles look: a child on its own profile. Everything else on a child's profile
+    /// (the quality ceiling, the languages, anything a newer app adds) is set by whoever manages the
+    /// profile, so to the child it's locked.
+    SubtitleStyleOnly,
+}
+
+/// A profile whose settings a caller may reach, and how far.
+#[derive(Debug, Clone)]
+pub struct SettingsTarget {
+    /// The profile.
+    pub profile: ProfileRow,
+    /// The role of the account it belongs to, for its default limits.
+    pub account_role: Role,
+    /// What the caller may change.
+    pub access: SettingsAccess,
+}
+
+impl Auth {
+    /// Whether this caller may read (`write` false) or change a profile's personal settings, and how
+    /// far. Its own profile, from any device on it: reading needs nothing more than being signed in,
+    /// and changing needs the right to sync its own profile, which a tool's token lacks. A child gets
+    /// [`SettingsAccess::SubtitleStyleOnly`]. Any other profile needs the right to manage it: its own
+    /// account's other profiles with a full sign-in, a child's account's for its parent, or an
+    /// account an owner or admin manages. Everything else, and a profile that doesn't exist, is
+    /// `NotFound`, so a refusal doesn't say the profile is there.
+    pub async fn settings_target(
+        &self,
+        principal: &Principal,
+        profile_id: &str,
+        write: bool,
+    ) -> Result<SettingsTarget, AuthError> {
+        let profile = self
+            .db
+            .profile(profile_id)
+            .await?
+            .ok_or(AuthError::NotFound)?;
+        let owner = self
+            .db
+            .user(&profile.user_id)
+            .await?
+            .ok_or(AuthError::NotFound)?;
+        let account_role = Role::parse(&owner.role)
+            .ok_or_else(|| AuthError::Internal("a stored role isn't known".into()))?;
+        let needed = if write {
+            Permission::SyncOwnProfile
+        } else {
+            Permission::UseOwnSession
+        };
+        let access = if profile.id == principal.profile_id && principal.allows(needed) {
+            if principal.is_child_profile {
+                SettingsAccess::SubtitleStyleOnly
+            } else {
+                SettingsAccess::All
+            }
+        } else if self.may_manage_profiles_of(principal, &owner).await? {
+            SettingsAccess::All
+        } else {
+            return Err(AuthError::NotFound);
+        };
+        Ok(SettingsTarget {
+            profile,
+            account_role,
+            access,
+        })
+    }
+}

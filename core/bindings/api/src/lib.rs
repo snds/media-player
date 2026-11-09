@@ -81,10 +81,13 @@ pub use types::*;
 /// the new enum `DeviceSignInState`, and `ErrorCode::DeviceSignInUnavailable`, each at the end,
 /// and on the Swift and Kotlin handle `startDeviceSignIn` and `cancelDeviceSignIn`.
 ///
-/// 2.11 added the metadata cache (CORE-031): `Action::RefreshCatalogue` and
+/// 2.11 added `ErrorCode::ProfileQualityAboveLimit` and `ErrorCode::ProfileSettingLocked`, at the
+/// end: a profile's personal settings, kept on the server (SRV-294).
+///
+/// 2.12 added the metadata cache (CORE-031): `Action::RefreshCatalogue` and
 /// `Action::SwitchProfile`, `ScreenId::Catalogue`, `ViewState::Catalogue`, each at the end, and the
 /// new enum `CatalogueQuery`.
-pub const CORE_ABI: &str = "2.11";
+pub const CORE_ABI: &str = "2.12";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

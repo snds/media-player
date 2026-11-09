@@ -139,6 +139,18 @@ impl ApiError {
         error.retryable = true;
         error
     }
+
+    /// The stable code, for unit tests.
+    #[cfg(test)]
+    pub(crate) fn code(&self) -> &'static str {
+        self.code
+    }
+
+    /// The rejected fields, for unit tests.
+    #[cfg(test)]
+    pub(crate) fn field_errors(&self) -> &[FieldError] {
+        &self.errors
+    }
 }
 
 impl From<DbError> for ApiError {

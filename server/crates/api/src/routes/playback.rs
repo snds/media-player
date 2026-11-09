@@ -53,6 +53,7 @@ use crate::playback::{
     ProbeFailure, Slot, StartFacts, VideoConversion, VideoWork,
 };
 use crate::problem::{ApiError, Problem};
+use crate::profile_settings::{audio_track_for, play_defaults};
 
 /// How long to tell a client to wait while the self-test runs.
 const RETRY_WHILE_TESTING_SECS: u64 = 5;
@@ -81,7 +82,10 @@ pub(crate) struct StartPlaybackRequest {
     #[schema(value_type = Object)]
     pub capabilities: DeviceCaps,
     /// What the person chose, in the serde form of `core_decision::UserChoice`, all its fields. Left out,
-    /// the defaults. An alternative in the answer carries the choice that gives it.
+    /// the defaults. An alternative in the answer carries the choice that gives it. With no
+    /// `quality_cap_kbps`, the profile's saved quality ceiling applies, and with no `audio_track`, the
+    /// first track in its saved audio language when the file's default isn't in it
+    /// (`GET /api/v1/profiles/{profile_id}/settings`).
     #[serde(default)]
     #[schema(value_type = Option<Object>)]
     pub choice: UserChoice,
@@ -684,6 +688,20 @@ async fn start(
         })?;
     let limits = limits_of(&state, &caller).await?;
     let client_asked_to_convert = body.choice.convert_video;
+    // The profile's saved settings fill in what the client didn't choose (SRV-294).
+    let mut choice = body.choice;
+    if choice.quality_cap_kbps.is_none() || choice.audio_track.is_none() {
+        let stored = state.db.profile_settings(&caller.profile_id).await?;
+        let defaults = play_defaults(stored.as_deref(), limits.max_bitrate_kbps);
+        if choice.quality_cap_kbps.is_none() {
+            choice.quality_cap_kbps = defaults.quality_cap_kbps;
+        }
+        if choice.audio_track.is_none() {
+            choice.audio_track = defaults
+                .audio_language
+                .and_then(|language| audio_track_for(&language, &facts.media));
+        }
+    }
     let request = Request {
         versions: vec![Version {
             id: file.id.clone(),
@@ -698,7 +716,7 @@ async fn start(
             measured_kbps: body.measured_kbps,
         },
         server: known.abilities.clone(),
-        choice: body.choice,
+        choice,
         subtitle_settings: Default::default(),
     };
     let run = Run {

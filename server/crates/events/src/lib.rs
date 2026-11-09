@@ -73,6 +73,16 @@ pub enum Event {
         /// Its new status, in the API's words for that check.
         status: &'static str,
     },
+    /// A profile's personal settings were saved (SRV-294). Only the account the profile belongs to
+    /// hears of it, on devices that may read that profile's settings.
+    ProfileSettingsChanged {
+        /// The account the profile belongs to.
+        user_id: String,
+        /// The profile.
+        profile_id: String,
+        /// The device that saved them.
+        by_device_id: String,
+    },
 }
 
 /// A server health check, one card on the admin overview.
