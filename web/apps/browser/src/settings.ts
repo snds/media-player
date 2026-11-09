@@ -12,27 +12,37 @@ import type { ApiClient, components } from '@web/api';
 import { readThemeChoice, type ThemeChoice } from '@web/ui/mode';
 import type { StorageLike } from './session';
 
+// How subtitles look is drawn by subtitle-style.css, with Warm Cinema's tokens only (WEB-055), the same in
+// the preview here and over the film in the player. The names are the person's words; the sheet says which
+// token each one is drawn with, until DS-023 gives subtitles tokens of their own.
 export const TEXT_SIZES = [
-  { value: 'small', label: 'Small', percent: 75 },
-  { value: 'medium', label: 'Medium', percent: 100 },
-  { value: 'large', label: 'Large', percent: 150 },
-  { value: 'largest', label: 'Largest', percent: 200 },
+  { value: 'small', label: 'Small' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'large', label: 'Large' },
+  { value: 'largest', label: 'Largest' },
 ] as const;
 
-// These are the person's choice of how subtitles look over the film, not the app's theme, so they're
-// plain colour names rather than design tokens. DS-023 will add subtitle tokens; these then map onto them.
 export const TEXT_COLOURS = [
-  { value: 'white', label: 'White', css: 'white' },
-  { value: 'yellow', label: 'Yellow', css: 'yellow' },
-  { value: 'cyan', label: 'Cyan', css: 'cyan' },
-  { value: 'black', label: 'Black', css: 'black' },
+  { value: 'white', label: 'White' },
+  { value: 'yellow', label: 'Yellow' },
+  { value: 'cyan', label: 'Cyan' },
+  { value: 'black', label: 'Black' },
 ] as const;
 
 export const BACKGROUNDS = [
-  { value: 'none', label: 'None', css: 'transparent' },
-  { value: 'see-through', label: 'Dark, see-through', css: 'rgb(0 0 0 / 0.6)' },
-  { value: 'solid', label: 'Solid black', css: 'black' },
-  { value: 'light', label: 'Solid white', css: 'white' },
+  { value: 'none', label: 'None' },
+  { value: 'see-through', label: 'Dark, see-through' },
+  { value: 'solid', label: 'Solid black' },
+  { value: 'light', label: 'Solid white' },
+] as const;
+
+/**
+ * Where on the picture subtitles sit. Kept on the server inside `subtitles` as `position`, a field the server
+ * doesn't know and keeps as it came (SRV-294), and written only once someone moves them from the bottom.
+ */
+export const POSITIONS = [
+  { value: 'bottom', label: 'Bottom' },
+  { value: 'top', label: 'Top' },
 ] as const;
 
 export const EDGES = [
@@ -87,6 +97,7 @@ export type TextSize = (typeof TEXT_SIZES)[number]['value'];
 export type TextColour = (typeof TEXT_COLOURS)[number]['value'];
 export type Background = (typeof BACKGROUNDS)[number]['value'];
 export type Edge = (typeof EDGES)[number]['value'];
+export type Position = (typeof POSITIONS)[number]['value'];
 /**
  * `auto`, or a ceiling in kbps as digits. Usually one of QUALITIES, but another device, or a limit lowered
  * after a save, can leave any value from 100 to 1000000 on the server, and it's kept as it is.
@@ -115,6 +126,7 @@ export interface SubtitleStyle {
   colour: TextColour;
   background: Background;
   edge: Edge;
+  position: Position;
 }
 
 export interface Settings {
@@ -129,7 +141,7 @@ export interface Settings {
 }
 
 export const DEFAULTS: Settings = {
-  subtitles: { size: 'medium', colour: 'white', background: 'see-through', edge: 'none' },
+  subtitles: { size: 'medium', colour: 'white', background: 'see-through', edge: 'none', position: 'bottom' },
   quality: 'auto',
   audioLanguage: '',
   subtitleLanguage: '',
@@ -165,6 +177,7 @@ export function readSettings(value: unknown): Settings {
       colour: oneOf(TEXT_COLOURS, s['colour'], DEFAULTS.subtitles.colour),
       background: oneOf(BACKGROUNDS, s['background'], DEFAULTS.subtitles.background),
       edge: oneOf(EDGES, s['edge'], DEFAULTS.subtitles.edge),
+      position: oneOf(POSITIONS, s['position'], DEFAULTS.subtitles.position),
     },
     quality: isQuality(v['quality']) ? v['quality'] : DEFAULTS.quality,
     audioLanguage: lang(v['audioLanguage']),
@@ -217,13 +230,16 @@ export function toServer(settings: Settings, base: Doc, styleOnly = false): Doc 
   const doc = JSON.parse(JSON.stringify(base)) as Doc;
   const version = doc['version'];
   doc['version'] = typeof version === 'number' && Number.isInteger(version) && version >= 1 ? version : 1;
-  doc['subtitles'] = {
+  const style: Doc = {
     ...(isDoc(doc['subtitles']) ? doc['subtitles'] : {}),
     size: settings.subtitles.size,
     colour: settings.subtitles.colour,
     background: toServerBackground(settings.subtitles.background),
     edge: settings.subtitles.edge,
   };
+  // Written once someone has moved them, so a profile that never did keeps the server's document as it was.
+  if (settings.subtitles.position !== 'bottom' || 'position' in style) style['position'] = settings.subtitles.position;
+  doc['subtitles'] = style;
   if (!styleOnly) {
     doc['quality_cap_kbps'] = settings.quality === 'auto' ? null : Number(settings.quality);
     doc['audio_language'] = settings.audioLanguage || null;
@@ -235,7 +251,7 @@ export function toServer(settings: Settings, base: Doc, styleOnly = false): Doc 
 }
 
 const KNOWN_TOP = ['version', 'subtitles', 'quality_cap_kbps', 'audio_language', 'subtitle_language', 'appearance'];
-const KNOWN_STYLE = ['size', 'colour', 'background', 'edge'];
+const KNOWN_STYLE = ['size', 'colour', 'background', 'edge', 'position'];
 
 /**
  * Whether the server has nothing saved for the profile. It answers a profile that never saved with the
@@ -409,38 +425,17 @@ export class SettingsStore {
   }
 }
 
-/** The text-shadow for an edge, scaled to the text with `em`, in the text's opposite tone. */
-function edgeShadow(edge: Edge, colour: TextColour): string {
-  const dark = colour === 'black' ? 'white' : 'black';
-  const light = colour === 'black' ? 'black' : 'white';
-  switch (edge) {
-    case 'outline':
-      return [`0.06em 0 ${dark}`, `-0.06em 0 ${dark}`, `0 0.06em ${dark}`, `0 -0.06em ${dark}`].join(', ');
-    case 'shadow':
-      return `0.08em 0.08em 0.12em ${dark}`;
-    case 'raised':
-      return `-0.04em -0.04em 0 ${light}, 0.06em 0.06em 0 ${dark}`;
-    case 'depressed':
-      return `0.04em 0.04em 0 ${light}, -0.06em -0.06em 0 ${dark}`;
-    default:
-      return 'none';
-  }
-}
-
 /**
- * The CSS for subtitles in this style: the preview draws with it, and it's what a cue layer would use
- * (`::cue` for the browser's own WebVTT drawing, or WEB-055's renderer). Font size is a percentage of what
- * the subtitle text would otherwise be.
+ * How subtitles in this style are drawn: data attributes that subtitle-style.css draws with Warm Cinema's
+ * tokens. The preview here wears them, and so does the player's <video>, whose `::cue` takes them.
  */
-export function subtitleCss(style: SubtitleStyle): { 'font-size': string; color: string; 'background-color': string; 'text-shadow': string } {
-  const size = TEXT_SIZES.find((s) => s.value === style.size) ?? TEXT_SIZES[1];
-  const colour = TEXT_COLOURS.find((c) => c.value === style.colour) ?? TEXT_COLOURS[0];
-  const background = BACKGROUNDS.find((b) => b.value === style.background) ?? BACKGROUNDS[1];
+export function cueAttributes(style: SubtitleStyle): Record<'data-cue-size' | 'data-cue-colour' | 'data-cue-background' | 'data-cue-edge' | 'data-cue-position', string> {
   return {
-    'font-size': `${size.percent}%`,
-    color: colour.css,
-    'background-color': background.css,
-    'text-shadow': edgeShadow(style.edge, style.colour),
+    'data-cue-size': style.size,
+    'data-cue-colour': style.colour,
+    'data-cue-background': style.background,
+    'data-cue-edge': style.edge,
+    'data-cue-position': style.position,
   };
 }
 

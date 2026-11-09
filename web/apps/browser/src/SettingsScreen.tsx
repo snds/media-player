@@ -27,11 +27,13 @@ import {
   qualityOptions,
   SettingsError,
   SettingsStore,
-  subtitleCss,
+  cueAttributes,
+  POSITIONS,
   TEXT_COLOURS,
   TEXT_SIZES,
   type Background,
   type Edge,
+  type Position,
   type Quality,
   type Settings,
   type SettingsErrors,
@@ -41,6 +43,7 @@ import {
   type TextSize,
 } from './settings';
 import './settings.css';
+import './subtitle-style.css';
 
 export interface SettingsScreenProps {
   owner: SettingsOwner;
@@ -158,7 +161,7 @@ export function SettingsScreen(props: SettingsScreenProps): JSX.Element {
   };
   const setStyle = (patch: Partial<SettingsForm['subtitles']>) => set({ subtitles: { ...form().subtitles, ...patch } });
   // The preview follows the form, saved or not.
-  const preview = createMemo(() => subtitleCss(form().subtitles));
+  const preview = createMemo(() => cueAttributes(form().subtitles));
 
   /** Puts a refusal beside its field and focuses that field, or above the buttons when it has none. */
   const refused = (error: unknown) => {
@@ -238,8 +241,8 @@ export function SettingsScreen(props: SettingsScreenProps): JSX.Element {
         {props.shared ? " Nothing about them is kept in this shared computer's browser." : ''}
       </p>
       <p class="app__body">
-        When a film starts, the server plays it at your quality and in your audio language. This browser's player
-        doesn't draw subtitles of its own yet, so the subtitle style and language are kept ready for when it does.
+        When a film starts, the server plays it at your quality and in your audio language, and picks subtitles in
+        your subtitle language. The player draws them in the style you choose here.
       </p>
       <Show when={state() === 'loading'}>
         <p class="app__status">Loading your settings…</p>
@@ -297,18 +300,19 @@ export function SettingsScreen(props: SettingsScreenProps): JSX.Element {
             >
               <For each={EDGES}>{(o) => <option value={o.value}>{o.label}</option>}</For>
             </Select>
+            <Select
+              label="Position"
+              hint="Where they sit on the picture."
+              id="settings-position"
+              value={form().subtitles.position}
+              onChange={(e) => setStyle({ position: e.currentTarget.value as Position })}
+            >
+              <For each={POSITIONS}>{(o) => <option value={o.value}>{o.label}</option>}</For>
+            </Select>
             <figure class="app__subtitle-preview" aria-labelledby="settings-preview-caption">
-              <div class="app__subtitle-stage">
-                <span
-                  class="app__subtitle-sample"
-                  data-testid="subtitle-sample"
-                  style={{
-                    'font-size': preview()['font-size'],
-                    color: preview().color,
-                    'background-color': preview()['background-color'],
-                    'text-shadow': preview()['text-shadow'],
-                  }}
-                >
+              {/* On the picture, which is dark in every look, so it's drawn with Cinema's tokens (subtitle-style.css). */}
+              <div class="app__subtitle-stage" data-theme="cinema">
+                <span class="app__subtitle-sample" data-testid="subtitle-sample" {...preview()}>
                   This is how subtitles will look.
                 </span>
               </div>
