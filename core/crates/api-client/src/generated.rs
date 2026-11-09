@@ -1024,6 +1024,9 @@ pub struct PlaybackAnswer {
     pub session_id: Option<String>,
     /// Whether anything can play.
     pub status: PlaybackStatus,
+    /// Every subtitle track the film offers, with a WebVTT URL for each the server can give once a session started. Which one shows is `plan.subtitles`, and `chosen` here. With nothing picked in `choice`, the profile's saved `subtitle_language` picks one, or else a forced track in the sound's language. Always sent. Not required, so a client keeps reading a server from before SRV-100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subtitles: Option<Vec<PlaybackSubtitle>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub urls: Option<PlaybackUrls>,
 }
@@ -1168,6 +1171,53 @@ pub enum PlaybackStatus {
     Ready,
     #[serde(rename = "unplayable")]
     Unplayable,
+    /// A value this client doesn't know yet. The server may add values.
+    #[serde(other)]
+    Other,
+}
+
+/// One subtitle track the film offers (SRV-100): its own, then any files beside it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlaybackSubtitle {
+    /// A file beside the film rather than a track inside it.
+    pub beside: bool,
+    /// The plan shows this one.
+    pub chosen: bool,
+    /// Its own format: `srt`, `ass`, `webvtt`, `mov_text`, `ttml`, `cea608`, `pgs`, `vobsub`, `dvb` or `other`.
+    pub format: String,
+    /// Send `{"Track": id}` as `choice.subtitles` to pick it. A track inside the film keeps its stream index. A file beside it is numbered from 10000, and the number holds only for this start.
+    pub id: u32,
+    /// It's inside what `play` sends, the original file, so a player can show it from there. Anything else reaches a player only from `url`.
+    pub in_play: bool,
+    /// The film says to show it when nothing else is chosen. Never set for a file beside the film.
+    pub is_default: bool,
+    /// Shown only for the parts of the dialogue in another language.
+    pub is_forced: bool,
+    /// It describes sounds too, for people who are deaf or hard of hearing (SDH).
+    pub is_hearing_impaired: bool,
+    /// Text or pictures.
+    pub kind: PlaybackSubtitleKind,
+    /// Its language tag, such as `en` or `pt-BR`, if it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    /// `url` with the session's signed link, like `signed_play`, for a player that can't send a header.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signed_url: Option<String>,
+    /// Its title, as the film names it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// Where to get it as WebVTT (`text/vtt`, UTF-8), with the bearer token. Only when a session started and the server can give this track: never for pictures, and for a track inside the film only when the server has FFmpeg.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+/// What a subtitle track is made of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PlaybackSubtitleKind {
+    #[serde(rename = "text")]
+    Text,
+    #[serde(rename = "image")]
+    Image,
     /// A value this client doesn't know yet. The server may add values.
     #[serde(other)]
     Other,

@@ -91,7 +91,10 @@ pub use types::*;
 /// 2.13 added the remote-control error codes, at the end (SRV-023): `ErrorCode::RemoteTargetGone`,
 /// `RemoteTargetNotListening`, `RemoteNotAllowed`, `RemoteTargetOutsideTimeWindow`,
 /// `RemoteTargetCantPlay`, `RemoteNoAnswer`, `RemoteCommandFailed` and `RemoteCommandNotFound`.
-pub const CORE_ABI: &str = "2.13";
+///
+/// 2.14 added the subtitle error codes, at the end (SRV-100): `ErrorCode::SubtitleImageOnly` and
+/// `ErrorCode::SubtitleUnreadable`.
+pub const CORE_ABI: &str = "2.14";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.
