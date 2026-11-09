@@ -5,8 +5,9 @@
 
 use core_api::core_facade;
 use core_api::{
-    Action, ChannelSettings, Core, CoreConfig, CoreError, DirectCall, DirectReply, EventChannel,
-    ScreenChange, ScreenId, TimeSource, ViewState, open_event_channel,
+    Action, ChannelSettings, Core, CoreConfig, CoreError, DeviceSignInSettings, DirectCall,
+    DirectReply, EventChannel, ScreenChange, ScreenId, TimeSource, ViewState, open_event_channel,
+    start_device_sign_in,
 };
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -153,6 +154,37 @@ impl CoreHandle {
             after,
         )?);
         Ok(())
+    }
+
+    /// Starts signing in with a code to `server_url` (CORE-023, RFC 8628), as the device
+    /// `device_name`, which the person approving sees. It returns at once. The `DeviceSignIn`
+    /// screen then shows the code to put on screen and where it stands, and listeners hear of
+    /// each change, from the core's own thread. On approval the core is signed in as after
+    /// `Action.signedIn`, with the refresh token in the secure store (`useSecureStore`). A
+    /// sign-in by code already running is stopped first.
+    pub fn start_device_sign_in(&self, server_url: String, device_name: String) {
+        let core = Arc::downgrade(&self.core);
+        let listeners = Arc::clone(&self.listeners);
+        // Weak, so a sign-in still waiting never keeps the core alive.
+        let after = Arc::new(move || {
+            if let Some(core) = core.upgrade() {
+                notify(&core, &listeners);
+            }
+        });
+        start_device_sign_in(
+            &self.core,
+            server_url,
+            device_name,
+            DeviceSignInSettings::default(),
+            after,
+        );
+    }
+
+    /// Stops the sign-in by code that is running, if any: the `DeviceSignIn` screen shows
+    /// `cancelled`, and nothing more goes to the server for it.
+    pub fn cancel_device_sign_in(&self) {
+        self.core.cancel_device_sign_in();
+        self.notify();
     }
 
     /// Closes the event channel, if one runs, and waits for its thread to end.

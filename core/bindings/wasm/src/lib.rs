@@ -228,6 +228,24 @@ impl CoreHandle {
         Ok(())
     }
 
+    /// Signing in with a code (CORE-023) isn't in the WebAssembly build yet: it has no threads
+    /// to poll from and no network of its own. This shows that on the `DeviceSignIn` screen, as
+    /// `failed` with `CORE.DEVICE_SIGN_IN_UNAVAILABLE`, so an app reading that screen shows
+    /// something true. The arguments are those of the native call.
+    #[wasm_bindgen(js_name = startDeviceSignIn)]
+    pub fn start_device_sign_in(&self, _server_url: String, _device_name: String) {
+        self.shared.core.device_sign_in_unavailable();
+        self.shared.notify();
+    }
+
+    /// Stops a sign-in by code, if one runs. Here none ever does; it is here so the call is the
+    /// same on every host.
+    #[wasm_bindgen(js_name = cancelDeviceSignIn)]
+    pub fn cancel_device_sign_in(&self) {
+        self.shared.core.cancel_device_sign_in();
+        self.shared.notify();
+    }
+
     /// `onChanges` receives a `ScreenChange[]` as JSON.
     pub fn listen(&self, on_changes: Function) {
         self.shared.listeners.borrow_mut().push(on_changes);

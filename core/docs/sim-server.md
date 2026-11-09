@@ -72,13 +72,22 @@ Since CORE-159 the fake keeps a sync log, like the server: pushes are stored onc
 
 A refresh keeps the device and its sync numbers, as the server does, and signing out stops the device's refresh token as well as its access token. Tests change the tokens with `sim.api.expire_access_tokens()`, after which every access token issued so far gets `401 AUTH.TOKEN_EXPIRED` while its refresh token still works, and `sim.api.revoke_refresh_tokens()`, after which every refresh token issued so far gets `401 AUTH.TOKEN_REVOKED`, as when an admin signs the device out.
 
+## Signing in with a code (CORE-023)
+
+`POST /api/v1/device-codes` and `POST /api/v1/device-codes/token` behave like the server's (SRV-033, RFC 8628). A start gives a new `mpd_…` device code and an eight-letter user code such as `BCDF-GHJK`, with the spec example's `verification_uri` and the code filled into `verification_uri_complete`. A poll sooner than the code's interval is told `DEVICE.SLOW_DOWN` and the interval grows by 5 s; otherwise it is `DEVICE.AUTHORIZATION_PENDING` until someone answers. Approval gives a new device's token pair once, after which the code counts as expired; a denied code is `DEVICE.ACCESS_DENIED`; an expired, used or made-up code is `DEVICE.CODE_EXPIRED`. Tests drive it through `sim.api`:
+
+- `set_pairing_timing(PairingTiming { interval_secs, expires_in_secs, second })` sets what new codes say and how long one of their seconds really is, so a test never waits 5 s. The default is the spec example's 5 s and 600 s, in real seconds.
+- `user_codes()` lists the codes started; `approve_device_code(code)` and `deny_device_code(code)` answer one, as the web app's page does (false if it isn't waiting, or has run out).
+- `expire_device_codes()` runs out every code now; `slow_down_next(n)` tells the next `n` polls to slow down whatever their timing.
+- `use_plain_device_codes()` makes device codes without the `mpd_` mark, so a test can tell the core blanks them by value.
+
 ## Playback progress
 
 `PUT /api/v1/playback/sessions/{id}/progress` behaves like the server's (SRV-292). A session belongs to the profile of the token that started it; the fake has one account, so the profile stands for account and profile. Only that profile may report, and to anyone else the session answers `404 PLAYBACK.SESSION_NOT_FOUND`, the same as a missing or stopped one. A position past the film's end (the example `MediaFile`'s `duration_ms`, 60 s) counts as the end. A state other than `playing`, `paused` or `buffering`, or a missing field, is `400`. Tests read what a session's player last said with `sim.api.progress(id)`, and get a token for another profile with `sim.api.other_profile_token()`.
 
 ## What it doesn't do yet
 
-- Only the 16 calls the client covers. Media routes, devices and admin calls get `404`.
+- Only the 18 calls the client covers. Media routes, devices and admin calls get `404`; approving or denying a code is a test call, not a route.
 - Plain HTTP only, like the client. No TLS.
 - Library lists are one page. `limit` and `cursor` are accepted and ignored there.
 - No 50k-item library (CORE-091), server restart or clock skew yet.

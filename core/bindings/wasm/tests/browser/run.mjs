@@ -242,3 +242,15 @@ test("a browser without Web Locks runs in memory rather than risk two writers", 
   assert.ok(!(await t(p, "databases")).includes("nolocks"), "nothing was written");
   await context.close();
 });
+
+test("signing in with a code says it isn't in this build yet", async () => {
+  const context = await browser.newContext();
+  const p = await page(context);
+  await t(p, "open", { storage: "memory" });
+  const screen = await t(p, "deviceSignIn");
+  assert.equal(screen.type, "deviceSignIn");
+  assert.equal(screen.state, "failed");
+  assert.equal(screen.problem.code, "deviceSignInUnavailable");
+  assert.equal(screen.userCode, null);
+  await context.close();
+});

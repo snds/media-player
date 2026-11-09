@@ -315,6 +315,11 @@ macro_rules! error_catalogue {
             // Policy (SRV-037). A child's profile is outside the time windows a grown-up set for it,
             // so its libraries, search, home and playback answer 403 with this. Sent from a `403`.
             PolicyOutsideTimeWindow = 95, "POLICY.OUTSIDE_TIME_WINDOW", ServerProblem, Blocking, false, AskAdmin, Everyone;
+
+            // Made by the core (CORE-023). This build of the core can't sign in with a code: the
+            // WebAssembly build has no threads to poll from and no network of its own. The app
+            // signs in another way, or runs the code flow itself, and sends `SignedIn`.
+            DeviceSignInUnavailable = 96, "CORE.DEVICE_SIGN_IN_UNAVAILABLE", Core, Blocking, false, UpdateApp, Everyone;
         }
     };
 }

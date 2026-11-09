@@ -144,6 +144,12 @@ export interface WasmCoreHandle {
   invoke(method: string, argsJson: string): Promise<string>;
   listen(onChanges: (changesJson: string) => void): void;
   useSecureStore?(store: SecureStore): void;
+  /**
+   * Signing in with a code (CORE-023). The WebAssembly build can't poll yet, so this shows
+   * `failed` with `CORE.DEVICE_SIGN_IN_UNAVAILABLE` on the `deviceSignIn` screen.
+   */
+  startDeviceSignIn?(serverUrl: string, deviceName: string): void;
+  cancelDeviceSignIn?(): void;
 }
 
 /**

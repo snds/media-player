@@ -11,6 +11,7 @@ _Written 2026-11-07. Code: [`core/crates/api-client`](../crates/api-client)._
 ## What it covers
 
 - Sign-in with a password, refresh, the session and sign-out. The client keeps the access token in memory and sends it as `Authorization: Bearer`. With a refresher it refreshes by itself (below); the refresh token is kept only through a `TokenKeeper`, which the facade puts over the app's secure storage (CORE-024).
+- Signing in with a code (RFC 8628, CORE-023): `start_device_code` and `poll_device_code`. A poll that isn't approved yet comes back as a `400` problem with its `DEVICE.*` code, and the caller decides when to ask again, so the facade gives this client a policy of one try. The approved pair is returned, not used: the facade hands it to the CORE-024 path ([sync-rules.md](sync-rules.md) section 17).
 - The server's discovery document.
 - Libraries, one library, and a library's files. The server has no item model yet.
 - Starting playback with `core_capabilities::DeviceCaps` and an optional `core_decision::UserChoice`, and stopping it.

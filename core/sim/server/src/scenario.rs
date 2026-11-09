@@ -32,6 +32,8 @@ pub const COVERED: &[&str] = &[
     "pull_sync_events",
     "push_sync_events",
     "create_sync_device_id",
+    "start_device_code",
+    "poll_device_code",
 ];
 
 /// How long a ticket from the fake works, like the server's.
@@ -169,6 +171,52 @@ struct State {
     /// The access token issued with each refresh token, so a refresh keeps the device's sync
     /// numbers, as the server does.
     pairs: BTreeMap<String, String>,
+    /// Sign-ins by code, by their secret `device_code` (CORE-023).
+    pairings: BTreeMap<String, Pairing>,
+    pairing_timing: PairingTiming,
+    /// Polls still to be told `DEVICE.SLOW_DOWN` whatever their timing.
+    slow_downs: u32,
+    /// Device codes without the `mpd_` mark, so a test can tell they are blanked by value.
+    plain_device_codes: bool,
+}
+
+/// How the fake times sign-in by code. The server gives 5 s between polls and 600 s in all;
+/// a test makes a "second" shorter so it never waits long.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PairingTiming {
+    pub interval_secs: i64,
+    pub expires_in_secs: i64,
+    /// How long one of those seconds really is.
+    pub second: Duration,
+}
+
+impl Default for PairingTiming {
+    fn default() -> PairingTiming {
+        let started = example("StartedDeviceCode");
+        PairingTiming {
+            interval_secs: started["interval_secs"].as_i64().unwrap_or(5),
+            expires_in_secs: started["expires_in_secs"].as_i64().unwrap_or(600),
+            second: Duration::from_secs(1),
+        }
+    }
+}
+
+/// Where one sign-in by code stands, as the server keeps it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Answered {
+    Waiting,
+    Approved,
+    Denied,
+}
+
+#[derive(Clone, Debug)]
+struct Pairing {
+    user_code: String,
+    answered: Answered,
+    expires: Instant,
+    /// Grows by 5 s at each `DEVICE.SLOW_DOWN`, as the server's does.
+    interval_secs: i64,
+    last_poll: Option<Instant>,
 }
 
 /// One device, as sync sees it.
@@ -320,6 +368,10 @@ impl FakeApi {
                 next_sync_device: kept_who().devices[0] + 1,
                 sync_log: Vec::new(),
                 pairs: BTreeMap::from([(kept_tokens().1, kept_tokens().0)]),
+                pairings: BTreeMap::new(),
+                pairing_timing: PairingTiming::default(),
+                slow_downs: 0,
+                plain_device_codes: false,
             }),
             violations: Mutex::new(Vec::new()),
             events: Arc::new(EventHub::new(spec)),
@@ -513,6 +565,8 @@ impl FakeApi {
                 Answer::ok(201, t)
             }
             "pull_sync_events" => pull_sync(state, n, seen),
+            "start_device_code" => start_pairing(state, n, seen),
+            "poll_device_code" => poll_pairing(state, n, seen),
             "list_libraries" => {
                 let items = if has_library {
                     vec![example("Library")]
@@ -777,6 +831,83 @@ impl FakeApi {
             .extend(std::mem::take(&mut tokens.refresh_ok));
     }
 
+    /// How sign-ins by code started from now on are timed (CORE-023).
+    pub fn set_pairing_timing(&self, timing: PairingTiming) {
+        self.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .pairing_timing = timing;
+    }
+
+    /// The short codes of every sign-in by code started so far, oldest first.
+    pub fn user_codes(&self) -> Vec<String> {
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut codes: Vec<(String, String)> = state
+            .pairings
+            .iter()
+            .map(|(device, p)| (device.clone(), p.user_code.clone()))
+            .collect();
+        // Device codes carry the order they were made in.
+        codes.sort();
+        codes.into_iter().map(|(_, user)| user).collect()
+    }
+
+    fn answer_pairing(&self, user_code: &str, answered: Answered) -> bool {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let now = Instant::now();
+        let Some(pairing) = state
+            .pairings
+            .values_mut()
+            .find(|p| p.user_code == user_code && p.answered == Answered::Waiting)
+        else {
+            return false;
+        };
+        // Like the server: too late to answer an expired code.
+        if now >= pairing.expires {
+            return false;
+        }
+        pairing.answered = answered;
+        true
+    }
+
+    /// Someone signed in approves the device showing `user_code`, as `POST
+    /// /api/v1/device-codes/approve` does. False if no such code is waiting.
+    pub fn approve_device_code(&self, user_code: &str) -> bool {
+        self.answer_pairing(user_code, Answered::Approved)
+    }
+
+    /// Someone signed in turns the device down, as `POST /api/v1/device-codes/deny` does.
+    pub fn deny_device_code(&self, user_code: &str) -> bool {
+        self.answer_pairing(user_code, Answered::Denied)
+    }
+
+    /// Every code started so far runs out now.
+    pub fn expire_device_codes(&self) {
+        let now = Instant::now();
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        for pairing in state.pairings.values_mut() {
+            pairing.expires = now;
+        }
+    }
+
+    /// The next `n` polls are told `DEVICE.SLOW_DOWN`, however long they waited, and each one
+    /// adds 5 s to that code's interval as the server does.
+    /// Device codes from now on carry no `mpd_` mark, so the log ring's own pattern can't be
+    /// what hides them: a test then knows the core blanks them by value.
+    pub fn use_plain_device_codes(&self) {
+        self.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .plain_device_codes = true;
+    }
+
+    pub fn slow_down_next(&self, n: u32) {
+        self.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .slow_downs = n;
+    }
+
     /// A fresh access token for another profile on the same server, for checking that one
     /// profile can't touch another's session.
     pub fn other_profile_token(&self) -> String {
@@ -924,6 +1055,112 @@ fn pull_sync(state: &State, n: u32, seen: &Seen) -> Answer {
         200,
         json!({"events": events, "next_cursor": next.to_string(), "server_now_ms": now_ms()}),
     )
+}
+
+/// `POST /api/v1/device-codes` (CORE-023): a new code, timed as [`PairingTiming`] says.
+fn start_pairing(state: &mut State, n: u32, seen: &Seen) -> Answer {
+    let body: Value = serde_json::from_slice(&seen.body).unwrap_or(Value::Null);
+    let (Some(_), Some(_)) = (body["device_name"].as_str(), body["platform"].as_str()) else {
+        return sync_problem(n, 400, "REQUEST.INVALID_BODY", "The request isn't right.");
+    };
+    state.issued += 1;
+    let made = state.issued;
+    let device_code = if state.plain_device_codes {
+        format!("plain-device-code-{made:020}")
+    } else {
+        format!("mpd_sim{made:040}")
+    };
+    // Eight letters from the server's alphabet, with no vowels, as `BCDF-GHJK`.
+    const LETTERS: &[u8] = b"BCDFGHJKLMNPQRSTVWXZ";
+    let mut left = made as usize;
+    let mut letters = String::new();
+    for i in 0..8 {
+        if i == 4 {
+            letters.push('-');
+        }
+        letters.push(LETTERS[left % LETTERS.len()] as char);
+        left /= LETTERS.len();
+    }
+    let timing = state.pairing_timing;
+    let mut started = example("StartedDeviceCode");
+    let uri = started["verification_uri"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    started["device_code"] = json!(device_code);
+    started["user_code"] = json!(letters);
+    started["verification_uri_complete"] = json!(format!("{uri}?code={letters}"));
+    started["interval_secs"] = json!(timing.interval_secs);
+    started["expires_in_secs"] = json!(timing.expires_in_secs);
+    let life = timing.second * u32::try_from(timing.expires_in_secs).unwrap_or(u32::MAX);
+    state.pairings.insert(
+        device_code,
+        Pairing {
+            user_code: letters,
+            answered: Answered::Waiting,
+            expires: Instant::now() + life,
+            interval_secs: timing.interval_secs,
+            last_poll: None,
+        },
+    );
+    Answer::ok(201, started)
+}
+
+/// `POST /api/v1/device-codes/token`, as the server answers it (RFC 8628 section 3.5): too
+/// soon is `DEVICE.SLOW_DOWN` and 5 s more between polls from then on; approval gives a new
+/// device's tokens once, after which the code counts as expired.
+fn poll_pairing(state: &mut State, n: u32, seen: &Seen) -> Answer {
+    let pairing_problem = |code: &str, title: &str, retryable: bool| {
+        Answer::ok(400, problem(n, 400, code, title, retryable, None))
+    };
+    let expired = || {
+        pairing_problem(
+            "DEVICE.CODE_EXPIRED",
+            "That code has run out. Start again.",
+            false,
+        )
+    };
+    let body: Value = serde_json::from_slice(&seen.body).unwrap_or(Value::Null);
+    let code = body["device_code"].as_str().unwrap_or_default().to_owned();
+    let second = state.pairing_timing.second;
+    let now = Instant::now();
+    let slow_down = std::mem::take(&mut state.slow_downs);
+    let Some(pairing) = state.pairings.get_mut(&code) else {
+        return expired();
+    };
+    if now >= pairing.expires {
+        state.pairings.remove(&code);
+        return expired();
+    }
+    let interval = second * u32::try_from(pairing.interval_secs).unwrap_or(u32::MAX);
+    let too_soon = pairing
+        .last_poll
+        .is_some_and(|last| now.duration_since(last) < interval);
+    pairing.last_poll = Some(now);
+    if too_soon || slow_down > 0 {
+        pairing.interval_secs += 5;
+        state.slow_downs = slow_down.saturating_sub(1);
+        return pairing_problem("DEVICE.SLOW_DOWN", "Ask less often.", true);
+    }
+    match pairing.answered {
+        Answered::Waiting => pairing_problem(
+            "DEVICE.AUTHORIZATION_PENDING",
+            "Nobody has approved this device yet.",
+            true,
+        ),
+        Answered::Denied => {
+            state.pairings.remove(&code);
+            pairing_problem(
+                "DEVICE.ACCESS_DENIED",
+                "This device was turned down.",
+                false,
+            )
+        }
+        Answered::Approved => {
+            state.pairings.remove(&code);
+            Answer::ok(200, issue(state))
+        }
+    }
 }
 
 fn bearer(seen: &Seen) -> Option<&str> {
@@ -1423,6 +1660,92 @@ mod tests {
         assert_eq!(done["next_cursor"], "5");
         assert_eq!(pull("?limit=0").0, 400);
         assert_eq!(pull("?cursor=abc").0, 400);
+        assert_eq!(api.violations(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn sign_in_by_code_answers_as_the_server_does_and_within_the_spec() {
+        let api = FakeApi::new(Scenario::SignedIn);
+        api.set_pairing_timing(PairingTiming {
+            interval_secs: 1,
+            expires_in_secs: 600,
+            second: Duration::from_millis(20),
+        });
+        let start = |api: &FakeApi| {
+            let body = json!({"device_name": "TV", "platform": "tvos"});
+            let a = api.answer(&req("POST", "/api/v1/device-codes", None, body));
+            assert_eq!(a.status, 201);
+            a.body.unwrap()
+        };
+        let poll = |api: &FakeApi, code: &Value| {
+            let body = json!({"device_code": code});
+            let a = api.answer(&req("POST", "/api/v1/device-codes/token", None, body));
+            let code = a.body.as_ref().unwrap()["code"].as_str().map(str::to_owned);
+            (a.status, code, a.body.unwrap())
+        };
+        let started = start(&api);
+        let user = started["user_code"].as_str().unwrap().to_owned();
+        assert_eq!(user.len(), 9);
+        assert_eq!(
+            started["verification_uri_complete"],
+            format!(
+                "{}?code={user}",
+                started["verification_uri"].as_str().unwrap()
+            )
+        );
+        let device = &started["device_code"];
+        let pending = Some("DEVICE.AUTHORIZATION_PENDING".to_owned());
+        let slow = Some("DEVICE.SLOW_DOWN".to_owned());
+        assert_eq!(
+            poll(&api, device).1,
+            pending,
+            "the first poll may come at once"
+        );
+        assert_eq!(poll(&api, device).1, slow, "too soon");
+        std::thread::sleep(Duration::from_millis(30));
+        assert_eq!(poll(&api, device).1, slow, "the interval grew by 5 s");
+        // 1 + 5 + 5 seconds of 20 ms now.
+        std::thread::sleep(Duration::from_millis(250));
+        assert_eq!(poll(&api, device).1, pending);
+        api.slow_down_next(1);
+        std::thread::sleep(Duration::from_millis(250));
+        assert_eq!(poll(&api, device).1, slow, "a scripted slow-down");
+        assert!(api.approve_device_code(&user));
+        std::thread::sleep(Duration::from_millis(350));
+        let (status, _, tokens) = poll(&api, device);
+        assert_eq!(status, 200);
+        assert!(
+            tokens["refresh_token"]
+                .as_str()
+                .unwrap()
+                .starts_with("mpr_sim")
+        );
+        std::thread::sleep(Duration::from_millis(400));
+        assert_eq!(
+            poll(&api, device).1,
+            Some("DEVICE.CODE_EXPIRED".to_owned()),
+            "the tokens come once"
+        );
+
+        let denied = start(&api);
+        assert!(api.deny_device_code(denied["user_code"].as_str().unwrap()));
+        assert_eq!(
+            poll(&api, &denied["device_code"]).1,
+            Some("DEVICE.ACCESS_DENIED".to_owned())
+        );
+        let late = start(&api);
+        api.expire_device_codes();
+        assert!(!api.approve_device_code(late["user_code"].as_str().unwrap()));
+        assert_eq!(
+            poll(&api, &late["device_code"]).1,
+            Some("DEVICE.CODE_EXPIRED".to_owned())
+        );
+        assert_eq!(
+            poll(&api, &json!("mpd_madeup")).1,
+            Some("DEVICE.CODE_EXPIRED".to_owned())
+        );
+        let bad = api.answer(&req("POST", "/api/v1/device-codes", None, json!({})));
+        assert_eq!(bad.status, 400);
         assert_eq!(api.violations(), Vec::<String>::new());
     }
 }
