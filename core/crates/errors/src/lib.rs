@@ -320,6 +320,14 @@ macro_rules! error_catalogue {
             // WebAssembly build has no threads to poll from and no network of its own. The app
             // signs in another way, or runs the code flow itself, and sends `SignedIn`.
             DeviceSignInUnavailable = 96, "CORE.DEVICE_SIGN_IN_UNAVAILABLE", Core, Blocking, false, UpdateApp, Everyone;
+
+            // A profile's personal settings (SRV-294). The quality ceiling saved is above the
+            // profile's own limit, which a grown-up or admin sets. Sent from a `400`.
+            ProfileQualityAboveLimit = 97, "PROFILE.QUALITY_ABOVE_LIMIT", ServerProblem, Warn, false, FixInput, Everyone;
+
+            // A profile's personal settings (SRV-294). A child on its own profile tried to change
+            // more than how subtitles look; a grown-up sets the rest. Sent from a `403`.
+            ProfileSettingLocked = 98, "PROFILE.SETTING_LOCKED", ServerProblem, Warn, false, AskAdmin, Everyone;
         }
     };
 }

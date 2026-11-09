@@ -1,6 +1,6 @@
 # PGM-003: Does music mode ship in v1?
 
-_Status: **Draft, awaits Sean.** Written 2026-11-04 by Claude. Register: [DR-06](../../product/00-product-plan.md#121-seans-original-five-plans00-3), decide by CP-0.2._
+_Status: **Accepted by Sean on 2026-11-09:** music ships in v1 as a mode, trimmed as §1 recommends (web, iPhone, Android phone first; car apps in 1.1; standalone app after 1.0). Written 2026-11-04 by Claude._
 _Ticket: [PGM-003](../../backlog/program.md#pgm-e01--decisions-that-shape-scope)._
 
 ## 1. The recommendation

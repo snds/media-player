@@ -325,6 +325,8 @@ pub struct EventData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub playback_session: Option<PlaybackSessionChanged>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_settings: Option<ProfileSettingsChanged>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ready: Option<ConnectionReady>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scan: Option<LibraryScanProgress>,
@@ -1041,6 +1043,15 @@ pub struct Profile {
     pub user_id: String,
 }
 
+/// A profile's personal settings were saved on another device (SRV-294). Only devices of the account the profile belongs to get it, and only those that may read that profile's settings: the profile's own devices, and the account's devices that manage its profiles. Fetch `GET /api/v1/profiles/{profile_id}/settings` again: this names the profile, nothing more.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ProfileSettingsChanged {
+    /// The device that saved them.
+    pub by_device_id: String,
+    /// The profile.
+    pub profile_id: String,
+}
+
 /// One page of events.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PullReply {
@@ -1138,7 +1149,7 @@ pub struct ServerEvent {
     pub id: String,
     /// When the server sent it, in milliseconds since 1970.
     pub occurred_at_ms: i64,
-    /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`, `library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`, `playback.session_changed` or `server.health_changed`. Each fills one member of `data`.
+    /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`, `library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`, `playback.session_changed`, `server.health_changed` or `profile.settings_changed`. Each fills one member of `data`.
     pub r#type: String,
     /// The version of this type's `data`. It changes only when a change would break a reader.
     pub version: u32,
@@ -1206,7 +1217,7 @@ pub struct StartDeviceCodeRequest {
 pub struct StartPlaybackRequest {
     /// What this device can play, as the client just measured it. It's the Rust type `core_capabilities::DeviceCaps` in its serde form, which the shared core writes. This is free-form here because a typed copy would be several hundred lines kept in step by hand. The server keeps no device profiles, and never reads `model`.
     pub capabilities: serde_json::Value,
-    /// What the person chose, in the serde form of `core_decision::UserChoice`, all its fields. Left out, the defaults. An alternative in the answer carries the choice that gives it.
+    /// What the person chose, in the serde form of `core_decision::UserChoice`, all its fields. Left out, the defaults. An alternative in the answer carries the choice that gives it. With no `quality_cap_kbps`, the profile's saved quality ceiling applies, and with no `audio_track`, the first track in its saved audio language when the file's default isn't in it (`GET /api/v1/profiles/{profile_id}/settings`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub choice: Option<serde_json::Value>,
     /// The file to play. There's no item model yet, so a file and its one version.

@@ -16,11 +16,12 @@ import type { LibraryNote } from './libraries';
 import { NotAllowed } from './NotAllowed';
 import { ProfilePicker } from './ProfilePicker';
 import { ProgressReporter, watchPlayback } from './progress';
-import { focusFirst, ProfileMemory, shouldAsk } from './profiles';
+import { focusFirst, pinNeeded, ProfileMemory, shouldAsk } from './profiles';
 import {
   eventTicketUrl,
   getHome,
   getItem,
+  isOutsideHours,
   libraryName,
   listItems,
   listLibraries,
@@ -29,8 +30,11 @@ import {
   sayError,
   start,
   stopSession,
+  switchProfile,
   whoAmI,
   type Profile,
+  type SwitchOutcome,
+  type Who,
 } from './server';
 import { SessionKeeper, type EndReason, type LocksLike, type StorageLike } from './session';
 
@@ -59,8 +63,19 @@ const ManageLibraries = lazy(() => import('./LibrariesScreen').then((m) => ({ de
 const Search = lazy(() => import('./SearchBox').then((m) => ({ default: m.SearchBox })));
 // The profile's own settings (WEB-037), fetched only when opened.
 const Settings = lazy(() => import('./SettingsScreen').then((m) => ({ default: m.SettingsScreen })));
-/** Screens with no search field: picking or confirming a profile, and the player. */
-const NO_SEARCH = ['profiles', 'confirm', 'player'];
+// PIN entry (WEB-036, SRV-037) in the shared Dialog, fetched the first time a PIN is asked for.
+const PinEntry = lazy(() => import('./PinDialog').then((m) => ({ default: m.PinDialog })));
+// "It's outside viewing hours" (WEB-036), fetched only when a child's profile is outside its hours.
+const OutsideHours = lazy(() => import('./OutsideHoursScreen').then((m) => ({ default: m.OutsideHoursScreen })));
+// Profiles and PINs (WEB-036): where a grown-up sets PINs and a child's viewing hours. Fetched when opened.
+const ProfilesAdmin = lazy(() => import('./ProfilesAdminScreen').then((m) => ({ default: m.ProfilesAdminScreen })));
+/** The permissions that open Profiles and PINs. Kept here as well as in profile-admin.ts for the same reason. */
+const MANAGE_OWN_PROFILES = 'manage_own_profiles';
+const MANAGE_USERS = 'manage_users';
+/** Screens with no search field: picking, confirming or leaving a profile, outside viewing hours, and the player. */
+const NO_SEARCH = ['profiles', 'confirm', 'player', 'outside', 'leave-blocked'];
+/** Screens where the account bar offers no other screens: a profile is being chosen, or a film plays. */
+const NO_LINKS = ['profiles', 'confirm', 'player', 'leave-blocked'];
 
 /** What the app needs from the outside, so tests can stand in for the browser and the player. */
 export interface AppDeps {
@@ -134,8 +149,21 @@ export function endedMessage(reason: EndReason): string {
 type Screen =
   | { name: 'sign-in' }
   | { name: 'restoring' }
-  | { name: 'profiles'; profiles: Profile[]; boundId: string; focusId: string | undefined; lastId: string | undefined }
+  | {
+      name: 'profiles';
+      profiles: Profile[];
+      /** The profile the device is on now: the one the server bound at sign-in, or the one being left. */
+      currentId: string;
+      focusId: string | undefined;
+      lastId: string | undefined;
+      /** Right after a sign-in, or from Switch profile, which can be cancelled. */
+      mode: 'sign-in' | 'switch';
+    }
   | { name: 'confirm'; username: string; child: boolean }
+  | { name: 'switching' }
+  | { name: 'outside' }
+  | { name: 'leave-blocked' }
+  | { name: 'profile-admin' }
   | { name: 'home'; libraries: Library[] }
   | { name: 'library'; library: Library; items: Item[]; loading: boolean }
   | { name: 'item'; detail: ItemDetail; childItems: Item[]; back: Back }
@@ -160,18 +188,30 @@ interface ItemPage {
 }
 
 /**
- * A sign-in under way, from the form or from Switch profile, until a profile is chosen. The password is
- * held only for that: the server binds a profile at sign-in, so a pick other than the one it bound needs
- * one more sign-in. It's dropped as soon as a profile is chosen, or at sign-out.
+ * A sign-in under way, from the form or from the account password on Switch profile, until a profile is
+ * chosen. No password is kept: a pick other than the profile the server bound moves the device with the
+ * profile switch route (SRV-037), which asks for a PIN where one is needed, never the password.
  */
 interface Entry {
   username: string;
-  password: string;
   shared: boolean;
   /** From Switch profile: always ask, and never go straight to a remembered profile. */
   switching: boolean;
   /** The profile to focus in the picker: when switching, the one being left. */
   focusId?: string | undefined;
+}
+
+/** A PIN being asked for: whose it is, why, and which profile the device moves to with it. */
+interface PinAsk {
+  purpose: 'leave' | 'enter';
+  /** The profile whose PIN it is. */
+  owner: Profile;
+  /** Where the device goes once the PIN is right. */
+  targetId: string;
+  /** The profile being left, so the way back from a child's profile can be kept. */
+  from: Profile | undefined;
+  /** After it: Home, or the picker (once a child's profile is left, the picker shows everyone again). */
+  then: 'home' | 'picker';
 }
 
 /** The server's answer when a sign-in names a profile it no longer has, or one of another account. */
@@ -224,6 +264,18 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   const mayPairing = () => permissions().includes(MANAGE_DEVICES);
   const mayApprove = () => permissions().includes(APPROVE_DEVICES);
   const mayManageLibraries = () => permissions().includes(MANAGE_LIBRARIES);
+  // A child's profile never manages profiles, whatever the account may do (the server says so too).
+  const mayManageProfiles = () => !profile()?.is_child && (permissions().includes(MANAGE_OWN_PROFILES) || permissions().includes(MANAGE_USERS));
+  // Whether the profile is outside its viewing hours now, by the session's word or a refused read (SRV-037).
+  const [outsideNow, setOutsideNow] = createSignal(false);
+  // A PIN being asked for, in the PIN dialog on top of the screen.
+  const [pinAsk, setPinAsk] = createSignal<PinAsk>();
+  // Locks the server reported, by the profile whose PIN is locked, so a dialog opened again still says so.
+  const pinLocks = new Map<string, number | true>();
+  // The way back from a child's profile, kept in this tab too (always) and on disk unless it's a shared computer.
+  let returnTo: { userId: string; profileId: string } | undefined;
+  // The page's <main>, to move focus to the new screen's heading after a switch.
+  let mainEl: HTMLElement | undefined;
   // Opened at the address a TV shows: the pairing page comes first, once, after whatever sign-in it takes.
   let landing = deps.link;
   // Home's rails for that profile (WEB-032). Cleared at the next sign-in or profile change (startReads).
@@ -273,6 +325,8 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   };
   // A polite line after a library is added, until the next move.
   const [notice, setNotice] = createSignal<string>();
+  // Said by a screen reader after a profile switch, in a live region that is always on the page (WEB-036).
+  const [announce, setAnnounce] = createSignal('');
   // Counts moves between screens, so a late answer for a screen already left doesn't pull the user back.
   let moves = 0;
   const go = (next: Screen) => {
@@ -319,6 +373,12 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     try {
       await task();
     } catch (e) {
+      if (isOutsideHours(e)) {
+        // The profile's viewing hours ended (SRV-037): the calm screen, not an error.
+        setOutsideNow(true);
+        go({ name: 'outside' });
+        return;
+      }
       // A sign-in that ended mid-task has already said so on the form; the failed call adds nothing.
       if (!(screen().name === 'sign-in' && endedNow)) setError(sayError(e));
     } finally {
@@ -363,8 +423,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     const leaving = reads;
     reads = undefined;
     entry = undefined;
-    setProfile(undefined);
-    setPermissions([]);
+    forgetProfileState();
     go({ name: 'sign-in' });
     endedNow = true;
     setError(endedMessage(reason));
@@ -376,7 +435,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
    * server, account and profile, and those of a profile being left are deleted (WEB-036), so a profile
    * never reads another's, not even a child switched to from a grown-up.
    */
-  const startReads = async () => {
+  const startReads = async (): Promise<Who> => {
     const who = await whoAmI(server.client);
     server.setScope(who.scope);
     const leaving = reads;
@@ -387,10 +446,39 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     readsOnDisk = onDisk;
     setProfile(who.profile);
     setPermissions(who.permissions);
+    setOutsideNow(who.outsideTimeWindow);
     // A new profile, or the first sign-in since one ended: no rails of anyone else's stay on screen.
     if (!leaving || leaving.scope !== next.scope) setRails(undefined);
     if (leaving && leaving.scope !== next.scope) await leaving.forget();
     return who;
+  };
+
+  /** Everything about the profile signed in here, forgotten when the sign-in goes. */
+  const forgetProfileState = () => {
+    setProfile(undefined);
+    setPermissions([]);
+    setOutsideNow(false);
+    setPinAsk(undefined);
+    pinLocks.clear();
+    returnTo = undefined;
+    setAnnounce('');
+  };
+
+  /** The way back from a child's profile on this account, if this browser knows it. */
+  const returnFor = (userId: string) => (returnTo?.userId === userId ? returnTo.profileId : undefined) ?? memory.recallReturn(userId);
+
+  /** Keeps the way back from a child's profile: in the tab, and on disk unless this is a shared computer. */
+  const keepReturn = (userId: string, profileId: string) => {
+    returnTo = { userId, profileId };
+    if (server.sharedComputer !== true) memory.rememberReturn(userId, profileId);
+  };
+
+  /** Moves focus to the new screen's main heading, so a screen reader says where it is now. */
+  const focusHeading = () => {
+    const heading = mainEl?.querySelector<HTMLElement>('h1');
+    if (!heading) return;
+    if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
+    heading.focus();
   };
 
   /**
@@ -398,15 +486,15 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
    * name, unless switching or on a shared computer. A remembered profile the server no longer has is
    * forgotten, and the sign-in tried once more without it.
    */
-  const enter = async (asked: Entry): Promise<void> => {
+  const enter = async (asked: Entry, password: string): Promise<void> => {
     const remembered = asked.switching || asked.shared ? undefined : memory.recall(asked.username);
     let tokens;
     try {
-      tokens = await server.signIn(asked.username, asked.password, asked.shared, remembered);
+      tokens = await server.signIn(asked.username, password, asked.shared, remembered);
     } catch (error) {
       if (!remembered || !isNotFound(error)) throw error;
       memory.forget();
-      return enter(asked);
+      return enter(asked, password);
     }
     // From here on the server's word on whether this computer is shared, not the box on the form.
     const next: Entry = { ...asked, shared: server.sharedComputer ?? asked.shared };
@@ -418,35 +506,79 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
       go({
         name: 'profiles',
         profiles,
-        boundId: tokens.profile_id,
+        currentId: tokens.profile_id,
         focusId: focusFirst(profiles, [next.focusId, last, tokens.profile_id]),
         lastId: next.focusId ?? last,
+        mode: next.switching ? 'switch' : 'sign-in',
       });
       return;
     }
-    await chosen(next, who.scope);
+    await chosen(next, who);
   };
 
-  /** The picker's choice. A profile other than the one the server bound needs one more sign-in. */
-  const pick = (chosenProfile: Profile, boundId: string) =>
+  /**
+   * The picker's choice. The profile the device is on needs nothing. Another moves the device with the
+   * profile switch route (SRV-037): a grown-up's with a PIN asks for that PIN first, and a child's or one
+   * with no PIN goes at once.
+   */
+  const pick = (target: Profile, s: Extract<Screen, { name: 'profiles' }>) => {
+    const current = s.profiles.find((p) => p.id === s.currentId) ?? profile();
+    if (target.id === s.currentId) {
+      // The device is on it already: that's the choice, remembered as any other is (after leaving a kids
+      // profile, the device is on the way back, and this is where the next sign-in goes).
+      const signingIn = entry ?? { username: memory.recallFor(target.user_id)?.username ?? '', shared: server.sharedComputer !== false, switching: true };
+      void run('Loading…', async () => chosen(signingIn, await startReads()));
+      return;
+    }
+    const need = pinNeeded(current, target);
+    if (need === 'blocked') {
+      go({ name: 'leave-blocked' });
+      return;
+    }
+    if (need !== 'none') {
+      const owner = need === 'leave' ? current! : target;
+      setPinAsk({ purpose: need, owner, targetId: target.id, from: current, then: 'home' });
+      return;
+    }
     void run('Switching profile…', async () => {
-      const current = entry;
-      if (!current) {
-        go({ name: 'sign-in' });
-        return;
-      }
-      if (chosenProfile.id !== boundId) {
-        await server.signIn(current.username, current.password, current.shared, chosenProfile.id);
-      }
-      const who = await startReads();
-      await chosen(current, who.scope);
+      const outcome = await switchProfile(server.client, target.id);
+      if (outcome.ok) return afterSwitch(current, 'home');
+      // The server's rules changed under the picker: a PIN was set meanwhile, or the profile went.
+      if (outcome.why === 'wrong') setPinAsk({ purpose: 'enter', owner: { ...target, has_pin: true }, targetId: target.id, from: current, then: 'home' });
+      else if (outcome.why === 'blocked') go({ name: 'leave-blocked' });
+      else setError(outcome.why === 'gone' ? "That profile isn't on this account any more. Choose again." : 'Too many tries just now. Wait a little, then try again.');
     });
+  };
 
-  /** A profile is chosen: drop the password, remember the choice (not on a shared computer), show Home. */
-  const chosen = async (done: Entry, scope: CacheScope) => {
+  /**
+   * The device is on another profile now (SRV-037): its tokens name the new one from the next request.
+   * Nothing of the profile left stays on screen: a plain "Switching" card shows while the new profile's
+   * data is read, the event channel starts again for it, its saved answers are deleted, and every screen
+   * reads again. Focus goes to the new screen's heading.
+   */
+  const afterSwitch = async (from: Profile | undefined, then: 'home' | 'picker') => {
+    stopLive();
+    go({ name: 'switching' });
+    const who = await startReads();
+    const userId = who.scope.userId;
+    // Into a child's profile from a grown-up's: the way back is that grown-up's profile.
+    if (who.profile.is_child && from && !from.is_child) keepReturn(userId, from.id);
+    if (then === 'picker') {
+      const profiles = await listProfiles(server.client, userId);
+      go({ name: 'profiles', profiles, currentId: who.profile.id, focusId: from?.id ?? who.profile.id, lastId: from?.id, mode: 'switch' });
+      return;
+    }
+    const username = entry?.username || memory.recallFor(userId)?.username || '';
+    await chosen({ username, shared: entry?.shared ?? server.sharedComputer !== false, switching: true }, who);
+    setAnnounce(`Switched to ${who.profile.name}'s profile.`);
+    queueMicrotask(focusHeading);
+  };
+
+  /** A profile is chosen: remember the choice (not on a shared computer, nor without a name), show Home. */
+  const chosen = async (done: Entry, who: Who) => {
     entry = undefined;
     if (done.shared) memory.forget();
-    else memory.remember({ username: done.username, userId: scope.userId, profileId: scope.profileId });
+    else if (done.username) memory.remember({ username: done.username, userId: who.scope.userId, profileId: who.scope.profileId });
     await showFirst();
   };
 
@@ -455,26 +587,83 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     endedNow = false;
     const form = new FormData(event.currentTarget as HTMLFormElement);
     void run('Signing in…', () =>
-      enter({
-        username: String(form.get('username') ?? ''),
-        password: String(form.get('password') ?? ''),
-        shared: form.get('shared') === 'on',
-        switching: false,
-      }),
+      enter(
+        {
+          username: String(form.get('username') ?? ''),
+          shared: form.get('shared') === 'on',
+          switching: false,
+        },
+        String(form.get('password') ?? ''),
+      ),
     );
   };
 
   /**
-   * Switch profile: the account's password first, then the picker. The server binds a profile only at
-   * sign-in, so this is a new sign-in. It's also what keeps a child in a kids profile: a child doesn't
-   * know the password, and the server shows a child no other profile (GP-3: "the picker is not reachable
-   * without the PIN"; the server has no PINs yet).
+   * Switch profile (WEB-036, SRV-037). From a grown-up's profile: the picker, where a profile with a PIN
+   * asks for it. From a child's: that profile's PIN, and then the picker, since only a grown-up's profile
+   * may see the others (GP-3: "the picker is not reachable without the PIN"). A child's profile with no
+   * PIN, or one this browser doesn't know the way back from, takes the account password instead.
    */
   const onSwitch = () => {
+    const current = profile();
+    const scope = server.scope;
+    if (!current || !scope) return;
+    if (current.is_child) {
+      if (!current.has_pin) {
+        go({ name: 'leave-blocked' });
+        return;
+      }
+      const back = returnFor(scope.userId);
+      if (!back) {
+        usePassword();
+        return;
+      }
+      setPinAsk({ purpose: 'leave', owner: current, targetId: back, from: current, then: 'picker' });
+      return;
+    }
+    void run('Loading profiles…', async () => {
+      const profiles = await listProfiles(server.client, scope.userId);
+      go({ name: 'profiles', profiles, currentId: current.id, focusId: current.id, lastId: current.id, mode: 'switch' });
+    });
+  };
+
+  /** The PIN dialog's answer: the switch it was asked for, with this PIN. On success, on to the next screen. */
+  const submitPin = async (ask: PinAsk, pin: string): Promise<SwitchOutcome> => {
+    const outcome = await switchProfile(server.client, ask.targetId, pin);
+    if (outcome.ok) {
+      pinLocks.delete(ask.owner.id);
+      setPinAsk(undefined);
+      void run('Switching profile…', () => afterSwitch(ask.from, ask.then));
+    } else if (outcome.why === 'gone' && ask.purpose === 'leave') {
+      // The way back went: forget it, so the password is offered next time.
+      returnTo = undefined;
+      memory.forgetReturn();
+    }
+    return outcome;
+  };
+
+  /** The account password, the way out of a child's profile when its PIN can't be used. */
+  const usePassword = () => {
+    setPinAsk(undefined);
     const scope = server.scope;
     const known = scope ? memory.recallFor(scope.userId)?.username : undefined;
     go({ name: 'confirm', username: known ?? '', child: profile()?.is_child ?? false });
   };
+
+  /** Back from a profile screen to what the profile can see: Home, or the outside-hours screen. */
+  const backToProfile = () => {
+    if (outsideNow()) go({ name: 'outside' });
+    else backHome();
+  };
+
+  /** "Check again" on the outside-hours screen: the session says whether the hours have opened. */
+  const checkHours = () =>
+    void run('Checking…', async () => {
+      const who = await startReads();
+      if (who.outsideTimeWindow) return;
+      await showHome();
+      queueMicrotask(focusHeading);
+    });
 
   const onConfirm = (event: SubmitEvent) => {
     event.preventDefault();
@@ -485,13 +674,15 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     // computer) decides, and with none the safer choice is made.
     const shared = server.sharedComputer ?? !(scope && memory.recallFor(scope.userId));
     void run('Checking…', () =>
-      enter({
-        username: String(form.get('username') ?? ''),
-        password: String(form.get('password') ?? ''),
-        shared,
-        switching: true,
-        focusId: scope?.profileId,
-      }),
+      enter(
+        {
+          username: String(form.get('username') ?? ''),
+          shared,
+          switching: true,
+          focusId: scope?.profileId,
+        },
+        String(form.get('password') ?? ''),
+      ),
     );
   };
 
@@ -532,12 +723,18 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
 
   const backHome = () => void run('Loading…', showHome);
 
-  /** The first screen after a sign-in: the pairing page when the app was opened at a TV's address, else Home. */
+  /**
+   * The first screen after a sign-in or a switch: the pairing page when the app was opened at a TV's
+   * address, the outside-hours screen when the profile is outside its hours (SRV-037), else Home.
+   */
   const showFirst = async () => {
     const link = landing;
     landing = undefined;
     if (link) openLink(link.code);
-    else await showHome();
+    else if (outsideNow()) {
+      startLive();
+      go({ name: 'outside' });
+    } else await showHome();
   };
 
   /** The page for typing a TV's code (WEB-039). It reads nothing until a code is typed, or given in the address. */
@@ -625,6 +822,12 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
     go({ name: 'settings' });
   };
 
+  /** Profiles and PINs (WEB-036). It reads its own list. */
+  const openProfileAdmin = () => {
+    setError(undefined);
+    go({ name: 'profile-admin' });
+  };
+
   /** The devices asking to join (WEB-039). It reads its own list, again at each change the channel reports. */
   const openPairing = () => {
     setError(undefined);
@@ -637,9 +840,8 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
       const leaving = reads;
       reads = undefined;
       entry = undefined;
-      setProfile(undefined);
-      setPermissions([]);
-      // Nobody is remembered after signing out: the next sign-in asks who's watching.
+      forgetProfileState();
+      // Nobody is remembered after signing out, nor the way back from a child's profile.
       memory.forget();
       tabSettings.clear();
       go({ name: 'sign-in' });
@@ -883,7 +1085,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   onCleanup(stopLive);
 
   return (
-    <main class="app" data-mode-form={props.mode.form}>
+    <main class="app" data-mode-form={props.mode.form} ref={(el) => (mainEl = el)}>
       <Show when={busy()}>
         <p class="app__status" role="status">
           {busy()}
@@ -894,6 +1096,10 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
           {error()}
         </p>
       </Show>
+      {/* Whose profile it is after a switch (WEB-036), read out while focus goes to the new screen's heading. */}
+      <p class="app__visually-hidden" aria-live="polite" data-testid="switch-announcement">
+        {announce()}
+      </p>
       {/* Scan progress, for admins: the server sends it only to accounts that may see background work. */}
       <div class="app__scans" aria-live="polite" aria-label="Library scans">
         <For each={scanLines()}>{(line) => <p class="app__body">{line}</p>}</For>
@@ -903,7 +1109,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
           {notice()}
         </p>
       </Show>
-      <Show when={screen().name !== 'sign-in' && screen().name !== 'restoring'}>
+      <Show when={!['sign-in', 'restoring', 'switching'].includes(screen().name)}>
         <nav class="app__bar" aria-label="Account">
           {/* One field per profile: switching profile starts an empty one, with nothing of the last profile's. */}
           <Show when={!NO_SEARCH.includes(screen().name) && profile()?.id} keyed>
@@ -911,32 +1117,37 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
               <Search client={server.client} onOpen={onItem} online={() => globalThis.navigator?.onLine ?? true} setTimer={timer} />
             </Suspense>
           </Show>
-          <Show when={mayOverview() && !['profiles', 'confirm', 'player', 'overview'].includes(screen().name)}>
+          <Show when={mayOverview() && ![...NO_LINKS, 'overview'].includes(screen().name)}>
             <button class="app__back" type="button" onClick={openOverview}>
               Server overview
             </button>
           </Show>
-          <Show when={mayManageLibraries() && !['profiles', 'confirm', 'player', 'libraries'].includes(screen().name)}>
+          <Show when={mayManageLibraries() && ![...NO_LINKS, 'libraries'].includes(screen().name)}>
             <button class="app__back" type="button" onClick={openLibraries}>
               Manage libraries
             </button>
           </Show>
-          <Show when={mayPairing() && !['profiles', 'confirm', 'player', 'pairing'].includes(screen().name)}>
+          <Show when={mayPairing() && ![...NO_LINKS, 'pairing'].includes(screen().name)}>
             <button class="app__back" type="button" onClick={openPairing}>
               Devices asking to join
             </button>
           </Show>
-          <Show when={mayApprove() && !['profiles', 'confirm', 'player', 'link'].includes(screen().name)}>
+          <Show when={mayApprove() && ![...NO_LINKS, 'link'].includes(screen().name)}>
             <button class="app__back" type="button" onClick={() => openLink(undefined)}>
               Pair a device
             </button>
           </Show>
-          <Show when={profile() && !['profiles', 'confirm', 'player', 'settings'].includes(screen().name)}>
+          <Show when={mayManageProfiles() && ![...NO_LINKS, 'profile-admin'].includes(screen().name)}>
+            <button class="app__back" type="button" onClick={openProfileAdmin}>
+              Profiles and PINs
+            </button>
+          </Show>
+          <Show when={profile() && ![...NO_LINKS, 'settings'].includes(screen().name)}>
             <button class="app__back" type="button" onClick={openSettings}>
               Settings
             </button>
           </Show>
-          <Show when={profile() && !['profiles', 'confirm', 'player'].includes(screen().name) && profile()}>
+          <Show when={profile() && !NO_LINKS.includes(screen().name) && profile()}>
             {(current) => (
               <>
                 <span class="app__body">Watching as {current().name}</span>
@@ -999,9 +1210,53 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
               profiles={s().profiles}
               focusId={s().focusId}
               lastId={s().lastId}
-              disabled={!!busy()}
-              onPick={(chosenProfile) => pick(chosenProfile, s().boundId)}
+              needsPin={(p) => pinNeeded(s().profiles.find((c) => c.id === s().currentId), p) !== 'none'}
+              disabled={!!busy() || !!pinAsk()}
+              onPick={(chosenProfile) => pick(chosenProfile, s())}
+              {...(s().mode === 'switch' ? { onCancel: backToProfile } : {})}
             />
+          )}
+        </Match>
+        <Match when={screen().name === 'switching'}>
+          <section class="app__card" aria-labelledby="switching-heading">
+            <h1 class="app__title" id="switching-heading">
+              Switching profile
+            </h1>
+          </section>
+        </Match>
+        <Match when={screen().name === 'outside' && profile()}>
+          {(p) => (
+            <Suspense fallback={<p class="app__status">Loading…</p>}>
+              <OutsideHours name={p().name} windows={p().time_windows} busy={!!busy()} onSwitch={onSwitch} onCheck={checkHours} />
+            </Suspense>
+          )}
+        </Match>
+        <Match when={screen().name === 'leave-blocked' && profile()}>
+          {(p) => (
+            <section class="app__card" aria-labelledby="leave-blocked-heading">
+              <h1 class="app__title" id="leave-blocked-heading">
+                This profile has no PIN
+              </h1>
+              <p class="app__body">
+                {p().name}'s profile has no PIN, so it can't be left with one. A grown-up can sign in again with the account password, or give
+                it a PIN in Profiles and PINs.
+              </p>
+              <button class="app__button" type="button" onClick={usePassword}>
+                Use the account password
+              </button>
+              <button class="app__back" type="button" onClick={backToProfile}>
+                Cancel
+              </button>
+            </section>
+          )}
+        </Match>
+        <Match when={screen().name === 'profile-admin' && server.scope}>
+          {(scope) => (
+            <Show when={mayManageProfiles()} fallback={<NotAllowed onBack={backHome} who="Only a grown-up who manages this account's profiles can open this." />}>
+              <Suspense fallback={<p class="app__status">Loading the profiles…</p>}>
+                <ProfilesAdmin client={server.client} userId={scope().userId} permissions={permissions()} onBack={backHome} />
+              </Suspense>
+            </Show>
           )}
         </Match>
         <Match when={screen().name === 'confirm' && (screen() as Extract<Screen, { name: 'confirm' }>)}>
@@ -1011,7 +1266,9 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
                 Switch profile
               </h1>
               <p class="app__body">
-                {s().child ? 'Leaving a kids profile needs the account password. Ask a grown-up.' : 'Enter the account password to switch profiles.'}
+                {s().child
+                  ? 'Leaving a kids profile without its PIN needs the account password. Ask a grown-up.'
+                  : 'Enter the account password to switch profiles.'}
               </p>
               <form class="app__form" onSubmit={onConfirm}>
                 <label class="app__field">
@@ -1026,7 +1283,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
                   Continue
                 </button>
               </form>
-              <button class="app__back" type="button" onClick={backHome}>
+              <button class="app__back" type="button" onClick={backToProfile}>
                 Cancel
               </button>
             </section>
@@ -1113,20 +1370,27 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
             </Suspense>
           </Show>
         </Match>
-        <Match when={screen().name === 'settings' && profile() && server.scope}>
-          {(scope) => (
-            <Suspense fallback={<p class="app__status">Loading your settings…</p>}>
-              <Settings
-                owner={scope()}
-                // Only a sign-in the server says isn't on a shared computer writes to the browser's storage.
-                storage={server.sharedComputer === false ? deps.memory : tabSettingsStore}
-                shared={server.sharedComputer !== false}
-                profileName={profile()?.name ?? ''}
-                maxKbps={profile()?.max_bitrate_kbps}
-                onBack={backHome}
-              />
-            </Suspense>
-          )}
+        <Match when={screen().name === 'settings' && profile()?.id}>
+          {/* Keyed by profile: after a switch, the screen starts again from the new profile's settings. */}
+          <Show when={profile()?.id} keyed>
+            {(id) => (
+              <Show when={id ? server.scope : undefined}>
+                {(scope) => (
+                  <Suspense fallback={<p class="app__status">Loading your settings…</p>}>
+                    <Settings
+                      owner={scope()}
+                      // Only a sign-in the server says isn't on a shared computer writes to the browser's storage.
+                      storage={server.sharedComputer === false ? deps.memory : tabSettingsStore}
+                      shared={server.sharedComputer !== false}
+                      profileName={profile()?.name ?? ''}
+                      maxKbps={profile()?.max_bitrate_kbps}
+                      onBack={backToProfile}
+                    />
+                  </Suspense>
+                )}
+              </Show>
+            )}
+          </Show>
         </Match>
         <Match when={screen().name === 'link' && (screen() as Extract<Screen, { name: 'link' }>)}>
           {(s) => (
@@ -1145,10 +1409,32 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
               deps={props.deps}
               server={server}
               onBack={() => go({ name: 'item', detail: s().detail, childItems: s().childItems, back: s().back })}
+              onOutside={() => {
+                setOutsideNow(true);
+                go({ name: 'outside' });
+              }}
             />
           )}
         </Match>
       </Switch>
+      {/* A PIN asked for (WEB-036): over the screen it was asked from, which stays as it was if it's cancelled. */}
+      <Show when={pinAsk()} keyed>
+        {(ask) => (
+          <Suspense>
+            <PinEntry
+              purpose={ask.purpose}
+              name={ask.owner.name}
+              submit={(pin) => submitPin(ask, pin)}
+              lockedUntil={pinLocks.get(ask.owner.id)}
+              onLocked={(until) => pinLocks.set(ask.owner.id, until)}
+              other={ask.purpose === 'leave' ? { label: 'Use the account password instead', go: usePassword } : undefined}
+              now={deps.now ?? Date.now}
+              setTimer={timer}
+              onClose={() => setPinAsk(undefined)}
+            />
+          </Suspense>
+        )}
+      </Show>
     </main>
   );
 }
@@ -1160,6 +1446,8 @@ function Player(props: {
   deps: AppDeps;
   server: SessionKeeper;
   onBack: () => void;
+  /** The server refused the start because the profile is outside its viewing hours (SRV-037). */
+  onOutside: () => void;
 }): JSX.Element {
   const [result, setResult] = createSignal<StartPlaybackResult>();
   const [status, setStatus] = createSignal('Asking the server how to play this…');
@@ -1217,7 +1505,8 @@ function Player(props: {
       setStatus('');
     } catch (e) {
       setStatus('');
-      setError(sayError(e));
+      if (isOutsideHours(e)) props.onOutside();
+      else setError(sayError(e));
     }
   };
 

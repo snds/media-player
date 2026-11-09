@@ -1,6 +1,6 @@
 # Core 07 — Public facade and adapter contract v0
 
-_Status: **Draft, awaits Sean.** Written 2026-11-04 by Claude. Interface descriptions only. No generated code, and no product code._
+_Status: **Approved by Sean as facade v0 on 2026-11-09.** Written 2026-11-04 by Claude. v0 may change as the apps are built._
 _Tickets: [CORE-006](../../backlog/core.md#epic-core-e01--foundations-and-spikes), [CORE-127](../../backlog/core.md#core-e14--planning-set-v2-2026-10-29-adapter-contract-and-conformance). Builds on [core/01](01-app-core.md), [core/05](05-surface-adapter-contract.md), [CORE-005 draft](../../docs/adr/CORE-005-bindings.md)._
 
 ## 1. The answer first

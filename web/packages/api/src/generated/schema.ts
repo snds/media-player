@@ -1053,6 +1053,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profiles/{profile_id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a profile's personal settings.
+         * @description A profile that never saved any reads as the defaults. Any device on the profile may read them; so may
+         *     whoever may manage the profile: its account's other devices with a full sign-in, a child's account's
+         *     parent, and an owner or admin over that account.
+         */
+        get: operations["get_profile_settings"];
+        /**
+         * Save a profile's personal settings.
+         * @description The profile's own devices may, except one signed in with a tool's token; so may whoever may manage
+         *     the profile. On a child's own device only how subtitles look can change: a save that changes anything
+         *     else answers `403` with `PROFILE.SETTING_LOCKED`, and sending back what's there is fine. The
+         *     account's other open event channels get `profile.settings_changed`.
+         */
+        put: operations["set_profile_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/profiles/{profile_id}/time-windows": {
         parameters: {
             query?: never;
@@ -1903,6 +1932,7 @@ export interface components {
             library?: components["schemas"]["LibraryChanged"] | null;
             pairing?: components["schemas"]["PairingQueueChanged"] | null;
             playback_session?: components["schemas"]["PlaybackSessionChanged"] | null;
+            profile_settings?: components["schemas"]["ProfileSettingsChanged"] | null;
             ready?: components["schemas"]["ConnectionReady"] | null;
             scan?: components["schemas"]["LibraryScanProgress"] | null;
             watch_state?: components["schemas"]["WatchStateChanged"] | null;
@@ -3613,6 +3643,66 @@ export interface components {
             pin?: string | null;
         };
         /**
+         * @description A profile's personal settings: how subtitles look, a quality ceiling, and the languages to prefer.
+         *
+         *     Saving replaces the fields listed here, and one left out takes its default. Any other field, such as
+         *     one a newer app added, is kept as it came, and one a save leaves out stays as it was, so an older app
+         *     never loses what a newer one wrote. The whole document is at most 8 KiB of JSON.
+         * @example {
+         *       "audio_language": "pt-BR",
+         *       "quality_cap_kbps": 8000,
+         *       "subtitle_language": "en",
+         *       "subtitles": {
+         *         "background": "see_through",
+         *         "colour": "yellow",
+         *         "edge": "outline",
+         *         "size": "large"
+         *       },
+         *       "version": 1
+         *     }
+         */
+        ProfileSettings: {
+            /**
+             * @description The audio language to prefer, as a BCP 47 code such as `en` or `pt-BR`, tidied by the server.
+             *     `null` is the file's own default track. A play start with no `choice.audio_track` asks for the
+             *     first track in this language when the file's default isn't in it.
+             */
+            audio_language?: string | null;
+            /**
+             * Format: int32
+             * @description The highest quality to start a film at, in kbps, from 100 to 1000000. `null` is automatic: the
+             *     best the connection allows. Never above the profile's `max_bitrate_kbps`: a save above it is
+             *     refused with `PROFILE.QUALITY_ABOVE_LIMIT`, and if the limit is lowered later this reads as the
+             *     limit. A play start with no `choice.quality_cap_kbps` uses it.
+             */
+            quality_cap_kbps?: number | null;
+            /** @description The subtitle language to prefer, as a BCP 47 code. `null` is only the subtitles a film needs. */
+            subtitle_language?: string | null;
+            /** @description How subtitles look. */
+            subtitles: components["schemas"]["SubtitleStyle"];
+            /**
+             * Format: int32
+             * @description The document's version, 1 for this one. A newer app may send a higher one, and it's kept.
+             */
+            version: number;
+        };
+        /**
+         * @description A profile's personal settings were saved on another device (SRV-294). Only devices of the account
+         *     the profile belongs to get it, and only those that may read that profile's settings: the profile's
+         *     own devices, and the account's devices that manage its profiles. Fetch
+         *     `GET /api/v1/profiles/{profile_id}/settings` again: this names the profile, nothing more.
+         * @example {
+         *       "by_device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+         *     }
+         */
+        ProfileSettingsChanged: {
+            /** @description The device that saved them. */
+            by_device_id: string;
+            /** @description The profile. */
+            profile_id: string;
+        };
+        /**
          * @description One page of events.
          * @example {
          *       "events": [],
@@ -3847,7 +3937,8 @@ export interface components {
             /**
              * @description What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,
              *     `library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`,
-             *     `playback.session_changed` or `server.health_changed`. Each fills one member of `data`.
+             *     `playback.session_changed`, `server.health_changed` or `profile.settings_changed`. Each fills
+             *     one member of `data`.
              */
             type: string;
             /**
@@ -4179,7 +4270,10 @@ export interface components {
             capabilities: Record<string, unknown>;
             /**
              * @description What the person chose, in the serde form of `core_decision::UserChoice`, all its fields. Left out,
-             *     the defaults. An alternative in the answer carries the choice that gives it.
+             *     the defaults. An alternative in the answer carries the choice that gives it. With no
+             *     `quality_cap_kbps`, the profile's saved quality ceiling applies, and with no `audio_track`, the
+             *     first track in its saved audio language when the file's default isn't in it
+             *     (`GET /api/v1/profiles/{profile_id}/settings`).
              */
             choice?: Record<string, unknown> | null;
             /** @description The file to play. There's no item model yet, so a file and its one version. */
@@ -4256,6 +4350,45 @@ export interface components {
              *     match. It also works as a typed code.
              */
             user_code: string;
+        };
+        /**
+         * @description What's behind subtitle text. The browser's `see-through` is `see_through` here.
+         * @enum {string}
+         */
+        SubtitleBackground: "none" | "see_through" | "solid" | "light";
+        /**
+         * @description Subtitle text colour. The person's choice over the film, so plain colour names.
+         * @enum {string}
+         */
+        SubtitleColour: "white" | "yellow" | "cyan" | "black";
+        /**
+         * @description The edge drawn around subtitle text.
+         * @enum {string}
+         */
+        SubtitleEdge: "none" | "outline" | "shadow" | "raised" | "depressed";
+        /**
+         * @description Subtitle text size.
+         * @enum {string}
+         */
+        SubtitleSize: "small" | "medium" | "large" | "largest";
+        /**
+         * @description How subtitles look. Fields this server doesn't know are kept as they came.
+         * @example {
+         *       "background": "see_through",
+         *       "colour": "yellow",
+         *       "edge": "outline",
+         *       "size": "large"
+         *     }
+         */
+        SubtitleStyle: {
+            /** @description What's behind the text. */
+            background: components["schemas"]["SubtitleBackground"];
+            /** @description Text colour. */
+            colour: components["schemas"]["SubtitleColour"];
+            /** @description The edge around the text. */
+            edge: components["schemas"]["SubtitleEdge"];
+            /** @description Text size. */
+            size: components["schemas"]["SubtitleSize"];
         };
         /**
          * @description Which profile to move this device to.
@@ -7760,6 +7893,141 @@ export interface operations {
             };
             /** @description No such profile for this caller */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_profile_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The profile's ID */
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSettings"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such profile for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_profile_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The profile's ID */
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileSettings"];
+            };
+        };
+        responses: {
+            /** @description The settings now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSettings"];
+                };
+            };
+            /** @description A field isn't one this server takes, each named in `errors`, or the quality ceiling is above the profile's limit (`PROFILE.QUALITY_ABOVE_LIMIT`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A child tried to change more than how subtitles look (`PROFILE.SETTING_LOCKED`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such profile for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The settings are larger than 8 KiB */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

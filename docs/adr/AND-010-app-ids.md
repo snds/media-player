@@ -1,6 +1,6 @@
 # AND-010: Application IDs and Play listing structure
 
-_Status: **Draft, awaits Sean.** Written 2026-11-04 by Claude._
+_Status: **Structure accepted by Sean on 2026-11-09.** Final IDs wait on the product name (DR-03). Written 2026-11-04 by Claude._
 _Ticket: [AND-010](../../backlog/android.md#epic-and-e01--phase-0-spikes-and-decisions). Register: [DR-27](../../product/00-product-plan.md#120-decision-log) requires an ID that fits both Fire OS and Vega. Due [CP-0.2](../../product/checkpoints.csv)._
 
 ## 1. The recommendation

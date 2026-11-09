@@ -53,8 +53,8 @@ export function fail(response: Response, error: unknown): never {
 
 /**
  * Signs in with a password. `headers` is for the app's `X-Token-Transport` (see session.ts). `profileId`
- * binds this device to one of the account's profiles; without it the server binds the main one. The
- * server has no other way to change a device's profile, so switching profile is a new sign-in (WEB-036).
+ * binds this device to one of the account's profiles; without it the server binds the main one. Moving a
+ * signed-in device to another profile is `switchProfile` (SRV-037), not a new sign-in.
  */
 export async function signIn(
   client: ApiClient,
@@ -83,7 +83,7 @@ export async function readScope(client: ApiClient): Promise<CacheScope> {
  * Who this sign-in is: its cache scope (see readScope), the profile the device is bound to, and what the
  * server says it may do here. Screens hide what isn't listed; the server refuses it anyway.
  */
-export async function whoAmI(client: ApiClient): Promise<{ scope: CacheScope; profile: Profile; permissions: string[] }> {
+export async function whoAmI(client: ApiClient): Promise<Who> {
   const [discovery, session] = await Promise.all([client.GET('/.well-known/server'), client.GET('/api/v1/auth/session')]);
   if (!discovery.data) return fail(discovery.response, discovery.error);
   if (!session.data) return fail(session.response, session.error);
@@ -92,7 +92,59 @@ export async function whoAmI(client: ApiClient): Promise<{ scope: CacheScope; pr
     scope: { serverId: discovery.data.server_id, userId: session.data.user_id, profileId: profile.id },
     profile,
     permissions: session.data.permissions,
+    // An older server leaves it out: then nothing is known to be closed, and the routes still say so.
+    outsideTimeWindow: session.data.outside_time_window === true,
   };
+}
+
+/** Who this sign-in is, as `whoAmI` reads it. */
+export interface Who {
+  scope: CacheScope;
+  profile: Profile;
+  permissions: string[];
+  /** The profile is outside its viewing hours now (SRV-037): its content routes answer POLICY.OUTSIDE_TIME_WINDOW. */
+  outsideTimeWindow: boolean;
+}
+
+/** The problem code a child's profile gets outside its viewing hours, on every content route (SRV-037). */
+export const OUTSIDE_TIME_WINDOW = 'POLICY.OUTSIDE_TIME_WINDOW';
+
+/** Whether a failure is the server saying the profile is outside its viewing hours. */
+export function isOutsideHours(error: unknown): boolean {
+  return error instanceof ApiProblem && error.status === 403 && error.problem?.code === OUTSIDE_TIME_WINDOW;
+}
+
+/**
+ * How a profile switch ended (SRV-037). `wrong`: the PIN didn't match, or none was sent where one is needed.
+ * `blocked`: a child's profile with no PIN, which can't be left this way. `locked`: too many wrong PINs;
+ * `retryAfterSecs` is when the lock ends, if the server says. `busy`: the server's rate limit. `gone`: the
+ * profile isn't on this account any more.
+ */
+export type SwitchOutcome =
+  | { ok: true; profile: Profile }
+  | { ok: false; why: 'wrong' | 'blocked' | 'gone' }
+  | { ok: false; why: 'locked' | 'busy'; retryAfterSecs: number | undefined };
+
+/**
+ * Moves this device to another profile of its account, with a PIN where one is needed (SRV-037). The
+ * device keeps its tokens, which name the new profile from the next request. Refusals a person can act on
+ * come back as a `SwitchOutcome`; anything else throws, as every call does.
+ */
+export async function switchProfile(client: ApiClient, profileId: string, pin?: string): Promise<SwitchOutcome> {
+  const { data, error, response } = await client.PUT('/api/v1/auth/session/profile', {
+    body: { profile_id: profileId, ...(pin !== undefined ? { pin } : {}) },
+  });
+  if (data) return { ok: true, profile: data.profile };
+  const code = error && typeof error === 'object' && 'code' in error ? (error as { code?: unknown }).code : undefined;
+  if (response.status === 403 && code === 'AUTH.BAD_CREDENTIALS') return { ok: false, why: 'wrong' };
+  if (response.status === 403 && code === 'AUTH.FORBIDDEN') return { ok: false, why: 'blocked' };
+  if (response.status === 404) return { ok: false, why: 'gone' };
+  if (response.status === 429) {
+    const wait = Number(response.headers.get('retry-after'));
+    const retryAfterSecs = Number.isFinite(wait) && wait > 0 ? wait : undefined;
+    return { ok: false, why: code === 'AUTH.LOCKED' ? 'locked' : 'busy', retryAfterSecs };
+  }
+  return fail(response, error);
 }
 
 /**

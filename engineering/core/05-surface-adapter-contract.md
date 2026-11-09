@@ -1,6 +1,6 @@
 # Core 05 — Surface adapter contract
 
-_Status: plan for review. Nothing is built. Written 2026-10-29._
+_Status: **Approved by Sean as contract v0 on 2026-11-09.** Written 2026-10-29. v0 may change as the apps are built; only `SecureStore` exists in code so far (CORE-024)._
 _The interfaces every surface implements so the app core can reach the device. Surface plans ([../surfaces/](../surfaces/)) say how they implement each one in their §5._
 
 ## 1. The answer first

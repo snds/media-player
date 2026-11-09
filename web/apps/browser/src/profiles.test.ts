@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { profile } from './fake-server';
 import { memoryStorage } from './fake-session';
-import { focusFirst, LAST_PROFILE_KEY, nextIndex, ProfileMemory, profileLabel, shouldAsk } from './profiles';
+import { focusFirst, LAST_PROFILE_KEY, nextIndex, pinNeeded, ProfileMemory, profileLabel, RETURN_PROFILE_KEY, shouldAsk } from './profiles';
 
 describe('ProfileMemory', () => {
   it('recalls the last profile for the same sign-in name, whatever its case, and only that name', () => {
@@ -92,5 +92,54 @@ describe('nextIndex: arrows along one row, for a keyboard or a D-pad', () => {
     expect(nextIndex('Enter', 0, 3)).toBeUndefined();
     expect(nextIndex('Tab', 0, 3)).toBeUndefined();
     expect(nextIndex('ArrowRight', 0, 0)).toBeUndefined();
+  });
+});
+
+describe('pinNeeded: what a switch needs, by the server rules (SRV-037)', () => {
+  const sam = profile('prf_1', 'Sam');
+  const ben = { ...profile('prf_ben', 'Ben'), has_pin: true };
+  const mia = profile('prf_kids', 'Mia', true);
+  const miaWithPin = { ...mia, has_pin: true };
+
+  it("leaving a child's profile needs the child's PIN, whatever the target, even a grown-up's with its own", () => {
+    expect(pinNeeded(miaWithPin, sam)).toBe('leave');
+    expect(pinNeeded(miaWithPin, ben)).toBe('leave');
+  });
+
+  it("a child's profile with no PIN can't be left this way", () => {
+    expect(pinNeeded(mia, sam)).toBe('blocked');
+  });
+
+  it("entering a grown-up's profile with a PIN needs that PIN; a child's or one with no PIN needs nothing", () => {
+    expect(pinNeeded(sam, ben)).toBe('enter');
+    expect(pinNeeded(sam, miaWithPin)).toBe('none');
+    expect(pinNeeded(ben, sam)).toBe('none');
+  });
+
+  it('staying on the same profile needs nothing, even a locked-in child', () => {
+    expect(pinNeeded(mia, mia)).toBe('none');
+    expect(pinNeeded(ben, ben)).toBe('none');
+  });
+});
+
+describe('the way back from a kids profile', () => {
+  it('keeps one profile ID per account, never a name, and forgets it with everything else', () => {
+    const storage = memoryStorage();
+    const memory = new ProfileMemory(storage);
+    memory.rememberReturn('usr_1', 'prf_1');
+    expect(JSON.parse(storage.getItem(RETURN_PROFILE_KEY)!)).toEqual({ userId: 'usr_1', profileId: 'prf_1' });
+    expect(memory.recallReturn('usr_1')).toBe('prf_1');
+    expect(memory.recallReturn('usr_2')).toBeUndefined();
+    memory.forgetReturn();
+    expect(memory.recallReturn('usr_1')).toBeUndefined();
+    memory.rememberReturn('usr_1', 'prf_1');
+    memory.forget();
+    expect(storage.map.size).toBe(0);
+  });
+});
+
+describe('profileLabel with a PIN', () => {
+  it('says "needs a PIN" before the place in the row', () => {
+    expect(profileLabel(profile('prf_ben', 'Ben'), 2, 3, false, true)).toBe('Ben, profile, needs a PIN, 3 of 3');
   });
 });

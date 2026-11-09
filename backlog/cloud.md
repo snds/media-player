@@ -8,7 +8,7 @@ Goal: settle what the cloud is allowed to do before building it.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| CLD-001 | Draft "free forever" charter including the never-required list | docs | P0 | 0 | S | — | D9, A13 | Charter lists the 9 never-required items; Sean approves. |
+| CLD-001 | Draft "free forever" charter including the never-required list | docs | P0 | 0 | S | — | D9, A13 | Charter lists the 9 never-required items; Sean approves. Update 2026-11-09: Sean accepted the charter's five recommendations (`docs/free-forever-charter.md`). Left: lawyer's read before publishing. |
 | CLD-002 | Data inventory per service (fields, purpose, retention) | docs | P0 | 0 | S | — | D17, A12 | Every stored field has a purpose and retention period. |
 | CLD-003 | Decide which cloud services exist given the business model | decision | P0 | 0 | S | — | A4 | ADR lists services in and out, tied to open decision 1. |
 | CLD-004 | Relay cost model and free allowance proposal | decision | P0 | 0 | S | — | D11 | Cost per GB per region and proposed free allowance documented. |

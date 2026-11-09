@@ -80,7 +80,10 @@ pub use types::*;
 /// 2.10 added signing in with a code (CORE-023): `ScreenId::DeviceSignIn`, `ViewState::DeviceSignIn`,
 /// the new enum `DeviceSignInState`, and `ErrorCode::DeviceSignInUnavailable`, each at the end,
 /// and on the Swift and Kotlin handle `startDeviceSignIn` and `cancelDeviceSignIn`.
-pub const CORE_ABI: &str = "2.10";
+///
+/// 2.11 added `ErrorCode::ProfileQualityAboveLimit` and `ErrorCode::ProfileSettingLocked`, at the
+/// end: a profile's personal settings, kept on the server (SRV-294).
+pub const CORE_ABI: &str = "2.11";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.
