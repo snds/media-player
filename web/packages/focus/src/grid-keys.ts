@@ -1,7 +1,7 @@
 // WEB-019: where the arrow keys move focus in a rail or a grid of cards, for a keyboard or a TV remote's
 // D-pad. Kept apart from the components so the rules test without a DOM. Moved here from the browser app's
 // items.ts (WEB-032, WEB-033) unchanged, so the rail, the small grids and the virtualised library grid all
-// move the same way.
+// move the same way; and from the ui package to the focus package (WEB-016), which owns the keys.
 
 /**
  * How many cards fit across the grid, from each card's top edge as laid out: those on the first row
