@@ -1,6 +1,6 @@
 # Android signing keys and secrets
 
-_Status: **Plan, awaits Sean's review.** Written 2026-11-04 by Claude. No key exists yet, and nothing is registered._
+_Status: **Accepted by Sean on 2026-11-09.** Where Sean stores the keys (§4) is decided when the keys are made. Written 2026-11-04 by Claude. No key exists yet._
 _Ticket: [AND-012](../../backlog/android.md#epic-and-e01--phase-0-spikes-and-decisions). IDs from the [AND-010 draft](../../docs/adr/AND-010-app-ids.md). Related: [AND-141](../../backlog/android.md), [AND-118](../../backlog/android.md)._
 
 ## 1. The answer first

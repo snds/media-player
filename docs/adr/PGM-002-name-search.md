@@ -1,6 +1,6 @@
 # PGM-002: Product name, first-pass search
 
-_Status: **First pass. Draft, awaits Sean. Counsel pending.** Written 2026-11-04 by Claude. Nothing here is chosen._
+_Status: **Next step agreed by Sean on 2026-11-09:** send Lanthorn, Parlour and Hearth (and any others Sean adds) to a trademark search. The name itself is still Sean's choice. Written 2026-11-04 by Claude._
 _Ticket: [PGM-002](../../backlog/program.md#pgm-e01--decisions-that-shape-scope). Register: [DR-03](../../product/00-product-plan.md#121-seans-original-five-plans00-3): shortlist at CP-0.2, final at CP-1.3._
 
 ## 1. The answer first

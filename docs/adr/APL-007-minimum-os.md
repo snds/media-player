@@ -1,6 +1,6 @@
 # APL-007: Minimum OS versions on Apple
 
-_Status: **Draft, awaits Sean.** Written 2026-11-04 by Claude. Data read 2026-11-04._
+_Status: **Accepted by Sean on 2026-11-09**, with Sean's rule: support the current major OS and the one before it, reviewed each September. Today that is 26 on iOS, iPadOS, tvOS and macOS (Apple silicon); tvOS is reviewed again at the Phase 2 TV gate. Written 2026-11-04 by Claude._
 _Ticket: [APL-007](../../backlog/apple.md#epic-apl-e01--phase-0-spikes-and-decisions). Register: [DR-19 / E10](../../product/00-product-plan.md#123-engineering-decisions-e1e16), decide by CP-0.2. Related: [APL-008](../../backlog/apple.md#epic-apl-e01--phase-0-spikes-and-decisions)._
 
 ## 1. The recommendation

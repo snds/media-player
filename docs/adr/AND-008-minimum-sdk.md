@@ -1,6 +1,6 @@
 # AND-008: Minimum Android SDK for mobile and TV
 
-_Status: **Draft, awaits Sean.** Written 2026-11-04 by Claude. Data read 2026-11-04._
+_Status: **Accepted by Sean on 2026-11-09** (API 28 everywhere). Written 2026-11-04 by Claude._
 _Ticket: [AND-008](../../backlog/android.md#epic-and-e01--phase-0-spikes-and-decisions). Register: [DR-19 / E10](../../product/00-product-plan.md#123-engineering-decisions-e1e16), decide by CP-0.2._
 
 ## 1. The recommendation

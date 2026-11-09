@@ -15,9 +15,9 @@ Goal: prove the hardest Apple playback paths and settle Apple-specific decisions
 | APL-004 | Spike: libass overlay synced to AVPlayer and native pipeline | spike | P0 | 0 | M | APL-001 | D7 | Reference anime ASS file matches mpv reference frames; no dropped frames on Apple TV 4K. |
 | APL-005 | Spike: MPVKit LGPL build on tvOS and iOS | spike | P1 | 0 | M | PGM-021, APL-006 | D1, A8, spikes/mpv-apple/RESULT.md | VC-1 and MPEG-2 play; App Store validation passes with dynamic frameworks. |
 | APL-006 | Enrol Apple Developer Program as an organization | decision | P0 | 1 | S | Program decision: legal entity | — | Org account active with D-U-N-S; owner and admin roles assigned. |
-| APL-007 | Decide minimum OS versions (iOS, iPadOS, tvOS, macOS) | decision | P0 | 0 | S | — | — | Written decision with device-share data; recorded in plan. |
+| APL-007 | Decide minimum OS versions (iOS, iPadOS, tvOS, macOS) | decision | P0 | 0 | S | — | — | Written decision with device-share data; recorded in plan. Met on 2026-11-09: Sean accepted `docs/adr/APL-007-minimum-os.md` with the rule current major plus one back (26 everywhere today); tvOS reviewed at the Phase 2 TV gate. |
 | APL-008 | Decide whether to support Apple TV HD (A8 chip) | decision | P1 | 0 | S | APL-007 | D5 | Decision with performance test of a prototype rail screen. |
-| APL-009 | Write bundle ID, extension and entitlement plan | docs | P0 | 0 | S | — | — | Document lists IDs, extensions, entitlements, App Groups; reviewed. |
+| APL-009 | Write bundle ID, extension and entitlement plan | docs | P0 | 0 | S | — | — | Document lists IDs, extensions, entitlements, App Groups; reviewed. Update 2026-11-09: Sean accepted `engineering/surfaces/apple-identifiers.md`. Registration waits on the name, prefix and Apple account. |
 | APL-010 | Decide universal purchase vs separate App Store records | decision | P1 | 0 | S | Program decision: business model | — | Decision recorded with pricing implications. |
 | APL-011 | Decide Dolby MAT route for TrueHD Atmos on Apple TV | decision | P1 | 0 | S | Program open decision 3 | D3 | Decision: licence pursued or PCM-only, with cost and timeline. |
 | APL-012 | Re-check this plan against the mobile/TV teardown | docs | P1 | 0 | S | Teardown report | — | Plan updated with any new lessons; changes listed in a short note. |
