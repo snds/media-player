@@ -85,6 +85,11 @@ window.t = {
     return true;
   },
   secure: () => window.secure,
+  /** Starts signing in with a code, and reads the screen it shows (CORE-023). */
+  async deviceSignIn() {
+    window.core.startDeviceSignIn("http://127.0.0.1:9", "Browser test");
+    return call(window.core, "snapshot", [{ type: "deviceSignIn" }]);
+  },
   /** The names of this site's databases. */
   async databases() {
     return (await indexedDB.databases()).map((d) => d.name);

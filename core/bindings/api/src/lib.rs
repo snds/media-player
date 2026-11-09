@@ -16,6 +16,7 @@ uniffi::setup_scaffolding!("core_api");
 #[macro_use]
 mod macros;
 mod auth;
+mod device;
 pub mod facade;
 mod live;
 mod local;
@@ -28,6 +29,7 @@ pub mod types;
 pub use auth::{REFRESH_TOKEN_KEY, SecureStore};
 pub use core_api_client::events::{ChannelSettings, EventChannel};
 pub use core_store::{KvStore, KvWrites, SET_ASIDE_PREFIX, set_aside_key};
+pub use device::{DeviceSignInSettings, SLOW_DOWN_SECS, start_device_sign_in};
 pub use facade::{Core, TimeSource};
 pub use local::KvStart;
 pub use remote::open_event_channel;
@@ -75,9 +77,13 @@ pub use types::*;
 /// 2.9 added `ErrorCode::PolicyOutsideTimeWindow`, at the end: a child's profile outside its time
 /// windows (SRV-037).
 ///
-/// 2.10 added `ErrorCode::ProfileQualityAboveLimit` and `ErrorCode::ProfileSettingLocked`, at the
+/// 2.10 added signing in with a code (CORE-023): `ScreenId::DeviceSignIn`, `ViewState::DeviceSignIn`,
+/// the new enum `DeviceSignInState`, and `ErrorCode::DeviceSignInUnavailable`, each at the end,
+/// and on the Swift and Kotlin handle `startDeviceSignIn` and `cancelDeviceSignIn`.
+///
+/// 2.11 added `ErrorCode::ProfileQualityAboveLimit` and `ErrorCode::ProfileSettingLocked`, at the
 /// end: a profile's personal settings, kept on the server (SRV-294).
-pub const CORE_ABI: &str = "2.10";
+pub const CORE_ABI: &str = "2.11";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

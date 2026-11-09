@@ -201,6 +201,28 @@ pub const CREATE_SYNC_DEVICE_ID: Operation = Operation {
     success: &[201],
 };
 
+/// `POST /api/v1/device-codes`
+pub const START_DEVICE_CODE: Operation = Operation {
+    id: "start_device_code",
+    method: "POST",
+    path: "/api/v1/device-codes",
+    path_params: &[],
+    query_params: &[],
+    needs_token: false,
+    success: &[201],
+};
+
+/// `POST /api/v1/device-codes/token`
+pub const POLL_DEVICE_CODE: Operation = Operation {
+    id: "poll_device_code",
+    method: "POST",
+    path: "/api/v1/device-codes/token",
+    path_params: &[],
+    query_params: &[],
+    needs_token: false,
+    success: &[200],
+};
+
 /// Every operation above, in the generator's order.
 pub const ALL_OPERATIONS: &[Operation] = &[
     GET_SERVER_DISCOVERY,
@@ -219,6 +241,8 @@ pub const ALL_OPERATIONS: &[Operation] = &[
     PULL_SYNC_EVENTS,
     PUSH_SYNC_EVENTS,
     CREATE_SYNC_DEVICE_ID,
+    START_DEVICE_CODE,
+    POLL_DEVICE_CODE,
 ];
 
 /// One item that changed.
@@ -932,6 +956,13 @@ pub struct PlaybackUrls {
     pub stream_status: Option<String>,
 }
 
+/// A device asking whether it has been approved.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PollDeviceCodeRequest {
+    /// The secret from when pairing started.
+    pub device_code: String,
+}
+
 /// Whether a file could be read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ProbeStatus {
@@ -1172,6 +1203,15 @@ pub enum SessionChangeView {
     Other,
 }
 
+/// A device asking to pair.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StartDeviceCodeRequest {
+    /// The name to show the person approving. Treated as untrusted text.
+    pub device_name: String,
+    /// What kind of device it is.
+    pub platform: String,
+}
+
 /// A request to play one file.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct StartPlaybackRequest {
@@ -1188,6 +1228,23 @@ pub struct StartPlaybackRequest {
     /// Where to start, on the film's own clock. A player resuming after a long pause sends its position.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_ms: Option<u64>,
+}
+
+/// What the device shows and keeps.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StartedDeviceCode {
+    /// The device's secret for polling. Don't show it.
+    pub device_code: String,
+    /// Seconds until the code runs out.
+    pub expires_in_secs: i64,
+    /// Seconds to wait between polls.
+    pub interval_secs: i64,
+    /// The short code to show on screen.
+    pub user_code: String,
+    /// Where someone signed in can enter the code. The page itself comes with the web app.
+    pub verification_uri: String,
+    /// The same with the code filled in. Show this as the QR code.
+    pub verification_uri_complete: String,
 }
 
 /// The server has this event, and this is the time it stored.

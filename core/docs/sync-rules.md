@@ -309,4 +309,51 @@ Give it right after starting, before `SignedIn`. A refresh token given before it
 
 **Where it is tested.** `crates/api-client/tests/refresh.rs`: one refresh and one more try; never a third; eight callers on two clients at once cause one refresh; a refused refresh is told once and never sent again; no answer keeps the sign-in; a token the keeper can't keep is used from memory; no token at all refreshes first. `bindings/api/tests/token_refresh.rs`, through the facade: an expired token refreshed during a sync, with the new refresh token in secure storage and the same device number; eight syncs and the event channel at once cause one refresh; a restart resumes from the kept refresh token; a refused refresh signs out with `CORE.SIGN_IN_ENDED`, deletes the kept token and sends nothing more, and a new sign-in works; one refused on the channel's thread signs out at the next call; a locked keychain; sign-out deletes the token; no token (old or new, access or refresh, with or without a prefix) in any file of the data folder, the log or the browser's store. `bindings/wasm/tests/browser/run.mjs` checks in headless Chromium that the refresh token reaches the host's store, not IndexedDB, and that sign-out deletes it.
 
-**Not done yet.** The browser build has no network transport (section 11), so it doesn't refresh: the web app refreshes through its cookie itself. `SecureStore` keeps text, where core/05 sketches bytes, and has no `capabilities()` yet (core/07 section 6.3, issue 2). Device-code sign-in in the core (CORE-023) isn't built; an app signs in itself and sends `SignedIn`.
+**Not done yet.** The browser build has no network transport (section 11), so it doesn't refresh: the web app refreshes through its cookie itself. `SecureStore` keeps text, where core/05 sketches bytes, and has no `capabilities()` yet (core/07 section 6.3, issue 2). Signing in with a code is in the core since CORE-023 (section 17), on native builds; another kind of sign-in is still the app's own, ending with `SignedIn`.
+
+## 17. Signing in with a code (CORE-023)
+
+**The answer first.** A TV signs in with a code the way RFC 8628 describes, and the server has offered since SRV-033. The app calls `startDeviceSignIn(serverUrl, deviceName)` and draws the `DeviceSignIn` screen: a short code such as `BCDF-GHJK`, the address to type it at, and the same address with the code filled in for a QR code. A person signed in on a phone or computer approves it. The core then signs in exactly as after `Action::SignedIn` (section 16): the access token in memory, the refresh token only in the app's secure storage. Nothing to poll or time in the app.
+
+**How each host starts it.**
+
+| Host | Start | Cancel |
+|---|---|---|
+| Swift, Kotlin | `handle.startDeviceSignIn(serverUrl, deviceName)`; listeners hear each change from the core's thread | `handle.cancelDeviceSignIn()` |
+| Rust (tests, Tauri later) | `core_api::start_device_sign_in(&core, url, name, settings, after)` | `core.cancel_device_sign_in()` |
+| WebAssembly | `handle.startDeviceSignIn(...)` shows `failed` with `CORE.DEVICE_SIGN_IN_UNAVAILABLE` (below) | `handle.cancelDeviceSignIn()` |
+
+The platform sent to the server is the `surface` the core started with. `deviceName` is what the person approving sees.
+
+**What the screen shows** (`ViewState::DeviceSignIn`, `DeviceSignInState`):
+
+| State | Means | Code shown | Ends it |
+|---|---|---|---|
+| `idle` | Nothing started since the core did | no | |
+| `starting` | Asking the server for a code | no | |
+| `waiting` | Showing the code, asking at the server's interval | yes | |
+| `networkTrouble` | The last try got no answer, or a `5xx`; still trying, waiting longer each time | yes | |
+| `approved` | Signed in | no | yes |
+| `expired` | The code ran out (`DEVICE.CODE_EXPIRED`) | no | yes |
+| `denied` | Turned down on the server (`DEVICE.ACCESS_DENIED`) | no | yes |
+| `cancelled` | The app cancelled, or signed out | no | yes |
+| `failed` | It couldn't start, or the server gave another answer that ends it; `problem` says why | no | yes |
+
+`expiresInSecs` is the code's whole life, `secondsLeft` what was left when the screen was read (count down from it on the app's own timer: the screen changes with the state, not every second), and `pollEverySecs` the wait before the next question.
+
+**Rules.**
+
+1. **One at a time.** Starting again stops the one before; its code is never asked about again.
+2. **The server's interval.** The first question goes one interval after the code arrives. `DEVICE.SLOW_DOWN` adds 5 s for the rest of that code's life (RFC 8628 section 3.5). A `429` waits for its `Retry-After`, at least.
+3. **No answer is not the end.** A poll with no answer, or a `5xx`, shows `networkTrouble`, with the code still on screen and the `NET.*` problem, and the core waits twice as long each time, from the interval up to 60 s, never past the code's end. The next answer puts it back to `waiting` at the server's interval. A start that gets no answer shows `failed`; the app offers starting again.
+4. **It stops for good** on approval, denial, the code running out (by the server's answer or the core's own count, whichever is first), a cancel, or sign-out (`SignOut` and `ForgetServer` cancel one still waiting). Nothing more is sent after that.
+5. **Approval goes through section 16.** The pair is handed on as `SignedIn` hands it: the refresh token to secure storage and nowhere else.
+6. **A late or wrong approval is not used.** Tokens that arrive after a cancel, or for a server other than the one this core already syncs with (that shows `failed` with `CORE.BAD_REQUEST`), are never kept. The core signs them out on the server, once, for at most 5 s, so no forgotten sign-in is left working there.
+7. **The device code is a secret.** It is kept in memory only, blanked by value from the log and problem texts (the log ring also blanks anything shaped like `mpd_…`), and overwritten when the flow ends. The short user code is meant to be seen, but the log has no need of it either. The core's own log lines say only which state it reached.
+8. **The core holds itself weakly.** The polling thread holds the core weakly, so a TV app that closes its core stops it too.
+
+**The WebAssembly build** has no threads to poll from and no network transport (section 11), so there `startDeviceSignIn` shows `failed` with `CORE.DEVICE_SIGN_IN_UNAVAILABLE` (new, code 96, fix `update_app`). A packaged TV web app signs in by code itself for now, and sends `SignedIn`.
+
+**Where it is tested.** `bindings/api/tests/device_sign_in.rs`, against the fake server with a 20 ms "second": approval signs in with the refresh token only in secure storage, and syncing works; denial; expiry by the server's word, and by the core's own count with every poll dropped; `DEVICE.SLOW_DOWN` adds 5 s and the core keeps to it; a cancel while waiting stops at once; tokens that arrive after a cancel are signed out on the server and never kept; a dropped network shows `networkTrouble` with growing waits and recovers; a start with no server fails; starting again replaces the first; sign-out cancels; an approval for another server is not used; no token or device code in any file, the log or the keychain beyond the refresh token. `bindings/api/tests/sync_real_server.rs` runs an approval against a real `mp-server` at its own 5 s interval. `bindings/wasm/tests/browser/run.mjs` checks the WebAssembly build says it can't. `src/device.rs` has unit tests for the backoff and for reading each answer.
+
+**Not done yet.** The WebAssembly build (above). Tauri's `Bridge` has no start call: a desktop app has a keyboard, and signs in with a password. Signing in from the local network's admin queue (`POST /api/v1/device-codes/local-requests`, SRV-039) isn't in the core. The screen's text comes from design (CORE-081).

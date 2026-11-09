@@ -324,3 +324,116 @@ fn two_devices_sync_through_the_real_server() {
     assert_eq!(play(&phone, "show").position_secs, 1500);
     channel.close();
 }
+
+/// A POST with the owner's token, as the web app's approval page sends it.
+fn post_as(server: &RealServer, token: &str, path: &str, body: &Value) -> (u16, Value) {
+    let reply = PlainHttp::default()
+        .send(&HttpRequest {
+            method: "POST",
+            url: format!("{}{path}", server.url),
+            headers: vec![
+                ("content-type".to_owned(), "application/json".to_owned()),
+                ("authorization".to_owned(), format!("Bearer {token}")),
+            ],
+            body: Some(body.to_string().into_bytes()),
+            timeout: Duration::from_secs(30),
+        })
+        .unwrap();
+    let value = serde_json::from_slice(&reply.body).unwrap_or(Value::Null);
+    (reply.status, value)
+}
+
+/// Signing in with a code against the real server (CORE-023): the TV shows the server's code,
+/// the owner approves it as the web app's page does, and the TV, polling at the server's own
+/// 5 s interval, is signed in with the refresh token in its keychain and syncs.
+/// `device_sign_in.rs` runs every other path against the fake.
+#[test]
+fn a_tv_signs_in_with_a_code_the_owner_approves() {
+    #[derive(Default)]
+    struct Keychain(std::sync::Mutex<std::collections::BTreeMap<String, String>>);
+    impl core_api::SecureStore for Keychain {
+        fn get(&self, key: String) -> Option<String> {
+            self.0.lock().unwrap().get(&key).cloned()
+        }
+        fn set(&self, key: String, value: String) -> bool {
+            self.0.lock().unwrap().insert(key, value);
+            true
+        }
+        fn delete(&self, key: String) {
+            self.0.lock().unwrap().remove(&key);
+        }
+    }
+
+    let Some(server) = start() else {
+        return;
+    };
+    let owner = claim(&server);
+    let tv = Arc::new(device("tv"));
+    let keychain = Arc::new(Keychain::default());
+    tv.use_secure_store(Arc::clone(&keychain) as Arc<dyn core_api::SecureStore>);
+    core_api::start_device_sign_in(
+        &tv,
+        server.url.clone(),
+        "Living Room TV".to_owned(),
+        core_api::DeviceSignInSettings::default(),
+        Arc::new(|| {}),
+    );
+    let sign_in_screen = || match tv.snapshot(ScreenId::DeviceSignIn) {
+        ViewState::DeviceSignIn {
+            state,
+            user_code,
+            verification_uri_complete,
+            poll_every_secs,
+            problem,
+            ..
+        } => (
+            state,
+            user_code,
+            verification_uri_complete,
+            poll_every_secs,
+            problem,
+        ),
+        other => panic!("wrong screen: {other:?}"),
+    };
+    assert!(wait_until(
+        || sign_in_screen().0 == core_api::DeviceSignInState::Waiting
+    ));
+    let (_, code, complete, every, _) = sign_in_screen();
+    let code = code.unwrap();
+    assert!(complete.unwrap().ends_with(&format!("?code={code}")));
+    assert_eq!(every, 5, "the server's own interval");
+
+    // The owner approves it for their profile, as the web app's page does.
+    let client = ApiClient::new(&server.url, PlainHttp::default());
+    client.set_access_token(Some(owner.clone()));
+    let profile = client.session().unwrap().profile.id;
+    let (answer, body) = post_as(
+        &server,
+        &owner,
+        "/api/v1/device-codes/approve",
+        &json!({"user_code": code, "profile_id": profile}),
+    );
+    assert_eq!(answer, 204, "{body}");
+
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while sign_in_screen().0 == core_api::DeviceSignInState::Waiting
+        && std::time::Instant::now() < deadline
+    {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let (state, code_now, _, _, problem) = sign_in_screen();
+    assert_eq!(state, core_api::DeviceSignInState::Approved, "{problem:?}");
+    assert_eq!(code_now, None);
+    assert!(
+        keychain
+            .0
+            .lock()
+            .unwrap()
+            .get(core_api::REFRESH_TOKEN_KEY)
+            .is_some(),
+        "the refresh token is in the keychain"
+    );
+    progress(&tv, "film", 120);
+    tv.dispatch(Action::SyncNow);
+    assert_eq!(status(&tv), (0, None), "the TV syncs with its new sign-in");
+}

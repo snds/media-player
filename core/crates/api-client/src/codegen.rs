@@ -33,6 +33,8 @@ pub const OPERATIONS: &[&str] = &[
     "pull_sync_events",
     "push_sync_events",
     "create_sync_device_id",
+    "start_device_code",
+    "poll_device_code",
 ];
 
 const KEYWORDS: &[&str] = &[
