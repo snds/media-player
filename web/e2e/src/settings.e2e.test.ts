@@ -1,17 +1,17 @@
-// WEB-037, end to end: Settings against the real server, in headless Chromium. The server has no route to
-// store a profile's settings yet, so what this checks is that the screen works on a real sign-in and a real
-// page load, and that it keeps its word: the preview draws each choice, saved settings come back after a
-// reload under the real server's, account's and profile's IDs, another account's profile in the same browser
-// starts from the defaults, a shared computer writes nothing to localStorage, and no request carries the
-// settings to the server. When the server can store them, this is where "they reach another device" goes.
+// WEB-037, end to end: Settings against the real server (SRV-294), in headless Chromium. A save reaches
+// another device (another browser, by the server's `profile.settings_changed`) and another tab of the same
+// browser (one device, so the saving tab tells it) while their Settings screens are open, with no reload;
+// the preview draws each choice; settings an older version kept in localStorage move to the server once;
+// a shared computer writes nothing to localStorage; and a child's profile shows quality and languages
+// locked, saves its subtitle style, and the server refuses the rest (403).
 //
-// Needs the server binary and Playwright's Chromium, as browse-to-play.e2e.test.ts says; no library or FFmpeg
-// run, though startServer still wants an ffprobe path.
+// Needs the server binary built from this branch and Playwright's Chromium, as browse-to-play.e2e.test.ts
+// says; no library or FFmpeg run, though startServer still wants an ffprobe path.
 //   pnpm --filter @web/e2e exec vitest run --config vitest.e2e.config.ts src/settings.e2e.test.ts
 import { rmSync, writeFileSync } from 'node:fs';
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
+import { chromium, type Browser, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { ApiClient } from '@web/api';
+import { createApiClient, type ApiClient } from '@web/api';
 import { startFront, type Front } from './front';
 import { buildApp, claim, ffmpegTools, OWNER, serverBinary, startServer, type RunningServer } from './server';
 
@@ -23,6 +23,9 @@ let front: Front;
 let browser: Browser;
 let appDir: string;
 let owner: ApiClient;
+let serverId: string;
+let ownerProfileId: string;
+let samUserId: string;
 
 beforeAll(async () => {
   const bin = serverBinary();
@@ -33,6 +36,9 @@ beforeAll(async () => {
     owner = (await claim(server)).client;
     const user = await owner.POST('/api/v1/users', { body: { ...SAM, display_name: 'Sam', role: 'member' } });
     if (!user.data) throw new Error(`Could not create Sam: ${JSON.stringify(user.error)}`);
+    samUserId = user.data.id;
+    serverId = (await owner.GET('/.well-known/server')).data!.server_id;
+    ownerProfileId = (await owner.GET('/api/v1/auth/session')).data!.profile.id;
     front = await startFront(server.origin);
     const executablePath = process.env['E2E_CHROMIUM'];
     browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
@@ -51,17 +57,26 @@ afterAll(async () => {
 });
 
 async function signIn(page: Page, who: { username: string; password: string }, shared = false) {
+  await page.goto(`${front.origin}/`);
   await page.getByLabel('Username').fill(who.username);
   await page.getByLabel('Password').fill(who.password);
   if (shared) await page.getByLabel('This is a shared computer').check();
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('heading', { name: 'Libraries' }).waitFor();
 }
 
 async function openSettings(page: Page) {
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('heading', { level: 1, name: /^Settings for / }).waitFor();
+  await page.getByRole('button', { name: 'Save settings' }).waitFor();
 }
+
+/** Every text frame the server sends this page on its WebSockets. */
+function watchSockets(page: Page) {
+  const frames: string[] = [];
+  page.on('websocket', (ws) => ws.on('framereceived', (frame) => frames.push(typeof frame.payload === 'string' ? frame.payload : frame.payload.toString('utf8'))));
+  return frames;
+}
+const hasType = (frames: string[], type: string) => frames.some((f) => (JSON.parse(f) as { type: string }).type === type);
 
 /** The keys this site holds settings under in localStorage. */
 const settingsKeys = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('mp-settings:')));
@@ -73,118 +88,180 @@ const drawn = (page: Page) =>
     return { fontSize: parseFloat(s.fontSize), color: s.color, background: s.backgroundColor, shadow: s.textShadow };
   });
 
-/**
- * Requests other than reads, sign-in and the event channel's ticket (asked for again after a reload), since
- * `from` in the front's log.
- */
-const writesSince = (from: number) =>
-  front.seen.slice(from).filter((s) => s.method !== 'GET' && !s.url.startsWith('/api/v1/auth/') && s.url !== '/api/v1/events/tickets');
+const value = (page: Page, label: string) => page.getByLabel(label, { exact: true }).inputValue();
 
-describe('WEB-037: Settings, on a real sign-in', () => {
-  let context: BrowserContext;
+const ownerSettings = async () => (await owner.GET('/api/v1/profiles/{profile_id}/settings', { params: { path: { profile_id: ownerProfileId } } })).data!;
 
-  it('draws each choice in the preview, keeps saved settings through a reload, and sends none of it to the server', async () => {
-    context = await browser.newContext();
-    const page = await context.newPage();
-    await page.goto(`${front.origin}/`);
-    await signIn(page, OWNER);
-    const from = front.seen.length;
-    await openSettings(page);
-    await page.getByText("The server can't store them yet").waitFor();
+describe('WEB-037: Settings sync through the real server', () => {
+  it('a save on one tab shows on another tab and on another device, live, with no reload', async () => {
+    // Device A: one browser, two tabs. Device B: another browser.
+    const deviceA = await browser.newContext();
+    const deviceB = await browser.newContext();
+    const tab1 = await deviceA.newPage();
+    const framesA = watchSockets(tab1);
+    await signIn(tab1, OWNER);
+    await tab1.getByRole('heading', { name: 'Libraries' }).waitFor();
+    await expect.poll(() => hasType(framesA, 'connection.ready'), { timeout: 10_000 }).toBe(true);
+    const tab2 = await deviceA.newPage();
+    await tab2.goto(`${front.origin}/`);
+    await tab2.getByRole('heading', { name: 'Libraries' }).waitFor();
+    const phone = await deviceB.newPage();
+    const framesB = watchSockets(phone);
+    await signIn(phone, OWNER);
+    await phone.getByRole('heading', { name: 'Libraries' }).waitFor();
+    await expect.poll(() => hasType(framesB, 'connection.ready'), { timeout: 10_000 }).toBe(true);
+    for (const page of [tab1, tab2, phone]) await openSettings(page);
+    await tab1.getByText('kept on the server for this profile, so your other devices have them too').waitFor();
+    expect(await tab1.getByText('kept on this browser').count()).toBe(0);
 
-    const before = await drawn(page);
-    await page.getByLabel('Text size').selectOption('largest');
-    await page.getByLabel('Text colour').selectOption('yellow');
-    await page.getByLabel('Background').selectOption('solid');
-    await page.getByLabel('Edge').selectOption('outline');
-    const after = await drawn(page);
+    // The preview draws each choice before saving.
+    const before = await drawn(tab2);
+    await tab2.getByLabel('Text size').selectOption('largest');
+    await tab2.getByLabel('Text colour').selectOption('yellow');
+    await tab2.getByLabel('Background').selectOption('solid');
+    await tab2.getByLabel('Edge').selectOption('outline');
+    const after = await drawn(tab2);
     expect(after.fontSize).toBeCloseTo(before.fontSize * 2, 1);
     expect(after.color).toBe('rgb(255, 255, 0)');
     expect(after.background).toBe('rgb(0, 0, 0)');
     expect(after.shadow).not.toBe('none');
+    // The browser's "see-through" is the server's "see_through".
+    await tab2.getByLabel('Background').selectOption('see-through');
+    await tab2.getByLabel('Quality', { exact: true }).selectOption('4000');
+    await tab2.getByLabel('Audio language', { exact: true }).selectOption('ja');
+    await tab2.getByLabel('Subtitle language', { exact: true }).selectOption('other');
+    await tab2.getByLabel('Subtitle language code').fill('PT-br');
+    await tab2.keyboard.press('Enter');
+    await tab2.getByText('Saved. Your other devices get them too.').waitFor();
 
-    await page.getByLabel('Quality', { exact: true }).selectOption('4000');
-    await page.getByLabel('Audio language', { exact: true }).selectOption('ja');
-    await page.getByLabel('Subtitle language', { exact: true }).selectOption('other');
-    // A wrong code is said beside its field, and nothing is kept.
-    await page.getByLabel('Subtitle language code').fill('portuguese');
-    await page.getByRole('button', { name: 'Save settings' }).click();
-    await expect.poll(() => page.getByLabel('Subtitle language code').getAttribute('aria-invalid')).toBe('true');
-    expect(await page.evaluate(() => document.activeElement?.id)).toBe('settings-subtitles-code');
-    expect(await settingsKeys(page)).toEqual([]);
-    // Typed in the keyboard's own way, and sent with Enter.
-    await page.getByLabel('Subtitle language code').fill('');
-    await page.keyboard.type('PT-br');
-    await page.keyboard.press('Enter');
-    await page.getByText('Saved on this browser.').waitFor();
-
-    // Kept under this server's, account's and profile's own IDs.
-    const session = await page.evaluate(async () => {
-      const keys = Object.keys(localStorage).filter((k) => k.startsWith('mp-settings:'));
-      return { keys, value: JSON.parse(localStorage.getItem(keys[0]!) ?? 'null') };
-    });
-    const discovery = await owner.GET('/.well-known/server');
-    const ownerProfiles = await owner.GET('/api/v1/auth/session');
-    expect(session.keys).toEqual([`mp-settings:${discovery.data!.server_id}:${ownerProfiles.data!.user_id}:${ownerProfiles.data!.profile.id}`]);
-    expect(session.value).toEqual({
-      subtitles: { size: 'largest', colour: 'yellow', background: 'solid', edge: 'outline' },
-      quality: '4000',
-      audioLanguage: 'ja',
-      subtitleLanguage: 'pt-BR',
+    // On the server, in its words.
+    expect(await ownerSettings()).toEqual({
+      version: 1,
+      subtitles: { size: 'largest', colour: 'yellow', background: 'see_through', edge: 'outline' },
+      quality_cap_kbps: 4000,
+      audio_language: 'ja',
+      subtitle_language: 'pt-BR',
     });
 
-    await page.reload();
-    await page.getByRole('heading', { name: 'Libraries' }).waitFor();
-    await openSettings(page);
-    expect(await page.getByLabel('Text size').inputValue()).toBe('largest');
-    expect(await page.getByLabel('Edge').inputValue()).toBe('outline');
-    expect(await page.getByLabel('Quality', { exact: true }).inputValue()).toBe('4000');
-    expect(await page.getByLabel('Audio language', { exact: true }).inputValue()).toBe('ja');
-    expect(await page.getByLabel('Subtitle language code').inputValue()).toBe('pt-BR');
-    expect((await drawn(page)).color).toBe('rgb(255, 255, 0)');
+    // The other device hears from the server, and the other tab from the saving tab.
+    const focusedOnPhone = await phone.getByLabel('Edge').evaluate((el) => {
+      (el as HTMLElement).focus();
+      return document.activeElement === el;
+    });
+    expect(focusedOnPhone).toBe(true);
+    await expect.poll(() => hasType(framesB, 'profile.settings_changed'), { timeout: 10_000 }).toBe(true);
+    for (const page of [phone, tab1]) {
+      await expect.poll(() => value(page, 'Text size'), { timeout: 10_000 }).toBe('largest');
+      expect(await value(page, 'Quality')).toBe('4000');
+      expect(await value(page, 'Audio language')).toBe('ja');
+      expect(await page.getByLabel('Subtitle language code').inputValue()).toBe('pt-BR');
+      expect((await drawn(page)).color).toBe('rgb(255, 255, 0)');
+      await page.getByText('Updated with changes from another device.').waitFor();
+    }
+    // Focus stayed where it was.
+    expect(await phone.evaluate(() => document.activeElement?.id)).toBe('settings-edge');
 
-    // The server was never asked to store anything.
-    expect(writesSince(from)).toEqual([]);
+    // And back: the phone saves, both tabs of device A show it.
+    await phone.getByLabel('Text colour').selectOption('cyan');
+    await phone.getByRole('button', { name: 'Save settings' }).click();
+    await phone.getByText('Saved. Your other devices get them too.').waitFor();
+    for (const page of [tab1, tab2]) await expect.poll(() => value(page, 'Text colour'), { timeout: 10_000 }).toBe('cyan');
+
+    // Nothing of them in either browser's storage.
+    for (const page of [tab1, phone]) expect(await settingsKeys(page)).toEqual([]);
+    await deviceA.close();
+    await deviceB.close();
   });
 
-  it("gives another account's profile in the same browser its own settings, and keeps the first one's", async () => {
-    const page = context.pages()[0]!;
-    await page.getByRole('button', { name: 'Back to Home' }).click();
-    await page.getByRole('button', { name: 'Sign out' }).click();
+  it('moves settings an older version kept in localStorage to the server once, then deletes them', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto(`${front.origin}/`);
+    const samProfile = (
+      await owner.GET('/api/v1/users/{user_id}/profiles', { params: { path: { user_id: samUserId } } })
+    ).data!.items[0]!;
+    const key = `mp-settings:${serverId}:${samUserId}:${samProfile.id}`;
+    await page.evaluate(
+      ([k, v]) => localStorage.setItem(k!, v!),
+      [key, JSON.stringify({ subtitles: { size: 'small', colour: 'cyan', background: 'none', edge: 'shadow' }, quality: '1500', audioLanguage: 'nl', subtitleLanguage: '' })],
+    );
     await signIn(page, SAM);
+    await page.getByRole('heading', { name: 'Libraries' }).waitFor();
     await openSettings(page);
-    await page.getByRole('heading', { level: 1, name: 'Settings for Sam' }).waitFor();
-    expect(await page.getByLabel('Text size').inputValue()).toBe('medium');
-    expect(await page.getByLabel('Quality', { exact: true }).inputValue()).toBe('auto');
-    await page.getByLabel('Text size').selectOption('small');
-    await page.getByRole('button', { name: 'Save settings' }).click();
-    await page.getByText('Saved on this browser.').waitFor();
-    expect(await settingsKeys(page)).toHaveLength(2);
-
-    await page.getByRole('button', { name: 'Back to Home' }).click();
-    await page.getByRole('button', { name: 'Sign out' }).click();
-    await signIn(page, OWNER);
-    await openSettings(page);
-    expect(await page.getByLabel('Text size').inputValue()).toBe('largest');
+    expect(await value(page, 'Text size')).toBe('small');
+    expect(await value(page, 'Quality')).toBe('1500');
+    expect(await value(page, 'Audio language')).toBe('nl');
+    expect(await settingsKeys(page)).toEqual([]);
+    const stored = await owner.GET('/api/v1/profiles/{profile_id}/settings', { params: { path: { profile_id: samProfile.id } } });
+    expect(stored.data).toMatchObject({ subtitles: { size: 'small', colour: 'cyan', background: 'none', edge: 'shadow' }, quality_cap_kbps: 1500, audio_language: 'nl' });
     await context.close();
   });
 
-  it("on a shared computer, writes nothing to localStorage, and a reload starts from the defaults", async () => {
+  it('on a shared computer, writes nothing to localStorage, and the server keeps the save', async () => {
     const shared = await browser.newContext();
     const page = await shared.newPage();
-    await page.goto(`${front.origin}/`);
     await signIn(page, SAM, true);
+    await page.getByRole('heading', { name: 'Libraries' }).waitFor();
     await openSettings(page);
-    await page.getByText('kept only until this tab closes').waitFor();
-    await page.getByLabel('Quality', { exact: true }).selectOption('1500');
+    await page.getByText("Nothing about them is kept in this shared computer's browser.").waitFor();
+    // What the last test moved is there: it's the server's.
+    expect(await value(page, 'Quality')).toBe('1500');
+    await page.getByLabel('Quality', { exact: true }).selectOption('8000');
     await page.getByRole('button', { name: 'Save settings' }).click();
-    await page.getByText('Saved for as long as this tab stays open.').waitFor();
+    await page.getByText('Saved. Your other devices get them too.').waitFor();
     expect(await settingsKeys(page)).toEqual([]);
-
+    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
     await page.reload();
     await page.getByRole('heading', { name: 'Libraries' }).waitFor();
     await openSettings(page);
-    expect(await page.getByLabel('Quality', { exact: true }).inputValue()).toBe('auto');
+    expect(await value(page, 'Quality')).toBe('8000');
     await shared.close();
+  });
+
+  it("on a child's profile, quality and languages are locked and say why; the subtitle style saves, and the server refuses the rest", async () => {
+    // A kids profile on Sam's account, with a ceiling set by a grown-up.
+    const made = await owner.POST('/api/v1/users/{user_id}/profiles', { params: { path: { user_id: samUserId } }, body: { name: 'Mia', is_child: true, rating_ceiling_age: 10 } });
+    if (!made.data) throw new Error(`Could not create Mia: ${JSON.stringify(made.error)}`);
+    const mia = made.data;
+    const set = await owner.PUT('/api/v1/profiles/{profile_id}/settings', {
+      params: { path: { profile_id: mia.id } },
+      body: { version: 1, subtitles: { size: 'medium', colour: 'white', background: 'see_through', edge: 'none' }, quality_cap_kbps: 1500, audio_language: 'fr', subtitle_language: null },
+    });
+    expect(set.response.status).toBe(200);
+
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await signIn(page, SAM);
+    await page.getByRole('heading', { name: "Who's watching?" }).waitFor();
+    await page.getByRole('button', { name: /^Mia, kids profile/ }).click();
+    await page.getByText('Watching as Mia', { exact: true }).waitFor();
+    await openSettings(page);
+    await page.getByText('On a kids profile, only how subtitles look can be changed here.').waitFor();
+    for (const label of ['Quality', 'Audio language', 'Subtitle language']) {
+      expect(await page.getByLabel(label, { exact: true }).isDisabled(), label).toBe(true);
+    }
+    expect(await page.getByLabel('Text size').isDisabled()).toBe(false);
+    expect(await value(page, 'Quality')).toBe('1500');
+    expect(await value(page, 'Audio language')).toBe('fr');
+    await page.getByLabel('Text size').selectOption('large');
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await page.getByText('Saved. Your other devices get them too.').waitFor();
+    const after = await owner.GET('/api/v1/profiles/{profile_id}/settings', { params: { path: { profile_id: mia.id } } });
+    expect(after.data).toMatchObject({ subtitles: { size: 'large' }, quality_cap_kbps: 1500, audio_language: 'fr' });
+
+    // What the disabled controls stand for: a device on Mia's profile changing her quality is refused.
+    const open = createApiClient({ baseUrl: server.origin });
+    const signedIn = await open.POST('/api/v1/auth/password', {
+      body: { ...SAM, device_name: 'e2e kid tablet', platform: 'test', profile_id: mia.id },
+    });
+    if (!signedIn.data) throw new Error(`Could not sign in to Mia's profile: ${JSON.stringify(signedIn.error)}`);
+    const token = signedIn.data.access_token;
+    const asMia = createApiClient({ baseUrl: server.origin, accessToken: () => token });
+    const refused = await asMia.PUT('/api/v1/profiles/{profile_id}/settings', {
+      params: { path: { profile_id: mia.id } },
+      body: { ...after.data!, quality_cap_kbps: null },
+    });
+    expect([refused.response.status, refused.error?.code]).toEqual([403, 'PROFILE.SETTING_LOCKED']);
+    await context.close();
   });
 });

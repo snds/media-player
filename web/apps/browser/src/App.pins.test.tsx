@@ -316,14 +316,16 @@ describe('after a switch every screen reads again for the new profile', () => {
     const size = (await screen.findByLabelText('Text size')) as HTMLSelectElement;
     fireEvent.change(size, { target: { value: 'largest' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
-    await waitFor(() => expect([...t.memory.map.keys()].some((k) => k.startsWith('mp-settings:') && k.endsWith(':prf_1'))).toBe(true));
+    await waitFor(() => expect(t.calls.some((c) => c.method === 'PUT' && c.path === '/api/v1/profiles/prf_1/settings')).toBe(true));
+    await screen.findByText('Saved. Your other devices get them too.');
     fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
     fireEvent.click(await screen.findByRole('button', { name: /^Mia/ }));
     await screen.findByText('Watching as Mia');
     await busyGone();
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await screen.findByRole('heading', { level: 1, name: 'Settings for Mia' });
-    expect((screen.getByLabelText('Text size') as HTMLSelectElement).value).toBe('medium');
+    expect(((await screen.findByLabelText('Text size')) as HTMLSelectElement).value).toBe('medium');
+    expect(t.calls.some((c) => c.path === '/api/v1/profiles/prf_kids/settings')).toBe(true);
   });
 });
 
