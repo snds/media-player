@@ -80,7 +80,11 @@ pub use types::*;
 /// 2.10 added signing in with a code (CORE-023): `ScreenId::DeviceSignIn`, `ViewState::DeviceSignIn`,
 /// the new enum `DeviceSignInState`, and `ErrorCode::DeviceSignInUnavailable`, each at the end,
 /// and on the Swift and Kotlin handle `startDeviceSignIn` and `cancelDeviceSignIn`.
-pub const CORE_ABI: &str = "2.10";
+///
+/// 2.11 added the metadata cache (CORE-031): `Action::RefreshCatalogue` and
+/// `Action::SwitchProfile`, `ScreenId::Catalogue`, `ViewState::Catalogue`, each at the end, and the
+/// new enum `CatalogueQuery`.
+pub const CORE_ABI: &str = "2.11";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

@@ -357,3 +357,57 @@ The platform sent to the server is the `surface` the core started with. `deviceN
 **Where it is tested.** `bindings/api/tests/device_sign_in.rs`, against the fake server with a 20 ms "second": approval signs in with the refresh token only in secure storage, and syncing works; denial; expiry by the server's word, and by the core's own count with every poll dropped; `DEVICE.SLOW_DOWN` adds 5 s and the core keeps to it; a cancel while waiting stops at once; tokens that arrive after a cancel are signed out on the server and never kept; a dropped network shows `networkTrouble` with growing waits and recovers; a start with no server fails; starting again replaces the first; sign-out cancels; an approval for another server is not used; no token or device code in any file, the log or the keychain beyond the refresh token. `bindings/api/tests/sync_real_server.rs` runs an approval against a real `mp-server` at its own 5 s interval. `bindings/wasm/tests/browser/run.mjs` checks the WebAssembly build says it can't. `src/device.rs` has unit tests for the backoff and for reading each answer.
 
 **Not done yet.** The WebAssembly build (above). Tauri's `Bridge` has no start call: a desktop app has a keyboard, and signs in with a password. Signing in from the local network's admin queue (`POST /api/v1/device-codes/local-requests`, SRV-039) isn't in the core. The screen's text comes from design (CORE-081).
+
+## 18. The metadata cache, and which profile sees it (CORE-031)
+
+**The answer first.** Screens read the catalogue from the core's own cache, at once, and the core then asks the server again. A cached answer belongs to the profile it was fetched for, and is shown only to that profile, and only while the core knows for certain which profile this device is on. During a profile switch, and after one that may or may not have reached the server, no screen shows anything cached. A child's profile never sees a grown-up's answer, not even for a moment.
+
+**What is cached.** The first page of five questions, each the server's JSON as it came (keys sorted, no spaces, so the same content always reads the same):
+
+| `CatalogueQuery` | Call | Read it as |
+|---|---|---|
+| `libraries` | `GET /api/v1/libraries` | `LibraryList` |
+| `libraryItems { libraryId, parentId }` | `GET /api/v1/libraries/{id}/items`, with `parent_id` for a show's seasons or a season's episodes | `ItemList` |
+| `item { itemId }` | `GET /api/v1/items/{id}` | `ItemDetail` |
+| `home` | `GET /api/v1/home` | `Home` |
+| `search { text }` | `GET /api/v1/search?q=…` | `SearchResults` |
+
+They live in the same store as the sync state on every host ([cache.rs](../crates/store/src/cache.rs)): two cache tables in the SQLite file (rebuilt, never migrated, when their version changes), `cache/<profile>/<query>` and `cache-owner` entries in the browser's store, and a map beside the sync state in memory. The rules are written once, in `MetadataCache`, over all three, so they can't differ.
+
+**Reading and refreshing.**
+
+1. `snapshot(Catalogue { query })` gives the cached answer at once (`bodyJson`), with `ageSecs`, how old it is, and `stale`, set when a server event said it may be out of date. Nothing goes over the network. With nothing kept for this profile, `bodyJson` is empty.
+2. The app then sends `Action::RefreshCatalogue { query }`, off the main thread. The core asks the server and keeps the answer for the profile it asked for.
+3. The `Catalogue` screen is named as changed only when what it shows changed: a new body, a stale one made fresh, or a problem that came or went. The same answer again changes nothing, though the age starts again from zero.
+4. A failed refresh keeps the cached answer and shows `problem`. Two failures change the cache: `404` (the item or library is gone, or out of reach now) forgets that answer, and `POLICY.OUTSIDE_TIME_WINDOW` (SRV-037) forgets everything kept for that profile.
+
+**The profile rule.** The profile is the server's profile ID (`prf_…`). The cache records who its answers belong to: the server, and the profile the server last confirmed this device is on, or "unknown". Three guards hold the rule, and each has a test that fails without it.
+
+1. **A read names the profile.** The cache never returns another profile's record, whatever the store holds. With the profile unknown, nothing shows.
+2. **A switch makes the profile unknown first.** `Action::SwitchProfile { profileId, pin }` sets the profile to unknown, in the store too, and names every `Catalogue` screen read so far as changed, before the request leaves. Only the server's answer names the new profile; its answers then show, marked stale, since events for it may have been missed while it wasn't on. If the app stops half way, the next start shows nothing until the server is asked (`GET /api/v1/auth/session`). A refused switch (`4xx`, such as a wrong PIN, `AUTH.BAD_CREDENTIALS`) goes back to the profile before, which the server kept; any other failure leaves it unknown. The problem shows on `SyncStatus`. The PIN is blanked like a token.
+3. **An answer that crossed a change is thrown away.** Every refresh notes the epoch it started in, and the epoch moves on at every profile change, server change and sign-out. An answer that comes back in a later epoch, or for another profile, is neither kept nor shown: the server may have answered it for either profile.
+
+A profile is learned from the server when unknown: at the first refresh, and after a switch that may not have landed. The core is the only one that may switch the profile; a host that switched it some other way would make guard 3 blind until the next start.
+
+**What each server event marks stale.** Only what it touches, of every profile.
+
+| Event | Marks |
+|---|---|
+| `library.changed`, `created` or `updated` (its name or type) | the library list |
+| `library.changed`, `folders_changed`, `deleted`, or a change this build doesn't know | the library list, everything in that library (its item lists, its items' details), home and every search |
+| `library.items_changed`, an item `updated` | every answer that shows that item |
+| `library.items_changed`, an item `added` (or a change this build doesn't know) | every answer that shows it, the list it joins (that library, under its parent), home and every search |
+| `library.scan_progressed`, `finished` or `ended` | the library list, everything in that library, home and every search |
+| `library.scan_progressed`, `running` | nothing |
+| `watch_state.changed` | home |
+| The event channel reconnected (events were lost) | everything |
+
+"Shows" means the item's ID is somewhere in the answer. Each marked screen is named as changed, so it reads again and shows the `stale` mark, and the app refreshes it.
+
+**Size.** At most 1,000 answers and 16 MB of JSON, all profiles together (`CacheLimits::default`). Past either, the answers written longest ago go first; a refresh counts as a write. The answer just written always stays, even if it alone is over the cap. Reads don't count, so a read never writes.
+
+**Clearing everything.** A sign-out and forgetting a server (section 14) erase the store, cache included: SQLite deletes the rows with `secure_delete` and `VACUUM`, the browser's store clears every entry. Every `Catalogue` screen read so far is named as changed, and shows nothing. Naming another server with `UseServer` (only possible before the first sync, section 11) clears every answer from the first server first. A tvOS cache purge clears it too.
+
+**Where it is tested.** `crates/store/tests/cache.rs` runs every rule on memory, a SQLite file and the browser's store, with reopens, and checks the three agree: no profile reads another's record; only a real change counts; each row of the event table marks exactly its answers, and the marks survive a reopen; the oldest-written go first and the newest stays; removing, forgetting a profile and clearing last through a reopen; sign-out erases the cache on disk and in the browser; a damaged cache entry costs the cache, not the sync state. `bindings/api/tests/catalogue_cache.rs`, through the facade against the fake server: a restart shows the cached home at once with its age, asking the server nothing, then a refresh brings the change; the same answer again names no screen, for each kind; each server event and a reconnect mark exactly their screens; a missing item is forgotten while a server that's away keeps the answer; sign-out leaves no answer, after a restart or in the file's bytes; another server never shows the first one's answers; a child sees none of the grown-up's answers, keeps its own through a restart, and a wrong PIN changes nothing; with the switch held at the fake server, nothing shows and the store already says "unknown"; a child's refresh answered for the grown-up after a switch is kept for neither; and one script of refreshes, events, switches, restarts and a sign-out shows the same on memory, SQLite and the browser's store (memory has no restart, so its last problems aside).
+
+**Not done yet.** Later pages of a list or a search aren't cached. Time windows are the server's: offline, a child's profile still shows its own cached answers outside its hours, though nothing can play without the server. Switching the profile doesn't move sync: the sync engine still writes under the profile number it bound to (section 11), so a `SyncNow` after a switch is refused by the server (`SYNC.WRONG_PROFILE`) until sync learns profiles. The browser build can't refresh, having no network transport (section 11), so there the cache only holds what a host could give it, which today is nothing. CORE-062's home view model and CORE-064's local search will read from this cache.

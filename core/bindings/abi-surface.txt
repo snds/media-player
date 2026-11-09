@@ -1,4 +1,4 @@
-core-abi 2.10
+core-abi 2.11
 == core_api.swift
 import Foundation
 #if canImport(core_apiFFI)
@@ -1063,6 +1063,10 @@ public enum Action: Equatable, Hashable {
     )
     case resumeSignIn(serverUrl: String
     )
+    case refreshCatalogue(query: CatalogueQuery
+    )
+    case switchProfile(profileId: String, pin: String?
+    )
 }
 #if compiler(>=6)
 extension Action: Sendable {}
@@ -1108,6 +1112,10 @@ public struct FfiConverterTypeAction: FfiConverterRustBuffer {
         case 17: return .signedIn(serverUrl: try FfiConverterString.read(from: &buf), accessToken: try FfiConverterString.read(from: &buf), refreshToken: try FfiConverterString.read(from: &buf)
         )
         case 18: return .resumeSignIn(serverUrl: try FfiConverterString.read(from: &buf)
+        )
+        case 19: return .refreshCatalogue(query: try FfiConverterTypeCatalogueQuery.read(from: &buf)
+        )
+        case 20: return .switchProfile(profileId: try FfiConverterString.read(from: &buf), pin: try FfiConverterOptionString.read(from: &buf)
         )
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -1176,6 +1184,13 @@ public struct FfiConverterTypeAction: FfiConverterRustBuffer {
         case let .resumeSignIn(serverUrl):
             writeInt(&buf, Int32(18))
             FfiConverterString.write(serverUrl, into: &buf)
+        case let .refreshCatalogue(query):
+            writeInt(&buf, Int32(19))
+            FfiConverterTypeCatalogueQuery.write(query, into: &buf)
+        case let .switchProfile(profileId,pin):
+            writeInt(&buf, Int32(20))
+            FfiConverterString.write(profileId, into: &buf)
+            FfiConverterOptionString.write(pin, into: &buf)
         }
     }
 }
@@ -1190,6 +1205,69 @@ public func FfiConverterTypeAction_lift(_ buf: RustBuffer) throws -> Action {
 #endif
 public func FfiConverterTypeAction_lower(_ value: Action) -> RustBuffer {
     return FfiConverterTypeAction.lower(value)
+}
+public enum CatalogueQuery: Equatable, Hashable {
+    case libraries
+    case libraryItems(libraryId: String, parentId: String?
+    )
+    case item(itemId: String
+    )
+    case home
+    case search(text: String
+    )
+}
+#if compiler(>=6)
+extension CatalogueQuery: Sendable {}
+#endif
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCatalogueQuery: FfiConverterRustBuffer {
+    typealias SwiftType = CatalogueQuery
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CatalogueQuery {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        case 1: return .libraries
+        case 2: return .libraryItems(libraryId: try FfiConverterString.read(from: &buf), parentId: try FfiConverterOptionString.read(from: &buf)
+        )
+        case 3: return .item(itemId: try FfiConverterString.read(from: &buf)
+        )
+        case 4: return .home
+        case 5: return .search(text: try FfiConverterString.read(from: &buf)
+        )
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+    public static func write(_ value: CatalogueQuery, into buf: inout [UInt8]) {
+        switch value {
+        case .libraries:
+            writeInt(&buf, Int32(1))
+        case let .libraryItems(libraryId,parentId):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(libraryId, into: &buf)
+            FfiConverterOptionString.write(parentId, into: &buf)
+        case let .item(itemId):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(itemId, into: &buf)
+        case .home:
+            writeInt(&buf, Int32(4))
+        case let .search(text):
+            writeInt(&buf, Int32(5))
+            FfiConverterString.write(text, into: &buf)
+        }
+    }
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCatalogueQuery_lift(_ buf: RustBuffer) throws -> CatalogueQuery {
+    return try FfiConverterTypeCatalogueQuery.lift(buf)
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCatalogueQuery_lower(_ value: CatalogueQuery) -> RustBuffer {
+    return FfiConverterTypeCatalogueQuery.lower(value)
 }
 public
 enum CoreError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
@@ -2182,6 +2260,8 @@ public enum ScreenId: Equatable, Hashable {
     )
     case liveEvents
     case deviceSignIn
+    case catalogue(query: CatalogueQuery
+    )
 }
 #if compiler(>=6)
 extension ScreenId: Sendable {}
@@ -2199,6 +2279,8 @@ public struct FfiConverterTypeScreenId: FfiConverterRustBuffer {
         )
         case 3: return .liveEvents
         case 4: return .deviceSignIn
+        case 5: return .catalogue(query: try FfiConverterTypeCatalogueQuery.read(from: &buf)
+        )
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -2213,6 +2295,9 @@ public struct FfiConverterTypeScreenId: FfiConverterRustBuffer {
             writeInt(&buf, Int32(3))
         case .deviceSignIn:
             writeInt(&buf, Int32(4))
+        case let .catalogue(query):
+            writeInt(&buf, Int32(5))
+            FfiConverterTypeCatalogueQuery.write(query, into: &buf)
         }
     }
 }
@@ -2445,6 +2530,12 @@ public enum ViewState: Equatable, Hashable {
         pollEverySecs: UInt32,
         problem: CoreError?
     )
+    case catalogue(query: CatalogueQuery,
+        bodyJson: String?,
+        ageSecs: UInt32?,
+        stale: Bool,
+        problem: CoreError?
+    )
 }
 #if compiler(>=6)
 extension ViewState: Sendable {}
@@ -2464,6 +2555,8 @@ public struct FfiConverterTypeViewState: FfiConverterRustBuffer {
         case 3: return .liveEvents(channel: try FfiConverterTypeEventChannelState.read(from: &buf), scans: try FfiConverterSequenceTypeScanProgressView.read(from: &buf), changedItems: try FfiConverterSequenceTypeChangedItemView.read(from: &buf), syncPullsWanted: try FfiConverterUInt32.read(from: &buf), ignoredEvents: try FfiConverterUInt32.read(from: &buf), rejectedEvents: try FfiConverterUInt32.read(from: &buf)
         )
         case 4: return .deviceSignIn(state: try FfiConverterTypeDeviceSignInState.read(from: &buf), userCode: try FfiConverterOptionString.read(from: &buf), verificationUri: try FfiConverterOptionString.read(from: &buf), verificationUriComplete: try FfiConverterOptionString.read(from: &buf), expiresInSecs: try FfiConverterUInt32.read(from: &buf), secondsLeft: try FfiConverterUInt32.read(from: &buf), pollEverySecs: try FfiConverterUInt32.read(from: &buf), problem: try FfiConverterOptionTypeCoreError.read(from: &buf)
+        )
+        case 5: return .catalogue(query: try FfiConverterTypeCatalogueQuery.read(from: &buf), bodyJson: try FfiConverterOptionString.read(from: &buf), ageSecs: try FfiConverterOptionUInt32.read(from: &buf), stale: try FfiConverterBool.read(from: &buf), problem: try FfiConverterOptionTypeCoreError.read(from: &buf)
         )
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -2500,6 +2593,13 @@ public struct FfiConverterTypeViewState: FfiConverterRustBuffer {
             FfiConverterUInt32.write(secondsLeft, into: &buf)
             FfiConverterUInt32.write(pollEverySecs, into: &buf)
             FfiConverterOptionTypeCoreError.write(problem, into: &buf)
+        case let .catalogue(query,bodyJson,ageSecs,stale,problem):
+            writeInt(&buf, Int32(5))
+            FfiConverterTypeCatalogueQuery.write(query, into: &buf)
+            FfiConverterOptionString.write(bodyJson, into: &buf)
+            FfiConverterOptionUInt32.write(ageSecs, into: &buf)
+            FfiConverterBool.write(stale, into: &buf)
+            FfiConverterOptionTypeCoreError.write(problem, into: &buf)
         }
     }
 }
@@ -2532,6 +2632,27 @@ fileprivate struct FfiConverterOptionUInt8: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterUInt8.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionUInt32: FfiConverterRustBuffer {
+    typealias SwiftType = UInt32?
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterUInt32.write(value, into: &buf)
+    }
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterUInt32.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }

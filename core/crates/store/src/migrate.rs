@@ -92,11 +92,28 @@ pub const SCHEMA: Schema = Schema {
             down: "DROP TABLE server_binding;",
         },
     ],
-    // No cache tables yet. CORE-031's metadata cache goes here.
+    // CORE-031: the metadata cache. Rebuilt, never migrated: a new version drops it and the
+    // screens fetch again. `meta` is `core_store::CacheMeta` as JSON, the same form the
+    // browser's store keeps, so the open reads no bodies.
     cache: CacheSchema {
-        version: 1,
-        create: "",
-        drop: "",
+        version: 2,
+        create: "
+            CREATE TABLE catalogue_cache (
+                profile TEXT NOT NULL,
+                query TEXT NOT NULL,
+                meta TEXT NOT NULL,
+                body TEXT NOT NULL,
+                PRIMARY KEY (profile, query)
+            ) WITHOUT ROWID;
+            CREATE TABLE catalogue_owner (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                owner TEXT NOT NULL
+            );
+        ",
+        drop: "
+            DROP TABLE IF EXISTS catalogue_cache;
+            DROP TABLE IF EXISTS catalogue_owner;
+        ",
     },
 };
 

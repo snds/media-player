@@ -281,6 +281,72 @@ impl<T: Transport> ApiClient<T> {
         decode(&r)
     }
 
+    /// One page of libraries, as the server's JSON (CORE-031): keys sorted, no spaces, so the
+    /// same content always reads the same and the cache can tell a real change.
+    pub fn libraries_json(&self, limit: Option<u32>) -> Result<String, ApiError> {
+        let query = [("limit", limit.map(|l| l.to_string())), ("cursor", None)];
+        let r = self.call(&api::LIST_LIBRARIES, &[], &query, None)?;
+        catalogue_json::<api::LibraryList>(&r)
+    }
+
+    /// The first page of a library's films and shows, or of a show's or season's children
+    /// with `parent_id`, as the server's JSON (CORE-031).
+    pub fn library_items_json(
+        &self,
+        library_id: &str,
+        parent_id: Option<&str>,
+        limit: Option<u32>,
+    ) -> Result<String, ApiError> {
+        let query = [
+            ("limit", limit.map(|l| l.to_string())),
+            ("cursor", None),
+            ("parent_id", parent_id.map(str::to_owned)),
+        ];
+        let path = [("library_id", library_id)];
+        let r = self.call(&api::LIST_LIBRARY_ITEMS, &path, &query, None)?;
+        catalogue_json::<api::ItemList>(&r)
+    }
+
+    /// One item with its details and files, as the server's JSON (CORE-031).
+    pub fn item_json(&self, item_id: &str) -> Result<String, ApiError> {
+        let r = self.call(&api::GET_ITEM, &[("item_id", item_id)], &[], None)?;
+        catalogue_json::<api::ItemDetail>(&r)
+    }
+
+    /// The home screen's rails for this device's profile, as the server's JSON (CORE-031).
+    pub fn home_json(&self, per_rail: Option<u32>) -> Result<String, ApiError> {
+        let query = [("per_rail", per_rail.map(|n| n.to_string()))];
+        let r = self.call(&api::GET_HOME, &[], &query, None)?;
+        catalogue_json::<api::Home>(&r)
+    }
+
+    /// The first page of every group of results for `text`, as the server's JSON (CORE-031).
+    pub fn search_json(&self, text: &str, limit: Option<u32>) -> Result<String, ApiError> {
+        let query = [
+            ("q", Some(text.to_owned())),
+            ("kind", None),
+            ("limit", limit.map(|l| l.to_string())),
+            ("cursor", None),
+        ];
+        let r = self.call(&api::SEARCH_ITEMS, &[], &query, None)?;
+        catalogue_json::<api::SearchResults>(&r)
+    }
+
+    /// Moves this device's session to another profile of the account, with that profile's PIN
+    /// when it needs one. The access token stays the same; what it may reach changes.
+    pub fn switch_profile(
+        &self,
+        profile_id: &str,
+        pin: Option<&str>,
+    ) -> Result<api::Session, ApiError> {
+        let request = api::SwitchProfileRequest {
+            profile_id: profile_id.to_owned(),
+            pin: pin.map(str::to_owned),
+        };
+        let r = self.call(&api::SWITCH_PROFILE, &[], &[], Some(body(&request)?))?;
+        decode(&r)
+    }
+
     /// Asks the server to play a file on this device, sending the device's capability report.
     pub fn start_playback(&self, start: &PlaybackStart<'_>) -> Result<StartedPlayback, ApiError> {
         let request = api::StartPlaybackRequest {
@@ -516,6 +582,16 @@ fn decode<R: DeserializeOwned>(r: &HttpResponse) -> Result<R, ApiError> {
         status: r.status,
         detail: format!("the body doesn't match the spec: {e}"),
     })
+}
+
+/// A catalogue answer as JSON text, for the metadata cache (CORE-031). It must read as the spec's
+/// type `R`, so a broken body is refused like any other. The text is the server's own JSON in
+/// one fixed form: keys sorted, no spaces. So two answers with the same content compare equal
+/// whatever order the server wrote their keys in, and the cache can tell a real change.
+pub(crate) fn catalogue_json<R: DeserializeOwned>(r: &HttpResponse) -> Result<String, ApiError> {
+    decode::<R>(r)?;
+    let value: serde_json::Value = decode(r)?;
+    Ok(value.to_string())
 }
 
 fn to_json<S: Serialize>(value: &S) -> Result<serde_json::Value, ApiError> {

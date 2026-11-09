@@ -21,7 +21,10 @@ pub mod spec;
 pub use events::{Authed, EventHub};
 pub use http::{FakeServer, Reply, Seen, Upgrade, closed_address};
 pub use net::{Conditions, Fault};
-pub use scenario::{COVERED, FakeApi, PairingTiming, Scenario, SimProgress, kept_tokens};
+pub use scenario::{
+    CHILD_PIN, CHILD_PROFILE_ID, COVERED, FakeApi, HeldRequest, PairingTiming, Scenario,
+    SimProgress, adult_profile_id, catalogue_key, kept_tokens,
+};
 pub use spec::Spec;
 
 use std::sync::Arc;
