@@ -199,6 +199,7 @@ async fn a_scoped_token_reaches_only_the_routes_its_scopes_list_through_the_whol
                 continue; // Public: a token changes nothing there.
             }
             let opened = security.iter().any(|s| s.get("scoped_token").is_some());
+            assert_eq!(opened, op.get("x-token-scope").is_some(), "{method} {path}");
             let uri = path
                 .replace("{library_id}", library_id)
                 .replace("{token_id}", &token_id)

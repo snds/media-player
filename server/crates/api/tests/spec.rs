@@ -564,7 +564,8 @@ fn every_route_but_media_reads_lists_a_rate_limit_with_retry_after() {
 }
 
 /// SRV-221: a scoped token is a bearer token of its own scheme. Exactly the routes its scopes open list
-/// it, each with the one scope that opens it and beside the access token, and none of them is about
+/// it, with no OAuth scopes (Spectral allows those only for OAuth), each naming in `x-token-scope` the
+/// one scope that opens it, beside the access token, and none of them is about
 /// accounts, devices, sign-in, settings or tokens.
 #[test]
 fn only_the_listed_routes_take_a_scoped_token() {
@@ -583,7 +584,7 @@ fn only_the_listed_routes_take_a_scoped_token() {
             continue;
         }
         assert_eq!(scoped.len(), 1, "{method} {path}");
-        assert_eq!(scoped[0].as_array().unwrap().len(), 1, "{method} {path}");
+        assert_eq!(scoped[0], &serde_json::json!([]), "{method} {path}");
         assert!(
             security.iter().any(|s| s.get("access_token").is_some()),
             "{method} {path}"
@@ -606,8 +607,16 @@ fn only_the_listed_routes_take_a_scoped_token() {
         }
         found.push(format!(
             "{} {method} {path}",
-            scoped[0][0].as_str().unwrap()
+            op["x-token-scope"].as_str().unwrap()
         ));
+    }
+    for (path, method, op) in operations(&spec) {
+        let listed = op["security"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s.get("scoped_token").is_some());
+        assert_eq!(op.get("x-token-scope").is_some(), listed, "{method} {path}");
     }
     found.sort();
     assert_eq!(

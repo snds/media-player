@@ -178,7 +178,8 @@ impl utoipa::Modify for SecuritySchemes {
                     .description(Some(
                         "A scoped token for a script, tool or plugin (SRV-221), from `POST /api/v1/scoped-tokens`. \
                          It starts `mps_` and goes in `Authorization: Bearer`, like an access token. It opens only \
-                         the routes that list this scheme with one of its scopes, and on those it acts as the account \
+                         the routes that list this scheme, each naming in `x-token-scope` the scope a token needs \
+                         for it, and on those it acts as the account \
                          and profile it was made for, with their limits. Every other route refuses it with 403 \
                          `AUTH.FORBIDDEN`. A revoked one answers 401 `AUTH.TOKEN_REVOKED`, an expired one 401 \
                          `AUTH.TOKEN_EXPIRED`; neither can be refreshed.",

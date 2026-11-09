@@ -6,8 +6,9 @@
 //! as its account and profile, with their ceiling, libraries and time windows. So both lists have to
 //! agree for anything to happen, and a route nobody listed is closed to every scoped token.
 //!
-//! The API document is written from this list: each route here lists the `scoped_token` scheme with
-//! its scope, and no other route does ([`document_scopes`]).
+//! The API document is written from this list: each route here lists the `scoped_token` scheme, and
+//! names the scope that opens it in `x-token-scope`, and no other route does ([`document_scopes`]).
+//! OpenAPI allows scopes in a security requirement only for OAuth, so the scope goes in that field.
 
 use axum::http::Method;
 use mp_auth::{TokenScope, TokenScopes};
@@ -56,7 +57,10 @@ pub(crate) fn opens(scopes: &TokenScopes, method: &Method, route: &str) -> bool 
         .any(|(scope, m, r)| *m == method && *r == route && scopes.contains(*scope))
 }
 
-/// Adds the `scoped_token` scheme, with its scope, to each route on the list. A route the list names
+/// The operation field that names the scope opening a route.
+pub(crate) const TOKEN_SCOPE_FIELD: &str = "x-token-scope";
+
+/// Adds the `scoped_token` scheme, and its scope in [`TOKEN_SCOPE_FIELD`], to each route on the list. A route the list names
 /// that the document doesn't have is a mistake in the list, so it fails the build's own document test.
 pub(crate) fn document_scopes(mut doc: utoipa::openapi::OpenApi) -> utoipa::openapi::OpenApi {
     use utoipa::openapi::security::SecurityRequirement;
@@ -75,8 +79,12 @@ pub(crate) fn document_scopes(mut doc: utoipa::openapi::OpenApi) -> utoipa::open
                 .get_or_insert_default()
                 .push(SecurityRequirement::new(
                     SCOPED_TOKEN_SCHEME,
-                    [scope.as_str()],
+                    Vec::<String>::new(),
                 ));
+            operation
+                .extensions
+                .get_or_insert_default()
+                .insert(TOKEN_SCOPE_FIELD.to_owned(), scope.as_str().into());
         }
     }
     doc
