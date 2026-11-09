@@ -1560,6 +1560,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/media/sessions/{session_id}/subtitles/{subtitle}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one of a session's subtitle tracks as WebVTT (SRV-100).
+         * @description `subtitle` is a subtitle's `id` from the start's answer, with `.vtt` after it, as its `url` has it. Any
+         *     text track comes as WebVTT: a file beside the film is read, and a track inside it is pulled out by
+         *     FFmpeg, then each is converted. SubStation Alpha's styling is dropped. Who may fetch it is who may
+         *     fetch the session's other routes, checked the same way on every request, so a profile that can no
+         *     longer reach the film gets a plain 404, as for a session that doesn't exist. A track the server can't
+         *     give gets a problem document saying why, since the app reads these, not only a player.
+         */
+        get: operations["get_media_subtitle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3283,6 +3308,7 @@ export interface components {
          *       "reasons": [],
          *       "session_id": "01J9ZZZZZZZZZZZZZZZZZZZZZZ",
          *       "status": "ready",
+         *       "subtitles": [],
          *       "urls": {
          *         "kind": "file",
          *         "play": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/file",
@@ -3309,6 +3335,13 @@ export interface components {
             session_id?: string | null;
             /** @description Whether anything can play. */
             status: components["schemas"]["PlaybackStatus"];
+            /**
+             * @description Every subtitle track the film offers, with a WebVTT URL for each the server can give once a session
+             *     started. Which one shows is `plan.subtitles`, and `chosen` here. With nothing picked in `choice`,
+             *     the profile's saved `subtitle_language` picks one, or else a forced track in the sound's language.
+             *     Always sent. Not required, so a client keeps reading a server from before SRV-100.
+             */
+            subtitles?: components["schemas"]["PlaybackSubtitle"][];
             urls?: components["schemas"]["PlaybackUrls"] | null;
         };
         /**
@@ -3575,6 +3608,71 @@ export interface components {
          * @enum {string}
          */
         PlaybackStatus: "ready" | "unplayable";
+        /**
+         * @description One subtitle track the film offers (SRV-100): its own, then any files beside it.
+         * @example {
+         *       "beside": false,
+         *       "chosen": true,
+         *       "format": "srt",
+         *       "id": 3,
+         *       "in_play": false,
+         *       "is_default": false,
+         *       "is_forced": false,
+         *       "is_hearing_impaired": true,
+         *       "kind": "text",
+         *       "language": "en",
+         *       "signed_url": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/subtitles/3.vtt?sig=mps_AAAAAAAA.c2Vzc2lvbg.AAAA",
+         *       "title": "SDH",
+         *       "url": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/subtitles/3.vtt"
+         *     }
+         */
+        PlaybackSubtitle: {
+            /** @description A file beside the film rather than a track inside it. */
+            beside: boolean;
+            /** @description The plan shows this one. */
+            chosen: boolean;
+            /**
+             * @description Its own format: `srt`, `ass`, `webvtt`, `mov_text`, `ttml`, `cea608`, `pgs`, `vobsub`, `dvb` or
+             *     `other`.
+             */
+            format: string;
+            /**
+             * Format: int32
+             * @description Send `{"Track": id}` as `choice.subtitles` to pick it. A track inside the film keeps its stream
+             *     index. A file beside it is numbered from 10000, and the number holds only for this start.
+             */
+            id: number;
+            /**
+             * @description It's inside what `play` sends, the original file, so a player can show it from there. Anything
+             *     else reaches a player only from `url`.
+             */
+            in_play: boolean;
+            /** @description The film says to show it when nothing else is chosen. Never set for a file beside the film. */
+            is_default: boolean;
+            /** @description Shown only for the parts of the dialogue in another language. */
+            is_forced: boolean;
+            /** @description It describes sounds too, for people who are deaf or hard of hearing (SDH). */
+            is_hearing_impaired: boolean;
+            /** @description Text or pictures. */
+            kind: components["schemas"]["PlaybackSubtitleKind"];
+            /** @description Its language tag, such as `en` or `pt-BR`, if it has one. */
+            language?: string | null;
+            /** @description `url` with the session's signed link, like `signed_play`, for a player that can't send a header. */
+            signed_url?: string | null;
+            /** @description Its title, as the film names it. */
+            title?: string | null;
+            /**
+             * @description Where to get it as WebVTT (`text/vtt`, UTF-8), with the bearer token. Only when a session started
+             *     and the server can give this track: never for pictures, and for a track inside the film only when
+             *     the server has FFmpeg.
+             */
+            url?: string | null;
+        };
+        /**
+         * @description What a subtitle track is made of.
+         * @enum {string}
+         */
+        PlaybackSubtitleKind: "text" | "image";
         /**
          * @description What kind of thing `play` is.
          * @enum {string}
@@ -9939,6 +10037,63 @@ export interface operations {
             };
             /** @description This profile has no such stream. No body */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_media_subtitle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The session */
+                session_id: string;
+                /** @description The subtitle's `id`, then `.vtt`, such as `3.vtt` */
+                subtitle: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The subtitles as WebVTT */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/vtt": string;
+                };
+            };
+            /** @description Not signed in, or the link is wrong, has run out, or is for a device that was signed out */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This profile has no such session, or the session no such subtitle. No body */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This track can't be given as WebVTT, and `code` says why: `SUBTITLE.IMAGE_ONLY` for picture subtitles (PGS, VobSub, DVB), `SUBTITLE.UNREADABLE` for one that couldn't be read, pulled out or converted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Something failed on the server. No body */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

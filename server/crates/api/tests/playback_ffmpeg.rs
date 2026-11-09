@@ -1215,3 +1215,95 @@ async fn the_self_test_runs_in_the_background_and_then_starts_work() {
         started.elapsed().as_millis()
     );
 }
+
+/// SRV-100: SubRip and SubStation Alpha tracks inside a film come out through the real FFmpeg, and are
+/// served as WebVTT, the styling dropped. The subtitles are made up here and muxed into a synthetic film.
+#[tokio::test]
+async fn subtitle_tracks_inside_a_film_are_pulled_out_and_served_as_webvtt() {
+    let Some(tools) = tools() else { return };
+    let served = serve(&tools).await;
+    let (viewer, _) = served.app.user("viewer", "member").await;
+    let bearer = token(&viewer);
+    let work = tempfile::tempdir().unwrap();
+    let base = work.path().join("base.mkv");
+    h264_film(&tools, &base, "aac").await;
+    let srt = work.path().join("en.srt");
+    std::fs::write(
+        &srt,
+        "1\n00:00:01,000 --> 00:00:02,000\nHello & <b>welcome</b>\n\n2\n00:00:02,500 --> 00:00:03,250\nSecond\nline\n",
+    )
+    .unwrap();
+    let ass = work.path().join("fr.ass");
+    std::fs::write(
+        &ass,
+        "[Script Info]\nScriptType: v4.00+\n\n[V4+ Styles]\n\
+         Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n\
+         Style: Default,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,10,1\n\n\
+         [Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n\
+         Dialogue: 0,0:00:01.50,0:00:03.00,Default,,0,0,0,,{\\i1}Bonjour{\\i0}, le\\Nmonde\n",
+    )
+    .unwrap();
+    let film = folder_of(&served.library).join("film.mkv");
+    let paths = [&base, &srt, &ass, &film].map(|p| p.to_str().unwrap().to_owned());
+    let run = mp_transcode::ffmpeg::capture_for(
+        &tools.ffmpeg,
+        [
+            "-hide_banner",
+            "-v",
+            "error",
+            "-y",
+            "-i",
+            &paths[0],
+            "-i",
+            &paths[1],
+            "-i",
+            &paths[2],
+            "-map",
+            "0",
+            "-map",
+            "1",
+            "-map",
+            "2",
+            "-c",
+            "copy",
+            "-metadata:s:s:0",
+            "language=eng",
+            "-metadata:s:s:1",
+            "language=fre",
+            &paths[3],
+        ],
+        Duration::from_secs(60),
+    )
+    .await
+    .unwrap();
+    assert!(run.success, "{}", run.stderr);
+    let file = store_row(&served.app, &served.library, "film.mkv", "matroska,webm").await;
+
+    let (status, answer) = start(&served, bearer, &start_body(&file, &hdr10_tv())).await;
+    assert_eq!(status, 201, "{answer}");
+    let subtitles = answer["subtitles"].as_array().unwrap();
+    let ids: Vec<u64> = subtitles
+        .iter()
+        .map(|s| s["id"].as_u64().unwrap())
+        .collect();
+    assert_eq!(ids, [2, 3], "{answer}");
+    assert_eq!(subtitles[0]["format"], "srt");
+    assert_eq!(subtitles[0]["language"], "eng");
+    assert_eq!(subtitles[1]["format"], "ass");
+    assert_eq!(subtitles[1]["in_play"], answer["mode"] == "direct_play");
+
+    let (status, bytes) = fetch(served.addr, subtitles[0]["url"].as_str().unwrap(), bearer).await;
+    assert_eq!(status, 200, "{}", String::from_utf8_lossy(&bytes));
+    assert_eq!(
+        String::from_utf8(bytes).unwrap(),
+        "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello &amp; <b>welcome</b>\n\n\
+         00:00:02.500 --> 00:00:03.250\nSecond\nline\n"
+    );
+    let (status, bytes) = fetch(served.addr, subtitles[1]["url"].as_str().unwrap(), bearer).await;
+    assert_eq!(status, 200, "{}", String::from_utf8_lossy(&bytes));
+    assert_eq!(
+        String::from_utf8(bytes).unwrap(),
+        "WEBVTT\n\n00:00:01.500 --> 00:00:03.000\nBonjour, le\nmonde\n"
+    );
+    served.app.playback.stop_all().await;
+}

@@ -179,6 +179,8 @@ fn every_example_in_the_spec_reads_into_the_generated_types() {
         PlaybackSessionChanged,
         PlaybackSeverity,
         PlaybackStatus,
+        PlaybackSubtitle,
+        PlaybackSubtitleKind,
         PlaybackUrlKind,
         PlaybackUrls,
         PollDeviceCodeRequest,

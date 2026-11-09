@@ -28,6 +28,7 @@ mp-library.workspace = true
 mp-metadata.workspace = true
 mp-net.workspace = true
 mp-scanner.workspace = true
+mp-subtitles.workspace = true
 mp-sync.workspace = true
 mp-transcode.workspace = true
 serde.workspace = true
