@@ -15,6 +15,7 @@ use mp_events::{Event, ItemChange, LibraryChange};
 use mp_library::browse::{BrowseError, browse, usable_roots};
 use mp_library::{ContentType, DETECTION_SAMPLE, FolderError, inspect_folder, overall_type};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::AppState;
@@ -22,6 +23,7 @@ use crate::authn::{ManageLibraries, Need, Signed};
 use crate::extract::{ApiJson, ApiQuery};
 use crate::paging::{PageQuery, next_cursor};
 use crate::problem::{ApiError, Problem};
+use crate::routes::audit::record;
 use crate::routes::jobs::Job;
 use crate::routes::rfc3339;
 
@@ -520,6 +522,20 @@ pub(crate) async fn create_library(
     // The first scan starts now, not when someone remembers to ask (SRV-044, journey J1 step 4).
     // Its items are stored and announced as it goes, so the first ones show within seconds.
     let scan = mp_scanner::enqueue_scan(&state.queue, &row.id).await?;
+    let folders = state.db.library_folders(&row.id).await?;
+    record(
+        &state,
+        &principal,
+        "library.created",
+        Some(&row.id),
+        json!({
+            "name": row.name,
+            "content_type": row.content_type,
+            "folders": folders.iter().map(|f| &f.path).collect::<Vec<_>>(),
+            "scan_job_id": scan.id,
+        }),
+    )
+    .await?;
     tracing::info!(library_id = %row.id, job_id = %scan.id, "library created, first scan queued");
     publish(&state, &row.id, LibraryChange::Created, Vec::new());
     let location = format!("/api/v1/libraries/{}", row.id);
@@ -587,12 +603,21 @@ pub(crate) async fn get_library(
     )
 )]
 pub(crate) async fn start_library_scan(
-    _: Need<ManageLibraries>,
+    Need(principal, _): Need<ManageLibraries>,
     State(state): State<AppState>,
     Path(library_id): Path<String>,
 ) -> Result<Response, ApiError> {
     state.db.library(&library_id).await?.ok_or_else(not_found)?;
     let row = mp_scanner::enqueue_scan(&state.queue, &library_id).await?;
+    // A scan already queued or running is returned as it is; the request is still logged, with it.
+    record(
+        &state,
+        &principal,
+        "library.scan_requested",
+        Some(&library_id),
+        json!({"job_id": row.id}),
+    )
+    .await?;
     let location = format!("/api/v1/jobs/{}", row.id);
     let body: Job = row.into();
     Ok((
@@ -759,8 +784,10 @@ pub(crate) async fn update_library(
         ));
     }
     let row = state.db.library(&library_id).await?.ok_or_else(not_found)?;
+    let mut detail = serde_json::Map::new();
     if let Some(name) = &name {
         state.db.rename_library(&library_id, name).await?;
+        detail.insert("name".into(), json!({"from": row.name, "to": name}));
     }
     if let Some(kind) = request.content_type {
         let new_type = ContentType::from(kind).as_str();
@@ -768,8 +795,21 @@ pub(crate) async fn update_library(
             state.db.change_library_type(&library_id, new_type).await?;
             let scan = mp_scanner::enqueue_scan(&state.queue, &library_id).await?;
             tracing::info!(%library_id, job_id = %scan.id, "library type changed, files to be matched again");
+            detail.insert(
+                "content_type".into(),
+                json!({"from": row.content_type, "to": new_type}),
+            );
+            detail.insert("scan_job_id".into(), json!(scan.id));
         }
     }
+    record(
+        &state,
+        &principal,
+        "library.changed",
+        Some(&library_id),
+        serde_json::Value::Object(detail),
+    )
+    .await?;
     publish(&state, &library_id, LibraryChange::Updated, Vec::new());
     let row = state.db.library(&library_id).await?.ok_or_else(not_found)?;
     Ok(Json(
@@ -843,6 +883,19 @@ pub(crate) async fn add_library_folder(
             other => other.into(),
         })?;
     let scan = mp_scanner::enqueue_scan(&state.queue, &library_id).await?;
+    record(
+        &state,
+        &principal,
+        "library.folder_added",
+        Some(&library_id),
+        json!({
+            "folder_id": added.id,
+            "path": added.path,
+            "revived": revived,
+            "scan_job_id": scan.id,
+        }),
+    )
+    .await?;
     tracing::info!(%library_id, folder_id = %added.id, revived, job_id = %scan.id, "folder added, scan queued");
     publish(
         &state,
@@ -893,6 +946,13 @@ pub(crate) async fn remove_library_folder(
     Path((library_id, folder_id)): Path<(String, String)>,
 ) -> Result<Json<Library>, ApiError> {
     state.db.library(&library_id).await?.ok_or_else(not_found)?;
+    let path = state
+        .db
+        .library_folders(&library_id)
+        .await?
+        .into_iter()
+        .find(|f| f.id == folder_id)
+        .map(|f| f.path);
     let items = match state
         .db
         .remove_library_folder(&library_id, &folder_id)
@@ -914,6 +974,14 @@ pub(crate) async fn remove_library_folder(
             ));
         }
     };
+    record(
+        &state,
+        &principal,
+        "library.folder_removed",
+        Some(&library_id),
+        json!({"folder_id": folder_id, "path": path, "items_without_a_file": items.len()}),
+    )
+    .await?;
     tracing::info!(%library_id, %folder_id, items = items.len(), "folder taken out of its library");
     publish(
         &state,
@@ -968,15 +1036,28 @@ pub(crate) async fn remove_library_folder(
     )
 )]
 pub(crate) async fn delete_library(
-    _: Need<ManageLibraries>,
+    Need(principal, _): Need<ManageLibraries>,
     State(state): State<AppState>,
     Path(library_id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
+    let before = state.db.library(&library_id).await?;
     let deleted = state
         .db
         .delete_library(&library_id)
         .await?
         .ok_or_else(not_found)?;
+    record(
+        &state,
+        &principal,
+        "library.deleted",
+        Some(&library_id),
+        json!({
+            "name": before.as_ref().map(|l| &l.name),
+            "content_type": before.as_ref().map(|l| &l.content_type),
+            "retired_files": deleted.retired_files,
+        }),
+    )
+    .await?;
     tracing::info!(%library_id, retired_files = deleted.retired_files, "library deleted");
     publish(
         &state,

@@ -76,12 +76,19 @@ fn longest(item: &str) -> String {
 /// SQL that's true when another episode in a file that item `{item}` shares is finished for
 /// profile `{profile}`. A file holding several episodes is one play, so finishing it finishes
 /// them all.
+///
+/// The watch state is looked up in an inner `EXISTS`, only for the episodes the item shares a
+/// file with. As one join, SQLite started from the profile's watch states and read all of them for
+/// every episode a rail looked at: next up took 70 to 140 ms for the heaviest profile
+/// on 50,000 items (SRV-047, `tests/search_speed.rs`).
 fn finished_with_file(profile: &str, item: &str) -> String {
     format!(
         "EXISTS (SELECT 1 FROM file_episodes sa
              JOIN file_episodes sb ON sb.file_id = sa.file_id AND sb.item_id <> sa.item_id
-             JOIN watch_states ws ON ws.profile_sync_id = {profile} AND ws.item_id = sb.item_id
-             WHERE sa.item_id = {item} AND {finished})",
+             WHERE sa.item_id = {item}
+               AND EXISTS (SELECT 1 FROM watch_states ws
+                   WHERE ws.profile_sync_id = {profile} AND ws.item_id = sb.item_id
+                     AND {finished}))",
         finished = finished("ws", "ws.item_id"),
     )
 }
