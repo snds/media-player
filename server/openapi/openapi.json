@@ -453,7 +453,7 @@
           "admin"
         ],
         "summary": "List the playback sessions running now.",
-        "description": "Needs the right to manage playback (SRV-286). It lists the caller's own sessions and those it may\nstop: everyone's for the owner, and for an admin their own account's and those of accounts below\nadmin. Sessions live in memory, so a restart empties this list. Every page also says how full the\ndisk space for segments is (SRV-078), and how busy the server's processors and graphics are\n(SRV-293).\n\nEach session says what it plays, for whom and on what, where its player last said it was, and how\nthe server converts it (SRV-292). The event channel's `playback.session_changed` says when to read\nthis again: a start, a change of state and an end come at once, and a position at most every 5 s.",
+        "description": "Needs the right to see playback (SRV-286, SRV-221), which owners and admins have. It lists the\ncaller's own sessions and those it may see, the same ones it may stop: everyone's for the owner, and for an admin their own account's and those of accounts below\nadmin. Sessions live in memory, so a restart empties this list. Every page also says how full the\ndisk space for segments is (SRV-078), and how busy the server's processors and graphics are\n(SRV-293).\n\nEach session says what it plays, for whom and on what, where its player last said it was, and how\nthe server converts it (SRV-292). The event channel's `playback.session_changed` says when to read\nthis again: a start, a change of state and an end come at once, and a position at most every 5 s.",
         "operationId": "list_playback_sessions",
         "parameters": [
           {
@@ -542,8 +542,12 @@
         "security": [
           {
             "access_token": []
+          },
+          {
+            "scoped_token": []
           }
-        ]
+        ],
+        "x-token-scope": "playback_read"
       }
     },
     "/api/v1/admin/sync/compaction": {
@@ -2078,8 +2082,12 @@
         "security": [
           {
             "access_token": []
+          },
+          {
+            "scoped_token": []
           }
-        ]
+        ],
+        "x-token-scope": "library_read"
       }
     },
     "/api/v1/items/{item_id}/fix-match": {
@@ -2529,8 +2537,12 @@
         "security": [
           {
             "access_token": []
+          },
+          {
+            "scoped_token": []
           }
-        ]
+        ],
+        "x-token-scope": "library_scan"
       }
     },
     "/api/v1/libraries": {
@@ -2628,8 +2640,12 @@
         "security": [
           {
             "access_token": []
+          },
+          {
+            "scoped_token": []
           }
-        ]
+        ],
+        "x-token-scope": "library_read"
       },
       "post": {
         "tags": [
@@ -2815,8 +2831,12 @@
         "security": [
           {
             "access_token": []
+          },
+          {
+            "scoped_token": []
           }
-        ]
+        ],
+        "x-token-scope": "library_read"
       },
       "delete": {
         "tags": [
@@ -3470,8 +3490,12 @@
         "security": [
           {
             "access_token": []
+          },
+          {
+            "scoped_token": []
           }
-        ]
+        ],
+        "x-token-scope": "library_read"
       }
     },
     "/api/v1/libraries/{library_id}/scan": {
@@ -3564,8 +3588,12 @@
         "security": [
           {
             "access_token": []
+          },
+          {
+            "scoped_token": []
           }
-        ]
+        ],
+        "x-token-scope": "library_scan"
       }
     },
     "/api/v1/openapi.json": {
@@ -5059,6 +5087,361 @@
         ]
       }
     },
+    "/api/v1/scoped-tokens": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "List your account's scoped tokens, one page at a time.",
+        "description": "Revoked and expired ones too. Never their secrets.",
+        "operationId": "list_scoped_tokens",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Items per page. Default 50, maximum 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1
+            },
+            "example": 50
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the previous page. Leave out for the first page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScopedTokenList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad `limit` or `cursor`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Make a scoped token for a script, tool or plugin.",
+        "description": "Only an owner or admin, on a device they signed in on with a password check from the last 10\nminutes. The token acts for your account, as one of its profiles, and can do only what its scopes\nallow, and never more than your account could on that profile. It can't make tokens or reach\nsign-in, devices, accounts or settings. The secret is in this answer only. Written to the audit log,\nwithout the secret.",
+        "operationId": "create_scoped_token",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateScopedTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Made. The secret is shown this once",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Where to read the token"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedScopedToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't make tokens, or not with these scopes on that profile, or needs a fresh password check",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/scoped-tokens/{token_id}": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Read one scoped token.",
+        "description": "One of your own account's, or, for an owner or admin, one of an account they manage. Any other\ngives 404. Never its secret.",
+        "operationId": "get_scoped_token",
+        "parameters": [
+          {
+            "name": "token_id",
+            "in": "path",
+            "description": "The token's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScopedToken"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This caller can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such token for this caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/scoped-tokens/{token_id}/revoke": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Revoke a scoped token.",
+        "description": "It fails at its next request. The same tokens as reading one. Revoking a revoked token is fine.\nWritten to the audit log.",
+        "operationId": "revoke_scoped_token",
+        "parameters": [
+          {
+            "name": "token_id",
+            "in": "path",
+            "description": "The token's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This caller can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such token for this caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
     "/api/v1/search": {
       "get": {
         "tags": [
@@ -5179,8 +5562,12 @@
         "security": [
           {
             "access_token": []
+          },
+          {
+            "scoped_token": []
           }
-        ]
+        ],
+        "x-token-scope": "library_read"
       }
     },
     "/api/v1/setup/owner": {
@@ -7329,6 +7716,51 @@
           "rating_ceiling_age": 10
         }
       },
+      "CreateScopedTokenRequest": {
+        "type": "object",
+        "description": "What a new scoped token should be.",
+        "required": [
+          "name",
+          "scopes"
+        ],
+        "properties": {
+          "expires_in_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Days until it stops working, from 1 to 365. 90 if left out."
+          },
+          "name": {
+            "type": "string",
+            "description": "What it's for, 1 to 100 characters, so you can tell tokens apart later."
+          },
+          "profile_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A profile of your own account for it to act as. Your current profile if left out. A child's\nprofile works, and its limits apply to the token."
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopedTokenScope"
+            },
+            "description": "What it may do. At least one."
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "expires_in_days": 90,
+          "name": "Download tool",
+          "scopes": [
+            "library_read",
+            "library_scan"
+          ]
+        }
+      },
       "CreateUserRequest": {
         "type": "object",
         "description": "A new account.",
@@ -7380,6 +7812,40 @@
           "password": "a long passphrase here",
           "role": "member",
           "username": "alex"
+        }
+      },
+      "CreatedScopedToken": {
+        "type": "object",
+        "description": "A new scoped token, with its secret. The secret is shown this once and can't be read again.",
+        "required": [
+          "secret",
+          "token"
+        ],
+        "properties": {
+          "secret": {
+            "type": "string",
+            "description": "The secret, starting `mps_`. Send it as `Authorization: Bearer <secret>`. Keep it out of code\nand logs. The server keeps only its hash, so a lost one means making a new token."
+          },
+          "token": {
+            "$ref": "#/components/schemas/ScopedToken",
+            "description": "The token."
+          }
+        },
+        "example": {
+          "secret": "mps_3q2-7wEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEX",
+          "token": {
+            "created_at": "2026-11-08T12:00:00Z",
+            "expires_at": "2027-02-06T12:00:00Z",
+            "id": "stk_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "is_revoked": false,
+            "name": "Download tool",
+            "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "scopes": [
+              "library_read",
+              "library_scan"
+            ],
+            "user_id": "usr_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+          }
         }
       },
       "Device": {
@@ -11422,6 +11888,114 @@
           "ended"
         ]
       },
+      "ScopedToken": {
+        "type": "object",
+        "description": "A scoped token, without its secret.",
+        "required": [
+          "id",
+          "name",
+          "scopes",
+          "user_id",
+          "profile_id",
+          "created_at",
+          "expires_at",
+          "is_revoked"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "description": "When it was made."
+          },
+          "expires_at": {
+            "type": "string",
+            "description": "When it stops working."
+          },
+          "id": {
+            "type": "string",
+            "description": "The token's ID. Not the secret."
+          },
+          "is_revoked": {
+            "type": "boolean",
+            "description": "Whether it has been revoked for good."
+          },
+          "last_used_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it was last used, to within about a minute. Left out if never."
+          },
+          "name": {
+            "type": "string",
+            "description": "What it's for, as its maker named it. Treat as untrusted text."
+          },
+          "profile_id": {
+            "type": "string",
+            "description": "The profile it acts as. That profile's libraries, rating ceiling and time windows apply."
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopedTokenScope"
+            },
+            "description": "What it may do."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The account it acts for: the one that made it."
+          }
+        },
+        "example": {
+          "created_at": "2026-11-08T12:00:00Z",
+          "expires_at": "2027-02-06T12:00:00Z",
+          "id": "stk_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "is_revoked": false,
+          "last_used_at": "2026-11-08T12:05:00Z",
+          "name": "Download tool",
+          "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "scopes": [
+            "library_read",
+            "library_scan"
+          ],
+          "user_id": "usr_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+        }
+      },
+      "ScopedTokenList": {
+        "type": "object",
+        "description": "One page of scoped tokens.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopedToken"
+            },
+            "description": "The tokens, oldest first, revoked and expired ones too."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass this as `cursor` for the next page. Left out on the last page."
+          }
+        },
+        "example": {
+          "items": [],
+          "next_cursor": "c2NvcGVkfHN0a18wMUo"
+        }
+      },
+      "ScopedTokenScope": {
+        "type": "string",
+        "description": "One thing a scoped token may do. `library_read`: list libraries and their items, read an item, and\nsearch, within the token's profile's libraries and rating ceiling. `library_scan`: start a library\nscan and read its job. `playback_read`: see playback sessions, as the admin overview does. More may\ncome; accept values you don't know.",
+        "enum": [
+          "library_read",
+          "library_scan",
+          "playback_read"
+        ]
+      },
       "SearchGroup": {
         "type": "object",
         "description": "One kind of result, best first.",
@@ -13134,6 +13708,11 @@
         "in": "cookie",
         "name": "mp_refresh",
         "description": "The refresh token as an `HttpOnly; Secure; SameSite=Strict` cookie, for browsers (WEB-105). A sign-in or setup sends it instead of `refresh_token` in the body when the request has `X-Token-Transport: cookie`, or `X-Token-Transport: session-cookie` for a shared computer, whose cookie ends when the browser closes. It's sent only to `/api/v1/auth/refresh` and `/api/v1/auth/sign-out`, and read only when the request carries `X-Token-Transport` again and comes from this origin: `Sec-Fetch-Site: same-origin` or an `Origin` matching `Host`. Each refresh replaces it, and a used one coming back signs the device out."
+      },
+      "scoped_token": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A scoped token for a script, tool or plugin (SRV-221), from `POST /api/v1/scoped-tokens`. It starts `mps_` and goes in `Authorization: Bearer`, like an access token. It opens only the routes that list this scheme, each naming in `x-token-scope` the scope a token needs for it, and on those it acts as the account and profile it was made for, with their limits. Every other route refuses it with 403 `AUTH.FORBIDDEN`. A revoked one answers 401 `AUTH.TOKEN_REVOKED`, an expired one 401 `AUTH.TOKEN_EXPIRED`; neither can be refreshed."
       }
     }
   },

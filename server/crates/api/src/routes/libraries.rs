@@ -19,7 +19,7 @@ use serde_json::json;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::AppState;
-use crate::authn::{ManageLibraries, Need, Signed};
+use crate::authn::{ManageLibraries, Need, ScanLibraries, Signed};
 use crate::extract::{ApiJson, ApiQuery};
 use crate::paging::{PageQuery, next_cursor};
 use crate::problem::{ApiError, Problem};
@@ -603,7 +603,7 @@ pub(crate) async fn get_library(
     )
 )]
 pub(crate) async fn start_library_scan(
-    Need(principal, _): Need<ManageLibraries>,
+    Need(principal, _): Need<ScanLibraries>,
     State(state): State<AppState>,
     Path(library_id): Path<String>,
 ) -> Result<Response, ApiError> {

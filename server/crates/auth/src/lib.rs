@@ -6,6 +6,7 @@
 //! - [`secret`]: password hashes, opaque tokens and pairing codes.
 //! - [`media_links`]: signed media links for players that can't send a header (SRV-223).
 //! - [`time_windows`]: when a profile may be used, in the server's time zone (SRV-037).
+//! - Scoped tokens for scripts, tools and plugins (SRV-221): [`TokenScope`] and `scoped_tokens`.
 //! - [`Auth`]: the operations, which the HTTP API calls and which check the policy themselves.
 
 mod address;
@@ -14,6 +15,7 @@ mod device_flow;
 pub mod media_links;
 mod pins;
 pub mod policy;
+mod scoped_tokens;
 pub mod secret;
 mod service;
 pub mod time_windows;
@@ -29,7 +31,13 @@ pub use media_links::{
     MEDIA_LINK_LIFE_MS, MEDIA_LINK_PARAMETER, MEDIA_LINK_PREFIX, MediaLinkKeys, MediaTarget,
 };
 pub use pins::{MAX_PIN_DIGITS, MIN_PIN_DIGITS};
-pub use policy::{DeviceScope, LibraryScope, Limits, Permission, Principal, ProfileScope, Role};
+pub use policy::{
+    DeviceScope, LibraryScope, Limits, Permission, Principal, ProfileScope, Role, TokenScope,
+    TokenScopes,
+};
+pub use scoped_tokens::{
+    IssuedScopedToken, SCOPED_TOKEN_DEFAULT_DAYS, SCOPED_TOKEN_MAX_DAYS, ScopedTokenRequest,
+};
 pub use service::{
     ACCESS_TOKEN_LIFE_SECS, Auth, DeviceInfo, FRESH_CHECK_LIFE_MS, IssuedTokens,
     REFRESH_TOKEN_LIFE_SECS, SetupRequest,
@@ -63,6 +71,15 @@ pub enum AuthError {
     /// A refresh token came back after being used. The device is now revoked (threat model TOK-3).
     #[error("refresh token reused")]
     RefreshReused,
+    /// A scoped token that was revoked, or whose account was disabled (SRV-221).
+    #[error("scoped token revoked")]
+    ScopedTokenRevoked,
+    /// A scoped token past its expiry. It can't be refreshed; a new one has to be made.
+    #[error("scoped token expired")]
+    ScopedTokenExpired,
+    /// A scoped token used on a route none of its scopes opens (SRV-221).
+    #[error("outside the token's scopes")]
+    OutsideTokenScopes,
     /// Signed in, and allowed to know this exists, but not allowed to do it.
     #[error("not allowed")]
     Forbidden,

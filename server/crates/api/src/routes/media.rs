@@ -1091,7 +1091,27 @@ impl Roles {
         if !caller.allows(Permission::ManagePlayback) {
             return Ok(false);
         }
-        let role = match self.0.get(user_id) {
+        let role = self.role_of(state, user_id).await?;
+        Ok(role.is_some_and(|role| caller.may_stop_playback_of(user_id, role)))
+    }
+
+    /// Whether this caller may see, without stopping, sessions of this account (SRV-221). The same
+    /// accounts as [`Roles::may_stop`].
+    async fn may_see(
+        &mut self,
+        state: &AppState,
+        caller: &Principal,
+        user_id: &str,
+    ) -> Result<bool, ApiError> {
+        if !caller.allows(Permission::ViewPlayback) {
+            return Ok(false);
+        }
+        let role = self.role_of(state, user_id).await?;
+        Ok(role.is_some_and(|role| caller.may_see_playback_of(user_id, role)))
+    }
+
+    async fn role_of(&mut self, state: &AppState, user_id: &str) -> Result<Option<Role>, ApiError> {
+        Ok(match self.0.get(user_id) {
             Some(role) => *role,
             None => {
                 let role = state
@@ -1102,8 +1122,7 @@ impl Roles {
                 self.0.insert(user_id.to_owned(), role);
                 role
             }
-        };
-        Ok(role.is_some_and(|role| caller.may_stop_playback_of(user_id, role)))
+        })
     }
 }
 
@@ -1647,8 +1666,8 @@ pub(crate) struct PlaybackSessionList {
 
 /// List the playback sessions running now.
 ///
-/// Needs the right to manage playback (SRV-286). It lists the caller's own sessions and those it may
-/// stop: everyone's for the owner, and for an admin their own account's and those of accounts below
+/// Needs the right to see playback (SRV-286, SRV-221), which owners and admins have. It lists the
+/// caller's own sessions and those it may see, the same ones it may stop: everyone's for the owner, and for an admin their own account's and those of accounts below
 /// admin. Sessions live in memory, so a restart empties this list. Every page also says how full the
 /// disk space for segments is (SRV-078), and how busy the server's processors and graphics are
 /// (SRV-293).
@@ -1675,7 +1694,7 @@ pub(crate) async fn list_playback_sessions(
     State(state): State<AppState>,
     ApiQuery(page): ApiQuery<PageQuery>,
 ) -> Result<Json<PlaybackSessionList>, ApiError> {
-    caller.require(Permission::ManagePlayback)?;
+    caller.require(Permission::ViewPlayback)?;
     const SCOPE: &str = "playback_sessions";
     let (limit, after) = page.resolve(SCOPE)?;
     let limit_count = usize::try_from(limit).unwrap_or(usize::MAX);
@@ -1689,7 +1708,7 @@ pub(crate) async fn list_playback_sessions(
         {
             continue;
         }
-        if !summary.is_of(&caller) && !roles.may_stop(&state, &caller, &summary.user_id).await? {
+        if !summary.is_of(&caller) && !roles.may_see(&state, &caller, &summary.user_id).await? {
             continue;
         }
         items.push(names.view(&state, &caller, summary).await?);

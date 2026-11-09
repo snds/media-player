@@ -279,7 +279,7 @@ fn only_media_gets_take_a_signed_link() {
         "a new media route needs this count looked at"
     );
     let schemes = spec["components"]["securitySchemes"].as_object().unwrap();
-    assert_eq!(schemes.len(), 4, "{schemes:?}");
+    assert_eq!(schemes.len(), 5, "{schemes:?}");
 }
 
 /// SRV-022, threat model TOK-1: the event channel's one-time ticket is the only other secret in a URL. It
@@ -503,6 +503,7 @@ fn list_responses_have_items_and_next_cursor() {
         "DeviceList",
         "AuditEventList",
         "PlaybackSessionList",
+        "ScopedTokenList",
     ] {
         let properties = &spec["components"]["schemas"][name]["properties"];
         assert!(properties["items"].is_object(), "{name}");
@@ -560,4 +561,75 @@ fn every_route_but_media_reads_lists_a_rate_limit_with_retry_after() {
             "{method} {path}"
         );
     }
+}
+
+/// SRV-221: a scoped token is a bearer token of its own scheme. Exactly the routes its scopes open list
+/// it, with no OAuth scopes (Spectral allows those only for OAuth), each naming in `x-token-scope` the
+/// one scope that opens it, beside the access token, and none of them is about
+/// accounts, devices, sign-in, settings or tokens.
+#[test]
+fn only_the_listed_routes_take_a_scoped_token() {
+    let spec = spec();
+    let scheme = &spec["components"]["securitySchemes"]["scoped_token"];
+    assert_eq!(scheme["type"], "http");
+    assert_eq!(scheme["scheme"], "bearer");
+    let mut found = Vec::new();
+    for (path, method, op) in operations(&spec) {
+        let security = op["security"].as_array().unwrap();
+        let scoped: Vec<&Value> = security
+            .iter()
+            .filter_map(|s| s.get("scoped_token"))
+            .collect();
+        if scoped.is_empty() {
+            continue;
+        }
+        assert_eq!(scoped.len(), 1, "{method} {path}");
+        assert_eq!(scoped[0], &serde_json::json!([]), "{method} {path}");
+        assert!(
+            security.iter().any(|s| s.get("access_token").is_some()),
+            "{method} {path}"
+        );
+        for closed in [
+            "/auth",
+            "/users",
+            "/devices",
+            "/device-codes",
+            "/pairing-requests",
+            "/config",
+            "/scoped-tokens",
+            "/profiles",
+            "/sync",
+            "/events",
+            "/media/",
+            "/audit",
+        ] {
+            assert!(!path.contains(closed), "{method} {path}");
+        }
+        found.push(format!(
+            "{} {method} {path}",
+            op["x-token-scope"].as_str().unwrap()
+        ));
+    }
+    for (path, method, op) in operations(&spec) {
+        let listed = op["security"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s.get("scoped_token").is_some());
+        assert_eq!(op.get("x-token-scope").is_some(), listed, "{method} {path}");
+    }
+    found.sort();
+    assert_eq!(
+        found,
+        [
+            "library_read get /api/v1/items/{item_id}",
+            "library_read get /api/v1/libraries",
+            "library_read get /api/v1/libraries/{library_id}",
+            "library_read get /api/v1/libraries/{library_id}/items",
+            "library_read get /api/v1/search",
+            "library_scan get /api/v1/jobs/{job_id}",
+            "library_scan post /api/v1/libraries/{library_id}/scan",
+            "playback_read get /api/v1/admin/playback-sessions",
+        ]
+    );
 }

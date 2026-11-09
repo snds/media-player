@@ -304,6 +304,7 @@ mod tests {
             device_scope: scope,
             fresh_auth_at_ms: None,
             outside_time_window: false,
+            token_scopes: None,
         }
     }
 
