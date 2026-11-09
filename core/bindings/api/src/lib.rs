@@ -92,10 +92,10 @@ pub use types::*;
 /// `RemoteTargetNotListening`, `RemoteNotAllowed`, `RemoteTargetOutsideTimeWindow`,
 /// `RemoteTargetCantPlay`, `RemoteNoAnswer`, `RemoteCommandFailed` and `RemoteCommandNotFound`.
 ///
-/// 2.15 added fix match's own refusals, at the end (SRV-055, SRV-056):
+/// 2.16 added fix match's own refusals, at the end (SRV-055, SRV-056):
 /// `ErrorCode::ItemMoveWouldHideWatchHistory`, `ItemFileHoldsSeveralEpisodes` and
 /// `ItemSplitLeavesNoFiles`. The server sent all three as `REQUEST.NOT_ALLOWED` before.
-pub const CORE_ABI: &str = "2.15";
+pub const CORE_ABI: &str = "2.16";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.
