@@ -74,7 +74,7 @@ function setup(options: Options = {}) {
     link: options.link,
     leftLink: () => left++,
   };
-  render(() => <App mode={{ form: 'desktop', theme: 'dark', motion: 'full' }} deps={deps} />);
+  render(() => <App mode={{ form: 'desktop', theme: 'cinema', motion: 'full' }} deps={deps} />);
   const codeCalls = (what: 'lookup' | 'approve' | 'deny') => server.calls.filter((c) => c.method === 'POST' && c.path === `/api/v1/device-codes/${what}`);
   const anyCodeCall = () => server.calls.filter((c) => c.path.startsWith('/api/v1/device-codes'));
   const advance = (ms: number) => {

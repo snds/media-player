@@ -9,9 +9,8 @@ export type ButtonVariant = 'primary' | 'secondary' | 'danger';
 
 export interface ButtonProps extends Omit<JSX.ButtonHTMLAttributes<HTMLButtonElement>, 'class'> {
   /**
-   * primary: the one main action (accent fill). secondary: everything else. danger: an action that can't be
-   * undone. Until the design system has an error colour (DS-005, DS-006), danger looks like secondary; the
-   * variant is there so screens mark it now and get the look when the token arrives.
+   * primary: the one main action (amber fill). secondary: everything else. danger: an action that can't be
+   * undone, in Warm Cinema's danger colour (DS-005); its words must say so too, never the colour alone.
    */
   variant?: ButtonVariant;
   /** Waiting on the server: the button can't be pressed again, and says it's busy. */

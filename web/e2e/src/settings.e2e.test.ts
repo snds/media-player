@@ -121,9 +121,12 @@ describe('WEB-037: Settings sync through the real server', () => {
     await tab2.getByLabel('Background').selectOption('solid');
     await tab2.getByLabel('Edge').selectOption('outline');
     const after = await drawn(tab2);
-    expect(after.fontSize).toBeCloseTo(before.fontSize * 2, 1);
-    expect(after.color).toBe('rgb(255, 255, 0)');
-    expect(after.background).toBe('rgb(0, 0, 0)');
+    // Drawn with Cinema's tokens on the picture (WEB-055): the type scale's title-1 step against title-3's,
+    // yellow as Cinema's warning, solid black as its surface-0.
+    expect(before.fontSize).toBe(20);
+    expect(after.fontSize).toBe(32);
+    expect(after.color).toBe('rgb(234, 211, 122)');
+    expect(after.background).toBe('rgb(21, 16, 12)');
     expect(after.shadow).not.toBe('none');
     // The browser's "see-through" is the server's "see_through".
     await tab2.getByLabel('Background').selectOption('see-through');
@@ -155,7 +158,7 @@ describe('WEB-037: Settings sync through the real server', () => {
       expect(await value(page, 'Quality')).toBe('4000');
       expect(await value(page, 'Audio language')).toBe('ja');
       expect(await page.getByLabel('Subtitle language code').inputValue()).toBe('pt-BR');
-      expect((await drawn(page)).color).toBe('rgb(255, 255, 0)');
+      expect((await drawn(page)).color).toBe('rgb(234, 211, 122)');
       await page.getByText('Updated with changes from another device.').waitFor();
     }
     // Focus stayed where it was.
@@ -262,6 +265,36 @@ describe('WEB-037: Settings sync through the real server', () => {
       body: { ...after.data!, quality_cap_kbps: null },
     });
     expect([refused.response.status, refused.error?.code]).toEqual([403, 'PROFILE.SETTING_LOCKED']);
+    await context.close();
+  });
+
+  it("DS-005: the appearance is kept by the real server as `appearance`, drawn at once, and on the profile's next start", async () => {
+    // A light system: Automatic draws matinee until the profile's own choice is read.
+    const context = await browser.newContext({ colorScheme: 'light' });
+    const page = await context.newPage();
+    const theme = () => page.evaluate(() => document.documentElement.dataset['theme']);
+    await page.goto(`${front.origin}/`);
+    expect(await theme()).toBe('matinee');
+    await signIn(page, OWNER);
+    await page.getByRole('heading', { name: 'Libraries' }).waitFor();
+    await openSettings(page);
+    await page.getByLabel('Look').selectOption('projector');
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await page.getByText('Saved. Your other devices get them too.').waitFor();
+    expect(await theme()).toBe('projector');
+    expect((await ownerSettings()) as Record<string, unknown>).toMatchObject({ appearance: 'projector' });
+    // Projector's ground, as Chromium draws it: tokens.css switched with the attribute.
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(10, 7, 5)');
+    // The next start of the app reads it back from the server.
+    await page.reload();
+    await page.getByRole('heading', { name: 'Libraries' }).waitFor();
+    await expect.poll(theme, { timeout: 10_000 }).toBe('projector');
+    // Set back to Automatic, so other tests see the defaults' look.
+    await openSettings(page);
+    await page.getByLabel('Look').selectOption('auto');
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await page.getByText('Saved. Your other devices get them too.').waitFor();
+    expect(await theme()).toBe('matinee');
     await context.close();
   });
 });

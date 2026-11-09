@@ -1,4 +1,3 @@
-import path from 'node:path';
 import solid from 'vite-plugin-solid';
 import { defineConfig } from 'vitest/config';
 
@@ -9,10 +8,14 @@ const proxy = Object.fromEntries(['/api', '/media', '/.well-known'].map((route) 
 
 export default defineConfig({
   plugins: [solid()],
-  // hls.js is one chunk of about 575 kB before gzip, loaded on the first play. Sizes are held by WEB-007's
-  // gzipped budgets in tooling/test/bundle-budget.test.ts instead of this warning.
-  build: { chunkSizeWarningLimit: 650 },
-  // @ds/tokens is linked from outside web/, so the dev server must be allowed to read it.
-  server: { fs: { allow: [path.resolve(import.meta.dirname, '../../..')] }, proxy },
+  build: {
+    // hls.js is one chunk of about 575 kB before gzip, loaded on the first play. Sizes are held by WEB-007's
+    // gzipped budgets in tooling/test/bundle-budget.test.ts instead of this warning.
+    chunkSizeWarningLimit: 650,
+    // DS-005: fonts are always files of their own, never inlined as data: URLs, which the server's
+    // Content-Security-Policy (font-src 'self') refuses, and which would put a face in the first download.
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/i.test(file) ? false : undefined),
+  },
+  server: { proxy },
   test: { name: 'browser', environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] },
 });

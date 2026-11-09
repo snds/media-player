@@ -488,6 +488,9 @@ impl Auth {
     /// Resolves a bearer token to who is asking. Every request does this, so revoking a device or
     /// disabling a user takes effect on the very next request (SRV-035, threat model T-6).
     pub async fn authenticate(&self, token: &str) -> Result<Principal, AuthError> {
+        if token.starts_with(crate::secret::SCOPED_PREFIX) {
+            return self.authenticate_scoped(token).await;
+        }
         if !token.starts_with(ACCESS_PREFIX) {
             return Err(AuthError::TokenInvalid);
         }
@@ -834,5 +837,6 @@ fn principal_from(session: SessionRow) -> Result<Principal, AuthError> {
         device_scope,
         fresh_auth_at_ms: session.fresh_auth_at_ms,
         outside_time_window: false,
+        token_scopes: None,
     })
 }

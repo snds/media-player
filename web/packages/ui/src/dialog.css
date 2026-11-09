@@ -1,9 +1,9 @@
-/* WEB-018: Dialog. The look of the browser's own modal it replaced: the raised surface over a scrim. */
+/* WEB-018, DS-005: Dialog, in Warm Cinema's shape (bundle.css .wc-dialog): surface-1 over the overlay scrim. */
 .ui-dialog__backdrop {
   position: fixed;
   inset: 0;
   z-index: 1;
-  background: var(--color-scrim);
+  background: var(--overlay);
 }
 
 /* Centres the dialog, keeps it clear of the edges, and scrolls when it's taller than the window. */
@@ -14,25 +14,34 @@
   display: grid;
   place-items: center;
   overflow: auto;
-  padding: var(--size-space-md);
+  padding: var(--space-5);
 }
 
 .ui-dialog {
   box-sizing: border-box;
-  inline-size: min(100%, 32rem);
-  padding: var(--size-space-lg);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--size-radius-lg);
-  background: var(--color-surface-raised);
-  color: var(--color-text-primary);
+  inline-size: min(100%, 28rem);
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  color: var(--ink);
+  box-shadow: var(--shadow-3);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+}
+
+/* Projector draws edges, not shadows. */
+[data-theme='projector'] .ui-dialog {
+  border-color: var(--border-control);
 }
 
 .ui-dialog > * + * {
-  margin-block-start: var(--size-space-md);
+  margin-block-start: var(--space-4);
 }
 
+/* A dialog is a view of its own, so its title is the one serif title in it. */
 .ui-dialog__title {
   margin: 0;
-  font: var(--type-headline);
-  letter-spacing: var(--type-headline-letter-spacing);
+  font: var(--type-title-2);
+  letter-spacing: var(--type-title-2-tracking);
 }

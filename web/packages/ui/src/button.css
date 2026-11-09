@@ -1,31 +1,65 @@
-/* WEB-018: Button. The same look the browser app's buttons had, now in one place. */
+/* WEB-018, DS-005: Button, in Warm Cinema's shape (bundle.css .wc-btn--md). 44px tall, the 12px house radius. */
 .ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   justify-self: start;
-  min-block-size: var(--size-hit-min);
-  padding-inline: var(--size-space-md);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--size-radius-md);
-  background: var(--color-surface-overlay);
-  color: var(--color-text-primary);
+  gap: var(--space-2\.5);
+  box-sizing: border-box;
+  min-block-size: var(--target-touch);
+  padding-inline: var(--space-5);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
   font: var(--type-label);
-  letter-spacing: var(--type-label-letter-spacing);
+  letter-spacing: var(--type-label-tracking);
   text-align: start;
   cursor: pointer;
+  transition:
+    background-color var(--motion-quick),
+    border-color var(--motion-quick),
+    color var(--motion-quick);
 }
 
+.ui-button:hover:not(:disabled) {
+  background: var(--fill-quiet);
+}
+
+/* The one main action: amber, with dark ink, never white. */
 .ui-button[data-variant='primary'] {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-text-on-accent);
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: var(--type-headline);
+  letter-spacing: var(--type-headline-tracking);
 }
 
-/* danger: no error colour exists in the tokens yet (DS-005), so it keeps the secondary look. */
+.ui-button[data-variant='primary']:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+/* Can't be undone. Its words say so too ("Remove…", "Leave without saving"), so colour isn't the only sign. */
+.ui-button[data-variant='danger'] {
+  border-color: transparent;
+  background: var(--danger);
+  color: var(--on-danger);
+  font: var(--type-headline);
+  letter-spacing: var(--type-headline-tracking);
+}
 
 .ui-button:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .ui-button:disabled {
-  cursor: default;
-  color: var(--color-text-secondary);
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+/* Busy: drawn at full strength, so "Saving…" stays readable. */
+.ui-button[aria-busy='true'] {
+  opacity: 1;
+  cursor: progress;
 }

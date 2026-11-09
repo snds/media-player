@@ -31,6 +31,12 @@ export function itemName(item: Pick<Item, 'kind' | 'title' | 'season_number' | '
 
 const KIND_WORD: Record<Item['kind'], string> = { movie: 'film', show: 'show', season: 'season', episode: 'episode' };
 
+/** What an item is, in sentence case, for the overline above its title on the details page (DS-005). */
+export const kindOverline = (kind: Item['kind']): string => {
+  const word = KIND_WORD[kind] ?? 'title';
+  return word[0]!.toUpperCase() + word.slice(1);
+};
+
 /**
  * What a screen reader says for one card, as GP-4 asks: title, what it is, the year, and its place in
  * the row ("The Quiet Hill, film, 1998, 1 of 12"). An episode says "Season 1 Episode 2". While a long

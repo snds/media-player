@@ -123,8 +123,8 @@ export interface paths {
         };
         /**
          * List the playback sessions running now.
-         * @description Needs the right to manage playback (SRV-286). It lists the caller's own sessions and those it may
-         *     stop: everyone's for the owner, and for an admin their own account's and those of accounts below
+         * @description Needs the right to see playback (SRV-286, SRV-221), which owners and admins have. It lists the
+         *     caller's own sessions and those it may see, the same ones it may stop: everyone's for the owner, and for an admin their own account's and those of accounts below
          *     admin. Sessions live in memory, so a restart empties this list. Every page also says how full the
          *     disk space for segments is (SRV-078), and how busy the server's processors and graphics are
          *     (SRV-293).
@@ -1251,6 +1251,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/scoped-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your account's scoped tokens, one page at a time.
+         * @description Revoked and expired ones too. Never their secrets.
+         */
+        get: operations["list_scoped_tokens"];
+        put?: never;
+        /**
+         * Make a scoped token for a script, tool or plugin.
+         * @description Only an owner or admin, on a device they signed in on with a password check from the last 10
+         *     minutes. The token acts for your account, as one of its profiles, and can do only what its scopes
+         *     allow, and never more than your account could on that profile. It can't make tokens or reach
+         *     sign-in, devices, accounts or settings. The secret is in this answer only. Written to the audit log,
+         *     without the secret.
+         */
+        post: operations["create_scoped_token"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scoped-tokens/{token_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one scoped token.
+         * @description One of your own account's, or, for an owner or admin, one of an account they manage. Any other
+         *     gives 404. Never its secret.
+         */
+        get: operations["get_scoped_token"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scoped-tokens/{token_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a scoped token.
+         * @description It fails at its next request. The same tokens as reading one. Revoking a revoked token is fine.
+         *     Written to the audit log.
+         */
+        post: operations["revoke_scoped_token"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search": {
         parameters: {
             query?: never;
@@ -2073,6 +2143,33 @@ export interface components {
             rating_ceiling_age?: number | null;
         };
         /**
+         * @description What a new scoped token should be.
+         * @example {
+         *       "expires_in_days": 90,
+         *       "name": "Download tool",
+         *       "scopes": [
+         *         "library_read",
+         *         "library_scan"
+         *       ]
+         *     }
+         */
+        CreateScopedTokenRequest: {
+            /**
+             * Format: int64
+             * @description Days until it stops working, from 1 to 365. 90 if left out.
+             */
+            expires_in_days?: number | null;
+            /** @description What it's for, 1 to 100 characters, so you can tell tokens apart later. */
+            name: string;
+            /**
+             * @description A profile of your own account for it to act as. Your current profile if left out. A child's
+             *     profile works, and its limits apply to the token.
+             */
+            profile_id?: string | null;
+            /** @description What it may do. At least one. */
+            scopes: components["schemas"]["ScopedTokenScope"][];
+        };
+        /**
          * @description A new account.
          * @example {
          *       "display_name": "Alex",
@@ -2097,6 +2194,34 @@ export interface components {
             role: components["schemas"]["UserRole"];
             /** @description Sign-in name. Case doesn't matter. */
             username: string;
+        };
+        /**
+         * @description A new scoped token, with its secret. The secret is shown this once and can't be read again.
+         * @example {
+         *       "secret": "mps_3q2-7wEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEX",
+         *       "token": {
+         *         "created_at": "2026-11-08T12:00:00Z",
+         *         "expires_at": "2027-02-06T12:00:00Z",
+         *         "id": "stk_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *         "is_revoked": false,
+         *         "name": "Download tool",
+         *         "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *         "scopes": [
+         *           "library_read",
+         *           "library_scan"
+         *         ],
+         *         "user_id": "usr_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+         *       }
+         *     }
+         */
+        CreatedScopedToken: {
+            /**
+             * @description The secret, starting `mps_`. Send it as `Authorization: Bearer <secret>`. Keep it out of code
+             *     and logs. The server keeps only its hash, so a lost one means making a new token.
+             */
+            secret: string;
+            /** @description The token. */
+            token: components["schemas"]["ScopedToken"];
         };
         /**
          * @description A device signed in to this server.
@@ -4347,6 +4472,64 @@ export interface components {
          * @enum {string}
          */
         ScanStateView: "running" | "finished" | "ended";
+        /**
+         * @description A scoped token, without its secret.
+         * @example {
+         *       "created_at": "2026-11-08T12:00:00Z",
+         *       "expires_at": "2027-02-06T12:00:00Z",
+         *       "id": "stk_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "is_revoked": false,
+         *       "last_used_at": "2026-11-08T12:05:00Z",
+         *       "name": "Download tool",
+         *       "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "scopes": [
+         *         "library_read",
+         *         "library_scan"
+         *       ],
+         *       "user_id": "usr_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+         *     }
+         */
+        ScopedToken: {
+            /** @description When it was made. */
+            created_at: string;
+            /** @description When it stops working. */
+            expires_at: string;
+            /** @description The token's ID. Not the secret. */
+            id: string;
+            /** @description Whether it has been revoked for good. */
+            is_revoked: boolean;
+            /** @description When it was last used, to within about a minute. Left out if never. */
+            last_used_at?: string | null;
+            /** @description What it's for, as its maker named it. Treat as untrusted text. */
+            name: string;
+            /** @description The profile it acts as. That profile's libraries, rating ceiling and time windows apply. */
+            profile_id: string;
+            /** @description What it may do. */
+            scopes: components["schemas"]["ScopedTokenScope"][];
+            /** @description The account it acts for: the one that made it. */
+            user_id: string;
+        };
+        /**
+         * @description One page of scoped tokens.
+         * @example {
+         *       "items": [],
+         *       "next_cursor": "c2NvcGVkfHN0a18wMUo"
+         *     }
+         */
+        ScopedTokenList: {
+            /** @description The tokens, oldest first, revoked and expired ones too. */
+            items: components["schemas"]["ScopedToken"][];
+            /** @description Pass this as `cursor` for the next page. Left out on the last page. */
+            next_cursor?: string | null;
+        };
+        /**
+         * @description One thing a scoped token may do. `library_read`: list libraries and their items, read an item, and
+         *     search, within the token's profile's libraries and rating ceiling. `library_scan`: start a library
+         *     scan and read its job. `playback_read`: see playback sessions, as the admin overview does. More may
+         *     come; accept values you don't know.
+         * @enum {string}
+         */
+        ScopedTokenScope: "library_read" | "library_scan" | "playback_read";
         /**
          * @description One kind of result, best first.
          * @example {
@@ -9095,6 +9278,256 @@ export interface operations {
             };
             /** @description This device can't control anything, or its profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_scoped_tokens: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Items per page. Default 50, maximum 200.
+                 * @example 50
+                 */
+                limit?: number;
+                /** @description `next_cursor` from the previous page. Leave out for the first page. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of tokens */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedTokenList"];
+                };
+            };
+            /** @description Bad `limit` or `cursor` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_scoped_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateScopedTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Made. The secret is shown this once */
+            201: {
+                headers: {
+                    /** @description Where to read the token */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedScopedToken"];
+                };
+            };
+            /** @description A field is invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't make tokens, or not with these scopes on that profile, or needs a fresh password check */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_scoped_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The token's ID */
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The token */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedToken"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This caller can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such token for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_scoped_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The token's ID */
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This caller can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such token for this caller */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

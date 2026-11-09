@@ -1,5 +1,6 @@
 // WEB-037: Settings for the profile signed in here — how subtitles look (with a preview that changes as each
-// choice does), the quality to stream at, and the languages to prefer. They're kept on the server for the
+// choice does), the quality to stream at, the languages to prefer, and how the app looks (DS-005: Automatic,
+// Cinema, Matinee or Projector, drawn when saved). They're kept on the server for the
 // profile (SRV-294), so every device of it has them, and a save on another device shows here as it happens.
 // On a child's own profile only how subtitles look can change: the rest is shown, disabled, with why. Errors
 // sit beside their field, tied to it, and the first one gets focus. Leaving with changes not saved asks
@@ -11,7 +12,9 @@ import { Status } from '@web/ui/feedback';
 import { Select, TextField } from '@web/ui/field';
 import { createEffect, createMemo, createSignal, For, Index, on, onMount, Show, untrack, type Accessor, type JSX } from 'solid-js';
 import type { StorageLike } from './session';
+import type { ThemeChoice } from '@web/ui/mode';
 import {
+  APPEARANCES,
   BACKGROUNDS,
   checkSettings,
   DEFAULTS,
@@ -24,11 +27,13 @@ import {
   qualityOptions,
   SettingsError,
   SettingsStore,
-  subtitleCss,
+  cueAttributes,
+  POSITIONS,
   TEXT_COLOURS,
   TEXT_SIZES,
   type Background,
   type Edge,
+  type Position,
   type Quality,
   type Settings,
   type SettingsErrors,
@@ -38,6 +43,7 @@ import {
   type TextSize,
 } from './settings';
 import './settings.css';
+import './subtitle-style.css';
 
 export interface SettingsScreenProps {
   owner: SettingsOwner;
@@ -56,8 +62,8 @@ export interface SettingsScreenProps {
   maxKbps?: number | null | undefined;
   /** Goes up each time another device or tab saves this profile's settings, so they're read again. */
   changes?: Accessor<number> | undefined;
-  /** Called after each save, so the app can tell this device's other tabs. */
-  onSaved?: (() => void) | undefined;
+  /** Called after each save with what the server kept, so the app can tell this device's other tabs and redraw in the chosen appearance. */
+  onSaved?: ((settings: Settings) => void) | undefined;
   onBack: () => void;
 }
 
@@ -72,6 +78,7 @@ function formFor(settings: Settings): SettingsForm {
     audioCode: audio.code,
     subtitleChoice: subs.choice,
     subtitleCode: subs.code,
+    appearance: settings.appearance,
   };
 }
 
@@ -154,7 +161,7 @@ export function SettingsScreen(props: SettingsScreenProps): JSX.Element {
   };
   const setStyle = (patch: Partial<SettingsForm['subtitles']>) => set({ subtitles: { ...form().subtitles, ...patch } });
   // The preview follows the form, saved or not.
-  const preview = createMemo(() => subtitleCss(form().subtitles));
+  const preview = createMemo(() => cueAttributes(form().subtitles));
 
   /** Puts a refusal beside its field and focuses that field, or above the buttons when it has none. */
   const refused = (error: unknown) => {
@@ -191,9 +198,11 @@ export function SettingsScreen(props: SettingsScreenProps): JSX.Element {
     }
     setErrors({});
     setSaving(true);
+    let kept: Settings;
     try {
       // Shown as saved, tidied as the server kept them (a typed code such as PT-br becomes pt-BR).
-      show(await store.save(checked.settings));
+      kept = await store.save(checked.settings);
+      show(kept);
     } catch (error) {
       refused(error);
       return;
@@ -201,7 +210,7 @@ export function SettingsScreen(props: SettingsScreenProps): JSX.Element {
       setSaving(false);
     }
     setSaid('Saved. Your other devices get them too.');
-    props.onSaved?.();
+    props.onSaved?.(kept);
   };
 
   const resetToDefaults = () => {
@@ -232,8 +241,8 @@ export function SettingsScreen(props: SettingsScreenProps): JSX.Element {
         {props.shared ? " Nothing about them is kept in this shared computer's browser." : ''}
       </p>
       <p class="app__body">
-        When a film starts, the server plays it at your quality and in your audio language. This browser's player
-        doesn't draw subtitles of its own yet, so the subtitle style and language are kept ready for when it does.
+        When a film starts, the server plays it at your quality and in your audio language, and picks subtitles in
+        your subtitle language. The player draws them in the style you choose here.
       </p>
       <Show when={state() === 'loading'}>
         <p class="app__status">Loading your settings…</p>
@@ -291,18 +300,19 @@ export function SettingsScreen(props: SettingsScreenProps): JSX.Element {
             >
               <For each={EDGES}>{(o) => <option value={o.value}>{o.label}</option>}</For>
             </Select>
+            <Select
+              label="Position"
+              hint="Where they sit on the picture."
+              id="settings-position"
+              value={form().subtitles.position}
+              onChange={(e) => setStyle({ position: e.currentTarget.value as Position })}
+            >
+              <For each={POSITIONS}>{(o) => <option value={o.value}>{o.label}</option>}</For>
+            </Select>
             <figure class="app__subtitle-preview" aria-labelledby="settings-preview-caption">
-              <div class="app__subtitle-stage">
-                <span
-                  class="app__subtitle-sample"
-                  data-testid="subtitle-sample"
-                  style={{
-                    'font-size': preview()['font-size'],
-                    color: preview().color,
-                    'background-color': preview()['background-color'],
-                    'text-shadow': preview()['text-shadow'],
-                  }}
-                >
+              {/* On the picture, which is dark in every look, so it's drawn with Cinema's tokens (subtitle-style.css). */}
+              <div class="app__subtitle-stage" data-theme="cinema">
+                <span class="app__subtitle-sample" data-testid="subtitle-sample" {...preview()}>
                   This is how subtitles will look.
                 </span>
               </div>
@@ -396,6 +406,24 @@ export function SettingsScreen(props: SettingsScreenProps): JSX.Element {
                 ref={(el: HTMLInputElement) => (subtitleCode = el)}
               />
             </Show>
+          </fieldset>
+
+          <fieldset class="app__settings-group">
+            <legend class="app__settings-legend">Appearance</legend>
+            <Select
+              label="Look"
+              hint={
+                locked()
+                  ? LOCKED_HINT
+                  : 'Cinema is dark, Matinee is light for daytime, Projector has the most contrast. It changes when you save.'
+              }
+              disabled={locked()}
+              id="settings-appearance"
+              value={form().appearance}
+              onChange={(e) => set({ appearance: e.currentTarget.value as ThemeChoice })}
+            >
+              <For each={APPEARANCES}>{(o) => <option value={o.value}>{o.label}</option>}</For>
+            </Select>
           </fieldset>
 
           <Show when={formError()}>

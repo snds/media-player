@@ -100,7 +100,7 @@ function setup(permissions: string[] = ADMIN) {
     sleep: async () => {},
     live: { openSocket: sockets.open, random: () => 0 },
   };
-  render(() => <App mode={{ form: 'desktop', theme: 'dark', motion: 'full' }} deps={deps} />);
+  render(() => <App mode={{ form: 'desktop', theme: 'cinema', motion: 'full' }} deps={deps} />);
   return { state, calls: server.calls, sockets };
 }
 

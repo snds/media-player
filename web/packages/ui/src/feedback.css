@@ -1,21 +1,50 @@
-/* WEB-018: ProgressBar, Meter and Status, in the look the browser app had. */
-.ui-progress {
+/* WEB-018, DS-005: ProgressBar, Meter and Status, in Warm Cinema's colours (bundle.css .wc-progress). */
+.ui-progress,
+.ui-meter {
   display: block;
   inline-size: 100%;
-  min-inline-size: calc(var(--size-space-md) * 6);
-  block-size: var(--size-space-sm);
-  accent-color: var(--color-accent);
+  block-size: var(--progress-height);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: var(--progress-track);
+  accent-color: var(--progress-fill);
+  appearance: none;
+}
+
+.ui-progress {
+  min-inline-size: calc(var(--target-touch) * 2);
 }
 
 .ui-meter {
-  inline-size: 100%;
-  block-size: var(--size-space-md);
-  accent-color: var(--color-accent);
+  block-size: var(--space-2);
+}
+
+/* The browser's own bar, drawn with the tokens where it lets us. */
+.ui-progress::-webkit-progress-bar,
+.ui-meter::-webkit-meter-bar {
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: var(--progress-track);
+}
+
+/* One fill for every level: how full it is is said in words beside it, never by colour alone. */
+.ui-progress::-webkit-progress-value,
+.ui-meter::-webkit-meter-optimum-value,
+.ui-meter::-webkit-meter-suboptimum-value,
+.ui-meter::-webkit-meter-even-less-good-value {
+  border-radius: var(--radius-xs);
+  background: var(--progress-fill);
+}
+
+.ui-progress::-moz-progress-bar,
+.ui-meter::-moz-meter-bar {
+  border-radius: var(--radius-xs);
+  background: var(--progress-fill);
 }
 
 .ui-status {
   margin: 0;
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
 }
 
 /* Read by screen readers, not drawn. */

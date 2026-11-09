@@ -17,6 +17,7 @@ import {
   isPlayable,
   itemName,
   jumpIndex,
+  kindOverline,
   jumpLetters,
   loadingLine,
   railsOf,
@@ -214,6 +215,7 @@ export function DetailsScreen(props: {
       </button>
       <DetailsHeader
         headingId="details-heading"
+        overline={kindOverline(props.detail.kind)}
         title={itemName(props.detail)}
         facts={factsLine(props.detail, playing()?.duration_ms)}
         summary={props.detail.overview}

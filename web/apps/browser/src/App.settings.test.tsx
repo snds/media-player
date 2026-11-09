@@ -59,7 +59,7 @@ function load(world: World, bound = profile(), live?: { sockets: ReturnType<type
       ? { live: { openSocket: live.sockets.open, random: () => 0, ...(live.bus ? { broadcast: () => live.bus!.channel() } : {}) } }
       : {}),
   };
-  render(() => <App mode={{ form: 'desktop', theme: 'dark', motion: 'full' }} deps={deps} />);
+  render(() => <App mode={{ form: 'desktop', theme: 'cinema', motion: 'full' }} deps={deps} />);
   return server;
 }
 
@@ -100,12 +100,15 @@ describe('WEB-037: Settings, kept on the server', () => {
     // The old screen's "only on this browser" wording is gone.
     expect(screen.queryByText(/kept on this browser/)).toBeNull();
     expect(screen.queryByText(/server can't store them/)).toBeNull();
-    expect(screen.getByText(/draws? no subtitles of its own|doesn't draw subtitles of its own/)).toBeTruthy();
+    // The player draws subtitles now (WEB-055), so the screen no longer says it doesn't.
+    expect(screen.queryByText(/doesn't draw subtitles of its own/)).toBeNull();
+    expect(screen.getByText(/The player draws them in the style you choose here/)).toBeTruthy();
     expect(server.calls.some((c) => c.method === 'GET' && c.path === '/api/v1/profiles/prf_1/settings')).toBe(true);
     expect(field('Text size').value).toBe('medium');
     expect(field('Text colour').value).toBe('white');
     expect(field('Background').value).toBe('see-through');
     expect(field('Edge').value).toBe('none');
+    expect(field('Position').value).toBe('bottom');
     expect(field('Quality').value).toBe('auto');
     expect(field('Audio language').value).toBe('');
     expect(field('Subtitle language').value).toBe('');
@@ -132,15 +135,22 @@ describe('WEB-037: Settings, kept on the server', () => {
     load(world);
     await signIn();
     await openSettings();
-    expect(sample().style.fontSize).toBe('100%');
+    expect(sample().dataset['cueSize']).toBe('medium');
+    // Drawn on the picture, which is dark in every look: Cinema's tokens (subtitle-style.css).
+    expect(sample().closest('[data-theme]')?.getAttribute('data-theme')).toBe('cinema');
     choose('Text size', 'largest');
     choose('Text colour', 'yellow');
     choose('Background', 'solid');
     choose('Edge', 'outline');
-    expect(sample().style.fontSize).toBe('200%');
-    expect(sample().style.color).toBe('yellow');
-    expect(sample().style.backgroundColor).toBe('black');
-    expect(sample().style.textShadow).toContain('black');
+    choose('Position', 'top');
+    expect({ ...sample().dataset }).toEqual({
+      testid: 'subtitle-sample',
+      cueSize: 'largest',
+      cueColour: 'yellow',
+      cueBackground: 'solid',
+      cueEdge: 'outline',
+      cuePosition: 'top',
+    });
     expect(world.settings.puts).toEqual([]);
   });
 
@@ -178,7 +188,7 @@ describe('WEB-037: Settings, kept on the server', () => {
     expect(field('Quality').value).toBe('8000');
     expect(field('Audio language').value).toBe('ja');
     expect(field('Subtitle language').value).toBe('en');
-    expect(sample().style.fontSize).toBe('150%');
+    expect(sample().dataset['cueSize']).toBe('large');
   });
 
   it("names the profile's limit, and says beside Quality, focused, when the server refuses a ceiling above it (400)", async () => {
@@ -339,7 +349,7 @@ describe('WEB-037: Settings, kept on the server', () => {
     await openSettings();
     const back = screen.getByRole('button', { name: 'Back to Home' });
     back.focus();
-    const order = ['Text size', 'Text colour', 'Background', 'Edge', 'Quality', 'Audio language', 'Subtitle language'];
+    const order = ['Text size', 'Text colour', 'Background', 'Edge', 'Position', 'Quality', 'Audio language', 'Subtitle language'];
     for (const label of order) {
       await user.tab();
       expect(document.activeElement, label).toBe(field(label));
@@ -416,7 +426,7 @@ describe('WEB-037: a save elsewhere shows here as it happens', () => {
     sockets.last().send(settingsChanged('prf_1', 'dev_2'));
     await waitFor(() => expect(field('Text colour').value).toBe('cyan'));
     expect(field('Quality').value).toBe('4000');
-    expect(sample().style.fontSize).toBe('200%');
+    expect(sample().dataset['cueSize']).toBe('largest');
     expect(await screen.findByText('Updated with changes from another device.')).toBeTruthy();
     expect(document.activeElement).toBe(colour);
     // Another profile's save is none of this screen's business.

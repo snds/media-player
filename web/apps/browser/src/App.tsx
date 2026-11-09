@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, lazy, Match, onCleanup, onMount, Show, Suspense, Switch, untrack, type JSX } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch, untrack, type Accessor, type JSX } from 'solid-js';
 import { ApiProblem, type Library, type MediaFile, type StartPlaybackResult } from '@web/api';
 import type { FixMatchResult } from './fix-match';
 import type { HealthEvent } from './HealthCard';
@@ -6,7 +6,7 @@ import type { SessionEvent } from './OverviewScreen';
 import type { DeviceCaps } from '@web/capabilities';
 import { CachedReads, memoryCache, noCache, type CacheStore, type From } from '@web/data';
 import type { PlayerAdapter } from '@web/player';
-import { StreamDetails, type DSMode } from '@web/ui';
+import { readThemeChoice, StreamDetails, type DSMode, type ThemeKeeper } from '@web/ui';
 import type { CacheScope } from '@web/data';
 import { DetailsScreen, HomeScreen, LibraryScreen } from './ItemScreens';
 import { itemName, type HomeRails, type Item, type ItemDetail } from './items';
@@ -64,6 +64,8 @@ const ManageLibraries = lazy(() => import('./LibrariesScreen').then((m) => ({ de
 const Search = lazy(() => import('./SearchBox').then((m) => ({ default: m.SearchBox })));
 // The profile's own settings (WEB-037), fetched only when opened.
 const Settings = lazy(() => import('./SettingsScreen').then((m) => ({ default: m.SettingsScreen })));
+// The player's subtitle menu (WEB-054, WEB-055), fetched only when a film with subtitles starts.
+const Subtitles = lazy(() => import('./SubtitleMenu').then((m) => ({ default: m.SubtitleMenu })));
 // PIN entry (WEB-036, SRV-037) in the shared Dialog, fetched the first time a PIN is asked for.
 const PinEntry = lazy(() => import('./PinDialog').then((m) => ({ default: m.PinDialog })));
 // "It's outside viewing hours" (WEB-036), fetched only when a child's profile is outside its hours.
@@ -222,7 +224,7 @@ const isNotFound = (error: unknown) => error instanceof ApiProblem && error.stat
  * WEB alpha: sign in, then Home (libraries, search and rails), then a library, an item's details, and play. Plain layouts on the existing
  * tokens: the real screens' look waits for the visual direction (DS-005).
  */
-export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
+export function App(props: { mode: DSMode; deps: AppDeps; theme?: ThemeKeeper | undefined }): JSX.Element {
   // Read once: the app talks to one server for as long as it runs.
   const deps = untrack(() => props.deps);
   const server = new SessionKeeper({
@@ -250,6 +252,30 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   const memory = new ProfileMemory(deps.memory);
   // The profile this device is bound to, for "Watching as" and the switch form.
   const [profile, setProfile] = createSignal<Profile>();
+  // DS-005: the appearance the profile chose in Settings (kept on the server with its settings). Read when a
+  // profile is chosen and when another device saves; with no profile, the device's own light and contrast
+  // settings decide. Without a keeper (most tests), nothing is read.
+  const theme = untrack(() => props.theme);
+  const readAppearance = async (profileId: string) => {
+    if (!theme) return;
+    try {
+      const answer = await server.client.GET('/api/v1/profiles/{profile_id}/settings', { params: { path: { profile_id: profileId } } });
+      const doc = answer.data as Record<string, unknown> | undefined;
+      // Only if it's still this profile's turn: a switch while this was being read wins.
+      if (doc && profile()?.id === profileId) theme.choose(readThemeChoice(doc['appearance']));
+    } catch {
+      // Unreachable: keep drawing as now. The next profile change or save reads again.
+    }
+  };
+  createEffect(
+    on(
+      () => profile()?.id,
+      (id) => {
+        if (id) void readAppearance(id);
+        else theme?.choose('auto');
+      },
+    ),
+  );
   // What the server says this sign-in may do here, read with the profile. Only hides what it would refuse.
   const [permissions, setPermissions] = createSignal<readonly string[]>([]);
   const mayOverview = () => permissions().includes(MANAGE_PLAYBACK);
@@ -1023,8 +1049,11 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
         for (const fn of sessionListeners) fn(event);
         return;
       case 'profile.settings_changed':
-        // Saved elsewhere (SRV-294). Only open Settings acts on it, by reading them again.
-        if (event.profileId === server.scope?.profileId) setSettingsChanges((n) => n + 1);
+        // Saved elsewhere (SRV-294). Open Settings reads them again, and the appearance is read again (DS-005).
+        if (event.profileId === server.scope?.profileId) {
+          setSettingsChanges((n) => n + 1);
+          void readAppearance(event.profileId);
+        }
         return;
       case 'server.health_changed':
         // Only accounts that manage the server get it; only the open health card acts on it, by reading again.
@@ -1407,7 +1436,10 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
                       maxKbps={profile()?.max_bitrate_kbps}
                       changes={settingsChanges}
                       // The server tells this device's other tabs nothing of a save from here, so this tab does.
-                      onSaved={() => live?.tell({ type: 'profile.settings_changed', profileId: scope().profileId, byDeviceId: server.deviceId ?? '' })}
+                      onSaved={(saved) => {
+                        theme?.choose(saved.appearance);
+                        live?.tell({ type: 'profile.settings_changed', profileId: scope().profileId, byDeviceId: server.deviceId ?? '' });
+                      }}
                       onBack={backToProfile}
                     />
                   </Suspense>
@@ -1437,6 +1469,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
                 setOutsideNow(true);
                 go({ name: 'outside' });
               }}
+              settingsChanges={settingsChanges}
             />
           )}
         </Match>
@@ -1472,6 +1505,8 @@ function Player(props: {
   onBack: () => void;
   /** The server refused the start because the profile is outside its viewing hours (SRV-037). */
   onOutside: () => void;
+  /** Goes up when the profile's settings change elsewhere, so the subtitles take the new style. */
+  settingsChanges?: Accessor<number> | undefined;
 }): JSX.Element {
   const [result, setResult] = createSignal<StartPlaybackResult>();
   const [status, setStatus] = createSignal('Asking the server how to play this…');
@@ -1566,6 +1601,21 @@ function Player(props: {
         <p class="app__error" role="alert">
           {error()}
         </p>
+      </Show>
+      <Show when={video && result()?.started && result()?.answer.subtitles?.length ? result()?.answer.subtitles : undefined}>
+        {(tracks) => (
+          <Suspense fallback={<p class="app__status">Loading the subtitles…</p>}>
+            <Subtitles
+              video={video!}
+              tracks={tracks()}
+              origin={props.server.origin}
+              fetch={(input) => props.server.authorizedFetch(input)}
+              client={props.server.client}
+              profileId={props.server.scope?.profileId}
+              changes={props.settingsChanges}
+            />
+          </Suspense>
+        )}
       </Show>
       <Show when={result()}>{(r) => <StreamDetails answer={r().answer} />}</Show>
     </section>

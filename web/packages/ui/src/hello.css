@@ -3,27 +3,26 @@
   place-items: center;
   min-block-size: 100vh;
   box-sizing: border-box;
-  padding-block: var(--size-safe-area-block);
-  padding-inline: var(--size-safe-area-inline);
-  background: var(--color-surface-base);
-  color: var(--color-text-primary);
+  padding-inline: var(--space-5);
+  background: var(--surface-0);
+  color: var(--ink);
 }
 
 .hello__card {
-  padding: var(--size-space-lg);
-  border-radius: var(--size-radius-lg);
-  background: var(--color-surface-raised);
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
 }
 
 .hello__title {
   margin: 0;
-  font: var(--type-title);
-  letter-spacing: var(--type-title-letter-spacing);
+  font: var(--type-title-1);
+  letter-spacing: var(--type-title-1-tracking);
 }
 
 .hello__body {
-  margin-block-start: var(--size-space-sm);
+  margin-block-start: var(--space-2);
   font: var(--type-body);
-  letter-spacing: var(--type-body-letter-spacing);
-  color: var(--color-text-secondary);
+  letter-spacing: var(--type-body-tracking);
+  color: var(--ink-muted);
 }

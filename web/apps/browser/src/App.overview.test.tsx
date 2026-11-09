@@ -100,7 +100,7 @@ function setup(options: Options = {}) {
     setTimer: time.setTimer,
     ...(options.live ? { live: { openSocket: sockets.open, random: () => 0 } } : {}),
   };
-  render(() => <App mode={{ form: 'desktop', theme: 'dark', motion: 'full' }} deps={deps} />);
+  render(() => <App mode={{ form: 'desktop', theme: 'cinema', motion: 'full' }} deps={deps} />);
   const reads = () => server.calls.filter((c) => c.path.startsWith('/api/v1/admin/playback-sessions')).length;
   return { state, reads, advance: time.advance, calls: server.calls, sockets };
 }

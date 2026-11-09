@@ -12,6 +12,9 @@ use crate::AuthError;
 pub const ACCESS_PREFIX: &str = "mpa_";
 /// Prefix of refresh tokens.
 pub const REFRESH_PREFIX: &str = "mpr_";
+/// Prefix of scoped tokens for scripts, tools and plugins (SRV-221). Its own prefix, so a scanner can
+/// tell a leaked script token from a person's, and the server knows which table to look in.
+pub const SCOPED_PREFIX: &str = "mps_";
 /// Prefix of the long device code.
 pub const DEVICE_CODE_PREFIX: &str = "mpd_";
 
