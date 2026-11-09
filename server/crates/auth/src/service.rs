@@ -13,6 +13,7 @@ use crate::policy::{DeviceScope, Permission, Principal, Role};
 use crate::secret::{
     ACCESS_PREFIX, REFRESH_PREFIX, hash_password, hash_token, new_token, verify_password,
 };
+use crate::time_windows::{self, ServerZone};
 use crate::{AuthError, address_group, device_flow};
 
 /// Access tokens last 15 minutes (working number). Revocation doesn't wait for this: each request
@@ -34,6 +35,11 @@ const FAILURES_PER_ACCOUNT: i64 = 50;
 /// A cap per address, for one address trying many accounts (working number).
 const FAILURES_PER_ADDRESS: i64 = 100;
 const FAILURES_FOR_SETUP_CODE: i64 = 10;
+/// A PIN has as few as 10,000 values, so it gets half SRV-032's count per profile and address, and a
+/// cap per profile across every address (SRV-037, working numbers). Experience/05 S7 suggested 5.
+pub(crate) const PIN_FAILURES_PER_PROFILE_AND_ADDRESS: i64 = 5;
+pub(crate) const PIN_FAILURES_PER_PROFILE: i64 = 10;
+pub(crate) const PIN_FAILURES_PER_ADDRESS: i64 = FAILURES_PER_ADDRESS;
 /// At most this many password hashes run at once. Each takes 19 MiB, so this bounds memory use.
 const CONCURRENT_HASHES: usize = 4;
 
@@ -80,6 +86,7 @@ pub struct Auth {
     hash_slots: Arc<Semaphore>,
     decoy_hash: Arc<OnceCell<String>>,
     media_links: Arc<MediaLinkKeys>,
+    zone: ServerZone,
 }
 
 pub(crate) fn invalid(field: &'static str, code: &'static str, message: String) -> AuthError {
@@ -191,7 +198,14 @@ impl Auth {
             hash_slots: Arc::new(Semaphore::new(CONCURRENT_HASHES)),
             decoy_hash: Arc::new(OnceCell::new()),
             media_links: Arc::new(MediaLinkKeys::new()),
+            zone: ServerZone::system(),
         }
+    }
+
+    /// The time zone profile time windows are read in (SRV-037). The computer's own until the
+    /// server's config sets `server.time_zone`. Every clone shares it.
+    pub fn time_zone(&self) -> &ServerZone {
+        &self.zone
     }
 
     /// The keys for signed media links (SRV-223). Every clone shares them.
@@ -496,7 +510,7 @@ impl Auth {
                 tracing::warn!(%error, "could not record when a device was last seen");
             }
         }
-        principal_from(session)
+        self.principal_from(session)
     }
 
     /// Whether this device is still signed in and its account still enabled, with no token in hand.
@@ -526,7 +540,19 @@ impl Auth {
         if session.device_revoked_at_ms.is_some() || session.user_disabled_at_ms.is_some() {
             return Err(AuthError::TokenRevoked);
         }
-        principal_from(session)
+        self.principal_from(session)
+    }
+
+    /// The caller a session row describes, with its time windows read now, in the server's zone.
+    pub(crate) fn principal_from(&self, session: SessionRow) -> Result<Principal, AuthError> {
+        let within = time_windows::allows(
+            session.time_windows.as_deref(),
+            jiff::Timestamp::now(),
+            &self.zone.get(),
+        );
+        let mut principal = principal_from(session)?;
+        principal.outside_time_window = !within;
+        Ok(principal)
     }
 
     /// Swaps a refresh token for a new pair. A token that comes back after being used means two
@@ -791,7 +817,7 @@ impl Auth {
     }
 }
 
-pub(crate) fn principal_from(session: SessionRow) -> Result<Principal, AuthError> {
+fn principal_from(session: SessionRow) -> Result<Principal, AuthError> {
     let account_role = Role::parse(&session.role)
         .ok_or_else(|| AuthError::Internal("a stored role isn't one this build knows".into()))?;
     let device_scope = DeviceScope::parse(&session.device_scope)
@@ -807,5 +833,6 @@ pub(crate) fn principal_from(session: SessionRow) -> Result<Principal, AuthError
         device_id: session.device_id,
         device_scope,
         fresh_auth_at_ms: session.fresh_auth_at_ms,
+        outside_time_window: false,
     })
 }

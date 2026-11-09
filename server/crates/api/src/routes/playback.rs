@@ -589,6 +589,7 @@ fn policy_from(limits: &Limits) -> Policy {
             headers(("location" = String, description = "The session, for stopping it"))),
         (status = 400, description = "The body or the capability report is wrong", body = Problem, content_type = "application/problem+json"),
         (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "This caller has no such file", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The file is missing, unreadable, or changed since the last scan", body = Problem, content_type = "application/problem+json"),
         (status = 429, description = "A limit is in the way, and `code` says which: `PLAYBACK.TOO_MANY_STREAMS` for this profile, `PLAYBACK.SERVER_BUSY` for the server. Sends `Retry-After`", body = Problem, content_type = "application/problem+json"),
@@ -601,6 +602,8 @@ pub(crate) async fn start_playback_session(
     State(state): State<AppState>,
     ApiJson(body): ApiJson<StartPlaybackRequest>,
 ) -> Result<Response, ApiError> {
+    // Outside its time windows a profile is told so, rather than that the file isn't there (SRV-037).
+    caller.require_within_time_window()?;
     check_report(&body)?;
     // In a task of its own, so a client hanging up partway can't leave a started session with no owner.
     // Dropping this handler's future drops only the wait.
@@ -1270,6 +1273,7 @@ mod tests {
             device_id: format!("dev_{user}"),
             device_scope: DeviceScope::Full,
             fresh_auth_at_ms: None,
+            outside_time_window: false,
         };
         let (first, second) = (who("a"), who("b"));
         playback.register_session(&id, &first).unwrap();

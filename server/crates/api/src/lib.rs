@@ -206,6 +206,9 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
             routes::users::create_user_profile
         ))
         .routes(routes!(routes::users::set_profile_library_access))
+        .routes(routes!(routes::users::set_profile_pin))
+        .routes(routes!(routes::users::set_profile_time_windows))
+        .routes(routes!(routes::auth::switch_profile))
         .routes(routes!(
             routes::sync::push_sync_events,
             routes::sync::pull_sync_events
@@ -342,10 +345,20 @@ pub fn openapi_json() -> String {
     text
 }
 
+/// Reads profile time windows in `server.time_zone` from now on (SRV-037). The config checked the name
+/// already, so one this computer can't read is only logged, and the zone stays as it was.
+pub(crate) fn use_configured_time_zone(state: &AppState) {
+    match mp_auth::time_windows::zone_named(&state.config.get().time_zone) {
+        Ok(zone) => state.auth.time_zone().set(zone),
+        Err(error) => tracing::error!(%error, "the configured time zone couldn't be read"),
+    }
+}
+
 /// The whole application router.
 pub fn router(state: AppState) -> Router {
     // Session starts, changes and ends go out on the event channel (SRV-292).
     state.playback.connect_events(state.events.bus.clone());
+    use_configured_time_zone(&state);
     let (routes, _) = collected_routes();
     routes
         // Paths no route matched: the web app, or the API's 404 (SRV-228).

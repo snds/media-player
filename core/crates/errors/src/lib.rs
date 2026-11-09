@@ -311,6 +311,10 @@ macro_rules! error_catalogue {
             // signed out or revoked, or the sign-in ran out. The core has signed the device out
             // and deleted the refresh token from secure storage. The text names the server's code.
             SignInEnded = 94, "CORE.SIGN_IN_ENDED", Core, Blocking, false, SignIn, Everyone;
+
+            // Policy (SRV-037). A child's profile is outside the time windows a grown-up set for it,
+            // so its libraries, search, home and playback answer 403 with this. Sent from a `403`.
+            PolicyOutsideTimeWindow = 95, "POLICY.OUTSIDE_TIME_WINDOW", ServerProblem, Blocking, false, AskAdmin, Everyone;
         }
     };
 }

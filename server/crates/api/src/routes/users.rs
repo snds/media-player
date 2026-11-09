@@ -126,6 +126,7 @@ fn user_view(row: UserRow) -> Result<User, ApiError> {
     "all_libraries": true,
     "can_download": true,
     "is_remote_allowed": true,
+    "has_pin": false,
     "max_streams": 2,
     "created_at": "2026-11-04T12:00:00Z"
 }))]
@@ -157,8 +158,75 @@ pub(crate) struct Profile {
     pub can_download: bool,
     /// Whether it can be used away from home.
     pub is_remote_allowed: bool,
+    /// Whether it has a PIN (SRV-037). On a child's profile it's the PIN to leave it, and on anyone
+    /// else's the PIN to switch into it. The PIN itself never comes back.
+    pub has_pin: bool,
+    /// When it may be used, in the server's time zone (`server.time_zone`). Left out when there's no
+    /// limit. An empty list means never. Only a child's profile has these.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time_windows: Option<Vec<TimeWindowView>>,
     /// When it was made.
     pub created_at: String,
+}
+
+/// A day of the week.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Weekday {
+    Monday,
+    Tuesday,
+    Wednesday,
+    Thursday,
+    Friday,
+    Saturday,
+    Sunday,
+}
+
+impl Weekday {
+    const ALL: [Weekday; 7] = [
+        Weekday::Monday,
+        Weekday::Tuesday,
+        Weekday::Wednesday,
+        Weekday::Thursday,
+        Weekday::Friday,
+        Weekday::Saturday,
+        Weekday::Sunday,
+    ];
+
+    fn name(self) -> &'static str {
+        mp_auth::time_windows::DAY_NAMES[self as usize]
+    }
+}
+
+/// When a profile may be used: on these days, from `from` up to `until`, on the server's clock in its
+/// time zone. A window can't cross midnight, so one from 7 pm to 1 am is two windows.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[schema(example = json!({"days": ["saturday", "sunday"], "from": "08:00", "until": "19:30"}))]
+pub(crate) struct TimeWindowView {
+    /// The days it holds on. At least one.
+    pub days: Vec<Weekday>,
+    /// When it starts, as `HH:MM`, from `00:00`.
+    pub from: String,
+    /// When it ends, as `HH:MM`, after `from`, up to `24:00` for the day's end. This minute is outside.
+    pub until: String,
+}
+
+fn window_views(stored: &str) -> Option<Vec<TimeWindowView>> {
+    let windows = mp_auth::time_windows::from_stored(stored)?;
+    Some(
+        windows
+            .iter()
+            .map(|w| TimeWindowView {
+                days: w
+                    .days
+                    .iter()
+                    .map(|d| Weekday::ALL[usize::from(*d)])
+                    .collect(),
+                from: w.from_text(),
+                until: w.until_text(),
+            })
+            .collect(),
+    )
 }
 
 pub(crate) fn profile_view(row: &ProfileRow, account_role: Role) -> Profile {
@@ -183,6 +251,12 @@ pub(crate) fn profile_view(row: &ProfileRow, account_role: Role) -> Profile {
         is_remote_allowed: row
             .is_remote_allowed
             .map_or(defaults.is_remote_allowed, |v| v != 0),
+        has_pin: row.pin_hash.is_some(),
+        // Stored windows that can't be read block the profile, so they show as "never".
+        time_windows: row
+            .time_windows
+            .as_deref()
+            .map(|stored| window_views(stored).unwrap_or_default()),
         created_at: rfc3339(row.created_at_ms),
     }
 }
@@ -547,4 +621,116 @@ pub(crate) async fn set_profile_library_access(
         all_libraries: request.all_libraries,
         library_ids: state.auth.db().library_access(&profile_id).await?,
     }))
+}
+
+/// A profile as answered, with the limits of its account's role.
+async fn profile_answer(state: &AppState, row: ProfileRow) -> Result<Json<Profile>, ApiError> {
+    let role = state
+        .auth
+        .db()
+        .user(&row.user_id)
+        .await?
+        .and_then(|u| Role::parse(&u.role))
+        .ok_or_else(ApiError::internal)?;
+    Ok(Json(profile_view(&row, role)))
+}
+
+/// A profile's new PIN.
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(example = json!({"pin": "4071"}))]
+pub(crate) struct ProfilePinRequest {
+    /// 4 to 8 digits. `null` takes the PIN away.
+    pub pin: Option<String>,
+}
+
+/// Set or take away a profile's PIN.
+///
+/// On a child's profile it's the PIN to leave it, and a child's profile with no PIN can't be left from
+/// its device without signing in again. On anyone else's profile it's the PIN to switch into it. The PIN
+/// is kept only as a hash, like a password. Whoever may manage the profile may: its account's owner, a
+/// parent, or an admin over that account. A child can't change its own. A new PIN clears the count of
+/// wrong ones.
+#[utoipa::path(
+    put,
+    path = "/api/v1/profiles/{profile_id}/pin",
+    operation_id = "set_profile_pin",
+    tag = "users",
+    security(("access_token" = [])),
+    params(("profile_id" = String, Path, description = "The profile's ID")),
+    request_body = ProfilePinRequest,
+    responses(
+        (status = 200, description = "The profile now", body = Profile),
+        (status = 400, description = "The PIN isn't 4 to 8 digits", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such profile for this caller", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn set_profile_pin(
+    Signed(principal): Signed,
+    State(state): State<AppState>,
+    Path(profile_id): Path<String>,
+    ApiJson(request): ApiJson<ProfilePinRequest>,
+) -> Result<Json<Profile>, ApiError> {
+    let row = state
+        .auth
+        .set_profile_pin(&principal, &profile_id, request.pin.as_deref())
+        .await?;
+    profile_answer(&state, row).await
+}
+
+/// A child's profile's new time windows.
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(example = json!({"time_windows": [
+    {"days": ["monday", "tuesday", "wednesday", "thursday", "friday"], "from": "15:30", "until": "19:00"},
+    {"days": ["saturday", "sunday"], "from": "08:00", "until": "19:30"}
+]}))]
+pub(crate) struct TimeWindowsRequest {
+    /// When it may be used. `null` takes the limit away, and an empty list means never. At most 28.
+    pub time_windows: Option<Vec<TimeWindowView>>,
+}
+
+/// Set when a child's profile may be used.
+///
+/// Outside every window, the profile reaches no library, item, search, home or playback, and those
+/// routes answer `403` with `POLICY.OUTSIDE_TIME_WINDOW`. A running session's media routes answer `404`
+/// from its next request, as they do when a rating ceiling is lowered, and a long read is cut within 30
+/// seconds. Its own sign-in, sync and switching profile with a PIN still work. Times are on the server's
+/// clock in `server.time_zone`, never the device's. Whoever may manage the profile may set them.
+#[utoipa::path(
+    put,
+    path = "/api/v1/profiles/{profile_id}/time-windows",
+    operation_id = "set_profile_time_windows",
+    tag = "users",
+    security(("access_token" = [])),
+    params(("profile_id" = String, Path, description = "The profile's ID")),
+    request_body = TimeWindowsRequest,
+    responses(
+        (status = 200, description = "The profile now", body = Profile),
+        (status = 400, description = "A window is invalid, or the profile isn't a child's", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such profile for this caller", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn set_profile_time_windows(
+    Signed(principal): Signed,
+    State(state): State<AppState>,
+    Path(profile_id): Path<String>,
+    ApiJson(request): ApiJson<TimeWindowsRequest>,
+) -> Result<Json<Profile>, ApiError> {
+    let windows = match &request.time_windows {
+        Some(list) => Some(
+            list.iter()
+                .map(|w| {
+                    let days: Vec<String> = w.days.iter().map(|d| d.name().to_owned()).collect();
+                    mp_auth::TimeWindow::parse(&days, &w.from, &w.until)
+                })
+                .collect::<Result<Vec<_>, _>>()?,
+        ),
+        None => None,
+    };
+    let row = state
+        .auth
+        .set_time_windows(&principal, &profile_id, windows.as_deref())
+        .await?;
+    profile_answer(&state, row).await
 }

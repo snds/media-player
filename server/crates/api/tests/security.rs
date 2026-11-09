@@ -250,6 +250,9 @@ fn sample_body(method: &str, path: &str) -> Option<Value> {
         "/api/v1/playback/sessions/{session_id}/progress" => {
             json!({"position_ms": 1000, "state": "playing"})
         }
+        "/api/v1/profiles/{profile_id}/pin" => json!({"pin": "1234"}),
+        "/api/v1/profiles/{profile_id}/time-windows" => json!({"time_windows": null}),
+        "/api/v1/auth/session/profile" => json!({"profile_id": "prf_x"}),
         "/api/v1/auth/confirm" => json!({"password": "wrong"}),
         "/api/v1/auth/change-password" => {
             json!({"current_password": "wrong", "new_password": "a new long passphrase"})
@@ -852,6 +855,7 @@ async fn each_role_reaches_only_what_the_matrix_allows() {
         "change_password",
         "create_event_ticket",
         "open_event_channel",
+        "switch_profile",
     ];
 
     for (name, role, extra) in [
@@ -1076,6 +1080,7 @@ async fn a_paired_tv_has_no_admin_rights_even_when_the_owner_paired_it() {
             "revoke_device",
             "create_event_ticket",
             "open_event_channel",
+            "switch_profile",
         ],
         "tv",
         owner_id,

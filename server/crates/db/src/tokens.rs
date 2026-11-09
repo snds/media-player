@@ -60,6 +60,8 @@ pub struct SessionRow {
     pub is_child: i64,
     pub rating_ceiling_age: Option<i64>,
     pub all_libraries: i64,
+    /// The profile's time windows, in `mp-auth`'s stored form (SRV-037).
+    pub time_windows: Option<String>,
 }
 
 /// [`SessionRow`] without the token's own fields.
@@ -78,6 +80,7 @@ struct DeviceSessionRow {
     is_child: i64,
     rating_ceiling_age: Option<i64>,
     all_libraries: i64,
+    time_windows: Option<String>,
 }
 
 const DEVICE_COLUMNS: &str = "SELECT id, user_id, profile_id, name, platform, scope, \
@@ -163,7 +166,7 @@ impl Db {
                     d.last_seen_at_ms,
                     u.id AS user_id, u.role, u.disabled_at_ms AS user_disabled_at_ms,
                     p.id AS profile_id, p.sync_id AS profile_sync_id, p.is_child,
-                    p.rating_ceiling_age, p.all_libraries
+                    p.rating_ceiling_age, p.all_libraries, p.time_windows
              FROM device_tokens t
              JOIN devices d ON d.id = t.device_id
              JOIN users u ON u.id = d.user_id
@@ -184,7 +187,7 @@ impl Db {
                     d.last_seen_at_ms,
                     u.id AS user_id, u.role, u.disabled_at_ms AS user_disabled_at_ms,
                     p.id AS profile_id, p.sync_id AS profile_sync_id, p.is_child,
-                    p.rating_ceiling_age, p.all_libraries
+                    p.rating_ceiling_age, p.all_libraries, p.time_windows
              FROM devices d
              JOIN users u ON u.id = d.user_id
              JOIN profiles p ON p.id = d.profile_id
@@ -210,6 +213,7 @@ impl Db {
             is_child: row.is_child,
             rating_ceiling_age: row.rating_ceiling_age,
             all_libraries: row.all_libraries,
+            time_windows: row.time_windows,
         }))
     }
 
@@ -342,6 +346,29 @@ impl Db {
             .execute(&self.pool)
             .await?;
         Ok(())
+    }
+
+    /// Binds a device to another profile of its account (SRV-037), and forgets its last password
+    /// check, so a PIN never stands in for a password. Its tokens stay, and name the new profile from
+    /// the next request. Returns false, changing nothing, when the device is revoked or the profile
+    /// isn't its account's.
+    pub async fn set_device_profile(
+        &self,
+        device_id: &str,
+        profile_id: &str,
+    ) -> Result<bool, DbError> {
+        Ok(sqlx::query(
+            "UPDATE devices SET profile_id = $1, fresh_auth_at_ms = NULL
+             WHERE id = $2 AND revoked_at_ms IS NULL
+               AND user_id = (SELECT user_id FROM profiles WHERE id = $3)",
+        )
+        .bind(profile_id)
+        .bind(device_id)
+        .bind(profile_id)
+        .execute(&self.pool)
+        .await?
+        .rows_affected()
+            == 1)
     }
 
     /// The sync IDs a device may write events under, oldest first.

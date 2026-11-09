@@ -192,9 +192,11 @@ fn every_example_in_the_spec_reads_into_the_generated_types() {
         SyncEvent,
         SyncEventKind,
         SyncTime,
+        TimeWindowView,
         TokenSet,
         UserRole,
         WatchStateChanged,
+        Weekday,
     );
     // Every generated type must be on the list above, so a new one can't go unchecked.
     let generated: BTreeSet<String> = committed()

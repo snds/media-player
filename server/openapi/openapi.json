@@ -990,6 +990,91 @@
         ]
       }
     },
+    "/api/v1/auth/session/profile": {
+      "put": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Move this device to another profile of its account.",
+        "description": "Leaving a child's profile needs that profile's PIN, and a child's profile with no PIN can't be left\nthis way: sign in again instead. Entering a profile with a PIN needs that PIN; entering a child's\nprofile needs none. Leaving a child's profile for one with its own PIN takes the child's PIN. This\nworks outside the profile's time windows, so a grown-up can always take the device back. Wrong PINs\ncount like wrong passwords: 5 per profile and address, or 10 per profile from anywhere, within 15\nminutes lock that profile's PIN for 15 minutes, even the right one, and the first lock is written to\nthe audit log. The device keeps its tokens, which name the new profile from the next request, and its\nlast password check is forgotten.",
+        "operationId": "switch_profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "This session, on the new profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A wrong or missing PIN (`AUTH.BAD_CREDENTIALS`), or a child's profile with no PIN (`AUTH.FORBIDDEN`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such profile on this account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong PINs (`AUTH.LOCKED`). Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/sign-out": {
       "post": {
         "tags": [
@@ -1876,7 +1961,7 @@
             }
           },
           "403": {
-            "description": "This account has no profile to watch with",
+            "description": "This account has no profile to watch with, or the profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1952,7 +2037,7 @@
             }
           },
           "403": {
-            "description": "This account can't do that",
+            "description": "This account can't do that, or the profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2147,7 +2232,7 @@
             }
           },
           "403": {
-            "description": "This account can't do that",
+            "description": "This account can't do that, or the profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2324,7 +2409,7 @@
             }
           },
           "403": {
-            "description": "This account can't do that",
+            "description": "This account can't do that, or the profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2979,7 +3064,7 @@
             }
           },
           "403": {
-            "description": "This account can't do that",
+            "description": "This account can't do that, or the profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3491,6 +3576,16 @@
               }
             }
           },
+          "403": {
+            "description": "The profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "404": {
             "description": "This caller has no such file",
             "content": {
@@ -3811,6 +3906,198 @@
         ]
       }
     },
+    "/api/v1/profiles/{profile_id}/pin": {
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Set or take away a profile's PIN.",
+        "description": "On a child's profile it's the PIN to leave it, and a child's profile with no PIN can't be left from\nits device without signing in again. On anyone else's profile it's the PIN to switch into it. The PIN\nis kept only as a hash, like a password. Whoever may manage the profile may: its account's owner, a\nparent, or an admin over that account. A child can't change its own. A new PIN clears the count of\nwrong ones.",
+        "operationId": "set_profile_pin",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "description": "The profile's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfilePinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The profile now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The PIN isn't 4 to 8 digits",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such profile for this caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/profiles/{profile_id}/time-windows": {
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Set when a child's profile may be used.",
+        "description": "Outside every window, the profile reaches no library, item, search, home or playback, and those\nroutes answer `403` with `POLICY.OUTSIDE_TIME_WINDOW`. A running session's media routes answer `404`\nfrom its next request, as they do when a rating ceiling is lowered, and a long read is cut within 30\nseconds. Its own sign-in, sync and switching profile with a PIN still work. Times are on the server's\nclock in `server.time_zone`, never the device's. Whoever may manage the profile may set them.",
+        "operationId": "set_profile_time_windows",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "description": "The profile's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeWindowsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The profile now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A window is invalid, or the profile isn't a child's",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such profile for this caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
     "/api/v1/search": {
       "get": {
         "tags": [
@@ -3900,7 +4187,7 @@
             }
           },
           "403": {
-            "description": "This account can't do that",
+            "description": "This account can't do that, or the profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8818,6 +9105,7 @@
           "all_libraries",
           "can_download",
           "is_remote_allowed",
+          "has_pin",
           "created_at"
         ],
         "properties": {
@@ -8832,6 +9120,10 @@
           "created_at": {
             "type": "string",
             "description": "When it was made."
+          },
+          "has_pin": {
+            "type": "boolean",
+            "description": "Whether it has a PIN (SRV-037). On a child's profile it's the PIN to leave it, and on anyone\nelse's the PIN to switch into it. The PIN itself never comes back."
           },
           "id": {
             "type": "string",
@@ -8882,6 +9174,16 @@
             "format": "int64",
             "description": "Its number in sync events."
           },
+          "time_windows": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TimeWindowView"
+            },
+            "description": "When it may be used, in the server's time zone (`server.time_zone`). Left out when there's no\nlimit. An empty list means never. Only a child's profile has these."
+          },
           "user_id": {
             "type": "string",
             "description": "The account it sits under."
@@ -8891,6 +9193,7 @@
           "all_libraries": true,
           "can_download": true,
           "created_at": "2026-11-04T12:00:00Z",
+          "has_pin": false,
           "id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
           "is_child": false,
           "is_primary": true,
@@ -8926,6 +9229,22 @@
         "example": {
           "items": [],
           "next_cursor": "cHJvZmlsZXN8cHJmXzAxSg"
+        }
+      },
+      "ProfilePinRequest": {
+        "type": "object",
+        "description": "A profile's new PIN.",
+        "properties": {
+          "pin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "4 to 8 digits. `null` takes the PIN away."
+          }
+        },
+        "example": {
+          "pin": "4071"
         }
       },
       "PullReply": {
@@ -9510,7 +9829,8 @@
           "device_id",
           "device_access",
           "sync_device_ids",
-          "permissions"
+          "permissions",
+          "outside_time_window"
         ],
         "properties": {
           "account_role": {
@@ -9528,6 +9848,10 @@
           "effective_role": {
             "$ref": "#/components/schemas/UserRole",
             "description": "The role that counts on this device. A child profile or an unattended device has less."
+          },
+          "outside_time_window": {
+            "type": "boolean",
+            "description": "Whether the profile is outside its time windows now (SRV-037), so its content routes answer\n`POLICY.OUTSIDE_TIME_WINDOW`. The windows are in `profile.time_windows`."
           },
           "permissions": {
             "type": "array",
@@ -9558,6 +9882,7 @@
           "device_access": "full",
           "device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
           "effective_role": "member",
+          "outside_time_window": false,
           "permissions": [
             "browse_libraries",
             "sync_own_profile",
@@ -9567,6 +9892,7 @@
             "all_libraries": true,
             "can_download": true,
             "created_at": "2026-11-04T12:00:00Z",
+            "has_pin": false,
             "id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
             "is_child": false,
             "is_primary": true,
@@ -9919,6 +10245,30 @@
           "user_code": "BCDF-GHJK"
         }
       },
+      "SwitchProfileRequest": {
+        "type": "object",
+        "description": "Which profile to move this device to.",
+        "required": [
+          "profile_id"
+        ],
+        "properties": {
+          "pin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Needed to leave a child's profile (that profile's PIN), or to enter a profile with a PIN."
+          },
+          "profile_id": {
+            "type": "string",
+            "description": "A profile of this device's account."
+          }
+        },
+        "example": {
+          "pin": "4071",
+          "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+        }
+      },
       "SyncAck": {
         "type": "object",
         "description": "The server has this event, and this is the time it stored.",
@@ -10110,6 +10460,79 @@
         "example": {
           "counter": 0,
           "wall_ms": 1800000000000
+        }
+      },
+      "TimeWindowView": {
+        "type": "object",
+        "description": "When a profile may be used: on these days, from `from` up to `until`, on the server's clock in its\ntime zone. A window can't cross midnight, so one from 7 pm to 1 am is two windows.",
+        "required": [
+          "days",
+          "from",
+          "until"
+        ],
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Weekday"
+            },
+            "description": "The days it holds on. At least one."
+          },
+          "from": {
+            "type": "string",
+            "description": "When it starts, as `HH:MM`, from `00:00`."
+          },
+          "until": {
+            "type": "string",
+            "description": "When it ends, as `HH:MM`, after `from`, up to `24:00` for the day's end. This minute is outside."
+          }
+        },
+        "example": {
+          "days": [
+            "saturday",
+            "sunday"
+          ],
+          "from": "08:00",
+          "until": "19:30"
+        }
+      },
+      "TimeWindowsRequest": {
+        "type": "object",
+        "description": "A child's profile's new time windows.",
+        "properties": {
+          "time_windows": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TimeWindowView"
+            },
+            "description": "When it may be used. `null` takes the limit away, and an empty list means never. At most 28."
+          }
+        },
+        "example": {
+          "time_windows": [
+            {
+              "days": [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday"
+              ],
+              "from": "15:30",
+              "until": "19:00"
+            },
+            {
+              "days": [
+                "saturday",
+                "sunday"
+              ],
+              "from": "08:00",
+              "until": "19:30"
+            }
+          ]
         }
       },
       "TokenSet": {
@@ -10527,6 +10950,19 @@
           "by_device_id": "dev_01J9",
           "profile_id": "prf_01J9"
         }
+      },
+      "Weekday": {
+        "type": "string",
+        "description": "A day of the week.",
+        "enum": [
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday",
+          "sunday"
+        ]
       }
     },
     "securitySchemes": {

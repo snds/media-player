@@ -71,7 +71,10 @@ pub use types::*;
 /// at the end, and on the Swift and Kotlin handle the `SecureStore` callback interface with
 /// `useSecureStore` (CORE-024): the refresh token lives in the platform's secure storage, and
 /// the core refreshes by itself.
-pub const CORE_ABI: &str = "2.8";
+///
+/// 2.9 added `ErrorCode::PolicyOutsideTimeWindow`, at the end: a child's profile outside its time
+/// windows (SRV-037).
+pub const CORE_ABI: &str = "2.9";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

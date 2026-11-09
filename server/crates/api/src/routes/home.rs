@@ -74,7 +74,7 @@ pub(crate) struct Home {
         (status = 200, description = "The rails", body = Home),
         (status = 400, description = "Bad `per_rail`", body = Problem, content_type = "application/problem+json"),
         (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "This account has no profile to watch with", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "This account has no profile to watch with, or the profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn get_home(

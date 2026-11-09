@@ -155,6 +155,7 @@ pub(crate) async fn update_config(
     if let Some(handle) = &state.log_handle {
         handle.set_level(&config.log_level);
     }
+    crate::use_configured_time_zone(&state);
     tracing::info!(
         changed = changes.len(),
         "settings changed through the admin API"

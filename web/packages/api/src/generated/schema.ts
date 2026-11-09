@@ -273,6 +273,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/session/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Move this device to another profile of its account.
+         * @description Leaving a child's profile needs that profile's PIN, and a child's profile with no PIN can't be left
+         *     this way: sign in again instead. Entering a profile with a PIN needs that PIN; entering a child's
+         *     profile needs none. Leaving a child's profile for one with its own PIN takes the child's PIN. This
+         *     works outside the profile's time windows, so a grown-up can always take the device back. Wrong PINs
+         *     count like wrong passwords: 5 per profile and address, or 10 per profile from anywhere, within 15
+         *     minutes lock that profile's PIN for 15 minutes, even the right one, and the first lock is written to
+         *     the audit log. The device keeps its tokens, which name the new profile from the next request, and its
+         *     last password check is forgotten.
+         */
+        put: operations["switch_profile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/sign-out": {
         parameters: {
             query?: never;
@@ -919,6 +946,54 @@ export interface paths {
          * @description What is sent replaces the whole list. The reply shows what the profile can reach afterwards.
          */
         put: operations["set_profile_library_access"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profiles/{profile_id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or take away a profile's PIN.
+         * @description On a child's profile it's the PIN to leave it, and a child's profile with no PIN can't be left from
+         *     its device without signing in again. On anyone else's profile it's the PIN to switch into it. The PIN
+         *     is kept only as a hash, like a password. Whoever may manage the profile may: its account's owner, a
+         *     parent, or an admin over that account. A child can't change its own. A new PIN clears the count of
+         *     wrong ones.
+         */
+        put: operations["set_profile_pin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profiles/{profile_id}/time-windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set when a child's profile may be used.
+         * @description Outside every window, the profile reaches no library, item, search, home or playback, and those
+         *     routes answer `403` with `POLICY.OUTSIDE_TIME_WINDOW`. A running session's media routes answer `404`
+         *     from its next request, as they do when a rating ceiling is lowered, and a long read is cut within 30
+         *     seconds. Its own sign-in, sync and switching profile with a PIN still work. Times are on the server's
+         *     clock in `server.time_zone`, never the device's. Whoever may manage the profile may set them.
+         */
+        put: operations["set_profile_time_windows"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3114,6 +3189,7 @@ export interface components {
          *       "all_libraries": true,
          *       "can_download": true,
          *       "created_at": "2026-11-04T12:00:00Z",
+         *       "has_pin": false,
          *       "id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
          *       "is_child": false,
          *       "is_primary": true,
@@ -3131,6 +3207,11 @@ export interface components {
             can_download: boolean;
             /** @description When it was made. */
             created_at: string;
+            /**
+             * @description Whether it has a PIN (SRV-037). On a child's profile it's the PIN to leave it, and on anyone
+             *     else's the PIN to switch into it. The PIN itself never comes back.
+             */
+            has_pin: boolean;
             /** @description The profile's ID. */
             id: string;
             /** @description Whether it's a child's. */
@@ -3161,6 +3242,11 @@ export interface components {
              * @description Its number in sync events.
              */
             sync_id: number;
+            /**
+             * @description When it may be used, in the server's time zone (`server.time_zone`). Left out when there's no
+             *     limit. An empty list means never. Only a child's profile has these.
+             */
+            time_windows?: components["schemas"]["TimeWindowView"][] | null;
             /** @description The account it sits under. */
             user_id: string;
         };
@@ -3176,6 +3262,16 @@ export interface components {
             items: components["schemas"]["Profile"][];
             /** @description Pass this as `cursor` for the next page. Left out on the last page. */
             next_cursor?: string | null;
+        };
+        /**
+         * @description A profile's new PIN.
+         * @example {
+         *       "pin": "4071"
+         *     }
+         */
+        ProfilePinRequest: {
+            /** @description 4 to 8 digits. `null` takes the PIN away. */
+            pin?: string | null;
         };
         /**
          * @description One page of events.
@@ -3563,6 +3659,7 @@ export interface components {
          *       "device_access": "full",
          *       "device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
          *       "effective_role": "member",
+         *       "outside_time_window": false,
          *       "permissions": [
          *         "browse_libraries",
          *         "sync_own_profile",
@@ -3572,6 +3669,7 @@ export interface components {
          *         "all_libraries": true,
          *         "can_download": true,
          *         "created_at": "2026-11-04T12:00:00Z",
+         *         "has_pin": false,
          *         "id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
          *         "is_child": false,
          *         "is_primary": true,
@@ -3596,6 +3694,11 @@ export interface components {
             device_id: string;
             /** @description The role that counts on this device. A child profile or an unattended device has less. */
             effective_role: components["schemas"]["UserRole"];
+            /**
+             * @description Whether the profile is outside its time windows now (SRV-037), so its content routes answer
+             *     `POLICY.OUTSIDE_TIME_WINDOW`. The windows are in `profile.time_windows`.
+             */
+            outside_time_window: boolean;
             /**
              * @description What the caller may do here. Clients may hide what isn't listed, and the server refuses it
              *     anyway.
@@ -3816,6 +3919,19 @@ export interface components {
             user_code: string;
         };
         /**
+         * @description Which profile to move this device to.
+         * @example {
+         *       "pin": "4071",
+         *       "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+         *     }
+         */
+        SwitchProfileRequest: {
+            /** @description Needed to leave a child's profile (that profile's PIN), or to enter a profile with a PIN. */
+            pin?: string | null;
+            /** @description A profile of this device's account. */
+            profile_id: string;
+        };
+        /**
          * @description The server has this event, and this is the time it stored.
          * @example {
          *       "device_id": 3,
@@ -3928,6 +4044,56 @@ export interface components {
              * @description Milliseconds since the Unix epoch, as the device's clock saw it.
              */
             wall_ms: number;
+        };
+        /**
+         * @description When a profile may be used: on these days, from `from` up to `until`, on the server's clock in its
+         *     time zone. A window can't cross midnight, so one from 7 pm to 1 am is two windows.
+         * @example {
+         *       "days": [
+         *         "saturday",
+         *         "sunday"
+         *       ],
+         *       "from": "08:00",
+         *       "until": "19:30"
+         *     }
+         */
+        TimeWindowView: {
+            /** @description The days it holds on. At least one. */
+            days: components["schemas"]["Weekday"][];
+            /** @description When it starts, as `HH:MM`, from `00:00`. */
+            from: string;
+            /** @description When it ends, as `HH:MM`, after `from`, up to `24:00` for the day's end. This minute is outside. */
+            until: string;
+        };
+        /**
+         * @description A child's profile's new time windows.
+         * @example {
+         *       "time_windows": [
+         *         {
+         *           "days": [
+         *             "monday",
+         *             "tuesday",
+         *             "wednesday",
+         *             "thursday",
+         *             "friday"
+         *           ],
+         *           "from": "15:30",
+         *           "until": "19:00"
+         *         },
+         *         {
+         *           "days": [
+         *             "saturday",
+         *             "sunday"
+         *           ],
+         *           "from": "08:00",
+         *           "until": "19:30"
+         *         }
+         *       ]
+         *     }
+         */
+        TimeWindowsRequest: {
+            /** @description When it may be used. `null` takes the limit away, and an empty list means never. At most 28. */
+            time_windows?: components["schemas"]["TimeWindowView"][] | null;
         };
         /**
          * @description A new pair of tokens. These are the only copies: the server stores just their hashes.
@@ -4166,6 +4332,11 @@ export interface components {
             /** @description The profile, which is this connection's. */
             profile_id: string;
         };
+        /**
+         * @description A day of the week.
+         * @enum {string}
+         */
+        Weekday: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
     };
     responses: never;
     parameters: never;
@@ -4886,6 +5057,68 @@ export interface operations {
             };
         };
     };
+    switch_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description This session, on the new profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A wrong or missing PIN (`AUTH.BAD_CREDENTIALS`), or a child's profile with no PIN (`AUTH.FORBIDDEN`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such profile on this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many wrong PINs (`AUTH.LOCKED`). Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     sign_out: {
         parameters: {
             query?: never;
@@ -5532,7 +5765,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description This account has no profile to watch with */
+            /** @description This account has no profile to watch with, or the profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5584,7 +5817,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description This account can't do that */
+            /** @description This account can't do that, or the profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5720,7 +5953,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description This account can't do that */
+            /** @description This account can't do that, or the profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5845,7 +6078,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description This account can't do that */
+            /** @description This account can't do that, or the profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6293,7 +6526,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description This account can't do that */
+            /** @description This account can't do that, or the profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6657,6 +6890,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description The profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description This caller has no such file */
             404: {
                 headers: {
@@ -6884,6 +7126,136 @@ export interface operations {
             };
         };
     };
+    set_profile_pin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The profile's ID */
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfilePinRequest"];
+            };
+        };
+        responses: {
+            /** @description The profile now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description The PIN isn't 4 to 8 digits */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such profile for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_profile_time_windows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The profile's ID */
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeWindowsRequest"];
+            };
+        };
+        responses: {
+            /** @description The profile now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description A window is invalid, or the profile isn't a child's */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such profile for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     search_items: {
         parameters: {
             query: {
@@ -6935,7 +7307,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description This account can't do that */
+            /** @description This account can't do that, or the profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`) */
             403: {
                 headers: {
                     [name: string]: unknown;

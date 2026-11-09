@@ -66,6 +66,17 @@ impl From<AuthError> for ApiError {
                 "AUTH.FORBIDDEN",
                 "This account can't do that.",
             ),
+            // A signed-in device that typed a PIN wrong, so not 401: its sign-in is fine.
+            AuthError::WrongPin => ApiError::new(
+                StatusCode::FORBIDDEN,
+                "AUTH.BAD_CREDENTIALS",
+                "That PIN doesn't match.",
+            ),
+            AuthError::OutsideTimeWindow => ApiError::new(
+                StatusCode::FORBIDDEN,
+                "POLICY.OUTSIDE_TIME_WINDOW",
+                "This profile can't be used at this time of day. A grown-up can change its hours.",
+            ),
             AuthError::FreshCheckRequired => ApiError::new(
                 StatusCode::FORBIDDEN,
                 "AUTH.FRESH_CHECK_REQUIRED",

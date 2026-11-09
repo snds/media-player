@@ -36,6 +36,10 @@ pub struct ProfileRow {
     pub is_remote_allowed: Option<i64>,
     pub all_libraries: i64,
     pub created_at_ms: i64,
+    /// The PIN's hash (SRV-037). Never sent anywhere.
+    pub pin_hash: Option<String>,
+    /// When the profile may be used, in `mp-auth`'s stored form. `None` is no limit.
+    pub time_windows: Option<String>,
 }
 
 /// A user to create.
@@ -63,7 +67,7 @@ const USER_COLUMNS: &str = "SELECT id, username, display_name, role, password_ha
      parent_user_id, disabled_at_ms, created_at_ms FROM users";
 const PROFILE_COLUMNS: &str = "SELECT id, sync_id, user_id, name, is_primary, is_child, \
      rating_ceiling_age, max_bitrate_kbps, max_streams, can_download, is_remote_allowed, \
-     all_libraries, created_at_ms FROM profiles";
+     all_libraries, created_at_ms, pin_hash, time_windows FROM profiles";
 
 /// Takes the next value of a counter. Being a write, this also takes SQLite's write lock.
 pub(crate) async fn next_sync_id(
@@ -100,6 +104,8 @@ async fn insert_profile(
         is_remote_allowed: None,
         all_libraries: i64::from(profile.all_libraries),
         created_at_ms: now_ms(),
+        pin_hash: None,
+        time_windows: None,
     };
     sqlx::query(
         "INSERT INTO profiles (id, sync_id, user_id, name, is_primary, is_child,
@@ -349,6 +355,34 @@ impl Db {
             .await?;
         }
         tx.commit().await?;
+        Ok(())
+    }
+
+    /// Sets or clears a profile's PIN hash (SRV-037).
+    pub async fn set_profile_pin(
+        &self,
+        profile_id: &str,
+        pin_hash: Option<&str>,
+    ) -> Result<(), DbError> {
+        sqlx::query("UPDATE profiles SET pin_hash = $1 WHERE id = $2")
+            .bind(pin_hash)
+            .bind(profile_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// Sets or clears a profile's time windows, in `mp-auth`'s stored form (SRV-037).
+    pub async fn set_profile_time_windows(
+        &self,
+        profile_id: &str,
+        stored: Option<&str>,
+    ) -> Result<(), DbError> {
+        sqlx::query("UPDATE profiles SET time_windows = $1 WHERE id = $2")
+            .bind(stored)
+            .bind(profile_id)
+            .execute(&self.pool)
+            .await?;
         Ok(())
     }
 

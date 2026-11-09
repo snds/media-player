@@ -288,6 +288,9 @@ pub struct Principal {
     pub device_scope: DeviceScope,
     /// When this device last proved the password.
     pub fresh_auth_at_ms: Option<i64>,
+    /// Whether the profile has time windows and none holds now (SRV-037). Worked out when the caller
+    /// is looked up, on the server's clock, so a window ending mid-film counts from the next request.
+    pub outside_time_window: bool,
 }
 
 impl Principal {
@@ -334,9 +337,22 @@ impl Principal {
         })
     }
 
-    /// Which libraries this caller may list.
+    /// Refuses when the profile is outside its time windows (SRV-037). Every way to content goes through
+    /// [`Principal::library_scope`], which checks this, so a profile outside its windows reaches no
+    /// library, item, file, search or session. Its own account, sign-in and sync log stay open, and so
+    /// does switching profile with a PIN.
+    pub fn require_within_time_window(&self) -> Result<(), AuthError> {
+        if self.outside_time_window {
+            Err(AuthError::OutsideTimeWindow)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Which libraries this caller may list. None at all outside the profile's time windows.
     pub fn library_scope(&self) -> Result<LibraryScope, AuthError> {
         self.require(Permission::BrowseLibraries)?;
+        self.require_within_time_window()?;
         Ok(match self.effective_role() {
             Role::Owner | Role::Admin | Role::Curator => LibraryScope::All,
             Role::Automation => LibraryScope::Nothing,
@@ -496,7 +512,24 @@ mod tests {
             device_id: "dev_a".into(),
             device_scope: scope,
             fresh_auth_at_ms: None,
+            outside_time_window: false,
         }
+    }
+
+    #[test]
+    fn outside_its_time_window_a_profile_reaches_no_content_but_keeps_its_own_sync() {
+        let mut child = principal(Role::Member, DeviceScope::Viewing, true);
+        assert!(child.content_scope().is_ok());
+        child.outside_time_window = true;
+        assert!(matches!(
+            child.library_scope(),
+            Err(AuthError::OutsideTimeWindow)
+        ));
+        assert!(matches!(
+            child.content_scope(),
+            Err(AuthError::OutsideTimeWindow)
+        ));
+        assert!(child.profile_scope().is_ok());
     }
 
     /// The matrix, written out by hand as a second copy, so an accidental edit to `role_allows`

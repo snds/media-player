@@ -52,6 +52,9 @@ getrandom = "0.4"
 hex = "0.4"
 # Signed media links (SRV-223). The same RustCrypto family as sha2, already in the lock file.
 hmac = "0.13"
+# Profile time windows (SRV-037): local time in the server's time zone, with the system's IANA
+# database, or a bundled copy on Windows. MIT or Unlicense.
+jiff = "0.2"
 # File watching (SRV-042). CC0-1.0, a public-domain dedication, allowed in deny.toml for this.
 # The default backend on each system: inotify on Linux, FSEvents on macOS, ReadDirectoryChangesW on Windows.
 notify = "8"

@@ -46,6 +46,7 @@ export function profile(id = 'prf_1', name = 'Sam', kids = false, userId = 'usr_
     all_libraries: !kids,
     can_download: !kids,
     is_remote_allowed: true,
+    has_pin: false,
     created_at: '2026-11-07T00:00:00Z',
     ...(kids ? { rating_ceiling_age: 10 } : {}),
   };
@@ -61,6 +62,7 @@ export const session = (profileId = 'prf_1', userId = 'usr_1', bound = profile(p
     device_access: 'full',
     sync_device_ids: [1],
     permissions: [],
+    outside_time_window: false,
     profile: bound,
   }) as unknown as components['schemas']['Session'];
 

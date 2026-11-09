@@ -191,7 +191,7 @@ impl Auth {
 
     /// Whether this caller may manage this account's profiles: its owner with the right
     /// permission, a parent, or someone who may manage that account.
-    async fn may_manage_profiles_of(
+    pub(crate) async fn may_manage_profiles_of(
         &self,
         principal: &Principal,
         target: &UserRow,
