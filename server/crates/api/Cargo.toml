@@ -25,6 +25,7 @@ mp-diagnostics.workspace = true
 mp-events.workspace = true
 mp-jobs.workspace = true
 mp-library.workspace = true
+mp-metadata.workspace = true
 mp-net.workspace = true
 mp-scanner.workspace = true
 mp-sync.workspace = true

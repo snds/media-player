@@ -1155,6 +1155,7 @@ dependencies = [
  "mp-events",
  "mp-jobs",
  "mp-library",
+ "mp-metadata",
  "mp-net",
  "mp-scanner",
  "mp-sync",

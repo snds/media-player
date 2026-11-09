@@ -577,6 +577,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/{item_id}/fix-match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fix an item's match.
+         * @description - `edit` sets `title`, `year` and `external_ids` on this item.
+         *     - `split` makes `file_ids` an item of their own, such as two films that were joined as one. The
+         *       server can't tell which file was watched, so `watch_history` says which side keeps the item's
+         *       ID, and with it its watch history and locks.
+         *     - `move` moves `file_ids` to `target_item_id`, as versions of it. The target's title, year and
+         *       IDs are locked as they are, so the moved files can't rename it. A move that would leave an
+         *       item with watch history and no files is refused; an item with no history and no files goes.
+         *
+         *     Whatever is set by hand is locked: no scan changes it. A file keeps the item it's given, so no
+         *     rescan joins what a split parted. Each item whose files changed is read again by a scan queued
+         *     at once, so its unlocked title, year and IDs come from its own files. Sends
+         *     `library.items_changed`. Admins only.
+         */
+        post: operations["apply_fix_match"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{item_id}/fix-match/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a fix: what it would do to each item, its files and its watch history. Changes nothing.
+         * @description Runs the very steps applying does and undoes them, so the answer is what applying would do now.
+         *     See `POST /api/v1/items/{item_id}/fix-match` for what each action does. Admins only.
+         */
+        post: operations["preview_fix_match"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{item_id}/match-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the items a file or item might really be.
+         * @description Looks in this server's own items only: others of the same kind in the same library, with one of
+         *     the IDs, or a title that fits the words. With no `title`, `year` or `id`, it looks for the item's
+         *     own title, year and IDs, or with `file_id`, for what that file's name says, which is how a file
+         *     wrongly joined to an item finds the item it belongs to. Seasons have no candidates. Best first:
+         *     a shared ID, then how well the title fits, then the same year. Admins only.
+         */
+        get: operations["list_match_candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -1467,6 +1543,36 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
+         * @description Why an item is a candidate.
+         * @enum {string}
+         */
+        CandidateReason: "same_id" | "title_words" | "same_year";
+        /**
+         * @description What was looked for, as the server read it.
+         * @example {
+         *       "external_ids": [
+         *         {
+         *           "is_locked": false,
+         *           "provider": "tmdb",
+         *           "value": "900101"
+         *         }
+         *       ],
+         *       "title": "Harbor Light",
+         *       "year": 2001
+         *     }
+         */
+        CandidateSearchView: {
+            /** @description The IDs. */
+            external_ids: components["schemas"]["ExternalId"][];
+            /** @description The title words. */
+            title?: string | null;
+            /**
+             * Format: int64
+             * @description The year.
+             */
+            year?: number | null;
+        };
+        /**
          * @description A request to change a password.
          * @example {
          *       "current_password": "the old passphrase",
@@ -1821,16 +1927,36 @@ export interface components {
             url: string;
         };
         /**
-         * @description An ID in another catalogue. The server only reads these from local files.
+         * @description An ID in another catalogue. The server reads these from local files, or a person sets them
+         *     with fix match.
          * @example {
+         *       "is_locked": false,
          *       "provider": "tmdb",
          *       "value": "900001"
          *     }
          */
         ExternalId: {
+            /**
+             * @description True when a person set it, or kept it by moving a file into this item: no scan changes
+             *     it (SRV-055).
+             */
+            is_locked: boolean;
             /** @description `imdb`, `tmdb` or `tvdb`. Clients must accept others. */
             provider: string;
             /** @description The ID. */
+            value: string;
+        };
+        /**
+         * @description An ID to set.
+         * @example {
+         *       "provider": "tmdb",
+         *       "value": "900101"
+         *     }
+         */
+        ExternalIdInput: {
+            /** @description `imdb`, `tmdb` or `tvdb`. */
+            provider: string;
+            /** @description The ID: digits, or `tt` and digits for IMDb. */
             value: string;
         };
         /**
@@ -1930,6 +2056,102 @@ export interface components {
          * @enum {string}
          */
         FileWatchingStatus: "not_checked" | "ok" | "low" | "refused" | "not_applicable" | "off";
+        /**
+         * @description What a fix does.
+         * @enum {string}
+         */
+        FixMatchActionView: "edit" | "split" | "move";
+        /**
+         * @description A fix to preview or apply.
+         * @example {
+         *       "action": "split",
+         *       "file_ids": [
+         *         "file_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+         *       ],
+         *       "title": "Harbor Light",
+         *       "watch_history": "stays",
+         *       "year": 2001
+         *     }
+         */
+        FixMatchRequest: {
+            /** @description What to do. */
+            action: components["schemas"]["FixMatchActionView"];
+            /** @description IDs to set and lock, on the same item, one per provider. */
+            external_ids?: components["schemas"]["ExternalIdInput"][];
+            /** @description For `split` and `move`: some of the item's own files, from its `files`. */
+            file_ids?: string[];
+            /** @description For `move`: the item the files belong to. */
+            target_item_id?: string | null;
+            /**
+             * @description A title to set and lock. On the item the files end up in: the new item of a split that
+             *     `stays`, this item for one that `moves`, the target of a move, this item for an edit.
+             */
+            title?: string | null;
+            watch_history?: components["schemas"]["WatchHistoryChoice"] | null;
+            /**
+             * Format: int64
+             * @description A year to set and lock, on the same item.
+             */
+            year?: number | null;
+        };
+        /**
+         * @description What a fix did, or would do.
+         * @example {
+         *       "applied": false,
+         *       "items": [],
+         *       "moved_files": [],
+         *       "read_again": true
+         *     }
+         */
+        FixMatchResult: {
+            /** @description False for a preview, which changes nothing. */
+            applied: boolean;
+            /** @description Every item it touches, this item first. */
+            items: components["schemas"]["FixedItem"][];
+            /** @description The files that change item. */
+            moved_files: components["schemas"]["MovedFile"][];
+            /**
+             * @description True when files are read again by a scan, so unlocked titles, years and IDs may change to
+             *     what each item's own files say. What a person set is locked and stays.
+             */
+            read_again: boolean;
+            /** @description The scan queued to read them, when applied. */
+            scan_job_id?: string | null;
+        };
+        /**
+         * @description One item a fix touches.
+         * @example {
+         *       "after": {
+         *         "external_ids": [],
+         *         "file_ids": [
+         *           "file_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+         *         ],
+         *         "locked_fields": [],
+         *         "title": "Harbor Light",
+         *         "watch_history_profiles": 0,
+         *         "year": 2001
+         *       },
+         *       "kind": "movie",
+         *       "outcome": "created"
+         *     }
+         */
+        FixedItem: {
+            after?: components["schemas"]["MatchFacts"] | null;
+            before?: components["schemas"]["MatchFacts"] | null;
+            /** @description Its ID. Left out for a new item in a preview: it gets one when applied. */
+            id?: string | null;
+            /** @description What it is. */
+            kind: components["schemas"]["ItemKindView"];
+            /** @description What happens to it. */
+            outcome: components["schemas"]["FixedItemOutcome"];
+            /** @description A season's show, or an episode's season. */
+            parent_id?: string | null;
+        };
+        /**
+         * @description What a fix does to one item.
+         * @enum {string}
+         */
+        FixedItemOutcome: "created" | "updated" | "removed";
         /**
          * @description One graphics device.
          * @example {
@@ -2427,6 +2649,104 @@ export interface components {
             platform: string;
         };
         /**
+         * @description An item a file or item might really be.
+         * @example {
+         *       "file_count": 1,
+         *       "item": {
+         *         "created_at": "2026-11-07T12:00:00Z",
+         *         "id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *         "kind": "movie",
+         *         "library_id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *         "match_confidence_pct": 95,
+         *         "match_source": "nfo",
+         *         "sort_title": "harbor light",
+         *         "title": "Harbor Light",
+         *         "updated_at": "2026-11-07T12:00:00Z",
+         *         "year": 2001
+         *       },
+         *       "reasons": [
+         *         "title_words",
+         *         "same_year"
+         *       ],
+         *       "title_score_pct": 100
+         *     }
+         */
+        MatchCandidate: {
+            /**
+             * Format: int64
+             * @description How many files it holds.
+             */
+            file_count: number;
+            /** @description The item. */
+            item: components["schemas"]["Item"];
+            /** @description Why it's listed, strongest first. */
+            reasons: components["schemas"]["CandidateReason"][];
+            /**
+             * Format: int64
+             * @description How well its title fits the words looked for, 0 to 100.
+             */
+            title_score_pct: number;
+        };
+        /**
+         * @description Candidates for an item or one of its files, best first.
+         * @example {
+         *       "candidates": [],
+         *       "searched": {
+         *         "external_ids": [],
+         *         "title": "Harbor Light",
+         *         "year": 2001
+         *       }
+         *     }
+         */
+        MatchCandidateList: {
+            /** @description At most 20. */
+            candidates: components["schemas"]["MatchCandidate"][];
+            /** @description What was looked for. */
+            searched: components["schemas"]["CandidateSearchView"];
+        };
+        /**
+         * @description An item as a fix sees it.
+         * @example {
+         *       "external_ids": [
+         *         {
+         *           "is_locked": true,
+         *           "provider": "tmdb",
+         *           "value": "900101"
+         *         }
+         *       ],
+         *       "file_ids": [
+         *         "file_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+         *       ],
+         *       "locked_fields": [
+         *         "title",
+         *         "year"
+         *       ],
+         *       "title": "Harbor Light",
+         *       "watch_history_profiles": 1,
+         *       "year": 2001
+         *     }
+         */
+        MatchFacts: {
+            /** @description Its IDs, and whether each is locked. */
+            external_ids: components["schemas"]["ExternalId"][];
+            /** @description Its own files. */
+            file_ids: string[];
+            /** @description The fields no scan may change. */
+            locked_fields: string[];
+            /** @description The display title. */
+            title: string;
+            /**
+             * Format: int64
+             * @description How many profiles have watch history on this item's ID. History stays with the ID.
+             */
+            watch_history_profiles: number;
+            /**
+             * Format: int64
+             * @description The year.
+             */
+            year?: number | null;
+        };
+        /**
          * @description A file found by a scan.
          * @example {
          *       "container": "matroska,webm",
@@ -2624,6 +2944,24 @@ export interface components {
              * @description Sound blocks copied in the latest stream.
              */
             sound_blocks: number;
+        };
+        /**
+         * @description A file that changes item.
+         * @example {
+         *       "file_id": "file_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "from_item_id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "relative_path": "Harbor Light (2001)/Harbor Light (2001).mkv"
+         *     }
+         */
+        MovedFile: {
+            /** @description The file. */
+            file_id: string;
+            /** @description The item it leaves. */
+            from_item_id: string;
+            /** @description Its path inside its library folder. */
+            relative_path: string;
+            /** @description The item it joins. Left out in a preview when that's a new item. */
+            to_item_id?: string | null;
         };
         /**
          * @description A new number to write events under.
@@ -4285,6 +4623,11 @@ export interface components {
          */
         VideoWorkView: "copy" | "encode" | "tone_map" | "dolby_vision_rewrite";
         /**
+         * @description Which side of a split keeps the item's ID, and with it its watch history and locks.
+         * @enum {string}
+         */
+        WatchHistoryChoice: "stays" | "moves";
+        /**
          * @description The fix for a watch limit that's too low, in steps a person can follow.
          * @example {
          *       "apply_command": "sudo sysctl -p /etc/sysctl.d/60-media-server-inotify.conf",
@@ -5818,6 +6161,251 @@ export interface operations {
                 };
             };
             /** @description This account can't do that, or the profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    apply_fix_match: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The item's ID */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixMatchRequest"];
+            };
+        };
+        responses: {
+            /** @description What the fix did */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixMatchResult"];
+                };
+            };
+            /** @description A field is invalid, a file isn't this item's, or the target can't take the files */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed: a split of every file, a file holding several episodes, or a move that would hide watch history: `REQUEST.NOT_ALLOWED` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview_fix_match: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The item's ID */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixMatchRequest"];
+            };
+        };
+        responses: {
+            /** @description What the fix would do */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixMatchResult"];
+                };
+            };
+            /** @description A field is invalid, a file isn't this item's, or the target can't take the files */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed: a split of every file, a file holding several episodes, or a move that would hide watch history: `REQUEST.NOT_ALLOWED` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_match_candidates: {
+        parameters: {
+            query?: {
+                /** @description Title words. */
+                title?: string;
+                /** @description The year. */
+                year?: number;
+                /** @description An ID, as `tmdb:900101`, `tvdb:700001`, `imdb:tt9000101`, or just `tt9000101`. */
+                id?: string;
+                /** @description One of the item's own files, to look for what its name says. */
+                file_id?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The item's ID */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The candidates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchCandidateList"];
+                };
+            };
+            /** @description A query parameter is invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
             403: {
                 headers: {
                     [name: string]: unknown;

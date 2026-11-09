@@ -7,6 +7,7 @@ pub(crate) mod device_codes;
 pub(crate) mod devices;
 pub(crate) mod discovery;
 pub(crate) mod events;
+pub(crate) mod fix_match;
 pub(crate) mod health;
 pub(crate) mod home;
 pub(crate) mod items;
