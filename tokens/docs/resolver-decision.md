@@ -1,6 +1,6 @@
 # Token resolver: Terrazzo's parser, with our own generators
 
-_Status: **Claude's working call, awaiting Sean.** Ticket: [DS-165](../../backlog/design-system.md). Written 2026-11-04. It's cheap to reverse: Terrazzo is used in `lib/table.mjs` and through one function in `lib/validate.mjs`._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** Ticket: [DS-165](../../backlog/design-system.md). Written 2026-11-04. It's cheap to reverse: Terrazzo is used in `lib/table.mjs` and through one function in `lib/validate.mjs`._
 
 ## Answer first
 

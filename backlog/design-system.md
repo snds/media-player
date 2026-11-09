@@ -7,11 +7,11 @@ Priorities: `P0` must for its phase · `P1` should · `P2` could · `P3` later. 
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| DS-001 | Audit competitor UIs and write a do/don't pattern board | design | P0 | 0 | S | — | D5, D6 | Board covers Plex, Infuse, Apple TV app, Netflix, Kodi skins, Plexamp, with at least 10 do and 10 don't notes. |
-| DS-002 | Write design-system principles v1 | docs | P0 | 0 | S | DS-001 | A9 | Eight principles published in the docs repo and agreed by design lead and Sean. |
-| DS-003 | Produce three visual direction boards | design | P0 | 0 | M | DS-001 | — | Each board shows colour, type, focus and motion sketches on home, details and player screens. |
+| DS-001 | Audit competitor UIs and write a do/don't pattern board | design | P0 | 0 | S | — | D5, D6 | Board covers Plex, Infuse, Apple TV app, Netflix, Kodi skins, Plexamp, with at least 10 do and 10 don't notes. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Use the 16 do and 16 don't notes in `design-system/01-pattern-board.md` as the reference for the principles and the TV flows. |
+| DS-002 | Write design-system principles v1 | docs | P0 | 0 | S | DS-001 | A9 | Eight principles published in the docs repo and agreed by design lead and Sean. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Adopt the eight principles in `design-system/02-principles.md`, with its three changes, and let Sean's agreement alone stand in for the design lead's. |
+| DS-003 | Produce three visual direction boards | design | P0 | 0 | M | DS-001 | — | Each board shows colour, type, focus and motion sketches on home, details and player screens. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Written directions only, in `product/06-first-stab-decisions-2026-11-09.md`: three directions in words (Gallery calm, Warm cinema, Night drive), with no boards and no Figma. |
 | DS-004 | Run TV legibility and focus spike on real TVs | spike | P0 | 0 | M | DS-003 | D5, J4 | Two type families × three focus treatments tested on Apple TV, Android TV and a webOS or Tizen set at 3 m; report names a winner. |
-| DS-005 | Decide visual direction with Sean | decision | P0 | 0 | S | DS-003, DS-004 | — | One direction chosen and recorded with reasons. |
+| DS-005 | Decide visual direction with Sean | decision | P0 | 0 | S | DS-003, DS-004 | — | One direction chosen and recorded with reasons. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Gallery calm as the working direction: a dark neutral ramp, one restrained accent, a bright focus ring, plain type and quiet motion; it waits on the DS-004 TV test and Sean's eye. |
 | DS-006 | Write visual direction spec v1 | design | P0 | 0 | M | DS-005 | — | Spec lists neutral ramp, accent, type, radius, focus look and motion personality as candidate token values. |
 | DS-007 | Add name-ready logo and wordmark slots | design | P1 | 0 | S | DS-006 | — | Logo slot components exist in Figma and code; swapping the logo changes no layout. |
 | DS-008 | Apply final name and logo once chosen | design | P1 | 5 | S | DS-007 | — | Final brand assets replace placeholders across Figma, tokens and docs. |
@@ -211,7 +211,7 @@ Goal: carry the DS-011 and DS-050 findings into the design system.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| DS-165 | Choose the token resolver: Style Dictionary or Terrazzo | decision | P0 | 0 | S | DS-011 | spikes/design-tokens/RESULT.md | Choice recorded; both need our pre-build and generators; unblocks DS-012. |
+| DS-165 | Choose the token resolver: Style Dictionary or Terrazzo | decision | P0 | 0 | S | DS-011 | spikes/design-tokens/RESULT.md | Choice recorded; both need our pre-build and generators; unblocks DS-012. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Terrazzo's parser with our own generators, because it rejected more broken token files than Style Dictionary; plans/07 §4.1 needs updating to match. |
 | DS-166 | Own Swift and Kotlin token generators | infra | P0 | 1 | M | DS-165 | spikes/design-tokens/RESULT.md | Generators have unit tests for px, rem and time; DS-013 and DS-014 sizes re-estimated. |
 | DS-167 | Palette rules: chroma floor and cap, tone and fallback hue | feature | P1 | 1 | S | DS-050 | spikes/palette/RESULT.md | Rules tested on a larger real set; the salmon problem is gone or accepted; feeds DS-051. |
 | DS-168 | Decide focus ring width in high contrast on TV | design | P1 | 1 | S | DS-004 | tokens/docs/resolver-decision.md | Width set from a real TV test; the 8 px placeholder is gone. |

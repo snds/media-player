@@ -1,6 +1,6 @@
 # ADR SRV-059: Metadata licences (draft)
 
-_Status: **Draft, awaits Sean** ([DR-05](../../product/00-product-plan.md#121-seans-original-five-plans00-3), route due at CP-0.2). Counsel pending. Written 2026-11-04 from each provider's own pages, read that day. Prices may change._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** A working assumption only: nothing is signed or bought ([DR-05](../../product/00-product-plan.md#121-seans-original-five-plans00-3), route due at CP-0.2). Counsel pending. Written 2026-11-04 from each provider's own pages, read that day. Prices may change._
 _Ticket: [SRV-059](../../backlog/server.md). Business model, already decided: [open core with a household supporter licence](../../product/00-product-plan.md#120-decision-log) ([§9](../../product/00-product-plan.md#9-business-model-dependency-pgm-001-pgm-005)). This ADR doesn't reopen that._
 
 ## 1. The answer first

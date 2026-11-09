@@ -1,6 +1,6 @@
 # ADR CLD-004: Relay cost and free allowance
 
-_Status: **Draft, awaits Sean.** Ticket: [CLD-004](../../backlog/cloud.md#cld-e01--charter-privacy-and-decisions). Prices read 2026-11-04. No relay has been measured, so every usage number is an **estimate** and is labelled as one._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** A working assumption only: nothing is bought or rented. Ticket: [CLD-004](../../backlog/cloud.md#cld-e01--charter-privacy-and-decisions). Prices read 2026-11-04. No relay has been measured, so every usage number is an **estimate** and is labelled as one._
 
 ## Answer first
 

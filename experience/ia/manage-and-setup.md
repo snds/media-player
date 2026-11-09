@@ -1,6 +1,6 @@
 # Manage surface and setup flows
 
-_Status: **Draft, awaiting approval by Sean.** Ticket: [WEB-070](../../backlog/web.md#epic-web-e05--admin-console). Written flows only. Written 2026-11-04. Input to [SRV-140](../../backlog/server.md#srv-e14--admin-console-design-specs-built-by-web-team), whose card sort hasn't run ([kit](admin-card-sort.md))._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** Ticket: [WEB-070](../../backlog/web.md#epic-web-e05--admin-console). Written flows only. Written 2026-11-04. Input to [SRV-140](../../backlog/server.md#srv-e14--admin-console-design-specs-built-by-web-team), whose card sort hasn't run ([kit](admin-card-sort.md))._
 
 ## Answer first
 

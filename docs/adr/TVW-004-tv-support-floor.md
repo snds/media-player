@@ -1,6 +1,6 @@
 # TVW-004: TV support floor and fallback list
 
-_Status: **Draft, awaits Sean.** Written 2026-11-04 by Claude. Nothing here is decided._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** Written 2026-11-04 by Claude. The floor stays provisional until a real 2021 TV runs the core._
 _Ticket: [TVW-004](../../backlog/web.md#epic-tvw-e01--tv-web-foundations-and-spikes). Checkpoint: [CP-0.2](../../product/checkpoints.csv). Depends on: [TVW-001 engine table](../../research/surfaces/tv-web-engines.md). Related risk: [K-3](../../product/00-product-plan.md). Evidence: [core-wasm spike](../../spikes/core-wasm/RESULT.md)._
 
 ## 1. The recommendation

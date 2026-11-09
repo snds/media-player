@@ -1,6 +1,6 @@
 # ADR SRV-005: Dolby Vision conversion tool (draft)
 
-_Status: **Draft, awaits Sean. It stays a draft, because the [SRV-003](../../backlog/server.md) real-sample gate is open.** Whether shipping conversion needs anything from Dolby: counsel pending ([PGM-012](../../backlog/program.md)). Written 2026-11-04._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** It can't close while the [SRV-003](../../backlog/server.md) real-sample gate is open. Whether shipping conversion needs anything from Dolby: counsel pending ([PGM-012](../../backlog/program.md)). Written 2026-11-04._
 _Ticket: [SRV-005](../../backlog/server.md). Evidence: [spike result](../../spikes/server-media/RESULT.md#srv-003-profile-7--81), [FEL modes check](../../spikes/reference-media/results/fel-modes-2026-11-04.txt)._
 
 ## 1. The answer first

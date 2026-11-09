@@ -1,6 +1,6 @@
 # Pattern board: do and don't
 
-_Status: draft for review. Ticket: [DS-001](../backlog/design-system.md#ds-e01--brand-and-visual-direction-pick-a-look-we-can-build-on-before-the-product-has-a-name). Written 2026-11-04. Text only, by request: no images, no Figma._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** Ticket: [DS-001](../backlog/design-system.md#ds-e01--brand-and-visual-direction-pick-a-look-we-can-build-on-before-the-product-has-a-name). Written 2026-11-04. Text only, by request: no images, no Figma._
 
 ## Answer first
 

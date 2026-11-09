@@ -20,7 +20,7 @@ Goal: prove Android playback on real devices and settle store, key and SDK decis
 | AND-008 | Decide minimum SDK for mobile and TV | decision | P0 | 0 | S | — | — | Decision with device-share data (proposal: TV API 26, mobile API 28). Met on 2026-11-09: Sean accepted API 28 on phone, tablet, Android TV and Fire OS (`docs/adr/AND-008-minimum-sdk.md`). |
 | AND-009 | Decide 32-bit (armeabi-v7a) support for TV sticks | decision | P0 | 0 | S | AND-003 | D5 | Decision with list of affected reference devices. |
 | AND-010 | Decide application IDs and Play listing structure | decision | P0 | 0 | S | — | — | IDs and one-vs-two listings recorded in plan. Update 2026-11-09: Sean accepted the structure (one ID and one Play listing with a TV track; a separate libre ID). Final IDs wait on the name. |
-| AND-011 | Decide libre-flavour distribution (F-Droid vs own repo) | decision | P1 | 0 | S | Program decision: business model | D17 | Decision recorded with licence implications. |
+| AND-011 | Decide libre-flavour distribution (F-Droid vs own repo) | decision | P1 | 0 | S | Program decision: business model | D17 | Decision recorded with licence implications. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Skip F-Droid's main catalogue, because it takes only open-source apps and ours are closed; publish the `libre` build from our own repo, with reproducible build notes. |
 | AND-012 | Write signing-key and secret management plan | docs | P0 | 0 | S | AND-010 | — | Plan covers Play App Signing, Amazon key, libre key, storage and rotation. Update 2026-11-09: Sean accepted `engineering/surfaces/android-signing.md`; key storage is chosen when the keys are made. |
 | AND-013 | Decide in-app purchase abstraction (Play Billing + Amazon IAP) | decision | P2 | 1 | S | Program decision: business model | — | Decision or explicit deferral recorded. |
 
@@ -44,7 +44,7 @@ Goal: generated tokens, Compose components and a tested TV focus contract.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| AND-023 | Design: TV information architecture (left drawer, pinned libraries) | design | P0 | 0 | M | DS foundations | D5, D6 | Approved flows for home, drawer, libraries, search, settings. |
+| AND-023 | Design: TV information architecture (left drawer, pinned libraries) | design | P0 | 0 | M | DS foundations | D5, D6 | Approved flows for home, drawer, libraries, search, settings. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Use the drafted flows in `experience/ia/android-tv.md` as they stand: a left drawer that collapses to icons, with Home, Search, pinned libraries, All libraries, Music when on, then Profile and Settings; check them on a real device later. |
 | AND-024 | Design: phone, tablet and foldable information architecture | design | P0 | 1 | M | DS foundations | D6 | Bottom bar, rail and list-detail layouts approved for each window size class. |
 | AND-025 | Consume generated Kotlin tokens | feature | P0 | 1 | S | DS token build | A9 | Lint blocks hard-coded colours, dimensions and durations. |
 | AND-026 | Build core Compose components | feature | P0 | 1 | L | AND-025 | A9 | Core set matches DS inventory; screenshot test per state. |
