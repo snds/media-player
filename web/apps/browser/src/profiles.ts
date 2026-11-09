@@ -61,13 +61,64 @@ export class ProfileMemory {
     }
   }
 
-  forget(): void {
+  /**
+   * Where leaving a child's profile goes back to (WEB-036): the grown-up profile the child's was entered
+   * from. A child's profile is shown no other profile, so this browser keeps the way back: one profile ID
+   * per account, never a name. Not written on a shared computer (`remember` isn't called there).
+   */
+  recallReturn(userId: string): string | undefined {
     try {
-      this.storage?.removeItem(LAST_PROFILE_KEY);
+      const raw = this.storage?.getItem(RETURN_PROFILE_KEY);
+      if (!raw) return undefined;
+      const value = JSON.parse(raw) as { userId?: unknown; profileId?: unknown };
+      return value.userId === userId && typeof value.profileId === 'string' ? value.profileId : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  rememberReturn(userId: string, profileId: string): void {
+    try {
+      this.storage?.setItem(RETURN_PROFILE_KEY, JSON.stringify({ userId, profileId }));
+    } catch {
+      // Storage refused: the way back is kept in the tab only.
+    }
+  }
+
+  forgetReturn(): void {
+    try {
+      this.storage?.removeItem(RETURN_PROFILE_KEY);
     } catch {
       // Storage refused: then nothing was saved either.
     }
   }
+
+  forget(): void {
+    try {
+      this.storage?.removeItem(LAST_PROFILE_KEY);
+      this.storage?.removeItem(RETURN_PROFILE_KEY);
+    } catch {
+      // Storage refused: then nothing was saved either.
+    }
+  }
+}
+
+/** Where the way back from a child's profile is remembered: `{ userId, profileId }`, IDs only. */
+export const RETURN_PROFILE_KEY = 'mp-return-profile';
+
+/**
+ * What moving from `current` to `target` needs, by the server's rules (SRV-037):
+ * - `none`: the same profile, a child's profile, or a grown-up's with no PIN.
+ * - `enter`: a grown-up's profile with a PIN; that profile's PIN.
+ * - `leave`: leaving a child's profile; the child's PIN, whatever the target.
+ * - `blocked`: leaving a child's profile that has no PIN, which can't be done this way.
+ */
+export type PinNeed = 'none' | 'enter' | 'leave' | 'blocked';
+
+export function pinNeeded(current: Pick<Profile, 'id' | 'is_child' | 'has_pin'> | undefined, target: Pick<Profile, 'id' | 'is_child' | 'has_pin'>): PinNeed {
+  if (current?.id === target.id) return 'none';
+  if (current?.is_child) return current.has_pin ? 'leave' : 'blocked';
+  return !target.is_child && target.has_pin ? 'enter' : 'none';
 }
 
 /**
@@ -88,11 +139,11 @@ export function focusFirst(profiles: readonly Profile[], wanted: readonly (strin
 
 /**
  * What a screen reader says for one profile, as GP-3 asks: "Sam, profile, 1 of 4, used last time". A
- * child's says "kids profile".
+ * child's says "kids profile", and one that will ask for a PIN says "needs a PIN".
  */
-export function profileLabel(profile: Pick<Profile, 'name' | 'is_child'>, index: number, total: number, last: boolean): string {
+export function profileLabel(profile: Pick<Profile, 'name' | 'is_child'>, index: number, total: number, last: boolean, pin = false): string {
   const kind = profile.is_child ? 'kids profile' : 'profile';
-  return [profile.name, kind, `${index + 1} of ${total}`, ...(last ? ['used last time'] : [])].join(', ');
+  return [profile.name, kind, ...(pin ? ['needs a PIN'] : []), `${index + 1} of ${total}`, ...(last ? ['used last time'] : [])].join(', ');
 }
 
 /**

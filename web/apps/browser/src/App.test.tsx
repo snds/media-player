@@ -598,10 +598,13 @@ describe("a shared computer keeps nothing on disk, on the server's word (WEB-105
     await waitFor(() => expect(memory.getItem('mp-last-profile')).toBe(remembered()));
     cleanup();
     memory.map.clear();
-    const { calls } = setup({}, 'mse', undefined, { ...quiet, memory }, jar);
+    // A child's profile with no PIN, so Switch profile takes the account password: a new sign-in.
+    const kids = { 'GET /api/v1/auth/session': () => json(200, session('prf_1', 'usr_1', profile('prf_1', 'Sam', true))) };
+    const { calls } = setup(kids, 'mse', undefined, { ...quiet, memory }, jar);
     await screen.findByRole('button', { name: 'Films' });
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use the account password' }));
     fireEvent.input(await screen.findByLabelText('Username'), { target: { value: 'owner' } });
     fireEvent.input(screen.getByLabelText('Password'), { target: { value: 'a passphrase' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));

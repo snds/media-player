@@ -1,0 +1,20 @@
+/* WEB-036: PIN entry and the "outside viewing hours" screen. Fetched with them, not in the first download.
+   Tokens only. */
+.app__pin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-space-sm);
+}
+
+.app__pin-other {
+  justify-self: start;
+}
+
+.app__hours {
+  display: grid;
+  gap: var(--size-space-xs);
+  margin: 0;
+  padding-inline-start: var(--size-space-lg);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-letter-spacing);
+}

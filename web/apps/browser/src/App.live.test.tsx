@@ -15,7 +15,7 @@ import type { LocksLike } from './session';
 afterEach(cleanup);
 
 const ORIGIN = 'http://127.0.0.1:8096';
-type Route = (request: Request) => Response | Promise<Response>;
+type Route = (request: Request, body: unknown) => Response | Promise<Response>;
 const film2 = item({ id: 'itm_2', title: 'Second film', sort_title: 'second film' });
 
 interface Options {
@@ -318,6 +318,8 @@ describe('WEB-012: the event channel', () => {
     let signIns = 0;
     const t: ReturnType<typeof setup> = setup({
       routes: {
+        // A child's profile with no PIN: leaving it takes the account password, which is a new sign-in.
+        'GET /api/v1/auth/session': () => json(200, session('prf_1', 'usr_1', profile('prf_1', 'Sam', true))),
         // The second sign-in makes a new device, as the server does for a profile switch (WEB-036).
         'POST /api/v1/auth/password': () => {
           signIns++;
@@ -334,6 +336,7 @@ describe('WEB-012: the event channel', () => {
     });
     await connected(t);
     fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use the account password' }));
     fireEvent.input(await screen.findByLabelText('Username'), { target: { value: 'owner' } });
     fireEvent.input(screen.getByLabelText('Password'), { target: { value: 'a passphrase' } });
     fireEvent.submit(screen.getByRole('button', { name: 'Continue' }).closest('form')!);
@@ -345,6 +348,33 @@ describe('WEB-012: the event channel', () => {
     expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
     expect(screen.getByText('Watching as Sam')).toBeTruthy();
     expect(t.calls.filter((c) => c.path === '/api/v1/events/tickets').map((c) => c.authorization)).toEqual(['Bearer tok-s1', 'Bearer tok-s2']);
+  });
+
+  it('a switch with the profile route (SRV-037) closes the channel and opens a new one, which the server binds to the new profile', async () => {
+    // The device stays the same; the server only picks a switch up on a channel at its next recheck, so
+    // the app starts the channel again itself.
+    let on = 'prf_1';
+    // One profile at sign-in, so no picker then; Mia is there by the time Switch profile lists them.
+    let withMia = false;
+    const t = setup({
+      routes: {
+        'GET /api/v1/auth/session': () => json(200, session(on, 'usr_1', profile(on, on === 'prf_1' ? 'Sam' : 'Mia', on !== 'prf_1'))),
+        'GET /api/v1/users/usr_1/profiles': () =>
+          json(200, { items: [profile('prf_1', 'Sam'), ...(withMia ? [profile('prf_kids', 'Mia', true)] : [])], next_cursor: null }),
+        'PUT /api/v1/auth/session/profile': (_request, body) => {
+          on = (body as { profile_id: string }).profile_id;
+          return json(200, session(on, 'usr_1', profile(on, 'Mia', true)));
+        },
+      },
+    });
+    const first = await connected(t);
+    withMia = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Mia/ }));
+    await screen.findByText('Watching as Mia');
+    await waitFor(() => expect(t.sockets.opened).toHaveLength(2));
+    expect(first.closedByApp).toBe(1000);
+    expect(count(t.calls, '/api/v1/events/tickets')).toBe(2);
   });
 });
 

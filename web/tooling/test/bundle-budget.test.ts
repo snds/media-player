@@ -33,6 +33,10 @@ const LAZY_ONLY = [
   { name: 'the form field components', test: /[\\/]packages[\\/]ui[\\/]src[\\/]Field\.tsx$/ },
   // WEB-037: Settings is fetched when opened, with its rules and style sheet.
   { name: 'the Settings screen', test: /[\\/]apps[\\/]browser[\\/]src[\\/](SettingsScreen\.tsx|settings\.ts)$/ },
+  // WEB-036: PIN entry, the outside-viewing-hours screen and Profiles and PINs are each fetched when needed.
+  { name: 'PIN entry', test: /[\\/]apps[\\/]browser[\\/]src[\\/](PinDialog\.tsx|pin-entry\.ts)$/ },
+  { name: 'the outside-viewing-hours screen', test: /[\\/]apps[\\/]browser[\\/]src[\\/](OutsideHoursScreen\.tsx|viewing-hours\.ts)$/ },
+  { name: 'Profiles and PINs', test: /[\\/]apps[\\/]browser[\\/]src[\\/](ProfilesAdminScreen\.tsx|profile-admin\.ts)$/ },
 ];
 
 type Chunk = Rollup.OutputChunk;

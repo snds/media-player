@@ -1,0 +1,52 @@
+/* WEB-036: Profiles and PINs. Fetched with the screen, not in the first download. Tokens only. */
+.app__profiles-admin-back {
+  justify-self: start;
+}
+
+.app__managed {
+  display: grid;
+  gap: var(--size-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app__managed-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-space-sm) var(--size-space-md);
+  align-items: center;
+  padding-block: var(--size-space-xs);
+  border-block-end: 1px solid var(--color-border-subtle);
+}
+
+.app__profile-editor {
+  padding: var(--size-space-md);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--size-radius-md);
+}
+
+.app__window,
+.app__window-days {
+  display: grid;
+  gap: var(--size-space-sm);
+  margin: 0;
+  padding: var(--size-space-md);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--size-radius-md);
+}
+
+.app__window-days {
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--size-hit-min) * 3), 1fr));
+}
+
+.app__window-days > legend,
+.app__window-legend {
+  padding-inline: var(--size-space-xs);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-letter-spacing);
+}
+
+.app__window-days > .app__error {
+  grid-column: 1 / -1;
+}
