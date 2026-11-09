@@ -68,13 +68,14 @@ const FUTURE: Schema = Schema {
     migrations: &[
         SCHEMA.migrations[0],
         SCHEMA.migrations[1],
+        SCHEMA.migrations[2],
         Migration {
-            version: 3,
+            version: 4,
             up: "ALTER TABLE event_queue ADD COLUMN note TEXT NOT NULL DEFAULT 'none';",
             down: "ALTER TABLE event_queue DROP COLUMN note;",
         },
         Migration {
-            version: 4,
+            version: 5,
             up: "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
                  INSERT INTO settings VALUES ('moved', (SELECT COUNT(*) FROM event_queue));",
             down: "DROP TABLE settings;",
@@ -116,7 +117,7 @@ fn upgrading_keeps_durable_data_and_downgrading_keeps_it_too() {
     drop(store);
 
     let mut newer = SqliteStore::open_with_schema(&path, &FUTURE).unwrap();
-    assert_eq!(migrate::schema_version(newer.connection()).unwrap(), 4);
+    assert_eq!(migrate::schema_version(newer.connection()).unwrap(), 5);
     assert_eq!(
         newer.queue().unwrap(),
         events,
@@ -130,7 +131,7 @@ fn upgrading_keeps_durable_data_and_downgrading_keeps_it_too() {
         .unwrap();
     assert_eq!(moved, "2", "the step saw the old rows");
 
-    migrate::migrate_to(newer.connection(), &FUTURE, 2).unwrap();
+    migrate::migrate_to(newer.connection(), &FUTURE, 3).unwrap();
     assert!(!tables(&mut newer).contains(&"settings".to_owned()));
     assert_eq!(
         newer.queue().unwrap(),
@@ -142,7 +143,7 @@ fn upgrading_keeps_durable_data_and_downgrading_keeps_it_too() {
     assert_eq!(newer.load_cursor().unwrap(), Cursor(9));
     drop(newer);
 
-    // Back at version 2, today's code reads it normally.
+    // Back at version 3, today's code reads it normally.
     let store = SqliteStore::open(&path).unwrap();
     assert_eq!(store.queue().unwrap(), events);
 }
@@ -153,8 +154,9 @@ fn a_failed_migration_leaves_the_file_as_it_was() {
         migrations: &[
             SCHEMA.migrations[0],
             SCHEMA.migrations[1],
+            SCHEMA.migrations[2],
             Migration {
-                version: 3,
+                version: 4,
                 up: "CREATE TABLE half_done (x); DELETE FROM event_queue; THIS IS NOT SQL;",
                 down: "",
             },
@@ -168,7 +170,7 @@ fn a_failed_migration_leaves_the_file_as_it_was() {
 
     assert!(SqliteStore::open_with_schema(&path, &BROKEN).is_err());
     let mut store = SqliteStore::open(&path).unwrap();
-    assert_eq!(migrate::schema_version(store.connection()).unwrap(), 2);
+    assert_eq!(migrate::schema_version(store.connection()).unwrap(), 3);
     assert_eq!(store.queue_len().unwrap(), 1, "the delete rolled back");
     assert!(!tables(&mut store).contains(&"half_done".to_owned()));
 }
@@ -178,9 +180,9 @@ fn an_older_build_refuses_a_newer_file_and_changes_nothing() {
     let path = temp_db();
     drop(SqliteStore::open_with_schema(&path, &FUTURE).unwrap());
     let error = SqliteStore::open(&path).unwrap_err();
-    assert!(error.detail.contains("version 4"), "{}", error.detail);
+    assert!(error.detail.contains("version 5"), "{}", error.detail);
     let mut newer = SqliteStore::open_with_schema(&path, &FUTURE).unwrap();
-    assert_eq!(migrate::schema_version(newer.connection()).unwrap(), 4);
+    assert_eq!(migrate::schema_version(newer.connection()).unwrap(), 5);
 }
 
 #[test]

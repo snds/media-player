@@ -5,8 +5,12 @@
 //! Two lifetimes matter on tvOS, which can delete its cache at any time:
 //! - **Durable:** the clock state and the unsent queue. These must survive a purge.
 //! - **Cache:** the event log and the pull cursor. These can be rebuilt from the server.
+//!
+//! A store syncs one profile at a time (sync rules, section 19). Unsent events of the others
+//! are **set aside**, durable, each under the profile it names, until that profile is on
+//! again: [`SyncStore::switch_profile`].
 
-use crate::event::{Cursor, DeviceId, Event, EventId, Target};
+use crate::event::{Cursor, DeviceId, Event, EventId, ProfileId, Target};
 use crate::hlc::Hlc;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -57,6 +61,15 @@ pub trait SyncStore {
     fn put_event(&mut self, event: &Event) -> Result<(), StoreError>;
     fn all_events(&self) -> Result<Vec<Event>, StoreError>;
     fn events_for(&self, target: &Target) -> Result<Vec<Event>, StoreError>;
+    /// Moves the store to profile `to`, as one atomic step: every unsent event is set aside
+    /// under the profile it names, the log and the cursor are emptied, and whatever was set
+    /// aside for `to` becomes the queue again, oldest first, and goes back in the log. The
+    /// clock state stays: it belongs to the device, not the profile. A store that records a
+    /// server binding now names `to` there. If this fails, nothing may change.
+    fn switch_profile(&mut self, to: ProfileId) -> Result<(), StoreError>;
+    /// Durable. The unsent events set aside for profiles other than the current one, oldest
+    /// first.
+    fn set_aside(&self) -> Result<Vec<Event>, StoreError>;
 }
 
 /// Everything in memory. Good for tests and the simulator.
@@ -66,6 +79,7 @@ pub struct MemoryStore {
     queue: Vec<Event>,
     log: BTreeMap<EventId, Event>,
     cursor: Cursor,
+    set_aside: Vec<Event>,
 }
 
 impl MemoryStore {
@@ -159,5 +173,24 @@ impl SyncStore for MemoryStore {
             .filter(|e| &e.target() == target)
             .cloned()
             .collect())
+    }
+
+    fn switch_profile(&mut self, to: ProfileId) -> Result<(), StoreError> {
+        self.set_aside.append(&mut self.queue);
+        self.log.clear();
+        self.cursor = Cursor::default();
+        let (back, kept) = std::mem::take(&mut self.set_aside)
+            .into_iter()
+            .partition(|e| e.profile == to);
+        self.set_aside = kept;
+        self.queue = back;
+        for e in &self.queue {
+            self.log.insert(e.id, e.clone());
+        }
+        Ok(())
+    }
+
+    fn set_aside(&self) -> Result<Vec<Event>, StoreError> {
+        Ok(self.set_aside.clone())
     }
 }

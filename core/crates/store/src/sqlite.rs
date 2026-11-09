@@ -237,8 +237,8 @@ impl SqliteStore {
         tx.commit().map_err(failed)
     }
 
-    /// Forgets everything: the queue, the log, the cursor, the clock state and the server
-    /// binding, as one step (a sign-out, CORE-169). Freed space is overwritten with zeros,
+    /// Forgets everything: the queue, the log, the cursor, the clock state, the server
+    /// binding and the events set aside for other profiles, as one step (a sign-out, CORE-169). Freed space is overwritten with zeros,
     /// the file is rebuilt so no old page is left in it, and the write-ahead log is emptied,
     /// so nothing of what it held can be read from the files afterwards. The schema stays.
     pub fn erase_everything(&mut self) -> Result<(), StoreError> {
@@ -247,7 +247,7 @@ impl SqliteStore {
                 "PRAGMA secure_delete = ON;
                  BEGIN;
                  DELETE FROM event_queue; DELETE FROM event_log; DELETE FROM sync_cursor;
-                 DELETE FROM clock_state; DELETE FROM server_binding;
+                 DELETE FROM clock_state; DELETE FROM server_binding; DELETE FROM set_aside;
                  DELETE FROM catalogue_cache; DELETE FROM catalogue_owner;
                  COMMIT;
                  VACUUM;",
@@ -494,5 +494,52 @@ impl SyncStore for SqliteStore {
             "SELECT body FROM event_log WHERE target_kind = ?1 AND target_id = ?2 ORDER BY device, seq",
             params![kind, id],
         )
+    }
+
+    fn switch_profile(&mut self, to: ProfileId) -> Result<(), StoreError> {
+        let leaving = self.queue()?;
+        let back = self.read_events(
+            "SELECT body FROM set_aside WHERE profile = ?1 ORDER BY position",
+            [to_db(to.0)],
+        )?;
+        // Dropping the transaction on any early return rolls everything back.
+        let tx = self.conn.transaction().map_err(failed)?;
+        {
+            let mut aside = tx
+                .prepare_cached("INSERT INTO set_aside (profile, body) VALUES (?1, ?2)")
+                .map_err(failed)?;
+            for e in &leaving {
+                aside
+                    .execute(params![to_db(e.profile.0), encode(e)?])
+                    .map_err(failed)?;
+            }
+        }
+        tx.execute_batch(
+            "DELETE FROM event_queue; DELETE FROM event_log; DELETE FROM sync_cursor;",
+        )
+        .map_err(failed)?;
+        tx.execute("DELETE FROM set_aside WHERE profile = ?1", [to_db(to.0)])
+            .map_err(failed)?;
+        {
+            let mut queue = tx
+                .prepare_cached("INSERT INTO event_queue (device, seq, body) VALUES (?1, ?2, ?3)")
+                .map_err(failed)?;
+            for e in &back {
+                write_event(&tx, e)?;
+                queue
+                    .execute(params![to_db(e.id.device.0), to_db(e.id.seq), encode(e)?])
+                    .map_err(failed)?;
+            }
+        }
+        tx.execute(
+            "UPDATE server_binding SET profile = ?1 WHERE id = 1",
+            [to_db(to.0)],
+        )
+        .map_err(failed)?;
+        tx.commit().map_err(failed)
+    }
+
+    fn set_aside(&self) -> Result<Vec<Event>, StoreError> {
+        self.read_events("SELECT body FROM set_aside ORDER BY position", [])
     }
 }

@@ -426,9 +426,11 @@ pub struct EventTicket {
     pub url: String,
 }
 
-/// An ID in another catalogue. The server only reads these from local files.
+/// An ID in another catalogue. The server reads these from local files, or a person sets them with fix match.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ExternalId {
+    /// True when a person set it, or kept it by moving a file into this item: no scan changes it (SRV-055).
+    pub is_locked: bool,
     /// `imdb`, `tmdb` or `tvdb`. Clients must accept others.
     pub provider: String,
     /// The ID.

@@ -101,9 +101,11 @@ impl<S: SyncStore> SyncEngine<S> {
         let (device, clock, next_seq) = match saved {
             Some(c) => (c.device, Clock::restored(c.hlc), c.next_seq),
             None => {
-                // The clock is gone. Sort after everything this device still holds.
+                // The clock is gone. Sort after everything this device still holds, the
+                // events set aside for other profiles too.
                 let mut clock = Clock::default();
-                for e in replica.store().all_events()? {
+                let store = replica.store();
+                for e in store.all_events()?.iter().chain(&store.set_aside()?) {
                     clock.observe(e.hlc, 0);
                 }
                 let device = new_device();
@@ -127,6 +129,28 @@ impl<S: SyncStore> SyncEngine<S> {
 
     pub fn device(&self) -> DeviceId {
         self.device
+    }
+
+    /// The profile this engine writes under and accepts events for.
+    pub fn profile(&self) -> ProfileId {
+        self.config.profile
+    }
+
+    /// Moves sync to another profile (sync rules, section 19). Unsent events are set aside
+    /// under the profile each names, never sent as `to`'s; the log and the cursor start
+    /// again, since the server's arrival order is per profile; and what was set aside for
+    /// `to` is queued again. The device number, the clock and the next event number stay:
+    /// they belong to the device, so no event id is ever used twice, whatever the profile.
+    /// If the store can't make the change, nothing changes.
+    pub fn switch_profile(&mut self, to: ProfileId) -> Result<(), StoreError> {
+        self.replica.store_mut().switch_profile(to)?;
+        self.config.profile = to;
+        self.replica.rebuild(self.config.rules)
+    }
+
+    /// Unsent events set aside for profiles other than this one, oldest first.
+    pub fn set_aside(&self) -> Result<Vec<Event>, StoreError> {
+        self.replica.store().set_aside()
     }
 
     pub fn hlc(&self) -> Hlc {

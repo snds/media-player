@@ -111,31 +111,6 @@ fn start_over_is_undone_about_a_quarter_of_the_time_in_the_harsh_workload() {
     );
 }
 
-// CORE-148: rule A, the option Sean has not ruled out, is one switch away. With every
-// other shipped rule it still converges and agrees with a replay of every event. It loses
-// progress under skew, and never with perfect clocks. Start over is undone less often.
-#[test]
-fn start_over_rule_a_converges_with_every_other_shipped_rule() {
-    for name in [
-        "r1-rule-a-10min",
-        "r2-rule-a-zero-skew",
-        "r3-rule-a-hard-compaction-1y",
-    ] {
-        let t = tally(name, RUNS);
-        assert_merge_sound(name, &t);
-        assert!(
-            t.dups > 0 && t.late > 0 && t.restarts > 0 && t.purges > 0 && t.offline > 0,
-            "{name}"
-        );
-    }
-    let rule_a = tally("r1-rule-a-10min", RUNS);
-    let rule_b = tally("p1-shipped-10min", RUNS);
-    assert!(rule_a.lost_runs > 0);
-    assert_eq!(rule_b.lost_runs, 0);
-    assert!(rule_a.undone_pct() < rule_b.undone_pct() / 4.0);
-    assert_eq!(tally("r2-rule-a-zero-skew", RUNS).lost_runs, 0);
-}
-
 /// Same rows, same seeds, same numbers as the spike's saved `matrix-10000.txt`:
 /// (diverged, lost runs, undone, hidden from Continue Watching, clock-order runs).
 #[test]

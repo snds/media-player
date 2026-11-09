@@ -343,6 +343,77 @@ fn post_as(server: &RealServer, token: &str, path: &str, body: &Value) -> (u16, 
     (reply.status, value)
 }
 
+/// Sync after a profile switch against the real server (sync rules, section 19): the server
+/// refuses another profile's events, so sync has to move with the switch. The owner adds a
+/// second profile; the phone syncs as the owner, switches, syncs as the second profile, and
+/// switches back. Each profile keeps its own history on the server. `profile_switch.rs` runs
+/// the failure paths against the fake.
+#[test]
+fn a_profile_switch_moves_sync_with_it_on_the_real_server() {
+    let Some(server) = start() else {
+        return;
+    };
+    let dir = TempDir::new("real-profile-switch");
+    let phone = device_in("phone", &dir.0);
+    let owner_token = claim(&server);
+    let client = ApiClient::new(&server.url, PlainHttp::default());
+    client.set_access_token(Some(owner_token.clone()));
+    let session = client.session().unwrap();
+    let owner_profile = session.profile.id.clone();
+    let (status_code, second) = post_as(
+        &server,
+        &owner_token,
+        &format!("/api/v1/users/{}/profiles", session.user_id),
+        &json!({"name": "Second"}),
+    );
+    assert_eq!(status_code, 201, "{second}");
+    let second = second["id"].as_str().unwrap().to_owned();
+
+    use_server(&phone, &server.url, &sign_in(&server, "phone"));
+    progress(&phone, "film", 600);
+    phone.dispatch(Action::SyncNow);
+    assert_eq!(status(&phone), (0, None));
+
+    // Written while still the owner, sent before the switch leaves.
+    progress(&phone, "film", 700);
+    phone.dispatch(Action::SwitchProfile {
+        profile_id: second.clone(),
+        pin: None,
+    });
+    assert_eq!(
+        status(&phone),
+        (0, None),
+        "switched, with nothing left to send"
+    );
+    assert_eq!(
+        play(&phone, "film").position_secs,
+        0,
+        "the owner's history is gone"
+    );
+    progress(&phone, "film", 30);
+    phone.dispatch(Action::SyncNow);
+    assert_eq!(
+        status(&phone),
+        (0, None),
+        "not refused as another profile's"
+    );
+    assert_eq!(play(&phone, "film").position_secs, 30);
+
+    phone.dispatch(Action::SwitchProfile {
+        profile_id: owner_profile,
+        pin: None,
+    });
+    phone.dispatch(Action::SyncNow);
+    assert_eq!(status(&phone), (0, None));
+    assert_eq!(play(&phone, "film").position_secs, 700, "back where it was");
+
+    // Another device of the owner sees only the owner's.
+    let tv = device("tv");
+    use_server(&tv, &server.url, &sign_in(&server, "tv"));
+    tv.dispatch(Action::SyncNow);
+    assert_eq!(play(&tv, "film").position_secs, 700);
+}
+
 /// Signing in with a code against the real server (CORE-023): the TV shows the server's code,
 /// the owner approves it as the web app's page does, and the TV, polling at the server's own
 /// 5 s interval, is signed in with the refresh token in its keychain and syncs.

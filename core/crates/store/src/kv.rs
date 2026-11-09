@@ -16,11 +16,13 @@
 //! | `binding` | the server these numbers belong to, and the profile there |
 //! | `queue/<arrival>` | one unsent event, in the order it was queued |
 //! | `log/<device>/<seq>` | one event of the log |
+//! | `aside/<arrival>` | one unsent event of another profile, set aside until that profile is on again (sync rules, section 19) |
 //! | `cache-owner` | the server and profile the metadata cache's answers belong to (CORE-031) |
 //! | `cache/<profile>/<query>` | one cached catalogue answer, with its meta (CORE-031) |
 //!
-//! The two cache keys came after format 1 and changed nothing else, so they stay in it: an
-//! older build refuses them as unknown, as it would any newer entry, and starts fresh.
+//! The two cache keys and `aside/` came after format 1 and changed nothing else, so they stay
+//! in it: an older build refuses them as unknown, as it would any newer entry, and starts
+//! fresh.
 //! Numbers in keys are 20 digits, so keys sort as numbers do. A key starting `unreadable-` is
 //! a copy the host set aside after a damaged start: [`KvStore::load`] skips it, and a sign-out
 //! ([`KvStore::erase_everything`]) clears it with everything else.
@@ -49,6 +51,7 @@ const CURSOR: &str = "cursor";
 const BINDING: &str = "binding";
 const QUEUE: &str = "queue/";
 const LOG: &str = "log/";
+const ASIDE: &str = "aside/";
 const CACHE: &str = "cache/";
 const CACHE_OWNER: &str = "cache-owner";
 
@@ -130,6 +133,10 @@ fn queue_key(arrival: u64) -> String {
     format!("{QUEUE}{arrival:020}")
 }
 
+fn aside_key(arrival: u64) -> String {
+    format!("{ASIDE}{arrival:020}")
+}
+
 fn log_key(id: EventId) -> String {
     format!("{LOG}{:020}/{:020}", id.device.0, id.seq)
 }
@@ -144,6 +151,10 @@ pub struct KvStore {
     queue: Vec<(u64, Event)>,
     next_arrival: u64,
     log: BTreeMap<EventId, Event>,
+    /// Unsent events of other profiles, by arrival number, oldest first (sync rules,
+    /// section 19). Their arrival numbers are their own, apart from the queue's.
+    aside: Vec<(u64, Event)>,
+    next_aside: u64,
     /// The metadata cache's entries as saved, by key. Read only when the cache opens, so a
     /// damaged one costs the cache, never the sync state.
     cache: BTreeMap<String, String>,
@@ -188,6 +199,13 @@ impl KvStore {
                 let event: Event = parse("queued event", &value)?;
                 store.next_arrival = store.next_arrival.max(arrival + 1);
                 store.queue.push((arrival, event));
+            } else if let Some(arrival) = key.strip_prefix(ASIDE) {
+                let arrival: u64 = arrival
+                    .parse()
+                    .map_err(|_| failed(format!("a set-aside key is unreadable: {key}")))?;
+                let event: Event = parse("set-aside event", &value)?;
+                store.next_aside = store.next_aside.max(arrival + 1);
+                store.aside.push((arrival, event));
             } else if key.starts_with(CACHE) {
                 store.cache.insert(key, value);
             } else if key == CACHE_OWNER {
@@ -219,6 +237,7 @@ impl KvStore {
             return Err(failed("the device number for the server is missing"));
         }
         store.queue.sort_by_key(|(arrival, _)| *arrival);
+        store.aside.sort_by_key(|(arrival, _)| *arrival);
         Ok(store)
     }
 
@@ -228,6 +247,7 @@ impl KvStore {
             && self.binding.is_none()
             && self.queue.is_empty()
             && self.log.is_empty()
+            && self.aside.is_empty()
     }
 
     fn put(&mut self, key: &str, value: String) {
@@ -460,5 +480,50 @@ impl SyncStore for KvStore {
             .filter(|e| &e.target() == target)
             .cloned()
             .collect())
+    }
+
+    /// One set of writes, so the host writes it in one transaction.
+    fn switch_profile(&mut self, to: ProfileId) -> Result<(), StoreError> {
+        for (arrival, e) in std::mem::take(&mut self.queue) {
+            self.delete(queue_key(arrival));
+            let at = self.next_aside;
+            self.next_aside += 1;
+            self.put(&aside_key(at), json(&e));
+            self.aside.push((at, e));
+        }
+        for id in std::mem::take(&mut self.log).into_keys() {
+            self.delete(log_key(id));
+        }
+        if self.cursor != Cursor::default() {
+            self.cursor = Cursor::default();
+            self.delete(CURSOR.to_owned());
+        }
+        let (back, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.aside)
+            .into_iter()
+            .partition(|(_, e)| e.profile == to);
+        self.aside = kept;
+        for (at, e) in back {
+            self.delete(aside_key(at));
+            self.put_event(&e)?;
+            let arrival = self.next_arrival;
+            self.next_arrival += 1;
+            self.put(&queue_key(arrival), json(&e));
+            self.queue.push((arrival, e));
+        }
+        if let Some((server_url, _)) = self.binding.take() {
+            self.binding = Some((server_url.clone(), to));
+            self.put(
+                BINDING,
+                json(&SavedBinding {
+                    server_url,
+                    profile: to,
+                }),
+            );
+        }
+        Ok(())
+    }
+
+    fn set_aside(&self) -> Result<Vec<Event>, StoreError> {
+        Ok(self.aside.iter().map(|(_, e)| e.clone()).collect())
     }
 }

@@ -35,7 +35,7 @@ pub use event::{
 pub use hlc::{Clock, Hlc, MAX_REMOTE_LEAD_MS};
 pub use merge::{ItemState, ItemView, State, View};
 pub use replica::{Inserted, Replica};
-pub use rules::{ResetRule, Rules, START_OVER_RULE};
+pub use rules::{ResetRule, Rules};
 pub use server::{Ingested, PullPage, PushReply, ServerConfig, ServerLog};
 pub use session::{PlaybackSession, PlayerReport, SAVE_EVERY_MS, SessionState};
 pub use store::{ClockState, MemoryStore, StoreError, SyncStore};

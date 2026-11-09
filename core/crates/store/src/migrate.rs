@@ -91,6 +91,21 @@ pub const SCHEMA: Schema = Schema {
             ",
             down: "DROP TABLE server_binding;",
         },
+        // Sync after a profile switch (sync rules, section 19): unsent events of profiles
+        // other than the one syncing now, each under the profile it names, oldest first.
+        // Durable, like the queue they came from.
+        Migration {
+            version: 3,
+            up: "
+                CREATE TABLE set_aside (
+                    position INTEGER PRIMARY KEY AUTOINCREMENT,
+                    profile INTEGER NOT NULL,
+                    body TEXT NOT NULL
+                );
+                CREATE INDEX set_aside_profile ON set_aside (profile, position);
+            ",
+            down: "DROP TABLE set_aside;",
+        },
     ],
     // CORE-031: the metadata cache. Rebuilt, never migrated: a new version drops it and the
     // screens fetch again. `meta` is `core_store::CacheMeta` as JSON, the same form the

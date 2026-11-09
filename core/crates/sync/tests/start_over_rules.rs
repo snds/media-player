@@ -1,16 +1,15 @@
-//! CORE-148: both Start over rules from DR-52, side by side.
+//! CORE-148: the Start over rule, DR-52's rule B, which Sean chose on 2026-11-09.
 //!
-//! Rule B (`SeenPerDevice`) ships as Claude's working call. Rule A (`EarlierTimestamp`)
-//! stays one line away in `rules::START_OVER_RULE` until Sean chooses. These tests hold
-//! both rules to their own definitions, show both converge under reordering, repeats and
-//! any clock skew, and show the one way they differ: rule A can lose truly later progress,
-//! rule B never does.
+//! A reset clears, per device, only the progress the resetting device had seen. These tests
+//! hold it to its definition, show it converges under reordering, repeats, server compaction
+//! and any clock skew, and that it never loses progress that truly came after the reset.
+//! Rule A, the option not chosen, was removed with its tests; the simulator numbers that
+//! decided it are in section 3 of `core/docs/sync-rules.md`.
 
 use core_sync::rules::ResetRule;
 use core_sync::{
-    Change, DeviceId, EngineConfig, Event, EventId, Hlc, ItemId, MemoryStore, Order, Payload,
-    ProfileId, Replica, Rules, START_OVER_RULE, ServerConfig, ServerLog, SyncEngine, SyncStore,
-    UserAction,
+    Change, DeviceId, EngineConfig, Event, EventId, Hlc, ItemId, MemoryStore, Payload, ProfileId,
+    Replica, Rules, ServerConfig, ServerLog, SyncEngine, SyncStore, UserAction,
 };
 
 const PROFILE: ProfileId = ProfileId(1);
@@ -21,8 +20,7 @@ const HOUR: u64 = 60 * MIN;
 const DAY: u64 = 24 * HOUR;
 const YEAR: u64 = 365 * DAY;
 const TRIES: usize = 3000;
-const RULE_A: Rules = Rules::with_start_over(ResetRule::EarlierTimestamp);
-const RULE_B: Rules = Rules::with_start_over(ResetRule::SeenPerDevice);
+const RULE_B: Rules = Rules::SHIPPED;
 
 /// SplitMix64, so a seed gives the same run on any machine.
 struct Rng(u64);
@@ -109,20 +107,6 @@ fn progress_of(e: &Event) -> Option<u32> {
     }
 }
 
-/// Rule A by its definition: the largest progress newer than the newest reset.
-fn rule_a_by_definition(log: &[Event]) -> u32 {
-    let newest_reset: Option<Order> = log
-        .iter()
-        .filter(|e| matches!(e.change(), Some(Change::Reset { .. })))
-        .map(Event::order)
-        .max();
-    log.iter()
-        .filter(|e| newest_reset.is_none_or(|r| e.order() > r))
-        .filter_map(progress_of)
-        .max()
-        .unwrap_or(0)
-}
-
 /// Rule B by its definition: the largest progress no reset names.
 fn rule_b_by_definition(log: &[Event]) -> u32 {
     let named = |p: &Event| {
@@ -149,82 +133,40 @@ fn merged(rules: Rules, events: &[Event]) -> Replica<MemoryStore> {
 }
 
 #[test]
-fn both_rules_match_their_definition_in_any_order_with_repeats_at_any_skew() {
+fn the_rule_matches_its_definition_in_any_order_with_repeats_at_any_skew() {
     let mut rng = Rng(148);
-    for (rules, definition) in [
-        (RULE_A, rule_a_by_definition as fn(&[Event]) -> u32),
-        (RULE_B, rule_b_by_definition),
-    ] {
-        for _ in 0..TRIES {
-            let log = random_log(&mut rng);
-            let mut delivered = log.clone();
-            delivered.extend(log.iter().filter(|_| rng.chance(30)).cloned());
-            rng.shuffle(&mut delivered);
-            let a = merged(rules, &log);
-            let b = merged(rules, &delivered);
-            assert_eq!(a.state().view(), b.state().view(), "{:?}", rules.reset);
-            assert_eq!(
-                a.state().position(&film()),
-                definition(&log),
-                "{:?}",
-                rules.reset
-            );
-        }
+    for _ in 0..TRIES {
+        let log = random_log(&mut rng);
+        let mut delivered = log.clone();
+        delivered.extend(log.iter().filter(|_| rng.chance(30)).cloned());
+        rng.shuffle(&mut delivered);
+        let a = merged(RULE_B, &log);
+        let b = merged(RULE_B, &delivered);
+        assert_eq!(a.state().view(), b.state().view());
+        assert_eq!(a.state().position(&film()), rule_b_by_definition(&log));
     }
 }
 
 /// Server compaction keeps only what the summary needs. A device that starts from the
-/// compacted log must reach the same answer, under either rule.
+/// compacted log must reach the same answer.
 #[test]
-fn both_rules_survive_server_compaction() {
+fn the_rule_survives_server_compaction() {
     let mut rng = Rng(152);
-    for rules in [RULE_A, RULE_B] {
-        for _ in 0..TRIES {
-            let log = random_log(&mut rng);
-            let full = merged(rules, &log);
-            let keep = full.state().needed_events(true);
-            let compacted: Vec<Event> = log
-                .iter()
-                .filter(|e| keep.contains(&e.id))
-                .cloned()
-                .collect();
-            let from_compacted = merged(rules, &compacted);
-            assert_eq!(
-                full.state().position(&film()),
-                from_compacted.state().position(&film()),
-                "{:?}",
-                rules.reset
-            );
-        }
+    for _ in 0..TRIES {
+        let log = random_log(&mut rng);
+        let full = merged(RULE_B, &log);
+        let keep = full.state().needed_events(true);
+        let compacted: Vec<Event> = log
+            .iter()
+            .filter(|e| keep.contains(&e.id))
+            .cloned()
+            .collect();
+        let from_compacted = merged(RULE_B, &compacted);
+        assert_eq!(
+            full.state().position(&film()),
+            from_compacted.state().position(&film())
+        );
     }
-}
-
-/// Rule A's summary only keeps progress that can still decide the answer, so it stays
-/// small however long the log grows.
-#[test]
-fn rule_a_keeps_a_bounded_summary() {
-    let mut r = Replica::new(MemoryStore::new(), RULE_A);
-    for seq in 0..10_000u64 {
-        let e = Event {
-            id: EventId {
-                device: DeviceId(seq % 3),
-                seq,
-            },
-            hlc: Hlc {
-                wall_ms: T0 + seq * SEC,
-                counter: 0,
-            },
-            profile: PROFILE,
-            payload: Payload::Item {
-                item: film(),
-                change: Change::Progress {
-                    position_secs: (seq % 7200) as u32,
-                },
-            },
-        };
-        r.insert(&e).unwrap();
-    }
-    assert!(r.state().needed_events(true).len() <= 2);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -351,7 +293,7 @@ fn skews(rng: &mut Rng) -> Vec<i64> {
     v
 }
 
-// The acceptance line of CORE-148, for the rule that ships today.
+// The acceptance line of CORE-148.
 #[test]
 fn rule_b_never_loses_truly_later_progress_at_any_skew() {
     let mut rng = Rng(52);
@@ -366,34 +308,9 @@ fn rule_b_never_loses_truly_later_progress_at_any_skew() {
     }
 }
 
-// Rule A converges too, but a slow phone clock makes its later viewing look older than
-// the reset, and the reset wipes it. This is the 523-in-10,000 failure from the spike.
-#[test]
-fn rule_a_converges_but_loses_truly_later_progress_when_a_clock_runs_slow() {
-    let mut rng = Rng(53);
-    let mut lost = 0;
-    let mut kept = 0;
-    for skew in skews(&mut rng) {
-        let gap = SEC + rng.below(HOUR);
-        let o = start_over_then_truly_later_progress(RULE_A, skew, gap);
-        assert_eq!(o.tv, o.phone, "skew {skew} ms, gap {gap} ms");
-        assert_eq!(o.tv, o.server, "skew {skew} ms, gap {gap} ms");
-        assert!(o.tv == 0 || o.tv == 5400);
-        // A clock that is right, or fast, never makes later look earlier.
-        if skew >= 0 {
-            assert_eq!(o.tv, 5400, "skew {skew} ms, gap {gap} ms");
-        }
-        if o.tv == 0 { lost += 1 } else { kept += 1 }
-    }
-    assert!(lost > 100 && kept > 100, "lost {lost}, kept {kept}");
-    // The spike's seed 24, by hand: a phone 10 minutes slow, playing 9 minutes later.
-    let o = start_over_then_truly_later_progress(RULE_A, -(10 * MIN as i64), 9 * MIN);
-    assert_eq!((o.tv, o.phone, o.server), (0, 0, 0));
-}
-
 /// DR-52's own example: the phone reached 1:30:00 on a flight, before the Start over,
-/// and the TV had not heard. Rule A wipes it, so Start over sticks. Rule B keeps it, so
-/// Start over looks undone until it is pressed again.
+/// and the TV had not heard. Rule B keeps it, so Start over looks undone until it is
+/// pressed again. This is the cost Sean accepted.
 fn unseen_earlier_progress(rules: Rules, press_again: bool) -> u32 {
     let mut srv = server(rules);
     let mut tv = device(1, rules);
@@ -433,27 +350,24 @@ fn unseen_earlier_progress(rules: Rules, press_again: bool) -> u32 {
 }
 
 #[test]
-fn the_cost_of_each_rule_on_dr_52s_example() {
-    assert_eq!(unseen_earlier_progress(RULE_A, false), 0);
+fn the_cost_of_the_rule_on_dr_52s_example() {
     assert_eq!(unseen_earlier_progress(RULE_B, false), 5400);
-    // Under rule B the fix is to press Start over again: it has now seen the phone.
+    // The fix is to press Start over again: it has now seen the phone.
     assert_eq!(unseen_earlier_progress(RULE_B, true), 0);
 }
 
 // ---------------------------------------------------------------------------------------
-// The switch itself.
+// One rule everywhere.
 
 #[test]
-fn one_setting_picks_the_rule_everywhere() {
-    assert_eq!(Rules::SHIPPED.reset, START_OVER_RULE);
-    assert_eq!(EngineConfig::new(PROFILE).rules.reset, START_OVER_RULE);
-    assert_eq!(ServerConfig::default().rules.reset, START_OVER_RULE);
+fn every_device_and_the_server_use_rule_b() {
+    assert_eq!(Rules::SHIPPED.reset, ResetRule::SeenPerDevice);
     assert_eq!(
-        Rules::with_start_over(START_OVER_RULE),
-        Rules::SHIPPED,
-        "only the reset rule may differ between the two options"
+        EngineConfig::new(PROFILE).rules.reset,
+        ResetRule::SeenPerDevice
     );
-    // CORE-148 is still open. If Sean chooses rule A, change START_OVER_RULE, section 3 of
-    // core/docs/sync-rules.md, the expected numbers in core/sim, and this line together.
-    assert_eq!(START_OVER_RULE, ResetRule::SeenPerDevice);
+    assert_eq!(
+        ServerConfig::default().rules.reset,
+        ResetRule::SeenPerDevice
+    );
 }

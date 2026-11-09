@@ -39,11 +39,11 @@ fn seeds(ci_default: u64) -> std::ops::Range<u64> {
     first..first + env_or("CORE_SIM_STORE_RUNS", ci_default)
 }
 
-/// Every row that ships, and the rule-A rows that are one switch away.
+/// Every row that ships.
 fn rows() -> Vec<Config> {
     let rows: Vec<Config> = scenario::matrix()
         .into_iter()
-        .filter(|c| c.name.starts_with('p') || c.name.starts_with('r'))
+        .filter(|c| c.name.starts_with('p'))
         .collect();
     assert!(rows.iter().any(|c| c.sign_out_pct > 0), "a row signs out");
     rows

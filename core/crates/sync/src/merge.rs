@@ -71,10 +71,10 @@ pub struct ItemState {
     removed: Option<Order>,
     last_progress: Option<Order>,
     plays: u32,
-    /// Rule A only (`ResetRule::EarlierTimestamp`). Progress newer than the newest reset
-    /// that can still decide the position: oldest first, positions strictly falling.
-    /// An event is left out when a newer one has an equal or larger position, because any
-    /// reset that spares the older one spares the newer one too. Kept empty under rule B.
+    /// Rejected rule A only (`ResetRule::EarlierTimestamp`, for the simulator's spike rows).
+    /// Progress newer than the newest reset that can still decide the position: oldest
+    /// first, positions strictly falling.
+    #[cfg(feature = "rule-variants")]
     since_reset: Vec<Written<u32>>,
     #[cfg(feature = "rule-variants")]
     last_written_position: Option<Written<u32>>,
@@ -117,7 +117,9 @@ impl ItemState {
         );
     }
 
-    /// Rule A: keep `position_secs` if no reset is newer and no newer progress is as large.
+    /// Rejected rule A: keep `position_secs` if no reset is newer and no newer progress is
+    /// as large.
+    #[cfg(feature = "rule-variants")]
     fn add_since_reset(&mut self, order: Order, position_secs: u32) {
         if self.newest_reset.is_some_and(|r| order < r) {
             return;
@@ -167,6 +169,7 @@ impl ItemState {
                 let known = self.seen.entry(e.id.device).or_insert(e.id.seq);
                 *known = (*known).max(e.id.seq);
                 self.add_mark(e.id, *position_secs);
+                #[cfg(feature = "rule-variants")]
                 if rules.reset == ResetRule::EarlierTimestamp {
                     self.add_since_reset(order, *position_secs);
                 }
@@ -177,7 +180,8 @@ impl ItemState {
                 self.apply_reset(e.id, seen);
                 if self.newest_reset.is_none_or(|r| order > r) {
                     self.newest_reset = Some(order);
-                    // Rule A: everything older than the newest reset is gone for good.
+                    // Rejected rule A: everything older than the newest reset is gone.
+                    #[cfg(feature = "rule-variants")]
                     self.since_reset.retain(|w| w.order > order);
                 }
                 #[cfg(feature = "rule-variants")]
@@ -200,6 +204,7 @@ impl ItemState {
             #[cfg(feature = "rule-variants")]
             (ProgressRule::LastWriterWins, _) => self.last_written_position.map_or(0, |w| w.value),
             // Positions fall from oldest to newest, so the first is the largest.
+            #[cfg(feature = "rule-variants")]
             (ProgressRule::MaxPosition, ResetRule::EarlierTimestamp) => {
                 self.since_reset.first().map_or(0, |w| w.value)
             }
@@ -236,6 +241,7 @@ impl ItemState {
                     }));
                 }
             }
+            #[cfg(feature = "rule-variants")]
             ResetRule::EarlierTimestamp => {
                 keep.extend(self.since_reset.iter().map(|w| w.order.id));
             }
