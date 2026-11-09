@@ -229,6 +229,9 @@ fn sample_body(method: &str, path: &str) -> Option<Value> {
         "/api/v1/libraries" => json!({"name": "x", "folders": ["/x"]}),
         "/api/v1/libraries/{library_id}" => json!({"name": "x"}),
         "/api/v1/libraries/{library_id}/folders" => json!({"path": "/x"}),
+        "/api/v1/items/{item_id}/fix-match" | "/api/v1/items/{item_id}/fix-match/preview" => {
+            json!({"action": "edit", "title": "x"})
+        }
         "/api/v1/users" => json!({"username": "new", "role": "guest", "password": PASSWORD}),
         "/api/v1/users/{user_id}" => json!({"is_disabled": true}),
         "/api/v1/users/{user_id}/profiles" => json!({"name": "x"}),
@@ -1056,6 +1059,95 @@ async fn each_role_reads_only_the_items_its_libraries_and_ceiling_allow() {
                 }
             }
         }
+    }
+}
+
+/// SRV-055, walked with a real item, since the walk above uses made-up IDs, where a 404 also counts.
+/// Fix match needs `ManageLibraries`: every role without it, a paired TV and a child included, is
+/// refused with 403 on an item it can read, and nothing changes; an admin and the owner get through.
+#[tokio::test]
+async fn only_roles_that_manage_libraries_reach_fix_match() {
+    let app = app().await;
+    let library = app.create_library("Films", &app.media).await;
+    let film = rated_item(&app, &library, "for-all", Some(0)).await;
+    let (_, _, session) = app.call("GET", "/api/v1/auth/session", None, true).await;
+    let profile = session["profile"]["id"].as_str().unwrap().to_owned();
+    let tv = app.pair(&owner_token(&app), &profile, false).await;
+    let child = {
+        let (tokens, _) = app.user("parent", "member").await;
+        let parent_id = app.principal(&tokens).await.user_id.clone();
+        let (status, _, child) = app
+            .send(
+                "POST",
+                &format!("/api/v1/users/{parent_id}/profiles"),
+                Some(json!({"name": "Mia", "is_child": true, "rating_ceiling_age": 10})),
+                Some(token(&tokens)),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{child}");
+        app.pair(token(&tokens), child["id"].as_str().unwrap(), false)
+            .await
+    };
+    let calls = |title: &str| {
+        let body = json!({"action": "edit", "title": title});
+        [
+            (
+                "GET",
+                format!("/api/v1/items/{film}/match-candidates"),
+                None,
+            ),
+            (
+                "POST",
+                format!("/api/v1/items/{film}/fix-match/preview"),
+                Some(body.clone()),
+            ),
+            (
+                "POST",
+                format!("/api/v1/items/{film}/fix-match"),
+                Some(body),
+            ),
+        ]
+    };
+    let mut refused = vec![
+        ("tv", token(&tv).to_owned()),
+        ("child", token(&child).to_owned()),
+    ];
+    for role in ["curator", "member", "guest"] {
+        let (tokens, _) = app.user(&format!("a-{role}"), role).await;
+        refused.push((role, token(&tokens).to_owned()));
+    }
+    for (who, bearer) in &refused {
+        // Each of them may read the item, so a refusal here is the role's, not a hidden item's.
+        if ["curator", "member", "tv"].contains(who) {
+            let (status, _, body) = app
+                .send("GET", &format!("/api/v1/items/{film}"), None, Some(bearer))
+                .await;
+            assert_eq!(status, StatusCode::OK, "{who} reads it: {body}");
+        }
+        for (method, uri, body) in calls(who) {
+            let (status, _, problem) = app.send(method, &uri, body, Some(bearer)).await;
+            assert_eq!(
+                status,
+                StatusCode::FORBIDDEN,
+                "{who} {method} {uri}: {problem}"
+            );
+            assert_eq!(problem["code"], "AUTH.FORBIDDEN");
+        }
+    }
+    let (_, _, item) = app.get(&format!("/api/v1/items/{film}")).await;
+    assert_eq!(item["title"], "for-all", "nothing changed");
+
+    let (admin, _) = app.user("a-admin", "admin").await;
+    for (who, bearer) in [
+        ("admin", token(&admin).to_owned()),
+        ("owner", owner_token(&app)),
+    ] {
+        for (method, uri, body) in calls(who) {
+            let (status, _, answer) = app.send(method, &uri, body, Some(&bearer)).await;
+            assert_eq!(status, StatusCode::OK, "{who} {method} {uri}: {answer}");
+        }
+        let (_, _, item) = app.get(&format!("/api/v1/items/{film}")).await;
+        assert_eq!(item["title"], who);
     }
 }
 

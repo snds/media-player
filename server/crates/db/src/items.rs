@@ -405,6 +405,8 @@ pub struct ItemFieldRow {
 pub struct ExternalIdRow {
     pub provider: String,
     pub value: String,
+    /// A person set it, or kept it when moving a file here (SRV-055). No scan changes it.
+    pub is_locked: i64,
 }
 
 /// A person's change to one field. It locks the field, so no scan changes it again.
@@ -450,13 +452,13 @@ struct FieldState {
 }
 
 /// A value of any field, as one write takes it.
-enum FieldValue<'a> {
+pub(crate) enum FieldValue<'a> {
     Text(Option<&'a str>),
     Number(Option<i64>),
     Rating(Option<&'a ContentRating>),
 }
 
-fn full_key(kind: ItemKind, parent: Option<&str>, key: &str) -> String {
+pub(crate) fn full_key(kind: ItemKind, parent: Option<&str>, key: &str) -> String {
     format!("{}|{}|{key}", kind.as_str(), parent.unwrap_or(""))
 }
 
@@ -887,15 +889,16 @@ impl Db {
     /// An item's IDs in other catalogues.
     pub async fn item_external_ids(&self, item_id: &str) -> Result<Vec<ExternalIdRow>, DbError> {
         Ok(sqlx::query_as::<_, ExternalIdRow>(
-            "SELECT provider, value FROM item_external_ids WHERE item_id = $1 ORDER BY provider",
+            "SELECT provider, value, is_locked FROM item_external_ids WHERE item_id = $1
+             ORDER BY provider",
         )
         .bind(item_id)
         .fetch_all(&self.pool)
         .await?)
     }
 
-    /// Sets one field by hand and locks it (SRV-054). Returns whether the item exists. The edit
-    /// API that calls this comes with SRV-055 and SRV-056.
+    /// Sets one field by hand and locks it (SRV-054). Returns whether the item exists. Fix match
+    /// (SRV-055, [`Db::fix_match`]) sets title and year the same way.
     pub async fn lock_item_field(&self, item_id: &str, edit: &ItemEdit) -> Result<bool, DbError> {
         let mut tx = self.pool.begin().await?;
         let value = match edit {
@@ -1494,10 +1497,12 @@ async fn update_fields(
         .execute(&mut **tx)
         .await?;
     }
+    // An ID a person set or kept stays (SRV-055).
     for (provider, value) in &facts.external_ids {
         sqlx::query(
             "INSERT INTO item_external_ids (item_id, provider, value) VALUES ($1, $2, $3)
-             ON CONFLICT (item_id, provider) DO UPDATE SET value = excluded.value",
+             ON CONFLICT (item_id, provider) DO UPDATE SET value = excluded.value
+             WHERE item_external_ids.is_locked = 0",
         )
         .bind(item_id)
         .bind(provider.as_str())
@@ -1509,7 +1514,7 @@ async fn update_fields(
 }
 
 /// Writes one field's value. Returns whether the item exists.
-async fn write_field(
+pub(crate) async fn write_field(
     tx: &mut Transaction<'static, Any>,
     item_id: &str,
     field: ItemField,
@@ -1544,7 +1549,7 @@ async fn write_field(
     Ok(done.rows_affected() == 1)
 }
 
-async fn mark_field(
+pub(crate) async fn mark_field(
     tx: &mut Transaction<'static, Any>,
     item_id: &str,
     field: ItemField,

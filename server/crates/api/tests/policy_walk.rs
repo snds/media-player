@@ -98,6 +98,9 @@ fn decision(operation: &str) -> Option<Decision> {
         | "add_library_folder"
         | "remove_library_folder"
         | "start_library_scan"
+        | "list_match_candidates"
+        | "preview_fix_match"
+        | "apply_fix_match"
         | "list_pairing_requests"
         | "approve_pairing_request"
         | "deny_pairing_request"
@@ -591,6 +594,7 @@ fn sample_body(operation: &str, file_id: &str) -> Option<Value> {
         "create_library" => json!({"name": "x", "folders": ["/x"]}),
         "update_library" => json!({"name": "x"}),
         "add_library_folder" => json!({"path": "/x"}),
+        "preview_fix_match" | "apply_fix_match" => json!({"action": "edit", "title": "x"}),
         "create_user" => json!({"username": "new", "role": "guest", "password": PASSWORD}),
         "update_user" => json!({"is_disabled": true}),
         "create_user_profile" => json!({"name": "x"}),

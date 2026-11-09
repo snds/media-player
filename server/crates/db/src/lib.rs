@@ -16,6 +16,7 @@ mod audit;
 mod config_overrides;
 mod device_codes;
 mod files;
+mod fix_match;
 mod home;
 mod identity;
 mod items;
@@ -31,6 +32,10 @@ pub use audit::{AuditRow, NewAudit};
 pub use device_codes::{DeviceCodeRow, LanRequest, NewDeviceCode};
 pub use files::{
     FileMove, FileRow, FileState, MoveCandidate, NewStream, PlayableFile, ProbedFile, StreamRow,
+};
+pub use fix_match::{
+    CandidateSearch, FixAction, FixMatch, FixMatchError, FixMatchOutcome, FixedItem, HandSet,
+    HistoryChoice, ItemOutcome, ItemSnapshot, MatchCandidate, MovedFile,
 };
 pub use home::{ContinueRow, WatchState};
 pub use items::{

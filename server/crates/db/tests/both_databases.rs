@@ -3,10 +3,11 @@
 //! refuses any database whose name doesn't contain `test`.
 
 use mp_db::{
-    ContentFilter, ContentRating, Db, DbError, FieldSource, FileMatch, FileRating, FolderRemoval,
-    ItemEdit, ItemFacts, ItemField, LanRequest, LibraryFilter, MatchTarget, NewDeviceCode,
-    NewFolder, NewJob, NewLibrary, NewStream, ProbedFile, SearchKind, SearchQuery, Sourced,
-    WatchState, now_ms,
+    CandidateSearch, ContentFilter, ContentRating, Db, DbError, FieldSource, FileMatch, FileRating,
+    FixAction, FixMatch, FixMatchError, FolderRemoval, HandSet, HistoryChoice, ItemEdit, ItemFacts,
+    ItemField, ItemOutcome, LanRequest, LibraryFilter, MatchTarget, NewDeviceCode, NewFolder,
+    NewJob, NewLibrary, NewStream, ProbedFile, SearchKind, SearchQuery, Sourced, WatchState,
+    now_ms,
 };
 
 async fn exercise(db: &Db) {
@@ -307,6 +308,7 @@ async fn exercise(db: &Db) {
     library_management(db).await;
     names_alone_dont_join_films_named_apart(db).await;
     ids_part_films_of_one_title(db).await;
+    fixed_by_hand(db).await;
     pairing_queue(db).await;
     one_ceiling_rule(db).await;
 
@@ -1791,6 +1793,164 @@ async fn ids_part_films_of_one_title(db: &Db) {
         (ids[0].provider.as_str(), ids[0].value.as_str()),
         ("tmdb", "2")
     );
+}
+
+/// Fix match by hand (SRV-055), its SQL on both databases: a preview that changes nothing, a split
+/// with each history choice, a move that empties and removes an item, the refusal that keeps
+/// history from being hidden, locked IDs a scan's match can't change, and candidates.
+async fn fixed_by_hand(db: &Db) {
+    let lib = db
+        .create_library(NewLibrary {
+            name: "Fixes".into(),
+            content_type: "movies".into(),
+            folders: vec![new_folder("/fixes")],
+        })
+        .await
+        .unwrap();
+    let l = lib.id.as_str();
+    let f = db.library_folders(l).await.unwrap().remove(0).id;
+    let path = |n: &str| format!("Harbor Light (2001) {n}.mkv");
+    let (a, film) = add_printed(db, l, &f, &path("a"), "fp:fa", harbor(&[])).await;
+    let (b, same) = add_printed(db, l, &f, &path("b"), "fp:fb", harbor(&[])).await;
+    let (c, also) = add_printed(db, l, &f, &path("c"), "fp:fc", harbor(&[])).await;
+    assert_eq!(
+        (same.as_str(), also.as_str()),
+        (film.as_str(), film.as_str())
+    );
+    let mut log = db.sync_write(MANAGE_PROFILE + 1).await.unwrap();
+    log.put_watch_state(
+        &film,
+        &WatchState {
+            position_secs: 300,
+            is_watched: 0,
+            in_continue: 1,
+            plays: 0,
+            last_progress_ms: Some(1),
+            last_activity_ms: 1,
+        },
+    )
+    .await
+    .unwrap();
+    log.commit().await.unwrap();
+    let split = |files: &[&str], history| FixMatch {
+        action: FixAction::Split {
+            file_ids: files.iter().map(|f| f.to_string()).collect(),
+            history,
+        },
+        set: HandSet {
+            title: Some("Harbor Night".into()),
+            year: Some(2003),
+            external_ids: vec![("tmdb".into(), "77".into())],
+        },
+    };
+
+    let preview = db
+        .fix_match(&film, &split(&[&c], HistoryChoice::Stays), false)
+        .await
+        .unwrap();
+    assert_eq!(preview.items[1].outcome, ItemOutcome::Created);
+    assert_eq!(
+        db.item_files(&film, 10).await.unwrap().len(),
+        3,
+        "rolled back"
+    );
+    assert_eq!(db.library_item_count(l).await.unwrap(), 1);
+
+    let done = db
+        .fix_match(&film, &split(&[&c], HistoryChoice::Stays), true)
+        .await
+        .unwrap();
+    let night = done.items[1].id.clone();
+    let row = db.item(&night).await.unwrap().unwrap();
+    assert_eq!((row.title.as_str(), row.year), ("Harbor Night", Some(2003)));
+    assert_eq!(row.match_source, "manual");
+    let kept = done.items[0].after.as_ref().unwrap();
+    assert_eq!(kept.file_ids.len(), 2);
+    assert_eq!(kept.watch_history_profiles, 1);
+    let state_of = |file: &str| {
+        let file = file.to_owned();
+        async move {
+            sqlx::query_scalar::<_, Option<String>>(
+                "SELECT match_signature FROM media_files WHERE id = $1",
+            )
+            .bind(file)
+            .fetch_one(db.pool())
+            .await
+            .unwrap()
+        }
+    };
+    assert_eq!(state_of(&a).await, None, "read again by the next scan");
+
+    // A scan's match can't change the locked ID; a file it joins keeps the item it has.
+    let mut wrong = match harbor(&[("tmdb", "99")]) {
+        MatchTarget::Movie(f) => f,
+        _ => unreachable!(),
+    };
+    wrong.title = Sourced::new("Harbor Light".into(), FieldSource::Nfo);
+    db.apply_file_match(&file_match(&c, l, MatchTarget::Movie(wrong)))
+        .await
+        .unwrap();
+    let ids = db.item_external_ids(&night).await.unwrap();
+    assert_eq!(
+        ids.iter()
+            .map(|i| (i.provider.as_str(), i.value.as_str(), i.is_locked))
+            .collect::<Vec<_>>(),
+        [("tmdb", "77", 1)]
+    );
+    let row = db.item(&night).await.unwrap().unwrap();
+    assert_eq!(row.title, "Harbor Night", "locked");
+
+    // The other choice: the split file keeps the ID, and the history with it.
+    let moves = db
+        .fix_match(&film, &split(&[&b], HistoryChoice::Moves), true)
+        .await
+        .unwrap();
+    let other = moves.items[1].id.clone();
+    assert_eq!(db.item_files(&film, 10).await.unwrap()[0].id, b);
+    assert_eq!(db.item_files(&other, 10).await.unwrap()[0].id, a);
+
+    // A move that would hide the history is refused; one that empties an item with none removes it.
+    let to_night = |file: &str| FixMatch {
+        action: FixAction::Move {
+            file_ids: vec![file.to_owned()],
+            target_id: night.clone(),
+        },
+        set: HandSet::default(),
+    };
+    assert!(matches!(
+        db.fix_match(&film, &to_night(&b), true).await,
+        Err(FixMatchError::HistoryWouldBeHidden { profiles: 1 })
+    ));
+    let moved = db.fix_match(&other, &to_night(&a), true).await.unwrap();
+    assert_eq!(moved.items[0].outcome, ItemOutcome::Removed);
+    assert!(db.item(&other).await.unwrap().is_none());
+    assert_eq!(db.item_files(&night, 10).await.unwrap().len(), 2);
+
+    // Candidates: by ID, and by title words and year, never the item itself.
+    let film_row = db.item(&film).await.unwrap().unwrap();
+    let all = ContentFilter::from(LibraryFilter::All);
+    let by_id = CandidateSearch {
+        external_ids: vec![("tmdb".into(), "77".into())],
+        ..Default::default()
+    };
+    let found = db
+        .match_candidates(&film_row, &by_id, all, 20)
+        .await
+        .unwrap();
+    assert_eq!(found.len(), 1);
+    assert!(found[0].same_id && found[0].item.id == night && found[0].file_count == 2);
+    let by_words = CandidateSearch {
+        words: SearchQuery::parse("harbor night"),
+        year: Some(2003),
+        ..Default::default()
+    };
+    let found = db
+        .match_candidates(&film_row, &by_words, all, 20)
+        .await
+        .unwrap();
+    assert_eq!(found[0].item.id, night);
+    assert!(found[0].same_year && found[0].title_score > 0.9);
+    assert!(found.iter().all(|c| c.item.id != film));
 }
 
 /// The admin queue of devices asking to pair from the local network (SRV-039).
