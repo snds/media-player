@@ -74,6 +74,7 @@ fn decision(operation: &str) -> Option<Decision> {
         | "get_media_segment"
         | "get_media_stream"
         | "get_media_stream_status"
+        | "get_media_subtitle"
         | "stop_playback_session"
         | "report_playback_progress"
         | "send_playback_command"
@@ -694,6 +695,7 @@ fn requests_for(w: &World, operation: &str, path: &str, method: &str) -> Vec<Req
     uris = expand(uris, "job_id", &["job_x".to_owned()]);
     uris = expand(uris, "folder_id", &["fld_x".to_owned()]);
     uris = expand(uris, "file", &["00000.m4s".to_owned()]);
+    uris = expand(uris, "subtitle", &["0.vtt".to_owned()]);
 
     // Queries that name things.
     match operation {
@@ -1067,7 +1069,8 @@ async fn outside_its_time_window_a_child_reaches_no_content_through_any_route() 
                     method: "GET".into(),
                     uri: path
                         .replace("{session_id}", &own_session)
-                        .replace("{file}", "00000.m4s"),
+                        .replace("{file}", "00000.m4s")
+                        .replace("{subtitle}", "0.vtt"),
                     body: None,
                 });
             }

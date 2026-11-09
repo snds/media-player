@@ -39,6 +39,7 @@ mod refresh_cookie;
 mod remote;
 mod resources;
 mod routes;
+mod subtitles;
 mod web_app;
 
 pub use authn::SetupGate;
@@ -260,6 +261,7 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(routes::media::get_media_segment))
         .routes(routes!(routes::media::get_media_stream))
         .routes(routes!(routes::media::get_media_stream_status))
+        .routes(routes!(routes::media::get_media_subtitle))
         .routes(routes!(routes::media::get_media_session_file))
         .routes(routes!(routes::media::get_media_file))
         .routes(routes!(routes::media::stop_playback_session))

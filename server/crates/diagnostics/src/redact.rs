@@ -86,6 +86,7 @@ pub const MEDIA_ROUTE_PATTERNS: &[&str] = &[
     "/media/sessions/{session_id}/seg/{file}",
     "/media/sessions/{session_id}/stream.mkv",
     "/media/sessions/{session_id}/stream/status",
+    "/media/sessions/{session_id}/subtitles/{subtitle}",
     "/media/sessions/{session_id}/file",
     "/media/files/{file_id}",
 ];

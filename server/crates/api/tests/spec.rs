@@ -45,6 +45,8 @@ const ONLY_IN_THE_API: &[(&str, &str)] = &[
     // may control what.
     ("post", "/api/v1/playback/sessions/{session_id}/commands"),
     ("post", "/api/v1/playback/sessions/{session_id}/handoff"),
+    // SRV-100: a session's subtitles as WebVTT. The server makes them itself, not FFmpeg's session.
+    ("get", "/media/sessions/{session_id}/subtitles/{subtitle}"),
 ];
 /// The answers a player gets on those routes as a plain status code, because it can't read a problem
 /// document (style guide section 10). The other errors, sign-in above all, stay problem documents.
@@ -269,8 +271,8 @@ fn only_media_gets_take_a_signed_link() {
         assert_eq!(takes_a_link, media_get, "{method} {path}");
         seen += usize::from(takes_a_link);
     }
-    // The router's routes but stopping, which is six, and direct play's file. Not the download.
-    assert_eq!(seen, 7);
+    // The router's routes but stopping, which is six, direct play's file and the subtitles. Not the download.
+    assert_eq!(seen, 8);
     assert_eq!(
         Route::ALL.len(),
         7,

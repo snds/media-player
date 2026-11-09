@@ -908,3 +908,123 @@ async fn an_unplugged_folder_does_not_hand_its_files_to_another_folder() {
     let in_second = file_in(&fx, &second, "a.mkv").await.unwrap();
     assert_ne!(in_second.id, a.id);
 }
+
+// Subtitle files beside a film (SRV-100).
+
+type Stored = (String, String, Option<String>, bool, bool);
+
+/// What's stored for a file's subtitle files: path, format, language and the two flags.
+async fn subtitles_of(fx: &Fixture, file_id: &str) -> Vec<Stored> {
+    fx.db
+        .subtitle_sidecars(file_id)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|s| {
+            (
+                s.relative_path,
+                s.format,
+                s.language,
+                s.is_forced,
+                s.is_hearing_impaired,
+            )
+        })
+        .collect()
+}
+
+fn sub(path: &str, format: &str, language: Option<&str>, forced: bool, hi: bool) -> Stored {
+    (
+        path.into(),
+        format.into(),
+        language.map(Into::into),
+        forced,
+        hi,
+    )
+}
+
+#[tokio::test]
+async fn subtitle_files_beside_a_film_are_found_and_kept_in_step_through_rescans_and_moves() {
+    let fx = fixture_at(None).await;
+    write_unique(&fx.root, "Films/Harbour/Harbour.mkv");
+    write_unique(&fx.root, "Films/Harbour/Harbour.en.srt");
+    write_unique(&fx.root, "Films/Harbour/Harbour.fr.forced.ass");
+    write_unique(&fx.root, "Films/Harbour/Other.en.srt");
+    let summary = run(&fx, Arc::new(FakeProbe::default()), &settings(2, 2))
+        .await
+        .unwrap();
+    assert_eq!(summary.files_seen, 1, "subtitle files aren't media files");
+    let film = file_at(&fx, "Films/Harbour/Harbour.mkv").await.unwrap();
+    let first = vec![
+        sub(
+            "Films/Harbour/Harbour.en.srt",
+            "srt",
+            Some("en"),
+            false,
+            false,
+        ),
+        sub(
+            "Films/Harbour/Harbour.fr.forced.ass",
+            "ass",
+            Some("fr"),
+            true,
+            false,
+        ),
+    ];
+    assert_eq!(subtitles_of(&fx, &film.id).await, first);
+
+    // A rescan of the unchanged film keeps them.
+    let summary = run(&fx, Arc::new(FakeProbe::default()), &settings(2, 2))
+        .await
+        .unwrap();
+    assert_eq!((summary.unchanged, summary.probed), (1, 0));
+    assert_eq!(subtitles_of(&fx, &film.id).await, first);
+
+    // One goes and one comes, beside the same unchanged film.
+    std::fs::remove_file(fx.root.join("Films/Harbour/Harbour.fr.forced.ass")).unwrap();
+    write_unique(&fx.root, "Films/Harbour/Harbour.de.sdh.vtt");
+    run(&fx, Arc::new(FakeProbe::default()), &settings(2, 2))
+        .await
+        .unwrap();
+    assert_eq!(
+        subtitles_of(&fx, &film.id).await,
+        [
+            sub(
+                "Films/Harbour/Harbour.de.sdh.vtt",
+                "webvtt",
+                Some("de"),
+                false,
+                true
+            ),
+            sub(
+                "Films/Harbour/Harbour.en.srt",
+                "srt",
+                Some("en"),
+                false,
+                false
+            ),
+        ]
+    );
+
+    // The film moves with one of its subtitles. It keeps its ID, and its subtitles are the ones beside
+    // it now.
+    std::fs::create_dir_all(fx.root.join("Moved")).unwrap();
+    std::fs::rename(
+        fx.root.join("Films/Harbour/Harbour.mkv"),
+        fx.root.join("Moved/Harbour.mkv"),
+    )
+    .unwrap();
+    std::fs::rename(
+        fx.root.join("Films/Harbour/Harbour.en.srt"),
+        fx.root.join("Moved/Harbour.en.srt"),
+    )
+    .unwrap();
+    let summary = run(&fx, Arc::new(FakeProbe::default()), &settings(2, 2))
+        .await
+        .unwrap();
+    assert_eq!(summary.moved, 1, "{summary:?}");
+    assert_eq!(file_at(&fx, "Moved/Harbour.mkv").await.unwrap().id, film.id);
+    assert_eq!(
+        subtitles_of(&fx, &film.id).await,
+        [sub("Moved/Harbour.en.srt", "srt", Some("en"), false, false)]
+    );
+}

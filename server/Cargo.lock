@@ -1158,6 +1158,7 @@ dependencies = [
  "mp-metadata",
  "mp-net",
  "mp-scanner",
+ "mp-subtitles",
  "mp-sync",
  "mp-transcode",
  "serde",

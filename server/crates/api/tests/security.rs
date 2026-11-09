@@ -314,7 +314,8 @@ fn operations_on(
                 .replace("{session_id}", session_id)
                 .replace("{file_id}", "file_x")
                 .replace("{item_id}", "itm_x")
-                .replace("{file}", "00000.m4s");
+                .replace("{file}", "00000.m4s")
+                .replace("{subtitle}", "0.vtt");
             out.push((
                 op["operationId"].as_str().unwrap().to_string(),
                 method.clone(),
@@ -422,8 +423,8 @@ async fn no_refused_caller_reaches_any_signed_in_route() {
     let media_routes = walk.iter().filter(|(_, _, both)| both.contains("/media/"));
     assert_eq!(
         media_routes.count(),
-        16,
-        "eight routes, with GET and HEAD each"
+        18,
+        "nine routes, with GET and HEAD each"
     );
 
     // No token from the URL counts, even a good one, and even where a signed link goes.
@@ -649,6 +650,7 @@ async fn cant_fetch_its_media(app: &App, session: &str, bearer: &str, who: &str)
         format!("/media/sessions/{session}/seg/00000.m4s"),
         format!("/media/sessions/{session}/stream.mkv"),
         format!("/media/sessions/{session}/stream/status"),
+        format!("/media/sessions/{session}/subtitles/0.vtt"),
     ] {
         for method in ["GET", "HEAD"] {
             let (status, headers, body) = app.send(method, &uri, None, Some(bearer)).await;

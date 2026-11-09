@@ -319,6 +319,81 @@ pub(crate) async fn get_media_segment(
     }
 }
 
+/// Get one of a session's subtitle tracks as WebVTT (SRV-100).
+///
+/// `subtitle` is a subtitle's `id` from the start's answer, with `.vtt` after it, as its `url` has it. Any
+/// text track comes as WebVTT: a file beside the film is read, and a track inside it is pulled out by
+/// FFmpeg, then each is converted. SubStation Alpha's styling is dropped. Who may fetch it is who may
+/// fetch the session's other routes, checked the same way on every request, so a profile that can no
+/// longer reach the film gets a plain 404, as for a session that doesn't exist. A track the server can't
+/// give gets a problem document saying why, since the app reads these, not only a player.
+#[utoipa::path(
+    get,
+    path = "/media/sessions/{session_id}/subtitles/{subtitle}",
+    operation_id = "get_media_subtitle",
+    tag = "media",
+    security(("access_token" = []), ("media_link" = [])),
+    params(
+        ("session_id" = String, Path, description = "The session"),
+        ("subtitle" = String, Path, description = "The subtitle's `id`, then `.vtt`, such as `3.vtt`"),
+    ),
+    responses(
+        (status = 200, description = "The subtitles as WebVTT", body = String, content_type = "text/vtt"),
+        (status = 401, description = "Not signed in, or the link is wrong, has run out, or is for a device that was signed out", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "This profile has no such session, or the session no such subtitle. No body"),
+        (status = 409, description = "This track can't be given as WebVTT, and `code` says why: `SUBTITLE.IMAGE_ONLY` for picture subtitles (PGS, VobSub, DVB), `SUBTITLE.UNREADABLE` for one that couldn't be read, pulled out or converted", body = Problem, content_type = "application/problem+json"),
+        (status = 500, description = "Something failed on the server. No body"),
+    )
+)]
+pub(crate) async fn get_media_subtitle(
+    MediaCaller {
+        principal: caller, ..
+    }: MediaCaller,
+    State(state): State<AppState>,
+    Path((session_id, subtitle)): Path<(String, String)>,
+) -> Response {
+    let Some(id) = subtitle
+        .strip_suffix(".vtt")
+        .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        .and_then(|n| n.parse::<u32>().ok())
+    else {
+        return no_such_session();
+    };
+    let Some((Some(file_id), offer)) = state.playback.subtitle_of(&session_id, &caller, id) else {
+        return no_such_session();
+    };
+    let file = match reachable_file(&state.db, &caller, &file_id).await {
+        Ok(Some(file)) => file,
+        Ok(None) => return no_such_session(),
+        Err(error) => {
+            tracing::error!(%error, "couldn't check a session's file is still reachable");
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+    };
+    match crate::subtitles::webvtt_of(&state.playback, &file, &offer).await {
+        Ok(text) => (
+            [
+                (header::CONTENT_TYPE, "text/vtt; charset=utf-8"),
+                (header::CACHE_CONTROL, "no-store"),
+            ],
+            text,
+        )
+            .into_response(),
+        Err(crate::subtitles::Refusal::ImageOnly) => ApiError::new(
+            StatusCode::CONFLICT,
+            "SUBTITLE.IMAGE_ONLY",
+            "These subtitles are pictures, which can't be turned into text. Pick another track, or a device that shows them.",
+        )
+        .into_response(),
+        Err(crate::subtitles::Refusal::Unreadable) => ApiError::new(
+            StatusCode::CONFLICT,
+            "SUBTITLE.UNREADABLE",
+            "These subtitles couldn't be read. Pick another track.",
+        )
+        .into_response(),
+    }
+}
+
 /// Where a stream starts.
 #[derive(Debug, Deserialize)]
 pub(crate) struct StreamQuery {

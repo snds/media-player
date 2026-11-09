@@ -6881,6 +6881,82 @@
           }
         ]
       }
+    },
+    "/media/sessions/{session_id}/subtitles/{subtitle}": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "Get one of a session's subtitle tracks as WebVTT (SRV-100).",
+        "description": "`subtitle` is a subtitle's `id` from the start's answer, with `.vtt` after it, as its `url` has it. Any\ntext track comes as WebVTT: a file beside the film is read, and a track inside it is pulled out by\nFFmpeg, then each is converted. SubStation Alpha's styling is dropped. Who may fetch it is who may\nfetch the session's other routes, checked the same way on every request, so a profile that can no\nlonger reach the film gets a plain 404, as for a session that doesn't exist. A track the server can't\ngive gets a problem document saying why, since the app reads these, not only a player.",
+        "operationId": "get_media_subtitle",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "The session",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subtitle",
+            "in": "path",
+            "description": "The subtitle's `id`, then `.vtt`, such as `3.vtt`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The subtitles as WebVTT",
+            "content": {
+              "text/vtt": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the link is wrong, has run out, or is for a device that was signed out",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This profile has no such session, or the session no such subtitle. No body"
+          },
+          "409": {
+            "description": "This track can't be given as WebVTT, and `code` says why: `SUBTITLE.IMAGE_ONLY` for picture subtitles (PGS, VobSub, DVB), `SUBTITLE.UNREADABLE` for one that couldn't be read, pulled out or converted",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. No body"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "media_link": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -10279,6 +10355,13 @@
             "$ref": "#/components/schemas/PlaybackStatus",
             "description": "Whether anything can play."
           },
+          "subtitles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlaybackSubtitle"
+            },
+            "description": "Every subtitle track the film offers, with a WebVTT URL for each the server can give once a session\nstarted. Which one shows is `plan.subtitles`, and `chosen` here. With nothing picked in `choice`,\nthe profile's saved `subtitle_language` picks one, or else a forced track in the sound's language.\nAlways sent. Not required, so a client keeps reading a server from before SRV-100."
+          },
           "urls": {
             "oneOf": [
               {
@@ -10316,6 +10399,7 @@
           "reasons": [],
           "session_id": "01J9ZZZZZZZZZZZZZZZZZZZZZZ",
           "status": "ready",
+          "subtitles": [],
           "urls": {
             "kind": "file",
             "play": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/file",
@@ -10794,6 +10878,112 @@
         "enum": [
           "ready",
           "unplayable"
+        ]
+      },
+      "PlaybackSubtitle": {
+        "type": "object",
+        "description": "One subtitle track the film offers (SRV-100): its own, then any files beside it.",
+        "required": [
+          "id",
+          "is_forced",
+          "is_default",
+          "is_hearing_impaired",
+          "kind",
+          "format",
+          "beside",
+          "chosen",
+          "in_play"
+        ],
+        "properties": {
+          "beside": {
+            "type": "boolean",
+            "description": "A file beside the film rather than a track inside it."
+          },
+          "chosen": {
+            "type": "boolean",
+            "description": "The plan shows this one."
+          },
+          "format": {
+            "type": "string",
+            "description": "Its own format: `srt`, `ass`, `webvtt`, `mov_text`, `ttml`, `cea608`, `pgs`, `vobsub`, `dvb` or\n`other`."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Send `{\"Track\": id}` as `choice.subtitles` to pick it. A track inside the film keeps its stream\nindex. A file beside it is numbered from 10000, and the number holds only for this start.",
+            "minimum": 0
+          },
+          "in_play": {
+            "type": "boolean",
+            "description": "It's inside what `play` sends, the original file, so a player can show it from there. Anything\nelse reaches a player only from `url`."
+          },
+          "is_default": {
+            "type": "boolean",
+            "description": "The film says to show it when nothing else is chosen. Never set for a file beside the film."
+          },
+          "is_forced": {
+            "type": "boolean",
+            "description": "Shown only for the parts of the dialogue in another language."
+          },
+          "is_hearing_impaired": {
+            "type": "boolean",
+            "description": "It describes sounds too, for people who are deaf or hard of hearing (SDH)."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PlaybackSubtitleKind",
+            "description": "Text or pictures."
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its language tag, such as `en` or `pt-BR`, if it has one."
+          },
+          "signed_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`url` with the session's signed link, like `signed_play`, for a player that can't send a header."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its title, as the film names it."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where to get it as WebVTT (`text/vtt`, UTF-8), with the bearer token. Only when a session started\nand the server can give this track: never for pictures, and for a track inside the film only when\nthe server has FFmpeg."
+          }
+        },
+        "example": {
+          "beside": false,
+          "chosen": true,
+          "format": "srt",
+          "id": 3,
+          "in_play": false,
+          "is_default": false,
+          "is_forced": false,
+          "is_hearing_impaired": true,
+          "kind": "text",
+          "language": "en",
+          "signed_url": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/subtitles/3.vtt?sig=mps_AAAAAAAA.c2Vzc2lvbg.AAAA",
+          "title": "SDH",
+          "url": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/subtitles/3.vtt"
+        }
+      },
+      "PlaybackSubtitleKind": {
+        "type": "string",
+        "description": "What a subtitle track is made of.",
+        "enum": [
+          "text",
+          "image"
         ]
       },
       "PlaybackUrlKind": {

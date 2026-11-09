@@ -30,10 +30,10 @@ use axum::response::{IntoResponse, Response};
 use core_capabilities::{CAPS_SCHEMA_VERSION, DeviceCaps};
 use core_decision::{
     Alternative, AlternativeKind, AudioAction, Delivery, ExpectedOutput, Network, Picture,
-    PlanStatus, PlaybackPlan, Policy, Reason, ReasonCode, Request, Route, Severity, UserChoice,
-    Version, VideoAction,
+    PlanStatus, PlaybackPlan, Policy, Reason, ReasonCode, Request, Route, Severity, SubAction,
+    SubtitleChoice, SubtitleSettings, UserChoice, Version, VideoAction,
 };
-use core_mediainfo::MediaInfo;
+use core_mediainfo::{MediaInfo, SubFormat};
 use mp_auth::policy::{Limits, Principal};
 use mp_auth::{MEDIA_LINK_LIFE_MS, MEDIA_LINK_PARAMETER, MediaTarget};
 use mp_db::PlayableFile;
@@ -47,13 +47,14 @@ use crate::AppState;
 use crate::authn::Signed;
 use crate::extract::ApiJson;
 use crate::media_files::{DiskProblem, OnDisk, on_disk, reachable_file};
-use crate::plan_search::{PlanSearch, ServerNote, Step, runnable_alternatives};
+use crate::plan_search::{PlanSearch, ServerNote, Step, SubtitleServing, runnable_alternatives};
 use crate::playback::{
     AudioConversion, AudioWork, Conversion, KnownAbilities, LimitHit, MediaFacts, Playback,
     ProbeFailure, Slot, StartFacts, VideoConversion, VideoWork,
 };
 use crate::problem::{ApiError, Problem};
 use crate::profile_settings::{audio_track_for, play_defaults};
+use crate::subtitles::{self, SubtitleOffer};
 
 /// How long to tell a client to wait while the self-test runs.
 const RETRY_WHILE_TESTING_SECS: u64 = 5;
@@ -160,6 +161,72 @@ pub(crate) struct PlaybackUrls {
     /// `stream_status` with the same signed link.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub signed_stream_status: Option<String>,
+}
+
+/// What a subtitle track is made of.
+#[derive(Clone, Copy, Debug, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum PlaybackSubtitleKind {
+    /// Words, which the server gives as WebVTT.
+    Text,
+    /// Pictures (PGS, VobSub, DVB), which only a player that draws them can show, from the original
+    /// file. They can't become WebVTT.
+    Image,
+}
+
+/// One subtitle track the film offers (SRV-100): its own, then any files beside it.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({
+    "id": 3,
+    "language": "en",
+    "title": "SDH",
+    "is_forced": false,
+    "is_default": false,
+    "is_hearing_impaired": true,
+    "kind": "text",
+    "format": "srt",
+    "beside": false,
+    "chosen": true,
+    "in_play": false,
+    "url": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/subtitles/3.vtt",
+    "signed_url": "/media/sessions/01J9ZZZZZZZZZZZZZZZZZZZZZZ/subtitles/3.vtt?sig=mps_AAAAAAAA.c2Vzc2lvbg.AAAA"
+}))]
+pub(crate) struct PlaybackSubtitle {
+    /// Send `{"Track": id}` as `choice.subtitles` to pick it. A track inside the film keeps its stream
+    /// index. A file beside it is numbered from 10000, and the number holds only for this start.
+    pub id: u32,
+    /// Its language tag, such as `en` or `pt-BR`, if it has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    /// Its title, as the film names it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// Shown only for the parts of the dialogue in another language.
+    pub is_forced: bool,
+    /// The film says to show it when nothing else is chosen. Never set for a file beside the film.
+    pub is_default: bool,
+    /// It describes sounds too, for people who are deaf or hard of hearing (SDH).
+    pub is_hearing_impaired: bool,
+    /// Text or pictures.
+    pub kind: PlaybackSubtitleKind,
+    /// Its own format: `srt`, `ass`, `webvtt`, `mov_text`, `ttml`, `cea608`, `pgs`, `vobsub`, `dvb` or
+    /// `other`.
+    pub format: String,
+    /// A file beside the film rather than a track inside it.
+    pub beside: bool,
+    /// The plan shows this one.
+    pub chosen: bool,
+    /// It's inside what `play` sends, the original file, so a player can show it from there. Anything
+    /// else reaches a player only from `url`.
+    pub in_play: bool,
+    /// Where to get it as WebVTT (`text/vtt`, UTF-8), with the bearer token. Only when a session started
+    /// and the server can give this track: never for pictures, and for a track inside the film only when
+    /// the server has FFmpeg.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// `url` with the session's signed link, like `signed_play`, for a player that can't send a header.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub signed_url: Option<String>,
 }
 
 /// One thing the decision did or the server had to do.
@@ -332,6 +399,7 @@ pub(crate) struct PlaybackAlternative {
         "expected": {"picture": "hdr10", "has_atmos": false, "channels": 6},
         "ladder_step": 1
     },
+    "subtitles": [],
     "reasons": [],
     "alternatives": [],
     "decision_rules_version": 5
@@ -350,6 +418,12 @@ pub(crate) struct PlaybackAnswer {
     pub urls: Option<PlaybackUrls>,
     /// What's going to happen.
     pub plan: PlaybackPlanFacts,
+    /// Every subtitle track the film offers, with a WebVTT URL for each the server can give once a session
+    /// started. Which one shows is `plan.subtitles`, and `chosen` here. With nothing picked in `choice`,
+    /// the profile's saved `subtitle_language` picks one, or else a forced track in the sound's language.
+    /// Always sent. Not required, so a client keeps reading a server from before SRV-100.
+    #[schema(required = false)]
+    pub subtitles: Vec<PlaybackSubtitle>,
     /// Why, in codes and plain words.
     pub reasons: Vec<PlaybackReason>,
     /// What else could be picked.
@@ -688,9 +762,15 @@ async fn start(
         })?;
     let limits = limits_of(&state, &caller).await?;
     let client_asked_to_convert = body.choice.convert_video;
-    // The profile's saved settings fill in what the client didn't choose (SRV-294).
+    // The film's subtitles: its own tracks, and the files beside it the last scan found (SRV-100).
+    let titles = state.db.subtitle_track_titles(&file.id).await?;
+    let beside = state.db.subtitle_sidecars(&file.id).await?;
+    let offers = subtitles::offers(&facts.media, &titles, &beside);
+    let serving = subtitles::serving(&offers, state.playback.manager().is_some());
+    // The profile's saved settings fill in what the client didn't choose (SRV-294, SRV-100).
     let mut choice = body.choice;
-    if choice.quality_cap_kbps.is_none() || choice.audio_track.is_none() {
+    let subtitles_left_open = choice.subtitles == SubtitleChoice::Automatic;
+    if choice.quality_cap_kbps.is_none() || choice.audio_track.is_none() || subtitles_left_open {
         let stored = state.db.profile_settings(&caller.profile_id).await?;
         let defaults = play_defaults(stored.as_deref(), limits.max_bitrate_kbps);
         if choice.quality_cap_kbps.is_none() {
@@ -699,13 +779,26 @@ async fn start(
         if choice.audio_track.is_none() {
             choice.audio_track = defaults
                 .audio_language
-                .and_then(|language| audio_track_for(&language, &facts.media));
+                .as_deref()
+                .and_then(|language| audio_track_for(language, &facts.media));
+        }
+        if subtitles_left_open {
+            let media = &facts.media;
+            let sound = choice
+                .audio_track
+                .and_then(|index| media.audio.iter().find(|a| a.index == index))
+                .or_else(|| media.default_audio())
+                .and_then(|a| a.language.as_deref());
+            let language = defaults.subtitle_language.as_deref();
+            if let Some(id) = subtitles::default_pick(&offers, language, sound) {
+                choice.subtitles = SubtitleChoice::Track(id);
+            }
         }
     }
     let request = Request {
         versions: vec![Version {
             id: file.id.clone(),
-            media: facts.media.clone(),
+            media: subtitles::with_beside(&facts.media, &offers),
         }],
         caps: body.capabilities,
         policy: policy_from(&limits),
@@ -717,7 +810,10 @@ async fn start(
         },
         server: known.abilities.clone(),
         choice,
-        subtitle_settings: Default::default(),
+        // What a subtitle error may offer from connected subtitle services. No service can be connected
+        // yet (SRV-269, SRV-270, CORE-167), and a profile's settings hold none, so there's nothing to
+        // offer. The plan search passes this on to every plan it asks for.
+        subtitle_settings: SubtitleSettings::default(),
     };
     let run = Run {
         playback: state.playback.clone(),
@@ -728,29 +824,31 @@ async fn start(
         known: &known,
         start_ms: body.start_ms,
         max_streams: limits.max_streams,
+        offers: &offers,
+        serving: &serving,
     };
     let (status, session, mut plan, search) = run.search_and_start(request).await?;
     search.tidy(&mut plan, client_asked_to_convert);
-    runnable_alternatives(&mut plan, search.request());
+    runnable_alternatives(&mut plan, search.request(), search.serving());
     let notes = search.notes();
-    let mut answer = answer(plan, session, &notes);
-    if let Some(urls) = answer.urls.as_mut() {
-        sign_urls(&state, &caller, answer.session_id.as_deref(), urls)?;
+    let mut answer = answer(plan, session, &notes, &offers, &serving);
+    if answer.urls.is_some() {
+        sign_urls(&state, &caller, &mut answer)?;
     }
     Ok(Started(status, answer))
 }
 
-/// Fills in the signed links. Every URL is a route of the session, direct play's file included
-/// (SRV-290), so they share one link, which names this caller's device.
+/// Fills in the signed links. Every URL is a route of the session, direct play's file and the subtitles
+/// included (SRV-290, SRV-100), so they share one link, which names this caller's device.
 fn sign_urls(
     state: &AppState,
     caller: &Principal,
-    session_id: Option<&str>,
-    urls: &mut PlaybackUrls,
+    answer: &mut PlaybackAnswer,
 ) -> Result<(), ApiError> {
     let now = mp_db::now_ms();
     let until = now.saturating_add(MEDIA_LINK_LIFE_MS);
-    let Some(session_id) = session_id else {
+    let (Some(session_id), Some(urls)) = (answer.session_id.as_deref(), answer.urls.as_mut())
+    else {
         return Err(ApiError::internal());
     };
     let link = state.auth.media_links().sign(
@@ -764,6 +862,9 @@ fn sign_urls(
     urls.signed_stream_status = urls.stream_status.as_deref().map(signed);
     urls.signed_play = signed(&urls.play);
     urls.signed_until_ms = until;
+    for subtitle in &mut answer.subtitles {
+        subtitle.signed_url = subtitle.url.as_deref().map(signed);
+    }
     Ok(())
 }
 
@@ -782,6 +883,9 @@ struct Run<'a> {
     known: &'a KnownAbilities,
     start_ms: u64,
     max_streams: Option<i64>,
+    /// The film's subtitles, which the session keeps for its subtitle route.
+    offers: &'a [SubtitleOffer],
+    serving: &'a SubtitleServing,
 }
 
 impl Run<'_> {
@@ -791,7 +895,7 @@ impl Run<'_> {
         &self,
         request: Request,
     ) -> Result<(StatusCode, Option<Running>, PlaybackPlan, PlanSearch), ApiError> {
-        let mut search = PlanSearch::new(request);
+        let mut search = PlanSearch::new(request).with_subtitles(self.serving.clone());
         let mut slot: Option<Slot> = None;
         loop {
             let plan = match search.next() {
@@ -885,6 +989,7 @@ impl Run<'_> {
             duration_ms: self.facts.media.duration_ms,
             start_ms: self.start_ms,
             conversion,
+            subtitles: self.offers.to_vec(),
         }
     }
 
@@ -1176,9 +1281,17 @@ fn reason_of_note(note: ServerNote) -> PlaybackReason {
         ),
         ServerNote::SubtitlesNotCarried { track } => (
             "ROUTE.NOT_BUILT",
-            "This server can't carry subtitles through its own output yet.",
+            "This server can't give this device these subtitles: they're pictures it can't turn into text, or text it can't read.",
             vec![
                 ("route", "subtitles".to_owned()),
+                ("track", track.to_string()),
+            ],
+        ),
+        ServerNote::SubtitleBurnInNotBuilt { track } => (
+            "ROUTE.NOT_BUILT",
+            "This server can't draw subtitles into the picture yet.",
+            vec![
+                ("route", "subtitle_burn_in".to_owned()),
                 ("track", track.to_string()),
             ],
         ),
@@ -1217,8 +1330,73 @@ fn urls_of(running: &Running) -> PlaybackUrls {
     }
 }
 
-fn answer(plan: PlaybackPlan, running: Option<Running>, notes: &[ServerNote]) -> PlaybackAnswer {
+/// The name a subtitle format goes by in the answer.
+fn format_name(format: SubFormat) -> &'static str {
+    match format {
+        SubFormat::Srt => "srt",
+        SubFormat::WebVtt => "webvtt",
+        SubFormat::Ass => "ass",
+        SubFormat::MovText => "mov_text",
+        SubFormat::Ttml => "ttml",
+        SubFormat::Cea608 => "cea608",
+        SubFormat::Pgs => "pgs",
+        SubFormat::VobSub => "vobsub",
+        SubFormat::Dvb => "dvb",
+        SubFormat::Other => "other",
+    }
+}
+
+/// The film's subtitles as the answer lists them. URLs only for a session that started, signed after.
+fn subtitles_of(
+    offers: &[SubtitleOffer],
+    serving: &SubtitleServing,
+    plan: &PlaybackPlan,
+    running: Option<&Running>,
+) -> Vec<PlaybackSubtitle> {
+    let chosen = match plan.subtitles {
+        SubAction::Off => None,
+        SubAction::ClientRender { track, .. }
+        | SubAction::ConvertToWebVtt { track }
+        | SubAction::BurnIn { track } => Some(track),
+    };
+    let direct_play = plan.delivery == Delivery::DirectPlay;
+    offers
+        .iter()
+        .map(|offer| PlaybackSubtitle {
+            id: offer.id,
+            language: offer.language.clone(),
+            title: offer.title.clone(),
+            is_forced: offer.forced,
+            is_default: offer.default,
+            is_hearing_impaired: offer.hearing_impaired,
+            kind: if offer.format.is_text() {
+                PlaybackSubtitleKind::Text
+            } else {
+                PlaybackSubtitleKind::Image
+            },
+            format: format_name(offer.format).to_owned(),
+            beside: offer.is_beside(),
+            chosen: chosen == Some(offer.id),
+            in_play: running.is_some() && direct_play && !offer.is_beside(),
+            url: running
+                .filter(|_| serving.as_webvtt.contains(&offer.id))
+                .map(|running| {
+                    format!("/media/sessions/{}/subtitles/{}.vtt", running.id, offer.id)
+                }),
+            signed_url: None,
+        })
+        .collect()
+}
+
+fn answer(
+    plan: PlaybackPlan,
+    running: Option<Running>,
+    notes: &[ServerNote],
+    offers: &[SubtitleOffer],
+    serving: &SubtitleServing,
+) -> PlaybackAnswer {
     let urls = running.as_ref().map(urls_of);
+    let subtitles = subtitles_of(offers, serving, &plan, running.as_ref());
     let mut reasons: Vec<PlaybackReason> = plan.reasons.iter().map(reason_of).collect();
     reasons.extend(notes.iter().copied().map(reason_of_note));
     PlaybackAnswer {
@@ -1241,6 +1419,7 @@ fn answer(plan: PlaybackPlan, running: Option<Running>, notes: &[ServerNote]) ->
             expected: expected_of(plan.expected),
             ladder_step: plan.ladder_step,
         },
+        subtitles,
         reasons,
         alternatives: plan
             .alternatives
@@ -1334,6 +1513,8 @@ mod tests {
             known: &known,
             start_ms: 0,
             max_streams: None,
+            offers: &[],
+            serving: &SubtitleServing::default(),
         };
         let refused = run
             .own_or_stop(slot, &manager.get(&id).unwrap(), StartFacts::default())

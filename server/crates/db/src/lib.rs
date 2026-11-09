@@ -24,6 +24,7 @@ mod items;
 mod jobs;
 mod libraries;
 mod search;
+mod subtitles;
 mod sync_log;
 mod throttle;
 mod tokens;
@@ -50,6 +51,7 @@ pub use libraries::{
     NewLibrary,
 };
 pub use search::{SearchKind, SearchQuery, score_item};
+pub use subtitles::SubtitleSidecar;
 pub use sync_log::{SyncHead, SyncLogRow, SyncWrite};
 pub use throttle::ThrottleOutcome;
 pub use tokens::{DeviceRow, NewDevice, NewToken, SessionRow};

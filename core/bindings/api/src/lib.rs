@@ -92,6 +92,9 @@ pub use types::*;
 /// `RemoteTargetNotListening`, `RemoteNotAllowed`, `RemoteTargetOutsideTimeWindow`,
 /// `RemoteTargetCantPlay`, `RemoteNoAnswer`, `RemoteCommandFailed` and `RemoteCommandNotFound`.
 ///
+/// 2.14 added the subtitle error codes, at the end (SRV-100): `ErrorCode::SubtitleImageOnly` and
+/// `ErrorCode::SubtitleUnreadable`.
+///
 /// 2.16 added fix match's own refusals, at the end (SRV-055, SRV-056):
 /// `ErrorCode::ItemMoveWouldHideWatchHistory`, `ItemFileHoldsSeveralEpisodes` and
 /// `ItemSplitLeavesNoFiles`. The server sent all three as `REQUEST.NOT_ALLOWED` before.
