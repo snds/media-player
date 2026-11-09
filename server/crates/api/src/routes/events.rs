@@ -49,8 +49,9 @@ pub(crate) struct EventTicket {
 pub(crate) struct ServerEvent {
     /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,
     /// `library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`,
-    /// `playback.session_changed`, `server.health_changed` or `profile.settings_changed`. Each fills
-    /// one member of `data`.
+    /// `playback.session_changed`, `server.health_changed` or `profile.settings_changed`; or a
+    /// remote-control command for this device: `remote.play`, `remote.pause`, `remote.seek`,
+    /// `remote.stop` or `remote.handoff`. Each fills one member of `data`.
     #[serde(rename = "type")]
     pub event_type: &'static str,
     /// The version of this type's `data`. It changes only when a change would break a reader.
@@ -97,6 +98,50 @@ pub(crate) struct EventData {
     /// For `profile.settings_changed`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub profile_settings: Option<ProfileSettingsChanged>,
+    /// For the remote-control commands `remote.play`, `remote.pause`, `remote.seek`, `remote.stop`
+    /// and `remote.handoff`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remote: Option<RemoteCommandMessage>,
+}
+
+/// Another device of this account tells this one what to do (SRV-023). Only the device it's for
+/// gets it, and only once the server has checked the sender may control it. Do it, then answer at
+/// once with `POST /api/v1/remote/commands/{command_id}/answer`, before `answer_by_ms`: the sender
+/// is waiting. `remote.play`, `remote.pause` and `remote.stop` name the session to act on,
+/// `remote.seek` also `position_ms`. `remote.handoff` asks this device to start `file_id` at
+/// `position_ms` with `POST /api/v1/playback/sessions`, as its own profile: the sender stops its
+/// own session once this device has answered.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(example = json!({
+    "command_id": "cmd_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+    "from_device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+    "answer_by_ms": 1800000003000u64,
+    "session_id": "01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+    "position_ms": 754000
+}))]
+pub(crate) struct RemoteCommandMessage {
+    /// The command, to answer by.
+    pub command_id: String,
+    /// The device that sent it.
+    pub from_device_id: String,
+    /// When the sender stops waiting for an answer, in milliseconds since 1970.
+    pub answer_by_ms: i64,
+    /// The session to act on: this device's own. Left out for `remote.handoff`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
+    /// For `remote.seek`, where to jump to; for `remote.handoff`, where to start. On the film's own
+    /// clock, in milliseconds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub position_ms: Option<u64>,
+    /// For `remote.handoff`: the file to start.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_id: Option<String>,
+    /// For `remote.handoff`: the file's item, if it was matched to one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item_id: Option<String>,
+    /// For `remote.handoff`: the sender's session, which stops once this device has answered.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from_session_id: Option<String>,
 }
 
 /// A profile's personal settings were saved on another device (SRV-294). Only devices of the account

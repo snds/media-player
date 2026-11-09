@@ -410,6 +410,8 @@ pub struct EventData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ready: Option<ConnectionReady>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote: Option<RemoteCommandMessage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scan: Option<LibraryScanProgress>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watch_state: Option<WatchStateChanged>,
@@ -426,9 +428,11 @@ pub struct EventTicket {
     pub url: String,
 }
 
-/// An ID in another catalogue. The server only reads these from local files.
+/// An ID in another catalogue. The server reads these from local files, or a person sets them with fix match.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ExternalId {
+    /// True when a person set it, or kept it by moving a file into this item: no scan changes it (SRV-055).
+    pub is_locked: bool,
     /// `imdb`, `tmdb` or `tvdb`. Clients must accept others.
     pub provider: String,
     /// The ID.
@@ -1334,6 +1338,32 @@ pub struct RefreshRequest {
     pub refresh_token: String,
 }
 
+/// Another device of this account tells this one what to do (SRV-023). Only the device it's for gets it, and only once the server has checked the sender may control it. Do it, then answer at once with `POST /api/v1/remote/commands/{command_id}/answer`, before `answer_by_ms`: the sender is waiting. `remote.play`, `remote.pause` and `remote.stop` name the session to act on, `remote.seek` also `position_ms`. `remote.handoff` asks this device to start `file_id` at `position_ms` with `POST /api/v1/playback/sessions`, as its own profile: the sender stops its own session once this device has answered.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RemoteCommandMessage {
+    /// When the sender stops waiting for an answer, in milliseconds since 1970.
+    pub answer_by_ms: i64,
+    /// The command, to answer by.
+    pub command_id: String,
+    /// For `remote.handoff`: the file to start.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_id: Option<String>,
+    /// The device that sent it.
+    pub from_device_id: String,
+    /// For `remote.handoff`: the sender's session, which stops once this device has answered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_session_id: Option<String>,
+    /// For `remote.handoff`: the file's item, if it was matched to one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item_id: Option<String>,
+    /// For `remote.seek`, where to jump to; for `remote.handoff`, where to start. On the film's own clock, in milliseconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position_ms: Option<u64>,
+    /// The session to act on: this device's own. Left out for `remote.handoff`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
+}
+
 /// What a player can say it's doing. It can't say it hasn't said.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportedPlayState {
@@ -1418,7 +1448,7 @@ pub struct ServerEvent {
     pub id: String,
     /// When the server sent it, in milliseconds since 1970.
     pub occurred_at_ms: i64,
-    /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`, `library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`, `playback.session_changed`, `server.health_changed` or `profile.settings_changed`. Each fills one member of `data`.
+    /// What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`, `library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`, `playback.session_changed`, `server.health_changed` or `profile.settings_changed`; or a remote-control command for this device: `remote.play`, `remote.pause`, `remote.seek`, `remote.stop` or `remote.handoff`. Each fills one member of `data`.
     pub r#type: String,
     /// The version of this type's `data`. It changes only when a change would break a reader.
     pub version: u32,

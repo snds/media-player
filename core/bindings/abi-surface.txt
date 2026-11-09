@@ -1,4 +1,4 @@
-core-abi 2.12
+core-abi 2.13
 == core_api.swift
 import Foundation
 #if canImport(core_apiFFI)
@@ -1615,6 +1615,14 @@ public enum ErrorCode: UInt16, Equatable, Hashable {
     case deviceSignInUnavailable = 96
     case profileQualityAboveLimit = 97
     case profileSettingLocked = 98
+    case remoteTargetGone = 99
+    case remoteTargetNotListening = 100
+    case remoteNotAllowed = 101
+    case remoteTargetOutsideTimeWindow = 102
+    case remoteTargetCantPlay = 103
+    case remoteNoAnswer = 104
+    case remoteCommandFailed = 105
+    case remoteCommandNotFound = 106
 }
 #if compiler(>=6)
 extension ErrorCode: Sendable {}
@@ -1725,6 +1733,14 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
         case 96: return .deviceSignInUnavailable
         case 97: return .profileQualityAboveLimit
         case 98: return .profileSettingLocked
+        case 99: return .remoteTargetGone
+        case 100: return .remoteTargetNotListening
+        case 101: return .remoteNotAllowed
+        case 102: return .remoteTargetOutsideTimeWindow
+        case 103: return .remoteTargetCantPlay
+        case 104: return .remoteNoAnswer
+        case 105: return .remoteCommandFailed
+        case 106: return .remoteCommandNotFound
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -1926,6 +1942,22 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
             writeInt(&buf, Int32(97))
         case .profileSettingLocked:
             writeInt(&buf, Int32(98))
+        case .remoteTargetGone:
+            writeInt(&buf, Int32(99))
+        case .remoteTargetNotListening:
+            writeInt(&buf, Int32(100))
+        case .remoteNotAllowed:
+            writeInt(&buf, Int32(101))
+        case .remoteTargetOutsideTimeWindow:
+            writeInt(&buf, Int32(102))
+        case .remoteTargetCantPlay:
+            writeInt(&buf, Int32(103))
+        case .remoteNoAnswer:
+            writeInt(&buf, Int32(104))
+        case .remoteCommandFailed:
+            writeInt(&buf, Int32(105))
+        case .remoteCommandNotFound:
+            writeInt(&buf, Int32(106))
         }
     }
 }

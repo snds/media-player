@@ -253,6 +253,9 @@ fn sample_body(method: &str, path: &str) -> Option<Value> {
         "/api/v1/playback/sessions/{session_id}/progress" => {
             json!({"position_ms": 1000, "state": "playing"})
         }
+        "/api/v1/playback/sessions/{session_id}/commands" => json!({"action": "pause"}),
+        "/api/v1/playback/sessions/{session_id}/handoff" => json!({"target_device_id": "dev_x"}),
+        "/api/v1/remote/commands/{command_id}/answer" => json!({"result": "done"}),
         "/api/v1/profiles/{profile_id}/pin" => json!({"pin": "1234"}),
         "/api/v1/profiles/{profile_id}/time-windows" => json!({"time_windows": null}),
         "/api/v1/profiles/{profile_id}/settings" => json!({
@@ -304,6 +307,7 @@ fn operations_on(
                 .replace("{job_id}", "job_x")
                 .replace("{device_id}", "dev_x")
                 .replace("{request_id}", "pair_x")
+                .replace("{command_id}", "cmd_x")
                 .replace("{session_id}", session_id)
                 .replace("{file_id}", "file_x")
                 .replace("{item_id}", "itm_x")
@@ -864,6 +868,9 @@ async fn each_role_reaches_only_what_the_matrix_allows() {
         "create_event_ticket",
         "open_event_channel",
         "switch_profile",
+        // Lists only the account's own devices (SRV-023): commands to the owner's made-up session
+        // stay refused.
+        "list_remote_targets",
     ];
 
     for (name, role, extra) in [
@@ -1181,6 +1188,8 @@ async fn a_paired_tv_has_no_admin_rights_even_when_the_owner_paired_it() {
             // Its own profile's settings: the TV is on the owner's profile (SRV-294).
             "get_profile_settings",
             "set_profile_settings",
+            // The account's own devices it may control (SRV-023).
+            "list_remote_targets",
         ],
         "tv",
         owner_id,
