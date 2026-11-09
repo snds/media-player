@@ -264,6 +264,13 @@ impl SyncStore for KvHost {
     fn events_for(&self, target: &core_sync::Target) -> Result<Vec<Event>, core_sync::StoreError> {
         self.store.events_for(target)
     }
+    fn switch_profile(&mut self, to: core_sync::ProfileId) -> Result<(), core_sync::StoreError> {
+        let r = self.store.switch_profile(to);
+        self.written(r)
+    }
+    fn set_aside(&self) -> Result<Vec<Event>, core_sync::StoreError> {
+        self.store.set_aside()
+    }
 }
 
 impl SimStore for KvHost {

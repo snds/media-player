@@ -385,6 +385,38 @@ fn playlist_edits_sync() {
     assert_eq!(tv.view().playlists[&p], expected);
 }
 
+/// Sync rules section 19: a device that loses its clock state starts after every event it
+/// still holds, the ones set aside for other profiles too.
+#[test]
+fn a_lost_clock_starts_after_events_set_aside_for_other_profiles() {
+    let mut d = device(1);
+    d.act(&film(), progress(100), T0 + YEAR).unwrap();
+    d.switch_profile(ProfileId(2)).unwrap();
+    assert_eq!(d.set_aside().unwrap().len(), 1);
+    let mut store = d.into_store();
+    store.forget_clock();
+    let d = SyncEngine::open(store, EngineConfig::new(ProfileId(2)), || DeviceId(2)).unwrap();
+    assert!(d.hlc().wall_ms >= T0 + YEAR, "{:?}", d.hlc());
+}
+
+/// A switch that the store can't make changes nothing: the engine stays on its profile.
+#[test]
+fn a_failed_profile_switch_changes_nothing() {
+    let store = Flaky {
+        inner: MemoryStore::new(),
+        fail_commit: false,
+    };
+    let mut d = SyncEngine::open(store, EngineConfig::new(PROFILE), || DeviceId(1)).unwrap();
+    d.act(&film(), progress(100), T0).unwrap();
+    let mut store = d.into_store();
+    store.fail_commit = true;
+    let mut d = SyncEngine::open(store, EngineConfig::new(PROFILE), || DeviceId(1)).unwrap();
+    assert!(d.switch_profile(ProfileId(2)).is_err());
+    assert_eq!(d.profile(), PROFILE);
+    assert_eq!(d.position(&film()), 100);
+    assert_eq!(d.next_push().unwrap().len(), 1);
+}
+
 /// A store that can be told to fail, to prove nothing is half-done.
 struct Flaky {
     inner: MemoryStore,
@@ -435,6 +467,17 @@ impl SyncStore for Flaky {
     }
     fn events_for(&self, target: &Target) -> Result<Vec<Event>, StoreError> {
         self.inner.events_for(target)
+    }
+    fn switch_profile(&mut self, to: ProfileId) -> Result<(), StoreError> {
+        if self.fail_commit {
+            return Err(StoreError {
+                detail: "disk full".to_owned(),
+            });
+        }
+        self.inner.switch_profile(to)
+    }
+    fn set_aside(&self) -> Result<Vec<Event>, StoreError> {
+        self.inner.set_aside()
     }
 }
 

@@ -55,7 +55,7 @@ Real code, verified on this Mac only.
 | Ticket | Where it stands |
 |---|---|
 | [CORE-003](../backlog/core.md#epic-core-e01--foundations-and-spikes) Spike: HLC event-log sync convergence property tests | Converges in every run. Start over loses progress under the plain reading of the rule: 523 of 10,000 runs. See DR-52 |
-| [CORE-148](../backlog/core.md#core-e17--spike-findings-2026-11-04-sync-runtime-and-wasm) Decide and write the Start over reset rule | Claude's working call is rule B; shipped-rule matrix loses nothing. Acceptance needs Sean's choice |
+| [CORE-148](../backlog/core.md#core-e17--spike-findings-2026-11-04-sync-runtime-and-wasm) Decide and write the Start over reset rule | Met 2026-11-09: Sean chose rule B, now the only rule; shipped-rule matrix loses nothing |
 
 ## Partial: gate stays open
 

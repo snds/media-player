@@ -162,6 +162,12 @@ impl SyncStore for LocalStore {
     fn events_for(&self, target: &Target) -> Result<Vec<Event>, StoreError> {
         each!(self, s => s.events_for(target))
     }
+    fn switch_profile(&mut self, to: ProfileId) -> Result<(), StoreError> {
+        each!(self, s => s.switch_profile(to))
+    }
+    fn set_aside(&self) -> Result<Vec<Event>, StoreError> {
+        each!(self, s => s.set_aside())
+    }
 }
 
 /// The metadata cache (CORE-031), in whichever store this is.
@@ -227,6 +233,9 @@ pub(crate) fn in_memory(profile: ProfileId, device: DeviceId) -> Result<Opened, 
 
 /// What the browser's host found in IndexedDB at start (CORE-118), for `Core::start_on_kv`.
 #[derive(Debug)]
+// Made once, at start, and moved straight into the core: boxing the store would only change
+// what every host writes.
+#[allow(clippy::large_enum_variant)]
 pub enum KvStart {
     /// The saved entries loaded, or there were none yet.
     Saved(core_store::KvStore),

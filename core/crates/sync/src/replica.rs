@@ -33,15 +33,24 @@ impl<S: SyncStore> Replica<S> {
     /// replaces a logged one: the logged copy may carry the server's new time.
     pub fn load(store: S, rules: Rules) -> Result<Replica<S>, StoreError> {
         let mut r = Replica::new(store, rules);
-        for e in r.store.all_events()? {
-            r.state.apply(&e);
+        r.rebuild(rules)?;
+        Ok(r)
+    }
+
+    /// Forget the merge state and work it out again from what the store holds now, as
+    /// [`Replica::load`] does. For after the store itself changed underneath, such as a
+    /// profile switch.
+    pub(crate) fn rebuild(&mut self, rules: Rules) -> Result<(), StoreError> {
+        self.state = State::new(rules);
+        for e in self.store.all_events()? {
+            self.state.apply(&e);
         }
-        for e in r.store.queue()? {
-            if r.store.event_hlc(e.id)?.is_none() {
-                r.insert(&e)?;
+        for e in self.store.queue()? {
+            if self.store.event_hlc(e.id)?.is_none() {
+                self.insert(&e)?;
             }
         }
-        Ok(r)
+        Ok(())
     }
 
     /// Bring in an event from elsewhere. Safe to call any number of times.

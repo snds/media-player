@@ -39,6 +39,11 @@
 //! the profile this device is on, at once, and `Action::RefreshCatalogue` asks the server
 //! again. Server events mark what they touch as stale. The rules, and the profile rule above
 //! all, are in [`catalogue`] and `core/docs/sync-rules.md` section 18.
+//!
+//! **Sync after a profile switch.** `Action::SwitchProfile` also moves sync to the new
+//! profile: unsent changes go to the server first, and what can't go is set aside under its
+//! own profile, never sent as another's, until that profile is on again. The steps are on
+//! `Core::switch_profile` and in `core/docs/sync-rules.md` section 19.
 
 use crate::auth::{HostTokens, Secrets, SecureStore};
 use crate::device::DeviceFlow;
@@ -116,6 +121,9 @@ struct Inner {
     /// Every `Catalogue` screen read or refreshed since the start, by query key, so a profile
     /// change can tell each one to read again.
     catalogue_shown: BTreeMap<String, CatalogueQuery>,
+    /// A profile switch may or may not have reached the server, so the next round asks the
+    /// server which profile it is on before it pushes or pulls (sync rules, section 19).
+    sync_profile_unsure: bool,
 }
 
 struct ActiveSession {
@@ -218,11 +226,21 @@ fn open_problem(problem: &OpenProblem) -> CoreError {
 }
 
 /// Why a sign-out was refused (CORE-169): `count` changes are still on this device only.
-fn unsent_changes(count: usize, why: Option<&CoreError>) -> CoreError {
+fn unsent_changes(count: usize, aside: usize, why: Option<&CoreError>) -> CoreError {
     let what = if count == 1 {
         "1 change hasn't".to_owned()
     } else {
         format!("{count} changes haven't")
+    };
+    // Changes set aside for another profile (sync rules, section 19) can only go while that
+    // profile is on.
+    let aside = match aside {
+        0 => String::new(),
+        1 => " 1 of them belongs to another profile on this device: switch to it to send it."
+            .to_owned(),
+        n => format!(
+            " {n} of them belong to other profiles on this device: switch to each to send them."
+        ),
     };
     let why = why.map_or(String::new(), |CoreError::Failed { user_text, .. }| {
         format!(" ({user_text})")
@@ -231,9 +249,15 @@ fn unsent_changes(count: usize, why: Option<&CoreError>) -> CoreError {
         core_errors::ErrorCode::UnsentChanges,
         format!(
             "{what} reached the server yet. Try again when it can be reached, or sign out \
-             anyway and lose them.{why}"
+             anyway and lose them.{aside}{why}"
         ),
     )
+}
+
+/// The server refused a push as another profile's events (`SYNC.WRONG_PROFILE`).
+fn is_wrong_profile(e: &core_api_client::sync::SyncCallError) -> bool {
+    matches!(e, core_api_client::sync::SyncCallError::Api(e)
+        if e.error_code() == core_errors::ErrorCode::SyncWrongProfile)
 }
 
 fn is_sign_in_ended(problem: Option<&CoreError>) -> bool {
@@ -365,6 +389,54 @@ impl Inner {
         *version += 1;
         let version = *version;
         self.pending.push(ScreenChange { screen, version });
+    }
+
+    /// Whether the cache records "unknown" for this server's profile, which only a profile
+    /// switch that may or may not have landed leaves (CORE-031). It is kept in the store, so
+    /// it outlives a restart.
+    fn catalogue_profile_in_doubt(&self) -> bool {
+        let (Some(link), Some(owner)) = (&self.link, self.catalogue.owner()) else {
+            return false;
+        };
+        owner.server_url == link.url && owner.profile.is_none()
+    }
+
+    /// Whether sync must ask the server which profile it is on before its next round: a
+    /// switch was in doubt, in this run or before a restart (sync rules, section 19).
+    fn sync_profile_in_doubt(&self) -> bool {
+        self.sync_profile_unsure || self.catalogue_profile_in_doubt()
+    }
+
+    /// Every item the engine's log has an event for.
+    fn logged_items(&mut self) -> BTreeSet<String> {
+        self.engine
+            .store_mut()
+            .all_events()
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|e| match e.payload {
+                Payload::Item { item, .. } => Some(item.0),
+                Payload::Playlist { .. } => None,
+            })
+            .collect()
+    }
+
+    /// Moves sync to profile `to` (sync rules, section 19): this profile's unsent changes are
+    /// set aside under it, and `to`'s own come back. Every item either profile has events for
+    /// is named as changed. If the store can't make the change, sync stays where it was.
+    fn move_sync_to(&mut self, to: ProfileId) -> Result<(), StoreError> {
+        if self.engine.profile() == to {
+            return Ok(());
+        }
+        let mut items = self.logged_items();
+        let moved = self.engine.switch_profile(to);
+        self.profile = self.engine.profile();
+        items.extend(self.logged_items());
+        for item in items {
+            self.touch(ScreenId::PlayState { item });
+        }
+        self.touch(ScreenId::SyncStatus);
+        moved
     }
 
     /// Saves one user action through the sync engine, and names the screens it changed.
@@ -770,6 +842,7 @@ impl Core {
                 catalogue_epoch: 0,
                 catalogue_problems: BTreeMap::new(),
                 catalogue_shown: BTreeMap::new(),
+                sync_profile_unsure: false,
             }),
             log: Mutex::new(log),
             time: Arc::from(time),
@@ -1033,18 +1106,48 @@ impl Core {
             }
             *profile_now = profile;
             *bound_to = Some(url);
+            // The profile just came from the server.
+            inner.sync_profile_unsure = false;
+        } else if self.lock().sync_profile_in_doubt() {
+            self.align_sync_profile(&client)?;
         }
         let me = self.lock().engine.device();
         let batch = self.lock().engine.next_push().map_err(store)?;
         if !batch.is_empty() {
-            let acks = core_api_client::sync::push(&client, &batch)
-                .map_err(|e| remote::call_problem(&e))?;
+            let acks = match core_api_client::sync::push(&client, &batch) {
+                // The server is on another profile than sync is: a switch this core didn't
+                // see land. Sync moves there, setting this queue aside, and sends that
+                // profile's own instead. The refused batch stored nothing (section 19).
+                Err(e) if is_wrong_profile(&e) => {
+                    if !self.align_sync_profile(&client)? {
+                        return Err(remote::call_problem(&e));
+                    }
+                    let batch = self.lock().engine.next_push().map_err(store)?;
+                    if batch.is_empty() {
+                        Vec::new()
+                    } else {
+                        core_api_client::sync::push(&client, &batch)
+                            .map_err(|e| remote::call_problem(&e))?
+                    }
+                }
+                acks => acks.map_err(|e| remote::call_problem(&e))?,
+            };
             self.lock().engine.acknowledge(&acks).map_err(store)?;
         }
+        let mut realigned = false;
         for _ in 0..MAX_PULL_PAGES {
             let cursor: Cursor = self.lock().engine.cursor().map_err(store)?;
             let pulled = core_api_client::sync::pull(&client, cursor)
                 .map_err(|e| remote::call_problem(&e))?;
+            // Another profile's events: the server is on another profile than sync is. Move
+            // there once, and pull that profile from its start, before applying anything.
+            let profile = self.lock().engine.profile();
+            if !realigned && pulled.page.events.iter().any(|e| e.profile != profile) {
+                realigned = true;
+                if self.align_sync_profile(&client)? {
+                    continue;
+                }
+            }
             let now = self.time.now_ms();
             self.lock()
                 .engine
@@ -1065,10 +1168,47 @@ impl Core {
         Ok(())
     }
 
-    /// How many changes haven't reached the server. A store that can't say counts as none:
-    /// it couldn't send them either.
+    /// Asks the server which profile this device is on, and moves sync there if it is on
+    /// another (sync rules, section 19). Returns whether sync moved.
+    fn align_sync_profile(&self, client: &ApiClient<PlainHttp>) -> Result<bool, CoreError> {
+        let session = client.session().map_err(remote::api_problem)?;
+        let on = ProfileId(remote::server_number(session.profile.sync_id)?);
+        let now = self.time.now_ms();
+        let mut lines = Vec::new();
+        let mut inner = self.lock();
+        inner.sync_profile_unsure = false;
+        // The cache's doubt ends with the same answer. No switch can run meanwhile: a switch
+        // holds the sync round's lock, as this round does.
+        if inner.catalogue_profile_in_doubt()
+            && let Some(url) = inner.link.as_ref().map(|l| l.url.clone())
+        {
+            inner.set_profile(&url, Some(session.profile.id), now, &mut lines);
+        }
+        let moved = if inner.engine.profile() == on {
+            Ok(false)
+        } else {
+            inner
+                .move_sync_to(on)
+                .map_err(|e| store_problem(&e))
+                .map(|()| true)
+        };
+        drop(inner);
+        self.write_log(lines);
+        moved
+    }
+
+    /// How many changes haven't reached the server: this profile's queue, and what is set
+    /// aside for other profiles (section 19). A store that can't say counts as none: it
+    /// couldn't send them either.
     fn unsent(&self) -> usize {
-        self.lock().engine.queue_status().map_or(0, |s| s.len)
+        // One guard at a time: a guard lives to the end of its statement.
+        let queued = self.lock().engine.queue_status().map_or(0, |s| s.len);
+        queued + self.set_aside()
+    }
+
+    /// How many changes are set aside for other profiles on this device.
+    fn set_aside(&self) -> usize {
+        self.lock().engine.set_aside().map_or(0, |e| e.len())
     }
 
     /// `SignOut` and `ForgetServer` (CORE-169). The steps and why are in the type's docs and
@@ -1111,7 +1251,7 @@ impl Core {
             let why = self.sync_round(&mut report).err();
             let left = self.unsent();
             if left > 0 {
-                let problem = self.scrubbed(unsent_changes(left, why.as_ref()));
+                let problem = self.scrubbed(unsent_changes(left, self.set_aside(), why.as_ref()));
                 lines.push(problem_entry(&problem, now));
                 let mut inner = self.lock();
                 inner.problem = Some(problem);

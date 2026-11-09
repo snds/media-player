@@ -14,7 +14,7 @@
 //!    server change, and an answer that comes back in a later epoch is thrown away: the
 //!    server may have answered it for either profile. It is neither kept nor shown.
 
-use super::{Core, Inner, store_problem};
+use super::{Core, Inner, RoundReport, problem_entry, store_problem};
 use crate::remote;
 use crate::types::*;
 use core_api_client::events::{LiveEvent, ReceivedEvent};
@@ -22,6 +22,7 @@ use core_api_client::generated as api;
 use core_api_client::{ApiClient, ApiError, PlainHttp, wipe_secret};
 use core_diagnostics::{Level, LogEntry};
 use core_store::{CacheOwner, CacheQuery, Change, ChangedItem};
+use core_sync::ProfileId;
 use std::sync::Arc;
 
 /// The page size asked for. The server's most; later pages aren't cached yet.
@@ -446,8 +447,20 @@ impl Core {
         Ok((session.profile.id, epoch))
     }
 
-    /// `Action::SwitchProfile`. The steps are in the module docs: unknown first, then the
-    /// server, then the new profile.
+    /// `Action::SwitchProfile`. For the cache, the steps are in the module docs: unknown
+    /// first, then the server, then the new profile. Sync moves with it (sync rules, section
+    /// 19), with no sync round running meanwhile:
+    ///
+    /// 1. Playback stops, saving where it got to, under the profile it was watched on.
+    /// 2. If anything is unsent, one round sends it while the server is still on this
+    ///    profile. A failure doesn't stop the switch: step 4 keeps what didn't go.
+    /// 3. Changes made before this device first synced name no server profile yet, and the
+    ///    first round would count them for whichever profile is on. If some are still
+    ///    unsent, the switch is refused and nothing changes.
+    /// 4. When the server confirms the new profile, sync moves to it: what is unsent is set
+    ///    aside under the profile before, and the new profile's own set-aside changes come
+    ///    back. A refused switch leaves sync as it was. Any other failure may or may not have
+    ///    reached the server, so the next round asks it first.
     pub(super) fn switch_profile(&self, profile_id: String, pin: Option<String>) {
         if let Some(pin) = &pin {
             self.keep_secret(pin);
@@ -456,6 +469,16 @@ impl Core {
             .profile_switch
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _no_round = self
+            .sync_round
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Err(problem) = self.send_before_switch() {
+            if let Some(pin) = pin {
+                wipe_secret(pin);
+            }
+            return self.show_problem(problem);
+        }
         let now = self.now_ms();
         let mut lines = Vec::new();
         let started = {
@@ -493,14 +516,31 @@ impl Core {
         let problem = match answer {
             Ok(session) => {
                 inner.set_profile(&url, Some(session.profile.id), now, &mut lines);
-                None
+                // Sync moves only once it has bound to this server's numbers; until then
+                // its next round binds to whichever profile is on.
+                let bound = inner.bound_to.as_deref() == Some(url.as_str());
+                let moved = match u64::try_from(session.profile.sync_id) {
+                    Ok(to) if bound => inner.move_sync_to(ProfileId(to)).map_err(|e| {
+                        // The server moved and sync couldn't: the next round tries again.
+                        inner.sync_profile_unsure = true;
+                        store_problem(&e)
+                    }),
+                    Ok(_) => Ok(()),
+                    Err(_) => {
+                        inner.sync_profile_unsure = true;
+                        Ok(())
+                    }
+                };
+                moved.err()
             }
             Err(e) => {
                 // Refused: the server didn't move it, so the profile before still holds. Any
                 // other failure may or may not have reached the server, so it stays unknown
-                // until a refresh asks the server.
+                // until a refresh asks the server, and sync asks before its next round.
                 if refused(&e) {
                     inner.set_profile(&url, before, now, &mut lines);
+                } else {
+                    inner.sync_profile_unsure = true;
                 }
                 Some(CoreError::from_catalogue(
                     e.error_code(),
@@ -514,4 +554,72 @@ impl Core {
             self.show_problem(problem);
         }
     }
+
+    /// Steps 1 to 3 of [`Core::switch_profile`]: playback stops, what is unsent goes if it
+    /// can, and changes made before the first sync must have gone. The caller holds the sync
+    /// round's lock.
+    fn send_before_switch(&self) -> Result<(), CoreError> {
+        let now = self.now_ms();
+        let mut lines = Vec::new();
+        let unsent = {
+            let mut inner = self.lock();
+            inner.end_session(now, &mut lines);
+            match inner.link {
+                Some(_) => inner.engine.queue_status().map_or(0, |s| s.len),
+                None => 0,
+            }
+        };
+        let mut why = None;
+        if unsent > 0 {
+            let mut report = RoundReport::default();
+            why = self.sync_round(&mut report).err();
+            let mut inner = self.lock();
+            for item in std::mem::take(&mut report.items) {
+                inner.touch(ScreenId::PlayState { item });
+            }
+            inner.touch(ScreenId::SyncStatus);
+        }
+        let (left, bound) = {
+            let inner = self.lock();
+            let left = inner.engine.queue_status().map_or(0, |s| s.len);
+            let bound = match &inner.link {
+                Some(link) => inner.bound_to.as_deref() == Some(link.url.as_str()),
+                None => true,
+            };
+            (left, bound)
+        };
+        if let Some(why) = &why {
+            let note = format!(
+                "{left} changes couldn't be sent before the profile changed; they're kept for \
+                 when this profile is on again."
+            );
+            lines.push(problem_entry(why, now));
+            lines.push(LogEntry::new(now, Level::Warn, "sync", &note));
+        }
+        self.write_log(lines);
+        if left > 0 && !bound {
+            return Err(unsent_before_first_sync(left, why.as_ref()));
+        }
+        Ok(())
+    }
+}
+
+/// Changes made before this device first synced, still unsent, stop a profile switch: they
+/// name no server profile yet, so they'd be counted for the new one (sync rules, section 19).
+fn unsent_before_first_sync(count: usize, why: Option<&CoreError>) -> CoreError {
+    let what = if count == 1 {
+        "1 change made on this device hasn't".to_owned()
+    } else {
+        format!("{count} changes made on this device haven't")
+    };
+    let why = why.map_or(String::new(), |CoreError::Failed { user_text, .. }| {
+        format!(" ({user_text})")
+    });
+    CoreError::from_catalogue(
+        core_errors::ErrorCode::UnsentChanges,
+        format!(
+            "{what} reached the server yet, so the profile wasn't changed: they'd count for \
+             the wrong profile. Try again when the server can be reached.{why}"
+        ),
+    )
 }

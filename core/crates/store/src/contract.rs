@@ -432,6 +432,96 @@ pub fn compacted_events_stay_gone<B: Backend>(b: &mut B) {
     assert_eq!(open::<B>(store, 1).position(&film), 100);
 }
 
+/// Sync rules section 19: a profile switch sets the unsent queue aside under the profile
+/// each event names, starts the log and the cursor again, keeps the device's clock, and
+/// brings a profile's set-aside events back as its queue when it is on again. What is set
+/// aside is durable: it outlives a reopen and a purge.
+pub fn a_profile_switch_sets_unsent_events_aside_until_that_profile_is_back<B: Backend>(b: &mut B) {
+    const OTHER: ProfileId = ProfileId(2);
+    let mut s = b.fresh();
+    let mine: Vec<Event> = (0..3)
+        .map(|seq| progress(1, seq, "film", 100 + seq as u32))
+        .collect();
+    s.commit_local(&mine, &clock(1, 3)).unwrap();
+    s.put_event(&progress(9, 0, "film", 50)).unwrap();
+    s.save_cursor(Cursor(42)).unwrap();
+    s.switch_profile(OTHER).unwrap();
+    let mut s = b.reopen(s);
+    assert!(s.queue().unwrap().is_empty());
+    assert!(s.all_events().unwrap().is_empty(), "the log starts again");
+    assert_eq!(s.load_cursor().unwrap(), Cursor::default());
+    assert_eq!(s.set_aside().unwrap(), mine);
+    assert_eq!(
+        s.load_clock().unwrap(),
+        Some(clock(1, 3)),
+        "the device's clock"
+    );
+
+    let mut theirs = progress(1, 3, "show", 7);
+    theirs.profile = OTHER;
+    s.commit_local(std::slice::from_ref(&theirs), &clock(1, 4))
+        .unwrap();
+    b.purge(&mut s);
+    let mut s = b.reopen(s);
+    assert_eq!(
+        s.set_aside().unwrap(),
+        mine,
+        "a purge keeps what is set aside"
+    );
+
+    s.switch_profile(PROFILE).unwrap();
+    let s = b.reopen(s);
+    assert_eq!(s.queue().unwrap(), mine, "in the order they were made");
+    assert_eq!(s.all_events().unwrap(), mine);
+    assert_eq!(s.set_aside().unwrap(), vec![theirs]);
+    assert_eq!(s.load_clock().unwrap(), Some(clock(1, 4)));
+}
+
+/// The engine on this backend never pushes one profile's events as another's, and finds
+/// the first profile's unsent change again after a switch back and a reopen.
+pub fn an_engine_never_pushes_one_profiles_events_as_anothers<B: Backend>(b: &mut B) {
+    const OTHER: ProfileId = ProfileId(2);
+    let film = ItemId::from("film");
+    let mut d = open::<B>(b.fresh(), 1);
+    d.act(&film, UserAction::ReportProgress { position_secs: 600 }, T0)
+        .unwrap();
+    d.switch_profile(OTHER).unwrap();
+    assert_eq!(d.profile(), OTHER);
+    assert_eq!(
+        d.position(&film),
+        0,
+        "the first profile's progress doesn't show"
+    );
+    assert!(d.next_push().unwrap().is_empty());
+    d.act(
+        &film,
+        UserAction::ReportProgress { position_secs: 30 },
+        T0 + 1,
+    )
+    .unwrap();
+    let pushed = d.next_push().unwrap();
+    assert_eq!(pushed.len(), 1);
+    assert_eq!(pushed[0].profile, OTHER);
+
+    let store = b.reopen(d.into_store());
+    let mut d = SyncEngine::open(store, EngineConfig::new(OTHER), || {
+        panic!("the clock is kept")
+    })
+    .unwrap();
+    d.switch_profile(PROFILE).unwrap();
+    assert_eq!(d.position(&film), 600, "back where it was");
+    let pushed = d.next_push().unwrap();
+    assert_eq!(pushed.len(), 1);
+    assert_eq!(pushed[0].profile, PROFILE);
+    let aside = d.set_aside().unwrap();
+    assert_eq!(aside.len(), 1);
+    assert_eq!(aside[0].profile, OTHER);
+    assert_ne!(
+        pushed[0].id, aside[0].id,
+        "event ids never repeat across profiles"
+    );
+}
+
 /// Each contract check as its own `#[test]`.
 #[macro_export]
 macro_rules! contract_suite {
@@ -449,6 +539,8 @@ macro_rules! contract_suite {
                 a_reopen_keeps_everything offline_edits_survive_a_reopen_and_push
                 event_ids_never_repeat_across_a_reopen a_purge_keeps_unsent_edits
                 a_server_retime_survives_a_reopen compacted_events_stay_gone
+                a_profile_switch_sets_unsent_events_aside_until_that_profile_is_back
+                an_engine_never_pushes_one_profiles_events_as_anothers
             );
         }
     };
