@@ -36,6 +36,7 @@ pub mod problem;
 mod profile_settings;
 pub mod rate_limit;
 mod refresh_cookie;
+mod remote;
 mod resources;
 mod routes;
 mod web_app;
@@ -121,6 +122,7 @@ pub struct AppState {
         (name = "jobs", description = "Background work"),
         (name = "playback", description = "Playback sessions"),
         (name = "events", description = "The WebSocket event channel and its tickets"),
+        (name = "remote", description = "Remote control between a household's own devices: play, pause, seek, stop and handoff"),
         (name = "media", description = "What a player fetches: its session's output, or the original file. Errors other than sign-in are plain status codes"),
     ),
     modifiers(&SecuritySchemes)
@@ -262,6 +264,10 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(routes::media::list_playback_sessions))
         .routes(routes!(routes::playback::start_playback_session))
         .routes(routes!(routes::playback::report_playback_progress))
+        .routes(routes!(routes::remote::list_remote_targets))
+        .routes(routes!(routes::remote::send_playback_command))
+        .routes(routes!(routes::remote::hand_off_playback_session))
+        .routes(routes!(routes::remote::answer_remote_command))
         .split_for_parts();
     (
         router,

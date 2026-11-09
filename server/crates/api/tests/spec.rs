@@ -41,6 +41,10 @@ const ONLY_IN_THE_API: &[(&str, &str)] = &[
     ("get", MEDIA_SESSION_FILE),
     // SRV-292: a player says where it is. Only the session's own profile may, so it needs a caller.
     ("put", "/api/v1/playback/sessions/{session_id}/progress"),
+    // SRV-023: remote control of a session, and handing one on. Each needs a caller, to check who
+    // may control what.
+    ("post", "/api/v1/playback/sessions/{session_id}/commands"),
+    ("post", "/api/v1/playback/sessions/{session_id}/handoff"),
 ];
 /// The answers a player gets on those routes as a plain status code, because it can't read a problem
 /// document (style guide section 10). The other errors, sign-in above all, stay problem documents.

@@ -328,6 +328,32 @@ macro_rules! error_catalogue {
             // A profile's personal settings (SRV-294). A child on its own profile tried to change
             // more than how subtitles look; a grown-up sets the rest. Sent from a `403`.
             ProfileSettingLocked = 98, "PROFILE.SETTING_LOCKED", ServerProblem, Warn, false, AskAdmin, Everyone;
+
+            // Remote control between a household's own devices (SRV-023). The session or device
+            // a command named isn't there: it ended, was signed out, or isn't this account's.
+            // Sent from a `404`.
+            RemoteTargetGone = 99, "REMOTE.TARGET_GONE", ServerProblem, Blocking, false, GoBack, Everyone;
+            // Remote control (SRV-023). The target is signed in but its app's event channel isn't
+            // open, so no command can reach it now. Sent from a `409`.
+            RemoteTargetNotListening = 100, "REMOTE.TARGET_NOT_LISTENING", ServerProblem, Blocking, true, Retry, Everyone;
+            // Remote control (SRV-023). This device may not control that one: a child's profile,
+            // or a TV with nobody signed in, controls only its own profile's. Sent from a `403`.
+            RemoteNotAllowed = 101, "REMOTE.NOT_ALLOWED", ServerProblem, Blocking, false, GoBack, Everyone;
+            // Remote control (SRV-023). The target's profile is outside its viewing hours, so it
+            // can't be told to play. Sent from a `403`.
+            RemoteTargetOutsideTimeWindow = 102, "REMOTE.TARGET_OUTSIDE_TIME_WINDOW", ServerProblem, Blocking, false, AskAdmin, Everyone;
+            // Remote control (SRV-023). The target's profile can't reach the film, by library or
+            // rating ceiling. Sent from a `403`.
+            RemoteTargetCantPlay = 103, "REMOTE.TARGET_CANT_PLAY", ServerProblem, Blocking, false, GoBack, Everyone;
+            // Remote control (SRV-023). The target didn't answer the command in time. Sent from
+            // a `504`.
+            RemoteNoAnswer = 104, "REMOTE.NO_ANSWER", ServerProblem, Blocking, true, Retry, Everyone;
+            // Remote control (SRV-023). The target answered that it couldn't do it. Sent from a
+            // `409`.
+            RemoteCommandFailed = 105, "REMOTE.COMMAND_FAILED", ServerProblem, Warn, false, Retry, Everyone;
+            // Remote control (SRV-023). An answer to a command nobody is waiting on from this
+            // device: answered already, given up on, or another device's. Sent from a `404`.
+            RemoteCommandNotFound = 106, "REMOTE.COMMAND_NOT_FOUND", ServerProblem, Info, false, None, Everyone;
         }
     };
 }
