@@ -7,6 +7,8 @@ name = "Media server"
 # This version has no TLS or wider-network safeguards yet, so it refuses anything but this
 # computer's own address.
 bind = "127.0.0.1:8096"
+# `mp-server --data-dir DIR` beats this. The installed service uses that, with the system's usual
+# folder (server/packaging/README.md).
 data_dir = "server-data"
 # Reverse proxies whose X-Forwarded-For header is believed, as a comma-separated list of addresses or
 # ranges like "10.0.0.0/8, 192.0.2.7". Empty means none: the address a request is counted against is
