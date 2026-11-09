@@ -1,12 +1,15 @@
 // WEB-037: Settings for the profile signed in here — how subtitles look (with a preview that changes as each
-// choice does), the quality to stream at, and the languages to prefer. The server can't store them yet, so
-// they're kept on this browser for this profile, and the screen says so. Errors sit beside their field, tied
-// to it, and the first one gets focus. Leaving with changes not saved asks first. Loaded only when opened.
+// choice does), the quality to stream at, and the languages to prefer. They're kept on the server for the
+// profile (SRV-294), so every device of it has them, and a save on another device shows here as it happens.
+// On a child's own profile only how subtitles look can change: the rest is shown, disabled, with why. Errors
+// sit beside their field, tied to it, and the first one gets focus. Leaving with changes not saved asks
+// first. Loaded only when opened.
+import type { ApiClient } from '@web/api';
 import { Button } from '@web/ui/button';
 import { Dialog } from '@web/ui/dialog';
 import { Status } from '@web/ui/feedback';
 import { Select, TextField } from '@web/ui/field';
-import { createMemo, createSignal, For, Show, untrack, type JSX } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, Index, on, onMount, Show, untrack, type Accessor, type JSX } from 'solid-js';
 import type { StorageLike } from './session';
 import {
   BACKGROUNDS,
@@ -15,10 +18,11 @@ import {
   EDGES,
   LANGUAGES,
   languageChoice,
-  NotSaved,
+  LOCKED_MESSAGE,
   OTHER,
-  QUALITIES,
   qualityHint,
+  qualityOptions,
+  SettingsError,
   SettingsStore,
   subtitleCss,
   TEXT_COLOURS,
@@ -37,13 +41,23 @@ import './settings.css';
 
 export interface SettingsScreenProps {
   owner: SettingsOwner;
-  /** Where they're kept: localStorage, or on a shared computer a store that lasts only as long as the tab. */
-  storage: StorageLike | undefined;
-  /** A shared computer: nothing is written to the browser's storage, and the help says so. */
+  client: ApiClient;
+  /**
+   * localStorage, where an older version of this screen kept them, so they move to the server once.
+   * Undefined on a shared computer: nothing there is read from or written to the browser's storage.
+   */
+  legacy?: StorageLike | undefined;
+  /** A shared computer: the help says nothing is kept in this browser. */
   shared: boolean;
+  /** A child's own profile: only how subtitles look can change. */
+  child: boolean;
   profileName: string;
   /** The server's quality limit on this profile, if any. */
   maxKbps?: number | null | undefined;
+  /** Goes up each time another device or tab saves this profile's settings, so they're read again. */
+  changes?: Accessor<number> | undefined;
+  /** Called after each save, so the app can tell this device's other tabs. */
+  onSaved?: (() => void) | undefined;
   onBack: () => void;
 }
 
@@ -63,18 +77,76 @@ function formFor(settings: Settings): SettingsForm {
 
 const same = (a: SettingsForm, b: SettingsForm) => JSON.stringify(a) === JSON.stringify(b);
 
+const LOCKED_HINT = 'A grown-up sets this on a kids profile.';
+
 export function SettingsScreen(props: SettingsScreenProps): JSX.Element {
-  const store = untrack(() => new SettingsStore(props.storage, props.owner));
-  const loaded = formFor(store.load());
-  const [saved, setSaved] = createSignal(loaded);
-  const [form, setForm] = createSignal(loaded);
+  const store = untrack(
+    () => new SettingsStore(props.client, props.owner, { legacy: props.legacy, styleOnly: props.child, maxKbps: props.maxKbps }),
+  );
+  const [state, setState] = createSignal<'loading' | 'ready' | { failed: string }>('loading');
+  const [saved, setSaved] = createSignal(formFor(DEFAULTS));
+  const [form, setForm] = createSignal(formFor(DEFAULTS));
   const [errors, setErrors] = createSignal<SettingsErrors>({});
   const [formError, setFormError] = createSignal<string>();
   const [said, setSaid] = createSignal('');
+  const [saving, setSaving] = createSignal(false);
   const [leaving, setLeaving] = createSignal(false);
   const changed = createMemo(() => !same(form(), saved()));
+  const failed = () => {
+    const s = state();
+    return typeof s === 'object' ? s.failed : undefined;
+  };
+  const locked = () => props.child;
+  let quality: HTMLSelectElement | undefined;
+  let audio: HTMLSelectElement | undefined;
   let audioCode: HTMLInputElement | undefined;
+  let subtitles: HTMLSelectElement | undefined;
   let subtitleCode: HTMLInputElement | undefined;
+
+  const show = (settings: Settings) => {
+    const next = formFor(settings);
+    setSaved(next);
+    setForm(next);
+  };
+
+  const load = async () => {
+    setState('loading');
+    try {
+      show(await store.load());
+      setState('ready');
+    } catch (error) {
+      setState({ failed: error instanceof SettingsError ? error.message : "Your settings couldn't be read." });
+    }
+  };
+  onMount(() => void load());
+
+  // Saved on another device or in another tab: read again, without moving focus. Changes not saved yet
+  // here stay in the form, and saving them replaces what the other device saved.
+  createEffect(
+    on(
+      () => props.changes?.(),
+      () => {
+        if (state() !== 'ready' || saving()) return;
+        void store.reload().then(
+          (settings) => {
+            const next = formFor(settings);
+            const editing = changed();
+            setSaved(next);
+            if (editing) {
+              setSaid('These settings were just changed on another device. Saving keeps your changes instead.');
+            } else {
+              setForm(next);
+              setSaid('Updated with changes from another device.');
+            }
+          },
+          () => {
+            // A hint that couldn't be acted on: the form keeps what it has, and the next open reads again.
+          },
+        );
+      },
+      { defer: true },
+    ),
+  );
 
   const set = (patch: Partial<SettingsForm>) => {
     setSaid('');
@@ -84,9 +156,32 @@ export function SettingsScreen(props: SettingsScreenProps): JSX.Element {
   // The preview follows the form, saved or not.
   const preview = createMemo(() => subtitleCss(form().subtitles));
 
-  const onSubmit = (event: SubmitEvent) => {
+  /** Puts a refusal beside its field and focuses that field, or above the buttons when it has none. */
+  const refused = (error: unknown) => {
+    if (!(error instanceof SettingsError)) {
+      setFormError("Your settings weren't saved. Try again.");
+      return;
+    }
+    const { field, message } = error.problem;
+    if (field === 'quality') {
+      setErrors({ quality: message });
+      quality?.focus();
+    } else if (field === 'audioLanguage') {
+      setErrors({ audioLanguage: message });
+      (form().audioChoice === OTHER ? audioCode : audio)?.focus();
+    } else if (field === 'subtitleLanguage') {
+      setErrors({ subtitleLanguage: message });
+      (form().subtitleChoice === OTHER ? subtitleCode : subtitles)?.focus();
+    } else {
+      setFormError(message);
+    }
+  };
+
+  const onSubmit = async (event: SubmitEvent) => {
     event.preventDefault();
+    if (saving()) return;
     setFormError(undefined);
+    setSaid('');
     const checked = checkSettings(form());
     if ('errors' in checked) {
       setErrors(checked.errors);
@@ -95,30 +190,34 @@ export function SettingsScreen(props: SettingsScreenProps): JSX.Element {
       return;
     }
     setErrors({});
+    setSaving(true);
     try {
-      store.save(checked.settings);
+      // Shown as saved, tidied as the server kept them (a typed code such as PT-br becomes pt-BR).
+      show(await store.save(checked.settings));
     } catch (error) {
-      setFormError(
-        `Your settings weren't saved. ${error instanceof NotSaved ? error.message : ''} Private windows sometimes refuse; try a normal window.`.replace(/\s+/g, ' '),
-      );
+      refused(error);
       return;
+    } finally {
+      setSaving(false);
     }
-    // Shown as saved, tidied as stored (a typed code such as PT-br becomes pt-BR).
-    const next = formFor(checked.settings);
-    setSaved(next);
-    setForm(next);
-    setSaid(props.shared ? 'Saved for as long as this tab stays open.' : 'Saved on this browser.');
+    setSaid('Saved. Your other devices get them too.');
+    props.onSaved?.();
   };
 
   const resetToDefaults = () => {
     setErrors({});
-    set(formFor(DEFAULTS));
+    // On a kids profile only the subtitle style is the child's to reset.
+    if (locked()) setStyle({ ...DEFAULTS.subtitles });
+    else set(formFor(DEFAULTS));
   };
 
   const back = () => {
     if (changed()) setLeaving(true);
     else props.onBack();
   };
+
+  const audioError = () => (form().audioChoice === OTHER ? undefined : errors().audioLanguage);
+  const subtitleError = () => (form().subtitleChoice === OTHER ? undefined : errors().subtitleLanguage);
 
   return (
     <section class="app__card" aria-labelledby="settings-heading">
@@ -129,153 +228,191 @@ export function SettingsScreen(props: SettingsScreenProps): JSX.Element {
         Settings for {props.profileName}
       </h1>
       <p class="app__body" id="settings-where">
-        {props.shared
-          ? "On a shared computer these are kept only until this tab closes, and nothing is written to the browser's storage. "
-          : 'These are kept on this browser, for this profile only. '}
-        The server can't store them yet, so your other devices won't see them.
+        These are kept on the server for this profile, so your other devices have them too.
+        {props.shared ? " Nothing about them is kept in this shared computer's browser." : ''}
       </p>
       <p class="app__body">
-        This browser's player doesn't use them yet either: it draws no subtitles of its own, and it doesn't choose
-        quality or tracks for you. They're kept ready for when it does.
+        When a film starts, the server plays it at your quality and in your audio language. This browser's player
+        doesn't draw subtitles of its own yet, so the subtitle style and language are kept ready for when it does.
       </p>
-      <form class="app__form" onSubmit={onSubmit} novalidate aria-describedby="settings-where">
-        <fieldset class="app__settings-group">
-          <legend class="app__settings-legend">Subtitles</legend>
-          <Select
-            label="Text size"
-            id="settings-size"
-            value={form().subtitles.size}
-            onChange={(e) => setStyle({ size: e.currentTarget.value as TextSize })}
-          >
-            <For each={TEXT_SIZES}>{(o) => <option value={o.value}>{o.label}</option>}</For>
-          </Select>
-          <Select
-            label="Text colour"
-            id="settings-colour"
-            value={form().subtitles.colour}
-            onChange={(e) => setStyle({ colour: e.currentTarget.value as TextColour })}
-          >
-            <For each={TEXT_COLOURS}>{(o) => <option value={o.value}>{o.label}</option>}</For>
-          </Select>
-          <Select
-            label="Background"
-            hint="What's behind the words, so they stay readable over a bright picture."
-            id="settings-background"
-            value={form().subtitles.background}
-            onChange={(e) => setStyle({ background: e.currentTarget.value as Background })}
-          >
-            <For each={BACKGROUNDS}>{(o) => <option value={o.value}>{o.label}</option>}</For>
-          </Select>
-          <Select
-            label="Edge"
-            hint="A line or shadow around each letter."
-            id="settings-edge"
-            value={form().subtitles.edge}
-            onChange={(e) => setStyle({ edge: e.currentTarget.value as Edge })}
-          >
-            <For each={EDGES}>{(o) => <option value={o.value}>{o.label}</option>}</For>
-          </Select>
-          <figure class="app__subtitle-preview" aria-labelledby="settings-preview-caption">
-            <div class="app__subtitle-stage">
-              <span
-                class="app__subtitle-sample"
-                data-testid="subtitle-sample"
-                style={{
-                  'font-size': preview()['font-size'],
-                  color: preview().color,
-                  'background-color': preview()['background-color'],
-                  'text-shadow': preview()['text-shadow'],
-                }}
-              >
-                This is how subtitles will look.
-              </span>
-            </div>
-            <figcaption class="app__body" id="settings-preview-caption">
-              Preview. It changes as you choose, before you save.
-            </figcaption>
-          </figure>
-        </fieldset>
-
-        <fieldset class="app__settings-group">
-          <legend class="app__settings-legend">Streaming quality</legend>
-          <Select
-            label="Quality"
-            hint={qualityHint(props.maxKbps)}
-            id="settings-quality"
-            value={form().quality}
-            onChange={(e) => set({ quality: e.currentTarget.value as Quality })}
-          >
-            <For each={QUALITIES}>{(o) => <option value={o.value}>{o.label}</option>}</For>
-          </Select>
-        </fieldset>
-
-        <fieldset class="app__settings-group">
-          <legend class="app__settings-legend">Languages</legend>
-          <Select
-            label="Audio language"
-            hint="Played when a film has it. Otherwise the film's own main track."
-            id="settings-audio"
-            value={form().audioChoice}
-            onChange={(e) => set({ audioChoice: e.currentTarget.value })}
-          >
-            <option value="">The film's own main track</option>
-            <For each={LANGUAGES}>{(l) => <option value={l.code}>{l.label}</option>}</For>
-            <option value={OTHER}>Another language…</option>
-          </Select>
-          <Show when={form().audioChoice === OTHER}>
-            <TextField
-              label="Audio language code"
-              hint="Two or three letters, then a region if you like, such as nl or pt-BR."
-              error={errors().audioLanguage}
-              id="settings-audio-code"
-              autocomplete="off"
-              spellcheck={false}
-              maxlength={35}
-              value={form().audioCode}
-              onInput={(e) => set({ audioCode: e.currentTarget.value })}
-              ref={(el: HTMLInputElement) => (audioCode = el)}
-            />
+      <Show when={state() === 'loading'}>
+        <p class="app__status">Loading your settings…</p>
+      </Show>
+      <Show when={failed()}>
+        {(message) => (
+          <div>
+            <p class="app__error" role="alert">
+              {message()}
+            </p>
+            <Button onClick={() => void load()}>Try again</Button>
+          </div>
+        )}
+      </Show>
+      <Show when={state() === 'ready'}>
+        <form class="app__form" onSubmit={(e) => void onSubmit(e)} novalidate aria-describedby="settings-where" aria-busy={saving()}>
+          <Show when={locked()}>
+            <p class="app__body" id="settings-locked">
+              {LOCKED_MESSAGE}
+            </p>
           </Show>
-          <Select
-            label="Subtitle language"
-            hint="Shown when a film has it. Otherwise only the subtitles a film needs, such as for a scene in another language."
-            id="settings-subtitles"
-            value={form().subtitleChoice}
-            onChange={(e) => set({ subtitleChoice: e.currentTarget.value })}
-          >
-            <option value="">Only when needed</option>
-            <For each={LANGUAGES}>{(l) => <option value={l.code}>{l.label}</option>}</For>
-            <option value={OTHER}>Another language…</option>
-          </Select>
-          <Show when={form().subtitleChoice === OTHER}>
-            <TextField
-              label="Subtitle language code"
-              hint="Two or three letters, then a region if you like, such as nl or pt-BR."
-              error={errors().subtitleLanguage}
-              id="settings-subtitles-code"
-              autocomplete="off"
-              spellcheck={false}
-              maxlength={35}
-              value={form().subtitleCode}
-              onInput={(e) => set({ subtitleCode: e.currentTarget.value })}
-              ref={(el: HTMLInputElement) => (subtitleCode = el)}
-            />
-          </Show>
-        </fieldset>
+          <fieldset class="app__settings-group">
+            <legend class="app__settings-legend">Subtitles</legend>
+            <Select
+              label="Text size"
+              id="settings-size"
+              value={form().subtitles.size}
+              onChange={(e) => setStyle({ size: e.currentTarget.value as TextSize })}
+            >
+              <For each={TEXT_SIZES}>{(o) => <option value={o.value}>{o.label}</option>}</For>
+            </Select>
+            <Select
+              label="Text colour"
+              id="settings-colour"
+              value={form().subtitles.colour}
+              onChange={(e) => setStyle({ colour: e.currentTarget.value as TextColour })}
+            >
+              <For each={TEXT_COLOURS}>{(o) => <option value={o.value}>{o.label}</option>}</For>
+            </Select>
+            <Select
+              label="Background"
+              hint="What's behind the words, so they stay readable over a bright picture."
+              id="settings-background"
+              value={form().subtitles.background}
+              onChange={(e) => setStyle({ background: e.currentTarget.value as Background })}
+            >
+              <For each={BACKGROUNDS}>{(o) => <option value={o.value}>{o.label}</option>}</For>
+            </Select>
+            <Select
+              label="Edge"
+              hint="A line or shadow around each letter."
+              id="settings-edge"
+              value={form().subtitles.edge}
+              onChange={(e) => setStyle({ edge: e.currentTarget.value as Edge })}
+            >
+              <For each={EDGES}>{(o) => <option value={o.value}>{o.label}</option>}</For>
+            </Select>
+            <figure class="app__subtitle-preview" aria-labelledby="settings-preview-caption">
+              <div class="app__subtitle-stage">
+                <span
+                  class="app__subtitle-sample"
+                  data-testid="subtitle-sample"
+                  style={{
+                    'font-size': preview()['font-size'],
+                    color: preview().color,
+                    'background-color': preview()['background-color'],
+                    'text-shadow': preview()['text-shadow'],
+                  }}
+                >
+                  This is how subtitles will look.
+                </span>
+              </div>
+              <figcaption class="app__body" id="settings-preview-caption">
+                Preview. It changes as you choose, before you save.
+              </figcaption>
+            </figure>
+          </fieldset>
 
-        <Show when={formError()}>
-          <p class="app__error" role="alert">
-            {formError()}
-          </p>
-        </Show>
-        <Status>{said()}</Status>
-        <div class="app__settings-actions">
-          <Button variant="primary" type="submit">
-            Save settings
-          </Button>
-          <Button onClick={resetToDefaults}>Back to the defaults</Button>
-        </div>
-      </form>
+          <fieldset class="app__settings-group">
+            <legend class="app__settings-legend">Streaming quality</legend>
+            <Select
+              label="Quality"
+              hint={locked() ? `${LOCKED_HINT} ${qualityHint(props.maxKbps)}` : qualityHint(props.maxKbps)}
+              error={errors().quality}
+              disabled={locked()}
+              id="settings-quality"
+              value={form().quality}
+              onChange={(e) => {
+                setErrors((x) => ({ ...x, quality: undefined }));
+                set({ quality: e.currentTarget.value as Quality });
+              }}
+              ref={(el: HTMLSelectElement) => (quality = el)}
+            >
+              {/* By position, so a change elsewhere in the form never rebuilds the options (which would reset the choice). */}
+              <Index each={qualityOptions(form().quality)}>{(o) => <option value={o().value}>{o().label}</option>}</Index>
+            </Select>
+          </fieldset>
+
+          <fieldset class="app__settings-group">
+            <legend class="app__settings-legend">Languages</legend>
+            <Select
+              label="Audio language"
+              hint={locked() ? LOCKED_HINT : "Played when a film has it. Otherwise the film's own main track."}
+              error={audioError()}
+              disabled={locked()}
+              id="settings-audio"
+              value={form().audioChoice}
+              onChange={(e) => set({ audioChoice: e.currentTarget.value })}
+              ref={(el: HTMLSelectElement) => (audio = el)}
+            >
+              <option value="">The film's own main track</option>
+              <For each={LANGUAGES}>{(l) => <option value={l.code}>{l.label}</option>}</For>
+              <option value={OTHER}>Another language…</option>
+            </Select>
+            <Show when={form().audioChoice === OTHER}>
+              <TextField
+                label="Audio language code"
+                hint={locked() ? LOCKED_HINT : 'Two or three letters, then a region if you like, such as nl or pt-BR.'}
+                error={errors().audioLanguage}
+                disabled={locked()}
+                id="settings-audio-code"
+                autocomplete="off"
+                spellcheck={false}
+                maxlength={35}
+                value={form().audioCode}
+                onInput={(e) => set({ audioCode: e.currentTarget.value })}
+                ref={(el: HTMLInputElement) => (audioCode = el)}
+              />
+            </Show>
+            <Select
+              label="Subtitle language"
+              hint={
+                locked()
+                  ? LOCKED_HINT
+                  : 'Shown when a film has it. Otherwise only the subtitles a film needs, such as for a scene in another language.'
+              }
+              error={subtitleError()}
+              disabled={locked()}
+              id="settings-subtitles"
+              value={form().subtitleChoice}
+              onChange={(e) => set({ subtitleChoice: e.currentTarget.value })}
+              ref={(el: HTMLSelectElement) => (subtitles = el)}
+            >
+              <option value="">Only when needed</option>
+              <For each={LANGUAGES}>{(l) => <option value={l.code}>{l.label}</option>}</For>
+              <option value={OTHER}>Another language…</option>
+            </Select>
+            <Show when={form().subtitleChoice === OTHER}>
+              <TextField
+                label="Subtitle language code"
+                hint={locked() ? LOCKED_HINT : 'Two or three letters, then a region if you like, such as nl or pt-BR.'}
+                error={errors().subtitleLanguage}
+                disabled={locked()}
+                id="settings-subtitles-code"
+                autocomplete="off"
+                spellcheck={false}
+                maxlength={35}
+                value={form().subtitleCode}
+                onInput={(e) => set({ subtitleCode: e.currentTarget.value })}
+                ref={(el: HTMLInputElement) => (subtitleCode = el)}
+              />
+            </Show>
+          </fieldset>
+
+          <Show when={formError()}>
+            <p class="app__error" role="alert">
+              {formError()}
+            </p>
+          </Show>
+          <Status>{said()}</Status>
+          <div class="app__settings-actions">
+            {/* Not disabled while saving, so focus stays on it; a second press waits for the first. */}
+            <Button variant="primary" type="submit">
+              Save settings
+            </Button>
+            <Button onClick={resetToDefaults}>Back to the defaults</Button>
+          </div>
+        </form>
+      </Show>
 
       <Show when={leaving()}>
         <Dialog title="Leave without saving?" titleId="settings-leave-heading" onClose={() => setLeaving(false)}>

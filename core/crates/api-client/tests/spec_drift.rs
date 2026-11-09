@@ -190,6 +190,7 @@ fn every_example_in_the_spec_reads_into_the_generated_types() {
         PushReply,
         PushRequest,
         RefreshRequest,
+        RemoteCommandMessage,
         ReportedPlayState,
         ScanStateView,
         SearchGroup,

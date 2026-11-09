@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, lazy, Match, onCleanup, onMount, Show, Suspense, Switch, untrack, type JSX } from 'solid-js';
 import { ApiProblem, type Library, type MediaFile, type StartPlaybackResult } from '@web/api';
+import type { FixMatchResult } from './fix-match';
 import type { HealthEvent } from './HealthCard';
 import type { SessionEvent } from './OverviewScreen';
 import type { DeviceCaps } from '@web/capabilities';
@@ -247,14 +248,6 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   let readsOnDisk = false;
   // The last profile chosen in this browser (WEB-036).
   const memory = new ProfileMemory(deps.memory);
-  // Settings on a shared computer (WEB-037): held in this tab only, never in the browser's storage (WEB-105),
-  // and emptied when the sign-in ends.
-  const tabSettings = new Map<string, string>();
-  const tabSettingsStore: StorageLike = {
-    getItem: (key) => tabSettings.get(key) ?? null,
-    setItem: (key, value) => void tabSettings.set(key, value),
-    removeItem: (key) => void tabSettings.delete(key),
-  };
   // The profile this device is bound to, for "Watching as" and the switch form.
   const [profile, setProfile] = createSignal<Profile>();
   // What the server says this sign-in may do here, read with the profile. Only hides what it would refuse.
@@ -419,7 +412,6 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   /** The device was revoked, or its refresh token stopped working: back to the form, cache deleted. */
   const ended = (reason: EndReason, scope: CacheScope | undefined) => {
     stopLive();
-    tabSettings.clear();
     const leaving = reads;
     reads = undefined;
     entry = undefined;
@@ -788,6 +780,26 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
 
   const onItem = (item: Item) => openItem(item, backFrom(screen()));
 
+  /**
+   * A fix applied on an item's page (WEB-080). The server's `library.items_changed` reads the page, the
+   * library and Home again; this asks too, in the same gathered read, so the page is right even with the
+   * event channel closed. The page stays mounted, so focus stays on Fix match. If this item went (its last
+   * file moved, and it had no watch history), its page is gone: the item the file moved to opens instead.
+   */
+  const onFixed = (s: Extract<Screen, { name: 'item' }>, result: FixMatchResult, said: string) => {
+    const self = result.items.find((i) => i.id === s.detail.id);
+    const target = result.moved_files[0]?.to_item_id;
+    if (self?.outcome === 'removed' && target) {
+      void run('Loading…', async () => {
+        await cacheFirst(`item:${target}`, () => fetchItemPage(target), (page): Screen => ({ name: 'item', ...page, back: s.back }));
+        setNotice(said);
+      });
+      return;
+    }
+    setNotice(said);
+    refreshSoon(true, true);
+  };
+
   /** The admin overview (WEB-076). It reads its own data while it's open, when session events say to. */
   const openOverview = () => {
     setError(undefined);
@@ -843,7 +855,6 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
       forgetProfileState();
       // Nobody is remembered after signing out, nor the way back from a child's profile.
       memory.forget();
-      tabSettings.clear();
       go({ name: 'sign-in' });
       // Revokes this device on the server, and forgets the tokens here.
       await server.signOut();
@@ -871,6 +882,8 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
   const [resyncs, setResyncs] = createSignal(0);
   // Counts `pairing.queue_changed` events, so the open queue reads its list again.
   const [pairingChanges, setPairingChanges] = createSignal(0);
+  // Counts saves of this profile's settings on another device or in another tab, so open Settings reads again (WEB-037).
+  const [settingsChanges, setSettingsChanges] = createSignal(0);
 
   /** Starts this tab's part in the event connection for the device signed in now, once per device. */
   function startLive() {
@@ -1008,6 +1021,10 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
       case 'playback.session_changed':
         // Only accounts that may see the session get it; only the open overview acts on it.
         for (const fn of sessionListeners) fn(event);
+        return;
+      case 'profile.settings_changed':
+        // Saved elsewhere (SRV-294). Only open Settings acts on it, by reading them again.
+        if (event.profileId === server.scope?.profileId) setSettingsChanges((n) => n + 1);
         return;
       case 'server.health_changed':
         // Only accounts that manage the server get it; only the open health card acts on it, by reading again.
@@ -1311,6 +1328,7 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
               onBack={() => s().back.go()}
               onItem={onItem}
               onPlay={(file) => go({ name: 'player', detail: s().detail, childItems: s().childItems, back: s().back, file })}
+              fixMatch={mayManageLibraries() ? { client: server.client, onApplied: (result, said) => onFixed(s(), result, said) } : undefined}
             />
           )}
         </Match>
@@ -1379,11 +1397,17 @@ export function App(props: { mode: DSMode; deps: AppDeps }): JSX.Element {
                   <Suspense fallback={<p class="app__status">Loading your settings…</p>}>
                     <Settings
                       owner={scope()}
-                      // Only a sign-in the server says isn't on a shared computer writes to the browser's storage.
-                      storage={server.sharedComputer === false ? deps.memory : tabSettingsStore}
+                      client={server.client}
+                      // Settings an older version kept on this browser move to the server once. Only a sign-in
+                      // the server says isn't on a shared computer reads the browser's storage for them.
+                      legacy={server.sharedComputer === false ? deps.memory : undefined}
                       shared={server.sharedComputer !== false}
+                      child={profile()?.is_child ?? false}
                       profileName={profile()?.name ?? ''}
                       maxKbps={profile()?.max_bitrate_kbps}
+                      changes={settingsChanges}
+                      // The server tells this device's other tabs nothing of a save from here, so this tab does.
+                      onSaved={() => live?.tell({ type: 'profile.settings_changed', profileId: scope().profileId, byDeviceId: server.deviceId ?? '' })}
                       onBack={backToProfile}
                     />
                   </Suspense>

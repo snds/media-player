@@ -4086,6 +4086,258 @@
         ]
       }
     },
+    "/api/v1/playback/sessions/{session_id}/commands": {
+      "post": {
+        "tags": [
+          "remote"
+        ],
+        "summary": "Tell the device playing a session to play, pause, seek or stop.",
+        "description": "For a session on another device of this account that this device may control: see\n`GET /api/v1/remote/targets`. The target gets `remote.play`, `remote.pause`, `remote.seek` or\n`remote.stop` on its event channel, and this request waits, about 3 seconds at most, for its\nanswer. `200` means the target did it. `play` and `seek` are refused when the target's profile\nis outside its viewing hours or can't reach the film any more; `pause` and `stop` always go\nthrough. A session that has ended, or that isn't this account's, is `REMOTE.TARGET_GONE`.",
+        "operationId": "send_playback_command",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "The session to act on",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionCommandRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The target did it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoteCommandDone"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is wrong: a `seek` needs `position_ms`, and only a `seek` takes it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`code` says why: `REMOTE.NOT_ALLOWED`, this device may not control that one; `REMOTE.TARGET_OUTSIDE_TIME_WINDOW`, the target's profile is outside its viewing hours; `REMOTE.TARGET_CANT_PLAY`, the target's profile can't reach the film",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The session ended, or this account has none by that ID (`REMOTE.TARGET_GONE`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`REMOTE.TARGET_NOT_LISTENING`, the target's event channel isn't open; `REMOTE.COMMAND_FAILED`, the target said it couldn't",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "This device has too many commands waiting for an answer. Sends `Retry-After`. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The target didn't answer in time (`REMOTE.NO_ANSWER`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/playback/sessions/{session_id}/handoff": {
+      "post": {
+        "tags": [
+          "remote"
+        ],
+        "summary": "Carry this device's session on on another device.",
+        "description": "\"Continue on the living room TV\": the target gets `remote.handoff` with the file and this\nsession's position, starts it as its own profile with `POST /api/v1/playback/sessions`, and\nanswers. This request waits, about 3 seconds at most, for that. On `200`, stop this device's own\nsession: the target has it now. Only this device's account and profile may hand a session on, to\na device it may control (`GET /api/v1/remote/targets`), and only when the target's profile is\ninside its viewing hours and may play the film: its own ceiling and libraries count, not this\ndevice's.",
+        "operationId": "hand_off_playback_session",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "This device's session",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoffRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The target started it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoteCommandDone"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`code` says why: `POLICY.OUTSIDE_TIME_WINDOW`, this profile is outside its own viewing hours; `REMOTE.NOT_ALLOWED`, this device may not control the target; `REMOTE.TARGET_OUTSIDE_TIME_WINDOW` or `REMOTE.TARGET_CANT_PLAY`, the target's profile may not play it now",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`PLAYBACK.SESSION_NOT_FOUND`, this caller has no such session; `REMOTE.TARGET_GONE`, no such device on this account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`REMOTE.TARGET_NOT_LISTENING`, the target's event channel isn't open; `REMOTE.COMMAND_FAILED`, the target said it couldn't",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "This device has too many commands waiting for an answer. Sends `Retry-After`. Or A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The target didn't answer in time (`REMOTE.NO_ANSWER`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
     "/api/v1/playback/sessions/{session_id}/progress": {
       "put": {
         "tags": [
@@ -4619,6 +4871,160 @@
           },
           "404": {
             "description": "No such profile for this caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/remote/commands/{command_id}/answer": {
+      "post": {
+        "tags": [
+          "remote"
+        ],
+        "summary": "Answer a remote-control command this device was sent.",
+        "description": "Send it as soon as the command is done, or has failed: the sender is waiting, until the\nmessage's `answer_by_ms`. Only the device the command was for may answer it, once.",
+        "operationId": "answer_remote_command",
+        "parameters": [
+          {
+            "name": "command_id",
+            "in": "path",
+            "description": "The command, from its event",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteCommandAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Taken, and passed to the sender"
+          },
+          "400": {
+            "description": "The body is wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No command waits for this device's answer by that ID: answered already, given up on, or another device's (`REMOTE.COMMAND_NOT_FOUND`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/remote/targets": {
+      "get": {
+        "tags": [
+          "remote"
+        ],
+        "summary": "List the devices this one may control.",
+        "description": "This account's other devices that are connected or playing, and that this device may control:\na grown-up's profile any of them, a child's profile or a TV with nobody signed in only its own\nprofile's. Each says whether its event channel is open, so a command can reach it, and what it's\nplaying. Send a command to a session with `POST /api/v1/playback/sessions/{session_id}/commands`,\nand carry this device's own session on on one of them with\n`POST /api/v1/playback/sessions/{session_id}/handoff`. Outside its viewing hours a profile is\ntold so (`POLICY.OUTSIDE_TIME_WINDOW`).",
+        "operationId": "list_remote_targets",
+        "responses": {
+          "200": {
+            "description": "The devices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoteTargetList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This device can't control anything, or its profile is outside its time windows (`POLICY.OUTSIDE_TIME_WINDOW`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7197,6 +7603,17 @@
               }
             ]
           },
+          "remote": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RemoteCommandMessage",
+                "description": "For the remote-control commands `remote.play`, `remote.pause`, `remote.seek`, `remote.stop`\nand `remote.handoff`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "scan": {
             "oneOf": [
               {
@@ -7713,6 +8130,32 @@
           "busy_percent": 12.0,
           "model": "Apple M2",
           "vendor": "Apple"
+        }
+      },
+      "HandoffRequest": {
+        "type": "object",
+        "description": "A request to carry on a session on another device.",
+        "required": [
+          "target_device_id"
+        ],
+        "properties": {
+          "position_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Where this device's player is now, on the film's own clock, in milliseconds. Left out, the\nsession's last reported position.",
+            "minimum": 0
+          },
+          "target_device_id": {
+            "type": "string",
+            "description": "The device to carry on on."
+          }
+        },
+        "example": {
+          "position_ms": 754000,
+          "target_device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
         }
       },
       "HealthCheckView": {
@@ -10478,6 +10921,299 @@
           "refresh_token": "mpr_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG"
         }
       },
+      "RemoteActionView": {
+        "type": "string",
+        "description": "What a command asks the target to do with its session.",
+        "enum": [
+          "play",
+          "pause",
+          "seek",
+          "stop"
+        ]
+      },
+      "RemoteCommandAnswer": {
+        "type": "object",
+        "description": "A target's answer to a command.",
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/RemoteResult",
+            "description": "Whether it did it."
+          }
+        },
+        "example": {
+          "result": "done"
+        }
+      },
+      "RemoteCommandDone": {
+        "type": "object",
+        "description": "The target did it.",
+        "required": [
+          "command_id",
+          "target_device_id",
+          "answered_in_ms"
+        ],
+        "properties": {
+          "answered_in_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How long the target took to answer, as the server measured it, from sending the command to\ntaking its answer.",
+            "minimum": 0
+          },
+          "command_id": {
+            "type": "string",
+            "description": "The command."
+          },
+          "position_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "For a seek or a handoff, the position the target was sent.",
+            "minimum": 0
+          },
+          "target_device_id": {
+            "type": "string",
+            "description": "The device that did it."
+          }
+        },
+        "example": {
+          "answered_in_ms": 12,
+          "command_id": "cmd_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "position_ms": 754000,
+          "target_device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+        }
+      },
+      "RemoteCommandMessage": {
+        "type": "object",
+        "description": "Another device of this account tells this one what to do (SRV-023). Only the device it's for\ngets it, and only once the server has checked the sender may control it. Do it, then answer at\nonce with `POST /api/v1/remote/commands/{command_id}/answer`, before `answer_by_ms`: the sender\nis waiting. `remote.play`, `remote.pause` and `remote.stop` name the session to act on,\n`remote.seek` also `position_ms`. `remote.handoff` asks this device to start `file_id` at\n`position_ms` with `POST /api/v1/playback/sessions`, as its own profile: the sender stops its\nown session once this device has answered.",
+        "required": [
+          "command_id",
+          "from_device_id",
+          "answer_by_ms"
+        ],
+        "properties": {
+          "answer_by_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the sender stops waiting for an answer, in milliseconds since 1970."
+          },
+          "command_id": {
+            "type": "string",
+            "description": "The command, to answer by."
+          },
+          "file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For `remote.handoff`: the file to start."
+          },
+          "from_device_id": {
+            "type": "string",
+            "description": "The device that sent it."
+          },
+          "from_session_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For `remote.handoff`: the sender's session, which stops once this device has answered."
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For `remote.handoff`: the file's item, if it was matched to one."
+          },
+          "position_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "For `remote.seek`, where to jump to; for `remote.handoff`, where to start. On the film's own\nclock, in milliseconds.",
+            "minimum": 0
+          },
+          "session_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The session to act on: this device's own. Left out for `remote.handoff`."
+          }
+        },
+        "example": {
+          "answer_by_ms": 1800000003000,
+          "command_id": "cmd_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "from_device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "position_ms": 754000,
+          "session_id": "01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+        }
+      },
+      "RemoteResult": {
+        "type": "string",
+        "description": "What a target says about a command.",
+        "enum": [
+          "done",
+          "failed"
+        ]
+      },
+      "RemoteTarget": {
+        "type": "object",
+        "description": "A device this one may control.",
+        "required": [
+          "device_id",
+          "device_name",
+          "device_platform",
+          "profile_id",
+          "is_listening"
+        ],
+        "properties": {
+          "device_id": {
+            "type": "string",
+            "description": "The device."
+          },
+          "device_name": {
+            "type": "string",
+            "description": "Its name, as it was paired or signed in."
+          },
+          "device_platform": {
+            "type": "string",
+            "description": "Its platform, as it said."
+          },
+          "is_listening": {
+            "type": "boolean",
+            "description": "Whether its event channel is open, so a command can reach it now."
+          },
+          "profile_id": {
+            "type": "string",
+            "description": "The profile it's on now."
+          },
+          "profile_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "That profile's name."
+          },
+          "session": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RemoteTargetSession",
+                "description": "What it's playing, if anything."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "example": {
+          "device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "device_name": "Living Room TV",
+          "device_platform": "tvos",
+          "is_listening": true,
+          "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "profile_name": "Sam",
+          "session": {
+            "duration_ms": 6000000,
+            "item_id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+            "item_title": "The Long Film",
+            "play_state": "playing",
+            "position_ms": 754000,
+            "session_id": "01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+          }
+        }
+      },
+      "RemoteTargetList": {
+        "type": "object",
+        "description": "The devices this one may control.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RemoteTarget"
+            },
+            "description": "This account's other devices that this one may control and that are connected now or\nplaying something, in device ID order. A household has few, so there's one page."
+          }
+        },
+        "example": {
+          "items": [
+            {
+              "device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+              "device_name": "Living Room TV",
+              "device_platform": "tvos",
+              "is_listening": true,
+              "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+              "profile_name": "Sam"
+            }
+          ]
+        }
+      },
+      "RemoteTargetSession": {
+        "type": "object",
+        "description": "What a device this one may control is playing.",
+        "required": [
+          "session_id",
+          "play_state",
+          "position_ms"
+        ],
+        "properties": {
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The film's length, if it's known.",
+            "minimum": 0
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it plays, if the file was matched to an item."
+          },
+          "item_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "That item's title, when this caller may see the item itself."
+          },
+          "play_state": {
+            "$ref": "#/components/schemas/PlayStateView",
+            "description": "What its player last said it was doing."
+          },
+          "position_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Where its player last said it was, or where it started, in milliseconds.",
+            "minimum": 0
+          },
+          "session_id": {
+            "type": "string",
+            "description": "The session, to send commands to."
+          }
+        },
+        "example": {
+          "duration_ms": 6000000,
+          "item_id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "item_title": "The Long Film",
+          "play_state": "paused",
+          "position_ms": 754000,
+          "session_id": "01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+        }
+      },
       "ReportedPlayState": {
         "type": "string",
         "description": "What a player can say it's doing. It can't say it hasn't said.",
@@ -10700,7 +11436,7 @@
           },
           "type": {
             "type": "string",
-            "description": "What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,\n`library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`,\n`playback.session_changed`, `server.health_changed` or `profile.settings_changed`. Each fills\none member of `data`."
+            "description": "What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,\n`library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`,\n`playback.session_changed`, `server.health_changed` or `profile.settings_changed`; or a\nremote-control command for this device: `remote.play`, `remote.pause`, `remote.seek`,\n`remote.stop` or `remote.handoff`. Each fills one member of `data`."
           },
           "version": {
             "type": "integer",
@@ -11029,6 +11765,32 @@
           "position",
           "ended"
         ]
+      },
+      "SessionCommandRequest": {
+        "type": "object",
+        "description": "A command for a session on another device.",
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/RemoteActionView",
+            "description": "What to do."
+          },
+          "position_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "For `seek`, where to, on the film's own clock, in milliseconds. Past the film's end counts as\nthe end. Only `seek` takes it.",
+            "minimum": 0
+          }
+        },
+        "example": {
+          "action": "seek",
+          "position_ms": 754000
+        }
       },
       "SessionConversion": {
         "type": "object",
@@ -12229,6 +12991,10 @@
     {
       "name": "events",
       "description": "The WebSocket event channel and its tickets"
+    },
+    {
+      "name": "remote",
+      "description": "Remote control between a household's own devices: play, pause, seek, stop and handoff"
     },
     {
       "name": "media",

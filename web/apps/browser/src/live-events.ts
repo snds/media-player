@@ -45,7 +45,8 @@ export type LiveEvent =
       playState: PlayState;
       positionMs: number;
     }
-  | { type: 'server.health_changed'; check: HealthCheck; status: string };
+  | { type: 'server.health_changed'; check: HealthCheck; status: string }
+  | { type: 'profile.settings_changed'; profileId: string; byDeviceId: string };
 
 /** Which health check changed (SRV-048). `other` for a check added later; the card reads them all again anyway. */
 export type HealthCheck = components['schemas']['HealthCheckView'] | 'other';
@@ -199,6 +200,15 @@ export function decodeEvent(raw: unknown): LiveEvent | undefined {
       const status = str(health['status']);
       if (!check || !status) return undefined;
       return { type: 'server.health_changed', check: HEALTH_CHECKS.includes(check) ? (check as HealthCheck) : 'other', status };
+    }
+    case 'profile.settings_changed': {
+      // A profile's personal settings were saved on another device (SRV-294): read them again.
+      const changed = data['profile_settings'];
+      if (!isObj(changed)) return undefined;
+      const profileId = str(changed['profile_id']);
+      const byDeviceId = str(changed['by_device_id']);
+      if (!profileId || !byDeviceId) return undefined;
+      return { type: 'profile.settings_changed', profileId, byDeviceId };
     }
     default:
       return undefined;

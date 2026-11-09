@@ -4,19 +4,30 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { createApiClient } from '@web/api';
+import { fakeFetch } from './fake-server';
+import { fakeSettings, serverDefaults } from './fake-settings';
 import {
   checkSettings,
   DEFAULTS,
+  fromServer,
+  isUnsaved,
   languageChoice,
-  NotSaved,
+  LOCKED_MESSAGE,
   OTHER,
   qualityHint,
+  qualityLimitMessage,
+  qualityOptions,
   readSettings,
+  SettingsError,
   settingsKey,
   SettingsStore,
   subtitleCss,
   tidyLanguage,
+  toServer,
+  type Settings,
   type SettingsForm,
+  type SettingsStoreOptions,
 } from './settings';
 import type { StorageLike } from './session';
 
@@ -70,34 +81,217 @@ describe('readSettings', () => {
   });
 });
 
-describe('SettingsStore', () => {
-  it('keeps each profile apart, under the server, account and profile', () => {
-    const storage = memoryStorage();
-    const mine = new SettingsStore(storage, owner);
-    const theirs = new SettingsStore(storage, { ...owner, profileId: 'prf_2' });
-    mine.save({ ...DEFAULTS, quality: '1500' });
-    expect(theirs.load()).toEqual(DEFAULTS);
-    expect(mine.load().quality).toBe('1500');
-    expect([...storage.values.keys()]).toEqual([settingsKey(owner)]);
-    expect(settingsKey(owner)).toBe('mp-settings:srv_1:usr_1:prf_1');
+const chosen: Settings = {
+  subtitles: { size: 'large', colour: 'yellow', background: 'see-through', edge: 'outline' },
+  quality: '8000',
+  audioLanguage: 'pt-BR',
+  subtitleLanguage: 'en',
+};
+
+const defaultStyle = () => serverDefaults()['subtitles'] as Record<string, unknown>;
+
+describe("the server's words", () => {
+  it("reads the server's document in this app's words: see_through, kbps and null", () => {
+    expect(fromServer(serverDefaults())).toEqual(DEFAULTS);
+    expect(
+      fromServer({
+        version: 1,
+        subtitles: { size: 'large', colour: 'yellow', background: 'see_through', edge: 'outline' },
+        quality_cap_kbps: 8000,
+        audio_language: 'pt-BR',
+        subtitle_language: 'en',
+      }),
+    ).toEqual(chosen);
+    // A ceiling another device chose, off this app's list, is kept as it is.
+    expect(fromServer({ ...serverDefaults(), quality_cap_kbps: 6500 }).quality).toBe('6500');
+    expect(fromServer({ ...serverDefaults(), quality_cap_kbps: 5 }).quality).toBe('auto');
   });
 
-  it('gives the defaults when the stored value is damaged or storage refuses', () => {
-    const storage = memoryStorage();
-    storage.setItem(settingsKey(owner), '{not json');
-    expect(new SettingsStore(storage, owner).load()).toEqual(DEFAULTS);
-    const refusing: StorageLike = {
-      getItem: () => {
-        throw new Error('denied');
+  it("writes the server's words, over the last document, keeping fields this app doesn't know", () => {
+    const base = { ...serverDefaults(), version: 3, dialogue_boost: true, subtitles: { ...defaultStyle(), font: 'serif' } };
+    expect(toServer(chosen, base)).toEqual({
+      version: 3,
+      dialogue_boost: true,
+      subtitles: { size: 'large', colour: 'yellow', background: 'see_through', edge: 'outline', font: 'serif' },
+      quality_cap_kbps: 8000,
+      audio_language: 'pt-BR',
+      subtitle_language: 'en',
+    });
+    expect(toServer(DEFAULTS, {})).toEqual(serverDefaults());
+  });
+
+  it("on a child's profile, sends back the server's own quality and languages, whatever the form says", () => {
+    const base = { ...serverDefaults(), quality_cap_kbps: 1500, audio_language: 'fr' };
+    const doc = toServer(chosen, base, true);
+    expect(doc['subtitles']).toEqual({ size: 'large', colour: 'yellow', background: 'see_through', edge: 'outline' });
+    expect(doc['quality_cap_kbps']).toBe(1500);
+    expect(doc['audio_language']).toBe('fr');
+    expect(doc['subtitle_language']).toBeNull();
+  });
+
+  it('counts only the bare defaults as nothing saved', () => {
+    expect(isUnsaved(serverDefaults())).toBe(true);
+    expect(isUnsaved({ ...serverDefaults(), quality_cap_kbps: 4000 })).toBe(false);
+    expect(isUnsaved({ ...serverDefaults(), newer: 1 })).toBe(false);
+    expect(isUnsaved({ ...serverDefaults(), subtitles: { ...defaultStyle(), font: 'serif' } })).toBe(false);
+  });
+
+  it('offers a saved ceiling that is off the list as well as the usual ones', () => {
+    expect(qualityOptions('8000').map((o) => o.value)).toEqual(['auto', '20000', '8000', '4000', '1500']);
+    expect(qualityOptions('6500').at(-1)).toEqual({ value: '6500', label: 'Up to 6.5 Mbps' });
+  });
+});
+
+function storeFor(fake: ReturnType<typeof fakeSettings>, options: SettingsStoreOptions = {}, profileId = 'prf_1') {
+  const server = fakeFetch(fake.routes);
+  const client = createApiClient({ baseUrl: 'http://127.0.0.1:8096', accessToken: () => 'tok', fetch: server.fetch });
+  return { store: new SettingsStore(client, { ...owner, profileId }, options), calls: server.calls };
+}
+
+describe('SettingsStore, on the server', () => {
+  it("loads a never-saved profile as the defaults, and saves in the server's words", async () => {
+    const fake = fakeSettings('prf_1');
+    const { store } = storeFor(fake);
+    expect(await store.load()).toEqual(DEFAULTS);
+    expect(await store.save(chosen)).toEqual(chosen);
+    expect(fake.puts).toEqual([
+      {
+        version: 1,
+        subtitles: { size: 'large', colour: 'yellow', background: 'see_through', edge: 'outline' },
+        quality_cap_kbps: 8000,
+        audio_language: 'pt-BR',
+        subtitle_language: 'en',
       },
-      setItem: () => {
-        throw new Error('full');
-      },
-      removeItem: () => {},
+    ]);
+    // Another device reads what this one saved.
+    expect(await storeFor(fake).store.load()).toEqual(chosen);
+  });
+
+  it("never drops fields it doesn't know when saving", async () => {
+    const fake = fakeSettings('prf_1', {
+      stored: { version: 2, dialogue_boost: true, subtitles: { size: 'small', colour: 'white', background: 'none', edge: 'none', font: 'serif' } },
+    });
+    const { store } = storeFor(fake);
+    await store.load();
+    await store.save({ ...DEFAULTS, quality: '4000' });
+    const sent = fake.puts[0] as Record<string, unknown>;
+    expect(sent['version']).toBe(2);
+    expect(sent['dialogue_boost']).toBe(true);
+    expect((sent['subtitles'] as Record<string, unknown>)['font']).toBe('serif');
+    expect(fake.stored?.['dialogue_boost']).toBe(true);
+  });
+
+  it('turns a ceiling above the limit (400) into words for the quality field', async () => {
+    const fake = fakeSettings('prf_1', { limitKbps: 4000 });
+    const { store } = storeFor(fake, { maxKbps: 4000 });
+    await store.load();
+    const error = await store.save({ ...DEFAULTS, quality: '8000' }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(SettingsError);
+    expect((error as SettingsError).problem).toEqual({ field: 'quality', message: qualityLimitMessage(4000) });
+    expect(qualityLimitMessage(4000)).toBe("This profile can stream up to 4 Mbps, so its quality can't be set higher. Pick a lower one, or Automatic.");
+    expect(fake.stored).toBeUndefined();
+  });
+
+  it("turns a child's locked setting (403) into words, and a child's style-only save goes through", async () => {
+    const fake = fakeSettings('prf_kid', { child: true, stored: { quality_cap_kbps: 1500 } });
+    // A store that doesn't know it's a child's sends the form's quality, and is refused.
+    const naive = storeFor(fake, {}, 'prf_kid').store;
+    await naive.load();
+    const error = await naive.save({ ...DEFAULTS, quality: 'auto' }).catch((e: unknown) => e);
+    expect((error as SettingsError).problem).toEqual({ locked: true, message: LOCKED_MESSAGE });
+
+    const { store } = storeFor(fake, { styleOnly: true }, 'prf_kid');
+    await store.load();
+    const saved = await store.save({ ...DEFAULTS, quality: 'auto', subtitles: { ...DEFAULTS.subtitles, size: 'largest' } });
+    expect(saved.subtitles.size).toBe('largest');
+    expect(saved.quality).toBe('1500');
+  });
+
+  it('says plainly when the server cannot be reached', async () => {
+    const fake = fakeSettings('prf_1');
+    fake.offline = true;
+    const error = await storeFor(fake).store.load().catch((e: unknown) => e);
+    expect((error as SettingsError).problem.unreachable).toBe(true);
+    expect((error as SettingsError).message).toContain("couldn't be reached");
+  });
+
+  it('reads them again after another device saves', async () => {
+    const fake = fakeSettings('prf_1');
+    const { store } = storeFor(fake);
+    await store.load();
+    await storeFor(fake).store.save(chosen);
+    expect(await store.reload()).toEqual(chosen);
+  });
+});
+
+describe('moving settings kept on this browser to the server, once', () => {
+  const old = { subtitles: { size: 'largest', colour: 'cyan', background: 'solid', edge: 'none' }, quality: '20000', audioLanguage: 'ja', subtitleLanguage: '' };
+
+  it('sends them on the first open when the server has none, then deletes them from the browser', async () => {
+    const legacy = memoryStorage();
+    legacy.setItem(settingsKey(owner), JSON.stringify(old));
+    legacy.setItem('mp-other', 'kept');
+    expect(settingsKey(owner)).toBe('mp-settings:srv_1:usr_1:prf_1');
+    const fake = fakeSettings('prf_1');
+    const loaded = await storeFor(fake, { legacy }).store.load();
+    expect(loaded.subtitles.colour).toBe('cyan');
+    expect(loaded.quality).toBe('20000');
+    expect(fake.puts).toHaveLength(1);
+    expect((fake.puts[0] as Record<string, unknown>)['quality_cap_kbps']).toBe(20000);
+    expect(legacy.values.has(settingsKey(owner))).toBe(false);
+    expect(legacy.getItem('mp-other')).toBe('kept');
+    // The second open sends nothing: the server is the truth now.
+    await storeFor(fake, { legacy }).store.load();
+    expect(fake.puts).toHaveLength(1);
+  });
+
+  it("leaves the server's alone when it has its own, and deletes the browser's copy", async () => {
+    const legacy = memoryStorage();
+    legacy.setItem(settingsKey(owner), JSON.stringify(old));
+    const fake = fakeSettings('prf_1', { stored: { quality_cap_kbps: 1500 } });
+    const loaded = await storeFor(fake, { legacy }).store.load();
+    expect(loaded.quality).toBe('1500');
+    expect(loaded.subtitles.colour).toBe('white');
+    expect(fake.puts).toEqual([]);
+    expect(legacy.values.has(settingsKey(owner))).toBe(false);
+  });
+
+  it("keeps a moved ceiling under the profile's limit, and a child's moves only its style", async () => {
+    const legacy = memoryStorage();
+    legacy.setItem(settingsKey(owner), JSON.stringify(old));
+    const limited = fakeSettings('prf_1', { limitKbps: 8000 });
+    expect((await storeFor(limited, { legacy, maxKbps: 8000 }).store.load()).quality).toBe('8000');
+
+    const kid = memoryStorage();
+    kid.setItem(settingsKey({ ...owner, profileId: 'prf_kid' }), JSON.stringify(old));
+    const child = fakeSettings('prf_kid', { child: true });
+    const loaded = await storeFor(child, { legacy: kid, styleOnly: true }, 'prf_kid').store.load();
+    expect(loaded.subtitles.colour).toBe('cyan');
+    expect(loaded.quality).toBe('auto');
+    expect(loaded.audioLanguage).toBe('');
+    expect(kid.values.size).toBe(0);
+  });
+
+  it('keeps the browser copy to try again when the server could not be reached', async () => {
+    const legacy = memoryStorage();
+    legacy.setItem(settingsKey(owner), JSON.stringify(old));
+    const fake = fakeSettings('prf_1');
+    const put = fake.routes['PUT /api/v1/profiles/prf_1/settings']!;
+    // The read works, the move doesn't.
+    fake.routes['PUT /api/v1/profiles/prf_1/settings'] = () => {
+      throw new TypeError('Failed to fetch');
     };
-    expect(new SettingsStore(refusing, owner).load()).toEqual(DEFAULTS);
-    expect(() => new SettingsStore(refusing, owner).save(DEFAULTS)).toThrow(NotSaved);
-    expect(() => new SettingsStore(undefined, owner).save(DEFAULTS)).toThrow(NotSaved);
+    expect(await storeFor(fake, { legacy }).store.load()).toEqual(DEFAULTS);
+    expect(legacy.values.has(settingsKey(owner))).toBe(true);
+    fake.routes['PUT /api/v1/profiles/prf_1/settings'] = put;
+    expect((await storeFor(fake, { legacy }).store.load()).quality).toBe('20000');
+    expect(legacy.values.has(settingsKey(owner))).toBe(false);
+  });
+
+  it('reads nothing from the browser without legacy storage (a shared computer)', async () => {
+    const fake = fakeSettings('prf_1');
+    await storeFor(fake).store.load();
+    expect(fake.puts).toEqual([]);
   });
 });
 
@@ -156,7 +350,7 @@ describe('subtitleCss', () => {
 describe('qualityHint', () => {
   it("names the server's limit on the profile, when it has one", () => {
     expect(qualityHint(undefined)).not.toContain('limits');
-    expect(qualityHint(3000)).toContain('The server limits this profile to 3 Mbps');
+    expect(qualityHint(3000)).toContain("The server limits this profile to 3 Mbps, so it can't be set higher.");
     expect(qualityHint(2500)).toContain('2.5 Mbps');
     expect(qualityHint(800)).toContain('800 kbps');
   });
