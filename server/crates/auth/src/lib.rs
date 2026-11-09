@@ -35,7 +35,7 @@ pub use service::{
     REFRESH_TOKEN_LIFE_SECS, SetupRequest,
 };
 pub use time_windows::{ServerZone, TimeWindow};
-pub use users::{NewUserRequest, UserChange};
+pub use users::{NewUserRequest, SettingsAccess, SettingsTarget, UserChange};
 
 use mp_db::DbError;
 

@@ -252,6 +252,10 @@ fn sample_body(method: &str, path: &str) -> Option<Value> {
         }
         "/api/v1/profiles/{profile_id}/pin" => json!({"pin": "1234"}),
         "/api/v1/profiles/{profile_id}/time-windows" => json!({"time_windows": null}),
+        "/api/v1/profiles/{profile_id}/settings" => json!({
+            "version": 1,
+            "subtitles": {"size": "medium", "colour": "white", "background": "see_through", "edge": "none"},
+        }),
         "/api/v1/auth/session/profile" => json!({"profile_id": "prf_x"}),
         "/api/v1/auth/confirm" => json!({"password": "wrong"}),
         "/api/v1/auth/change-password" => {
@@ -837,7 +841,8 @@ async fn each_role_reaches_only_what_the_matrix_allows() {
     let owner_profile = session["profile"]["id"].as_str().unwrap().to_string();
 
     // What every signed-in person with a full device may do to themselves. These go on the walk
-    // with the owner's IDs, so a route naming someone else's data still has to refuse.
+    // with the owner's IDs, so a route naming someone else's data still has to refuse: the owner's
+    // profile settings (SRV-294) are left off, since no one below the owner may read them.
     let signed_in = [
         "get_session",
         "list_libraries",
@@ -1081,6 +1086,9 @@ async fn a_paired_tv_has_no_admin_rights_even_when_the_owner_paired_it() {
             "create_event_ticket",
             "open_event_channel",
             "switch_profile",
+            // Its own profile's settings: the TV is on the owner's profile (SRV-294).
+            "get_profile_settings",
+            "set_profile_settings",
         ],
         "tv",
         owner_id,

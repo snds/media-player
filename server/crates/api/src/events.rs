@@ -57,8 +57,8 @@ use crate::problem::ApiError;
 use crate::routes::events::{
     ChangedItem, CloseReasonView, ConnectionClosing, ConnectionReady, EventData, HealthCheckView,
     ItemChangeView, LibraryChangeView, LibraryChanged, LibraryItemsChanged, LibraryScanProgress,
-    PairingChangeView, PairingQueueChanged, PlaybackSessionChanged, ScanStateView, ServerEvent,
-    ServerHealthChanged, SessionChangeView, WatchStateChanged,
+    PairingChangeView, PairingQueueChanged, PlaybackSessionChanged, ProfileSettingsChanged,
+    ScanStateView, ServerEvent, ServerHealthChanged, SessionChangeView, WatchStateChanged,
 };
 use crate::routes::items::kind_view;
 use crate::routes::playback::play_state_view;
@@ -481,6 +481,31 @@ impl Viewer {
                                     HealthCheck::FileWatching => HealthCheckView::FileWatching,
                                 },
                                 status: (*status).to_string(),
+                            }),
+                            ..Default::default()
+                        },
+                    )
+                })
+            }
+            Event::ProfileSettingsChanged {
+                user_id,
+                profile_id,
+                by_device_id,
+            } => {
+                // The account's own devices that may read these settings, as `settings_target` says:
+                // the profile's own, and the account's devices that manage its profiles. Not the device
+                // that saved them, which has them already.
+                let p = &self.principal;
+                let may_read = (*profile_id == p.profile_id && p.allows(Permission::UseOwnSession))
+                    || p.allows(Permission::ManageOwnProfiles);
+                let shown = *user_id == p.user_id && may_read && *by_device_id != p.device_id;
+                shown.then(|| {
+                    message(
+                        "profile.settings_changed",
+                        EventData {
+                            profile_settings: Some(ProfileSettingsChanged {
+                                profile_id: profile_id.clone(),
+                                by_device_id: by_device_id.clone(),
                             }),
                             ..Default::default()
                         },

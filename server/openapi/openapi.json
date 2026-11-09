@@ -4002,6 +4002,196 @@
         ]
       }
     },
+    "/api/v1/profiles/{profile_id}/settings": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Read a profile's personal settings.",
+        "description": "A profile that never saved any reads as the defaults. Any device on the profile may read them; so may\nwhoever may manage the profile: its account's other devices with a full sign-in, a child's account's\nparent, and an owner or admin over that account.",
+        "operationId": "get_profile_settings",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "description": "The profile's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such profile for this caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Save a profile's personal settings.",
+        "description": "The profile's own devices may, except one signed in with a tool's token; so may whoever may manage\nthe profile. On a child's own device only how subtitles look can change: a save that changes anything\nelse answers `403` with `PROFILE.SETTING_LOCKED`, and sending back what's there is fine. The\naccount's other open event channels get `profile.settings_changed`.",
+        "operationId": "set_profile_settings",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "description": "The profile's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The settings now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field isn't one this server takes, each named in `errors`, or the quality ceiling is above the profile's limit (`PROFILE.QUALITY_ABOVE_LIMIT`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A child tried to change more than how subtitles look (`PROFILE.SETTING_LOCKED`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such profile for this caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The settings are larger than 8 KiB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
     "/api/v1/profiles/{profile_id}/time-windows": {
       "put": {
         "tags": [
@@ -6563,6 +6753,17 @@
               {
                 "$ref": "#/components/schemas/PlaybackSessionChanged",
                 "description": "For `playback.session_changed`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile_settings": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProfileSettingsChanged",
+                "description": "For `profile.settings_changed`."
               },
               {
                 "type": "null"
@@ -9247,6 +9448,83 @@
           "pin": "4071"
         }
       },
+      "ProfileSettings": {
+        "type": "object",
+        "description": "A profile's personal settings: how subtitles look, a quality ceiling, and the languages to prefer.\n\nSaving replaces the fields listed here, and one left out takes its default. Any other field, such as\none a newer app added, is kept as it came, and one a save leaves out stays as it was, so an older app\nnever loses what a newer one wrote. The whole document is at most 8 KiB of JSON.",
+        "required": [
+          "version",
+          "subtitles"
+        ],
+        "properties": {
+          "audio_language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The audio language to prefer, as a BCP 47 code such as `en` or `pt-BR`, tidied by the server.\n`null` is the file's own default track. A play start with no `choice.audio_track` asks for the\nfirst track in this language when the file's default isn't in it."
+          },
+          "quality_cap_kbps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The highest quality to start a film at, in kbps, from 100 to 1000000. `null` is automatic: the\nbest the connection allows. Never above the profile's `max_bitrate_kbps`: a save above it is\nrefused with `PROFILE.QUALITY_ABOVE_LIMIT`, and if the limit is lowered later this reads as the\nlimit. A play start with no `choice.quality_cap_kbps` uses it.",
+            "minimum": 100
+          },
+          "subtitle_language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The subtitle language to prefer, as a BCP 47 code. `null` is only the subtitles a film needs."
+          },
+          "subtitles": {
+            "$ref": "#/components/schemas/SubtitleStyle",
+            "description": "How subtitles look."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The document's version, 1 for this one. A newer app may send a higher one, and it's kept.",
+            "minimum": 1
+          }
+        },
+        "example": {
+          "audio_language": "pt-BR",
+          "quality_cap_kbps": 8000,
+          "subtitle_language": "en",
+          "subtitles": {
+            "background": "see_through",
+            "colour": "yellow",
+            "edge": "outline",
+            "size": "large"
+          },
+          "version": 1
+        }
+      },
+      "ProfileSettingsChanged": {
+        "type": "object",
+        "description": "A profile's personal settings were saved on another device (SRV-294). Only devices of the account\nthe profile belongs to get it, and only those that may read that profile's settings: the profile's\nown devices, and the account's devices that manage its profiles. Fetch\n`GET /api/v1/profiles/{profile_id}/settings` again: this names the profile, nothing more.",
+        "required": [
+          "profile_id",
+          "by_device_id"
+        ],
+        "properties": {
+          "by_device_id": {
+            "type": "string",
+            "description": "The device that saved them."
+          },
+          "profile_id": {
+            "type": "string",
+            "description": "The profile."
+          }
+        },
+        "example": {
+          "by_device_id": "dev_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "profile_id": "prf_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+        }
+      },
       "PullReply": {
         "type": "object",
         "description": "One page of events.",
@@ -9588,7 +9866,7 @@
           },
           "type": {
             "type": "string",
-            "description": "What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,\n`library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`,\n`playback.session_changed` or `server.health_changed`. Each fills one member of `data`."
+            "description": "What happened: `connection.ready`, `connection.closing`, `library.scan_progressed`,\n`library.items_changed`, `library.changed`, `watch_state.changed`, `pairing.queue_changed`,\n`playback.session_changed`, `server.health_changed` or `profile.settings_changed`. Each fills\none member of `data`."
           },
           "version": {
             "type": "integer",
@@ -10124,7 +10402,7 @@
               "object",
               "null"
             ],
-            "description": "What the person chose, in the serde form of `core_decision::UserChoice`, all its fields. Left out,\nthe defaults. An alternative in the answer carries the choice that gives it."
+            "description": "What the person chose, in the serde form of `core_decision::UserChoice`, all its fields. Left out,\nthe defaults. An alternative in the answer carries the choice that gives it. With no\n`quality_cap_kbps`, the profile's saved quality ceiling applies, and with no `audio_track`, the\nfirst track in its saved audio language when the file's default isn't in it\n(`GET /api/v1/profiles/{profile_id}/settings`)."
           },
           "file_id": {
             "type": "string",
@@ -10243,6 +10521,81 @@
           "interval_secs": 5,
           "request_id": "pair_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
           "user_code": "BCDF-GHJK"
+        }
+      },
+      "SubtitleBackground": {
+        "type": "string",
+        "description": "What's behind subtitle text. The browser's `see-through` is `see_through` here.",
+        "enum": [
+          "none",
+          "see_through",
+          "solid",
+          "light"
+        ]
+      },
+      "SubtitleColour": {
+        "type": "string",
+        "description": "Subtitle text colour. The person's choice over the film, so plain colour names.",
+        "enum": [
+          "white",
+          "yellow",
+          "cyan",
+          "black"
+        ]
+      },
+      "SubtitleEdge": {
+        "type": "string",
+        "description": "The edge drawn around subtitle text.",
+        "enum": [
+          "none",
+          "outline",
+          "shadow",
+          "raised",
+          "depressed"
+        ]
+      },
+      "SubtitleSize": {
+        "type": "string",
+        "description": "Subtitle text size.",
+        "enum": [
+          "small",
+          "medium",
+          "large",
+          "largest"
+        ]
+      },
+      "SubtitleStyle": {
+        "type": "object",
+        "description": "How subtitles look. Fields this server doesn't know are kept as they came.",
+        "required": [
+          "size",
+          "colour",
+          "background",
+          "edge"
+        ],
+        "properties": {
+          "background": {
+            "$ref": "#/components/schemas/SubtitleBackground",
+            "description": "What's behind the text."
+          },
+          "colour": {
+            "$ref": "#/components/schemas/SubtitleColour",
+            "description": "Text colour."
+          },
+          "edge": {
+            "$ref": "#/components/schemas/SubtitleEdge",
+            "description": "The edge around the text."
+          },
+          "size": {
+            "$ref": "#/components/schemas/SubtitleSize",
+            "description": "Text size."
+          }
+        },
+        "example": {
+          "background": "see_through",
+          "colour": "yellow",
+          "edge": "outline",
+          "size": "large"
         }
       },
       "SwitchProfileRequest": {

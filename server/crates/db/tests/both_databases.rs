@@ -1508,6 +1508,15 @@ async fn library_management(db: &Db) {
         .await
         .unwrap()
         .profile;
+    // A profile's settings document (SRV-294): none until saved, then the text as written.
+    assert_eq!(db.profile_settings(&profile.id).await.unwrap(), None);
+    assert_eq!(db.profile_settings("prf_none").await.unwrap(), None);
+    let doc = r#"{"version":1,"later":{"kept":true}}"#;
+    db.set_profile_settings(&profile.id, doc).await.unwrap();
+    assert_eq!(
+        db.profile_settings(&profile.id).await.unwrap().as_deref(),
+        Some(doc)
+    );
     db.set_library_access(&profile.id, false, std::slice::from_ref(&other_lib.id))
         .await
         .unwrap();
