@@ -312,7 +312,7 @@ fn match_path(pattern: &str, path: &str) -> Option<Vec<(String, String)>> {
 }
 
 /// Undoes percent-encoding. Bytes that don't decode are kept as they came.
-fn decode(text: &str) -> String {
+pub(crate) fn decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;

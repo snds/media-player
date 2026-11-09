@@ -34,6 +34,11 @@
 //! **Syncing with a server (CORE-159).** `Action::UseServer` names the server and token, and
 //! `Action::SyncNow` pushes and pulls. The rules are in [`crate::remote`]. A round changes the
 //! `SyncStatus` screen, and the `PlayState` screen of every item a pulled event touched.
+//!
+//! **The metadata cache (CORE-031).** `Catalogue` screens read the catalogue answer kept for
+//! the profile this device is on, at once, and `Action::RefreshCatalogue` asks the server
+//! again. Server events mark what they touch as stale. The rules, and the profile rule above
+//! all, are in [`catalogue`] and `core/docs/sync-rules.md` section 18.
 
 use crate::auth::{HostTokens, Secrets, SecureStore};
 use crate::device::DeviceFlow;
@@ -48,12 +53,15 @@ use core_api_client::events::{
 use core_api_client::{ApiClient, PlainHttp, wipe_secret};
 use core_diagnostics::session::{PlanNote, SessionEvent};
 use core_diagnostics::{Level, LogEntry, LogLimits, LogRing};
+use core_store::{CacheLimits, Change, MetadataCache};
 use core_sync::{
     Cursor, DeviceId, ItemId, Payload, PlaybackSession, PlayerReport, ProfileId, StoreError,
     SyncEngine, SyncStore, UserAction,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
+
+mod catalogue;
 
 /// The most pages one sync round pulls, 200 events each. A server still sending after that is
 /// pulled again by the next round, so a broken cursor can't spin forever.
@@ -98,6 +106,16 @@ struct Inner {
     /// The profile and device numbers this install writes under before any server gives it
     /// its own. A sign-out goes back to them (CORE-169).
     own: (ProfileId, DeviceId),
+    /// The metadata cache's rules over the records in the engine's store (CORE-031).
+    catalogue: MetadataCache,
+    /// Moves on at every profile or server change. A refresh that started in an earlier one
+    /// is thrown away when it comes back.
+    catalogue_epoch: u64,
+    /// Why each screen's last refresh failed, by query key.
+    catalogue_problems: BTreeMap<String, CoreError>,
+    /// Every `Catalogue` screen read or refreshed since the start, by query key, so a profile
+    /// change can tell each one to read again.
+    catalogue_shown: BTreeMap<String, CatalogueQuery>,
 }
 
 struct ActiveSession {
@@ -134,6 +152,8 @@ pub struct Core {
     /// `CoreConfig::surface`, sent as the platform when signing in with a code.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     surface: String,
+    /// Held for a whole profile switch, so two never overlap (CORE-031).
+    profile_switch: Mutex<()>,
 }
 
 /// Shorter "secrets" aren't blanked: blanking every `a` would wreck the log, and no real token
@@ -244,6 +264,7 @@ fn screen_key(screen: &ScreenId) -> String {
         ScreenId::PlayState { item } => format!("playState/{item}"),
         ScreenId::LiveEvents => "liveEvents".to_owned(),
         ScreenId::DeviceSignIn => "deviceSignIn".to_owned(),
+        ScreenId::Catalogue { query } => format!("catalogue/{}", catalogue::to_cache(query).key()),
     }
 }
 
@@ -301,7 +322,9 @@ fn user_action(action: Action) -> Option<(String, UserAction)> {
         | Action::SignOut { .. }
         | Action::ForgetServer
         | Action::SignedIn { .. }
-        | Action::ResumeSignIn { .. } => return None,
+        | Action::ResumeSignIn { .. }
+        | Action::RefreshCatalogue { .. }
+        | Action::SwitchProfile { .. } => return None,
     })
 }
 
@@ -596,6 +619,12 @@ impl Inner {
         self.link = None;
         self.bound_to = None;
         self.profile = profile;
+        // The cache's records went with the store; its rules forget them too, and every
+        // screen that showed one reads again, to nothing.
+        self.catalogue.reset();
+        self.catalogue_epoch += 1;
+        self.catalogue_problems.clear();
+        self.touch_catalogue();
         self.live = LiveState::default();
         self.session = None;
         self.next_server_session = None;
@@ -701,10 +730,11 @@ impl Core {
         surface: String,
     ) -> Core {
         let Opened {
-            engine,
+            mut engine,
             binding,
             problem,
         } = opened;
+        let catalogue = MetadataCache::open(engine.store_mut(), CacheLimits::default());
         let problem = problem.as_ref().map(open_problem);
         let mut log = LogRing::default();
         if let Some(problem) = &problem {
@@ -736,6 +766,10 @@ impl Core {
                 next_server_session: None,
                 reports: Vec::new(),
                 own,
+                catalogue,
+                catalogue_epoch: 0,
+                catalogue_problems: BTreeMap::new(),
+                catalogue_shown: BTreeMap::new(),
             }),
             log: Mutex::new(log),
             time: Arc::from(time),
@@ -744,6 +778,7 @@ impl Core {
             channels: Mutex::new(Vec::new()),
             device: Arc::new(DeviceFlow::default()),
             surface,
+            profile_switch: Mutex::new(()),
         }
     }
 
@@ -808,6 +843,8 @@ impl Core {
             inner.problem = None;
         }
         let url = server_url.trim().trim_end_matches('/').to_owned();
+        let now = self.time.now_ms();
+        let mut lines = Vec::new();
         let accepted = match (&inner.link, &inner.bound_to) {
             (Some(link), _) if link.url == url => {
                 if let Some(token) = access_token {
@@ -820,11 +857,17 @@ impl Core {
                 false
             }
             _ => {
+                // Answers cached from another server go first (CORE-031).
+                inner.adopt_server(&url, now, &mut lines);
                 inner.link = Some(ServerLink::new(url, access_token, &self.tokens));
+                // A server named again after a restart: its profile's answers show again.
+                inner.touch_catalogue();
                 true
             }
         };
         inner.touch(ScreenId::SyncStatus);
+        drop(inner);
+        self.write_log(lines);
         accepted
     }
 
@@ -1243,6 +1286,14 @@ impl Core {
             }
             Action::SignOut { forget_unsent } => return self.sign_out(forget_unsent, true),
             Action::ForgetServer => return self.sign_out(true, false),
+            Action::RefreshCatalogue { query } => {
+                self.refresh_catalogue(query);
+                return self.end_refused_sign_in();
+            }
+            Action::SwitchProfile { profile_id, pin } => {
+                self.switch_profile(profile_id, pin);
+                return self.end_refused_sign_in();
+            }
             other => other,
         };
         let now = self.time.now_ms();
@@ -1263,6 +1314,9 @@ impl Core {
                 Ok(event) => {
                     let touched = inner.live.event(&event);
                     inner.touch_live(touched);
+                    if let Some(change) = catalogue::change_for(&event) {
+                        inner.catalogue_change(&change, now, &mut lines);
+                    }
                 }
                 Err(_) => {
                     let touched = inner.live.rejected();
@@ -1273,6 +1327,10 @@ impl Core {
             Action::EventChannel { state } => {
                 let touched = inner.live.channel(state);
                 inner.touch_live(touched);
+                // A reconnect: events sent while it was down are lost.
+                if touched.sync_status {
+                    inner.catalogue_change(&Change::Everything, now, &mut lines);
+                }
             }
             Action::ServerSession { item, session_id } => inner.server_session(item, session_id),
             other => {
@@ -1291,7 +1349,8 @@ impl Core {
     }
 
     pub fn snapshot(&self, screen: ScreenId) -> ViewState {
-        let inner = self.lock();
+        let now = self.time.now_ms();
+        let mut inner = self.lock();
         match screen {
             ScreenId::SyncStatus => {
                 let status = inner.engine.queue_status().ok();
@@ -1307,6 +1366,7 @@ impl Core {
                 drop(inner);
                 self.device_sign_in_view()
             }
+            ScreenId::Catalogue { query } => inner.catalogue_view(query, now),
             ScreenId::PlayState { item } => {
                 let view = inner.engine.item_view(&ItemId(item.clone()));
                 ViewState::PlayState {
@@ -1364,15 +1424,30 @@ impl Drop for Core {
 /// Screens change exactly as for `Action::ServerEvent` and `Action::EventChannel`.
 impl EventSink for Core {
     fn on_event(&self, event: &ReceivedEvent) {
+        let now = self.time.now_ms();
+        let mut lines = Vec::new();
         let mut inner = self.lock();
         let touched = inner.live.event(event);
         inner.touch_live(touched);
+        if let Some(change) = catalogue::change_for(event) {
+            inner.catalogue_change(&change, now, &mut lines);
+        }
+        drop(inner);
+        self.write_log(lines);
     }
 
     fn on_state(&self, state: &ChannelState) {
+        let now = self.time.now_ms();
+        let mut lines = Vec::new();
         let mut inner = self.lock();
         let touched = inner.live.channel(channel_state(state));
         inner.touch_live(touched);
+        // A reconnect: events sent while it was down are lost.
+        if touched.sync_status {
+            inner.catalogue_change(&Change::Everything, now, &mut lines);
+        }
+        drop(inner);
+        self.write_log(lines);
     }
 
     fn on_rejected(&self, _: &DecodeError) {

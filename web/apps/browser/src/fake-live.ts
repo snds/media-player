@@ -98,3 +98,5 @@ export const sessionChanged = (sessionId: string, change: string, playState = 'p
       position_ms: positionMs,
     },
   });
+export const settingsChanged = (profileId = 'prf_1', byDeviceId = 'dev_2') =>
+  wrap('profile.settings_changed', { profile_settings: { profile_id: profileId, by_device_id: byDeviceId } });

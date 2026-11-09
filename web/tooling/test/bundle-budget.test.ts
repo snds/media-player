@@ -37,6 +37,8 @@ const LAZY_ONLY = [
   { name: 'PIN entry', test: /[\\/]apps[\\/]browser[\\/]src[\\/](PinDialog\.tsx|pin-entry\.ts)$/ },
   { name: 'the outside-viewing-hours screen', test: /[\\/]apps[\\/]browser[\\/]src[\\/](OutsideHoursScreen\.tsx|viewing-hours\.ts)$/ },
   { name: 'Profiles and PINs', test: /[\\/]apps[\\/]browser[\\/]src[\\/](ProfilesAdminScreen\.tsx|profile-admin\.ts)$/ },
+  // WEB-080: Fix match is for admins, fetched when its dialog opens on a details page.
+  { name: 'Fix match', test: /[\\/]apps[\\/]browser[\\/]src[\\/](FixMatchDialog\.tsx|fix-match\.ts|fix-match\.css)$/ },
 ];
 
 type Chunk = Rollup.OutputChunk;

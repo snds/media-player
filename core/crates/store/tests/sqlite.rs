@@ -96,7 +96,9 @@ fn every_shipped_migration_goes_up_and_down_cleanly() {
     assert_eq!(migrate::schema_version(store.connection()).unwrap(), 0);
     assert_eq!(
         tables(&mut store),
-        ["store_meta"],
+        // The cache tables (CORE-031) are not migrations: they stay, and a new cache version
+        // rebuilds them.
+        ["catalogue_cache", "catalogue_owner", "store_meta"],
         "down removes everything it made"
     );
 

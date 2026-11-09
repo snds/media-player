@@ -16,11 +16,16 @@
 //! | `binding` | the server these numbers belong to, and the profile there |
 //! | `queue/<arrival>` | one unsent event, in the order it was queued |
 //! | `log/<device>/<seq>` | one event of the log |
+//! | `cache-owner` | the server and profile the metadata cache's answers belong to (CORE-031) |
+//! | `cache/<profile>/<query>` | one cached catalogue answer, with its meta (CORE-031) |
 //!
+//! The two cache keys came after format 1 and changed nothing else, so they stay in it: an
+//! older build refuses them as unknown, as it would any newer entry, and starts fresh.
 //! Numbers in keys are 20 digits, so keys sort as numbers do. A key starting `unreadable-` is
 //! a copy the host set aside after a damaged start: [`KvStore::load`] skips it, and a sign-out
 //! ([`KvStore::erase_everything`]) clears it with everything else.
 
+use crate::cache::{CacheBackend, CacheMeta, CacheOwner};
 use core_sync::{
     ClockState, Cursor, Event, EventId, Hlc, ProfileId, StoreError, SyncStore, Target,
 };
@@ -44,6 +49,23 @@ const CURSOR: &str = "cursor";
 const BINDING: &str = "binding";
 const QUEUE: &str = "queue/";
 const LOG: &str = "log/";
+const CACHE: &str = "cache/";
+const CACHE_OWNER: &str = "cache-owner";
+
+/// Escapes `%` and `/`, so a profile or query can sit between slashes in a key.
+fn key_part(text: &str) -> String {
+    text.replace('%', "%25").replace('/', "%2F")
+}
+
+fn cache_key(profile: &str, query_key: &str) -> String {
+    format!("{CACHE}{}/{}", key_part(profile), key_part(query_key))
+}
+
+#[derive(Serialize, Deserialize)]
+struct SavedAnswer {
+    meta: CacheMeta,
+    body: String,
+}
 
 /// What changed since the host last wrote. Apply `clear_first`, then `entries` in key order,
 /// all in one transaction.
@@ -122,6 +144,10 @@ pub struct KvStore {
     queue: Vec<(u64, Event)>,
     next_arrival: u64,
     log: BTreeMap<EventId, Event>,
+    /// The metadata cache's entries as saved, by key. Read only when the cache opens, so a
+    /// damaged one costs the cache, never the sync state.
+    cache: BTreeMap<String, String>,
+    cache_owner: Option<String>,
     writes: KvWrites,
 }
 
@@ -162,6 +188,10 @@ impl KvStore {
                 let event: Event = parse("queued event", &value)?;
                 store.next_arrival = store.next_arrival.max(arrival + 1);
                 store.queue.push((arrival, event));
+            } else if key.starts_with(CACHE) {
+                store.cache.insert(key, value);
+            } else if key == CACHE_OWNER {
+                store.cache_owner = Some(value);
             } else if key.starts_with(LOG) {
                 let event: Event = parse("event", &value)?;
                 if log_key(event.id) != key {
@@ -261,13 +291,90 @@ impl KvStore {
         self.writes.clear_first = true;
     }
 
-    /// What a cache purge does: the log and the cursor go, the durable parts stay.
+    /// What a cache purge does: the log, the cursor and the metadata cache go, the durable
+    /// parts stay.
     pub fn purge_cache(&mut self) {
         for id in std::mem::take(&mut self.log).into_keys() {
             self.delete(log_key(id));
         }
+        let _ = self.cache_clear();
         self.cursor = Cursor::default();
         self.delete(CURSOR.to_owned());
+    }
+}
+
+impl CacheBackend for KvStore {
+    fn cache_index(&self) -> Result<Vec<CacheMeta>, StoreError> {
+        self.cache
+            .iter()
+            .map(|(key, value)| parse::<SavedAnswer>(key, value).map(|a| a.meta))
+            .collect()
+    }
+
+    fn cache_body(&self, profile: &str, key: &str) -> Result<Option<String>, StoreError> {
+        let key = cache_key(profile, key);
+        self.cache
+            .get(&key)
+            .map(|value| parse::<SavedAnswer>(&key, value).map(|a| a.body))
+            .transpose()
+    }
+
+    fn cache_put(&mut self, meta: &CacheMeta, body: Option<&str>) -> Result<(), StoreError> {
+        let key = cache_key(&meta.profile, &meta.query.key());
+        let body = match body {
+            Some(body) => body.to_owned(),
+            None => self
+                .cache_body(&meta.profile, &meta.query.key())?
+                .unwrap_or_default(),
+        };
+        let value = json(&SavedAnswer {
+            meta: meta.clone(),
+            body,
+        });
+        self.put(&key, value.clone());
+        self.cache.insert(key, value);
+        Ok(())
+    }
+
+    fn cache_delete(&mut self, profile: &str, key: &str) -> Result<(), StoreError> {
+        let key = cache_key(profile, key);
+        if self.cache.remove(&key).is_some() {
+            self.delete(key);
+        }
+        Ok(())
+    }
+
+    fn cache_clear(&mut self) -> Result<(), StoreError> {
+        for key in std::mem::take(&mut self.cache).into_keys() {
+            self.delete(key);
+        }
+        if self.cache_owner.take().is_some() {
+            self.delete(CACHE_OWNER.to_owned());
+        }
+        Ok(())
+    }
+
+    fn cache_owner(&self) -> Result<Option<CacheOwner>, StoreError> {
+        self.cache_owner
+            .as_deref()
+            .map(|value| parse(CACHE_OWNER, value))
+            .transpose()
+    }
+
+    fn set_cache_owner(&mut self, owner: Option<&CacheOwner>) -> Result<(), StoreError> {
+        match owner {
+            Some(owner) => {
+                let value = json(owner);
+                self.put(CACHE_OWNER, value.clone());
+                self.cache_owner = Some(value);
+            }
+            None => {
+                if self.cache_owner.take().is_some() {
+                    self.delete(CACHE_OWNER.to_owned());
+                }
+            }
+        }
+        Ok(())
     }
 }
 

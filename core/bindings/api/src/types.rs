@@ -105,6 +105,38 @@ api_enum! {
         /// refreshes, and then it is as after `SignedIn`. With nothing kept, calls fail as not
         /// signed in.
         ResumeSignIn { server_url: String },
+        /// Ask the server for this catalogue answer again (CORE-031,
+        /// `core/docs/sync-rules.md` section 18). A screen reads the cached answer at once with
+        /// `snapshot`, then sends this; its `Catalogue` screen changes only if the answer did,
+        /// or a problem came or went. The answer is kept for the profile it was fetched for,
+        /// and thrown away if the profile changed while it was on its way. It waits on the
+        /// network, so call it off the main thread.
+        RefreshCatalogue { query: CatalogueQuery },
+        /// Move this device to another profile of the account, with that profile's PIN when it
+        /// needs one (CORE-031, SRV-037). From the moment this starts until the server answers,
+        /// every `Catalogue` screen shows nothing cached; then it shows only the new profile's
+        /// answers, marked stale, until a refresh. A refused switch (a wrong PIN, say) goes
+        /// back to the profile before and shows the problem on `SyncStatus`. The PIN is blanked
+        /// like a token. It waits on the network, so call it off the main thread.
+        SwitchProfile { profile_id: String, pin: Option<String> },
+    }
+}
+
+api_enum! {
+    /// One catalogue question a screen asks (CORE-031). The answer is the first page the
+    /// server gives, as its JSON.
+    pub enum CatalogueQuery {
+        /// `GET /api/v1/libraries`.
+        Libraries,
+        /// `GET /api/v1/libraries/{library_id}/items`: films and shows, or with `parent_id`
+        /// a show's seasons or a season's episodes.
+        LibraryItems { library_id: String, parent_id: Option<String> },
+        /// `GET /api/v1/items/{item_id}`: one item's details and files.
+        Item { item_id: String },
+        /// `GET /api/v1/home`: the home rails.
+        Home,
+        /// `GET /api/v1/search?q=…`: the first page of every group.
+        Search { text: String },
     }
 }
 
@@ -112,9 +144,11 @@ api_enum! {
 /// without anyone remembering to add it.
 fn is_secret_field(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
-    ["token", "password", "secret", "passphrase"]
-        .iter()
-        .any(|word| name.contains(word))
+    // `pin` as a whole name only: as a part it would catch `mapping` or `shipping`.
+    name == "pin"
+        || ["token", "password", "secret", "passphrase"]
+            .iter()
+            .any(|word| name.contains(word))
 }
 
 /// Blanks, in place, the value of every field whose name says it holds a secret, at any depth.
@@ -231,6 +265,8 @@ api_enum! {
         LiveEvents,
         /// Signing in with a code (CORE-023): the code to show, and where it stands.
         DeviceSignIn,
+        /// One catalogue answer, from the metadata cache (CORE-031).
+        Catalogue { query: CatalogueQuery },
     }
 }
 
@@ -312,6 +348,22 @@ api_enum! {
             /// after `DEVICE.SLOW_DOWN`, and longer still while the network is in trouble.
             poll_every_secs: u32,
             /// Why it is `NetworkTrouble`, `Expired`, `Denied` or `Failed`.
+            problem: Option<CoreError>,
+        },
+        /// One catalogue answer from the metadata cache (CORE-031), at once, for the profile
+        /// this device is on. Read `body_json` with the server's own types (the OpenAPI
+        /// document's `LibraryList`, `ItemList`, `ItemDetail`, `Home` or `SearchResults`).
+        /// Then send `Action::RefreshCatalogue`.
+        Catalogue {
+            query: CatalogueQuery,
+            /// The server's JSON, or none: nothing kept yet for this profile, or no profile
+            /// known for certain, as in the middle of a switch.
+            body_json: Option<String>,
+            /// How old the answer is, in seconds, when this was read.
+            age_secs: Option<u32>,
+            /// A server event said it may be out of date. It still shows until a refresh.
+            stale: bool,
+            /// Why the last refresh failed. The cached answer, if any, still shows.
             problem: Option<CoreError>,
         },
     }

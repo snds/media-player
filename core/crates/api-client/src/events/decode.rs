@@ -35,6 +35,9 @@ pub enum LiveEvent {
     ItemsChanged(api::LibraryItemsChanged),
     /// `watch_state.changed`: pull sync events and refresh home.
     WatchStateChanged(api::WatchStateChanged),
+    /// `library.changed`: a library was made, changed, given or relieved of a folder, or
+    /// deleted (CORE-031 reads it to clear the metadata cache).
+    LibraryChanged(api::LibraryChanged),
     /// A type this build doesn't know, or a newer version of one it does. Ignore it.
     Unknown { event_type: String, version: u32 },
 }
@@ -140,6 +143,7 @@ pub fn decode_event(text: &str) -> Result<ReceivedEvent, DecodeError> {
             "watch_state.changed" => {
                 LiveEvent::WatchStateChanged(member(data, event_type, "watch_state")?)
             }
+            "library.changed" => LiveEvent::LibraryChanged(member(data, event_type, "library")?),
             _ => unknown(),
         }
     };
@@ -214,6 +218,16 @@ mod tests {
             matches!(watch.event, LiveEvent::WatchStateChanged(w) if w.by_device_id == "dev_2")
         );
         assert_eq!(watch.id, "evt_1");
+        let library = decode_event(&envelope(
+            "library.changed",
+            1,
+            json!({"library": {"library_id": "lib_1", "change": "deleted"}}),
+        ))
+        .unwrap();
+        assert!(matches!(
+            library.event,
+            LiveEvent::LibraryChanged(l) if l.change == api::LibraryChangeView::Deleted
+        ));
     }
 
     #[test]

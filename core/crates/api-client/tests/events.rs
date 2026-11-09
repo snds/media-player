@@ -174,6 +174,7 @@ fn bearer_sign_in_opens_the_channel_and_every_event_type_arrives() {
             LiveEvent::ScanProgressed(_) => "scan",
             LiveEvent::ItemsChanged(_) => "items",
             LiveEvent::WatchStateChanged(_) => "watch",
+            LiveEvent::LibraryChanged(_) => "library",
             LiveEvent::Unknown { .. } => "unknown",
         })
         .collect();

@@ -223,6 +223,61 @@ pub const POLL_DEVICE_CODE: Operation = Operation {
     success: &[200],
 };
 
+/// `GET /api/v1/libraries/{library_id}/items`
+pub const LIST_LIBRARY_ITEMS: Operation = Operation {
+    id: "list_library_items",
+    method: "GET",
+    path: "/api/v1/libraries/{library_id}/items",
+    path_params: &["library_id"],
+    query_params: &["limit", "cursor", "parent_id"],
+    needs_token: true,
+    success: &[200],
+};
+
+/// `GET /api/v1/items/{item_id}`
+pub const GET_ITEM: Operation = Operation {
+    id: "get_item",
+    method: "GET",
+    path: "/api/v1/items/{item_id}",
+    path_params: &["item_id"],
+    query_params: &[],
+    needs_token: true,
+    success: &[200],
+};
+
+/// `GET /api/v1/home`
+pub const GET_HOME: Operation = Operation {
+    id: "get_home",
+    method: "GET",
+    path: "/api/v1/home",
+    path_params: &[],
+    query_params: &["per_rail"],
+    needs_token: true,
+    success: &[200],
+};
+
+/// `GET /api/v1/search`
+pub const SEARCH_ITEMS: Operation = Operation {
+    id: "search_items",
+    method: "GET",
+    path: "/api/v1/search",
+    path_params: &[],
+    query_params: &["q", "kind", "limit", "cursor"],
+    needs_token: true,
+    success: &[200],
+};
+
+/// `PUT /api/v1/auth/session/profile`
+pub const SWITCH_PROFILE: Operation = Operation {
+    id: "switch_profile",
+    method: "PUT",
+    path: "/api/v1/auth/session/profile",
+    path_params: &[],
+    query_params: &[],
+    needs_token: true,
+    success: &[200],
+};
+
 /// Every operation above, in the generator's order.
 pub const ALL_OPERATIONS: &[Operation] = &[
     GET_SERVER_DISCOVERY,
@@ -243,6 +298,11 @@ pub const ALL_OPERATIONS: &[Operation] = &[
     CREATE_SYNC_DEVICE_ID,
     START_DEVICE_CODE,
     POLL_DEVICE_CODE,
+    LIST_LIBRARY_ITEMS,
+    GET_ITEM,
+    GET_HOME,
+    SEARCH_ITEMS,
+    SWITCH_PROFILE,
 ];
 
 /// One item that changed.
@@ -295,6 +355,18 @@ pub struct ConnectionReady {
     pub idle_timeout_secs: u64,
 }
 
+/// An item to carry on with, and where.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ContinueEntry {
+    /// The length of its longest version, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<i64>,
+    /// The film or episode.
+    pub item: Item,
+    /// Where to resume, in seconds.
+    pub position_secs: i64,
+}
+
 /// How this device is allowed to act.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DeviceAccess {
@@ -307,6 +379,15 @@ pub enum DeviceAccess {
     /// A value this client doesn't know yet. The server may add values.
     #[serde(other)]
     Other,
+}
+
+/// The first and last episode numbers one file holds.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EpisodeRange {
+    /// The first episode, where the file's playback starts.
+    pub first: i64,
+    /// The last episode.
+    pub last: i64,
 }
 
 /// What an event is about. Exactly one member is set.
@@ -345,6 +426,15 @@ pub struct EventTicket {
     pub url: String,
 }
 
+/// An ID in another catalogue. The server only reads these from local files.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ExternalId {
+    /// `imdb`, `tmdb` or `tvdb`. Clients must accept others.
+    pub provider: String,
+    /// The ID.
+    pub value: String,
+}
+
 /// One rejected field.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FieldError {
@@ -364,6 +454,69 @@ pub enum HealthCheckView {
     Other,
 }
 
+/// The home screen's rails, each in its order.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Home {
+    /// Films and episodes started and not finished, the most recently played first. Started means at least 60 seconds in, finished means marked watched or at least 90% played. One removed from continue watching comes back when it's played again.
+    pub continue_watching: Vec<ContinueEntry>,
+    /// For each show, the episode after the one most recently finished, skipping specials. A show whose next episode is in `continue_watching` isn't repeated here. The most recently watched show first.
+    pub next_up: Vec<Item>,
+    /// Films and shows, the newest first. A show counts as new again when it gets an episode.
+    pub recently_added: Vec<Item>,
+}
+
+/// A film, show, season or episode.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Item {
+    /// For an episode, the day it first aired, `YYYY-MM-DD`. A daily show's episodes sort and follow on by it. A season with no number and a year for a title, such as `2024`, groups a daily show's episodes by the year they aired.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub air_date: Option<String>,
+    /// The content rating as found, such as `PG-13` or `gb:15`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_rating: Option<String>,
+    /// When the item was made.
+    pub created_at: String,
+    /// For an episode. Left out for a daily show's episode, placed by `air_date`, unless an NFO file or tags gave the show's own numbering.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub episode_number: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub episodes_in_file: Option<EpisodeRange>,
+    /// The item's ID. Stays the same when its files move or are renamed.
+    pub id: String,
+    /// What it is.
+    pub kind: ItemKindView,
+    /// The library it's in.
+    pub library_id: String,
+    /// How sure the match is, 0 to 100.
+    pub match_confidence_pct: i64,
+    /// The strongest source that told the server which item this is.
+    pub match_source: ItemFieldSource,
+    /// The title in its own language.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original_title: Option<String>,
+    /// The summary.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overview: Option<String>,
+    /// A season's show, or an episode's season.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent_id: Option<String>,
+    /// The youngest age the rating allows, 0 to 21. Left out when the rating is unknown, which doesn't mean suitable for everyone. An episode without one takes its show's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rating_min_age: Option<i64>,
+    /// For a season or an episode.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub season_number: Option<i64>,
+    /// The title to sort by.
+    pub sort_title: String,
+    /// The display title.
+    pub title: String,
+    /// When one of its fields last changed.
+    pub updated_at: String,
+    /// The year it came out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub year: Option<i64>,
+}
+
 /// How an item changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ItemChangeView {
@@ -374,6 +527,91 @@ pub enum ItemChangeView {
     /// A value this client doesn't know yet. The server may add values.
     #[serde(other)]
     Other,
+}
+
+/// An item, where its fields came from, and the files that hold it. The same fields as [`Item`], and three more.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ItemDetail {
+    /// For an episode, the day it first aired, `YYYY-MM-DD`. A daily show's episodes sort and follow on by it. A season with no number and a year for a title, such as `2024`, groups a daily show's episodes by the year they aired.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub air_date: Option<String>,
+    /// The content rating as found, such as `PG-13` or `gb:15`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_rating: Option<String>,
+    /// When the item was made.
+    pub created_at: String,
+    /// For an episode. Left out for a daily show's episode, placed by `air_date`, unless an NFO file or tags gave the show's own numbering.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub episode_number: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub episodes_in_file: Option<EpisodeRange>,
+    /// IDs in other catalogues, from NFO files and names.
+    pub external_ids: Vec<ExternalId>,
+    /// Where each field came from.
+    pub fields: Vec<ItemFieldState>,
+    /// Its versions: the files that hold it, at most 100. Shows and seasons hold none.
+    pub files: Vec<MediaFile>,
+    /// The item's ID. Stays the same when its files move or are renamed.
+    pub id: String,
+    /// What it is.
+    pub kind: ItemKindView,
+    /// The library it's in.
+    pub library_id: String,
+    /// How sure the match is, 0 to 100.
+    pub match_confidence_pct: i64,
+    /// The strongest source that told the server which item this is.
+    pub match_source: ItemFieldSource,
+    /// The title in its own language.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original_title: Option<String>,
+    /// The summary.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overview: Option<String>,
+    /// A season's show, or an episode's season.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent_id: Option<String>,
+    /// The youngest age the rating allows, 0 to 21. Left out when the rating is unknown, which doesn't mean suitable for everyone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rating_min_age: Option<i64>,
+    /// For a season or an episode.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub season_number: Option<i64>,
+    /// The title to sort by.
+    pub sort_title: String,
+    /// The display title.
+    pub title: String,
+    /// When one of its fields last changed.
+    pub updated_at: String,
+    /// The year it came out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub year: Option<i64>,
+}
+
+/// Where a value came from, weakest first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ItemFieldSource {
+    #[serde(rename = "filename")]
+    Filename,
+    #[serde(rename = "tags")]
+    Tags,
+    #[serde(rename = "nfo")]
+    Nfo,
+    #[serde(rename = "manual")]
+    Manual,
+    /// A value this client doesn't know yet. The server may add values.
+    #[serde(other)]
+    Other,
+}
+
+/// Where one field's value came from, and whether it's locked.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ItemFieldState {
+    /// `title`, `sort_title`, `original_title`, `year`, `overview` or `content_rating`. Clients must accept others.
+    pub field: String,
+    /// True when no scan may change it (SRV-054).
+    pub is_locked: bool,
+    /// Where its value came from.
+    pub source: ItemFieldSource,
 }
 
 /// What an item is.
@@ -390,6 +628,16 @@ pub enum ItemKindView {
     /// A value this client doesn't know yet. The server may add values.
     #[serde(other)]
     Other,
+}
+
+/// One page of items.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ItemList {
+    /// This page.
+    pub items: Vec<Item>,
+    /// Pass this as `cursor` for the next page. Left out on the last page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_cursor: Option<String>,
 }
 
 /// A background job.
@@ -1114,6 +1362,27 @@ pub enum ScanStateView {
     Other,
 }
 
+/// One kind of result, best first.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SearchGroup {
+    /// This page.
+    pub items: Vec<Item>,
+    /// Pass this as `cursor`, with this group's `kind`, for its next page. Left out on the last page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_cursor: Option<String>,
+}
+
+/// Search results, grouped by kind. With `kind`, only that group is filled.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SearchResults {
+    /// Episodes.
+    pub episodes: SearchGroup,
+    /// Films.
+    pub movies: SearchGroup,
+    /// Series.
+    pub shows: SearchGroup,
+}
+
 /// How far a reset reaches for one device.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SeenMark {
@@ -1245,6 +1514,16 @@ pub struct StartedDeviceCode {
     pub verification_uri: String,
     /// The same with the code filled in. Show this as the QR code.
     pub verification_uri_complete: String,
+}
+
+/// Which profile to move this device to.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SwitchProfileRequest {
+    /// Needed to leave a child's profile (that profile's PIN), or to enter a profile with a PIN.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pin: Option<String>,
+    /// A profile of this device's account.
+    pub profile_id: String,
 }
 
 /// The server has this event, and this is the time it stored.

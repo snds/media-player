@@ -35,6 +35,11 @@ pub const OPERATIONS: &[&str] = &[
     "create_sync_device_id",
     "start_device_code",
     "poll_device_code",
+    "list_library_items",
+    "get_item",
+    "get_home",
+    "search_items",
+    "switch_profile",
 ];
 
 const KEYWORDS: &[&str] = &[
