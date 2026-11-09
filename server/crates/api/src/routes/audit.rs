@@ -2,7 +2,8 @@
 
 use axum::Json;
 use axum::extract::State;
-use mp_db::AuditRow;
+use mp_auth::policy::Principal;
+use mp_db::{AuditRow, NewAudit};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -51,6 +52,31 @@ pub(crate) struct AuditEventList {
     /// Pass this as `cursor` for the next page. Left out on the last page.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next_cursor: Option<String>,
+}
+
+/// Writes one admin action to the audit log (SRV-038): who (`by`), when (now), what (`action` and
+/// `detail`) and to what (`target_id`).
+///
+/// Called after the change is stored, so a refused or failed change isn't logged as done. `detail`
+/// must never hold a secret: no PIN, password, token or key, and no secret setting's value.
+pub(crate) async fn record(
+    state: &AppState,
+    by: &Principal,
+    action: &str,
+    target_id: Option<&str>,
+    detail: serde_json::Value,
+) -> Result<(), ApiError> {
+    state
+        .db
+        .audit(NewAudit {
+            actor_user_id: Some(&by.user_id),
+            actor_device_id: Some(&by.device_id),
+            action,
+            target_id,
+            detail_json: Some(detail.to_string()),
+        })
+        .await?;
+    Ok(())
 }
 
 fn view(row: AuditRow) -> AuditEvent {

@@ -208,7 +208,7 @@ pub(crate) async fn set_profile_settings(
                 actor_device_id: Some(&principal.device_id),
                 action: "profile.settings_changed",
                 target_id: Some(&profile.id),
-                detail_json: None,
+                detail_json: Some(settings_detail(&body).to_string()),
             })
             .await?;
     }
@@ -218,4 +218,15 @@ pub(crate) async fn set_profile_settings(
         by_device_id: principal.device_id.clone(),
     });
     Ok(Json(Value::Object(answered(Some(&text), limit))))
+}
+
+/// Which settings a change named, for the audit log: the names only, at most 32, never the values.
+fn settings_detail(body: &Value) -> Value {
+    let mut keys: Vec<&str> = body
+        .as_object()
+        .map(|o| o.keys().map(String::as_str).collect())
+        .unwrap_or_default();
+    keys.sort_unstable();
+    keys.truncate(32);
+    serde_json::json!({ "settings": keys })
 }

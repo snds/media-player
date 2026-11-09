@@ -14,6 +14,7 @@ use crate::AppState;
 use crate::authn::{ManageServer, Need};
 use crate::extract::ApiJson;
 use crate::problem::{ApiError, Problem};
+use crate::routes::audit::record;
 
 /// All settings.
 #[derive(Debug, Serialize, ToSchema)]
@@ -105,6 +106,26 @@ pub(crate) async fn get_config(
     Json(setting_list(&state))
 }
 
+/// What a change did, for the audit log: each setting's new value, `null` for back to the file or
+/// default. A secret setting's value is never written, only that it changed.
+fn change_detail(changes: &[AdminChange]) -> serde_json::Value {
+    let settings: Vec<serde_json::Value> = changes
+        .iter()
+        .map(|(key, value)| {
+            let is_secret = mp_config::SETTINGS
+                .iter()
+                .find(|s| s.key == key)
+                .is_none_or(|s| s.is_secret);
+            if is_secret {
+                serde_json::json!({"key": key, "value_hidden": true})
+            } else {
+                serde_json::json!({"key": key, "value": value})
+            }
+        })
+        .collect();
+    serde_json::json!({ "settings": settings })
+}
+
 fn config_problem(error: ConfigError) -> ApiError {
     let title = error.issues.first().map_or_else(
         || "The settings aren't valid.".to_string(),
@@ -136,7 +157,7 @@ fn config_problem(error: ConfigError) -> ApiError {
     )
 )]
 pub(crate) async fn update_config(
-    _: Need<ManageServer>,
+    Need(principal, _): Need<ManageServer>,
     State(state): State<AppState>,
     ApiJson(request): ApiJson<UpdateConfigRequest>,
 ) -> Result<Json<SettingList>, ApiError> {
@@ -156,9 +177,48 @@ pub(crate) async fn update_config(
         handle.set_level(&config.log_level);
     }
     crate::use_configured_time_zone(&state);
+    record(
+        &state,
+        &principal,
+        "config.changed",
+        None,
+        change_detail(&changes),
+    )
+    .await?;
     tracing::info!(
         changed = changes.len(),
         "settings changed through the admin API"
     );
     Ok(Json(setting_list(&state)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_secret_or_unknown_setting_never_has_its_value_logged() {
+        let detail = change_detail(&[
+            ("server.name".into(), Some(serde_json::json!("Den"))),
+            (
+                "database.url".into(),
+                Some(serde_json::json!("postgres://u:hunter2@db/mp")),
+            ),
+            ("no.such".into(), Some(serde_json::json!("mystery"))),
+            ("scan.probe_workers".into(), None),
+        ]);
+        let text = detail.to_string();
+        assert!(!text.contains("hunter2"), "{text}");
+        assert!(!text.contains("mystery"), "{text}");
+        assert_eq!(
+            detail["settings"][0],
+            serde_json::json!({"key": "server.name", "value": "Den"})
+        );
+        assert_eq!(detail["settings"][1]["value_hidden"], true);
+        assert_eq!(detail["settings"][2]["value_hidden"], true);
+        assert_eq!(
+            detail["settings"][3],
+            serde_json::json!({"key": "scan.probe_workers", "value": null})
+        );
+    }
 }

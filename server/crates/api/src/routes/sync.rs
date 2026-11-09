@@ -587,7 +587,7 @@ pub(crate) async fn create_sync_device_id(
     )
 )]
 pub(crate) async fn start_sync_compaction(
-    _: Need<ManageServer>,
+    Need(principal, _): Need<ManageServer>,
     State(state): State<AppState>,
 ) -> Result<Response, ApiError> {
     let row = state
@@ -599,6 +599,14 @@ pub(crate) async fn start_sync_compaction(
             Some(COMPACT_JOB_KIND.to_string()),
         )
         .await?;
+    crate::routes::audit::record(
+        &state,
+        &principal,
+        "sync.compaction_requested",
+        None,
+        serde_json::json!({"job_id": row.id}),
+    )
+    .await?;
     let location = format!("/api/v1/jobs/{}", row.id);
     let body: Job = row.into();
     Ok((

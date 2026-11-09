@@ -353,12 +353,20 @@ impl Db {
         let columns = prefixed(ITEM_COLUMNS, "i");
         let (sql, expression) = if self.sqlite {
             (
+                // The full-text matches come first, in a step of their own, and `CROSS JOIN` keeps
+                // SQLite from reordering the joins after it. Without both, a profile granted
+                // libraries by name led SQLite to start from the grant, walk every item of each
+                // library and test each against the index one at a time: 2 to 10 seconds for a
+                // child's search on 50,000 items (SRV-046, `tests/search_speed.rs`).
                 format!(
-                    "SELECT {columns} FROM item_search_fts
-                     JOIN item_search s ON s.doc_id = item_search_fts.rowid
-                     JOIN items i ON i.id = s.item_id{joins}
-                     WHERE item_search_fts MATCH $1 AND i.kind = $2{clauses}
-                     ORDER BY bm25(item_search_fts) ASC, i.id ASC LIMIT ${next}",
+                    "WITH hits AS MATERIALIZED (
+                         SELECT rowid AS doc_id, bm25(item_search_fts) AS rank
+                         FROM item_search_fts WHERE item_search_fts MATCH $1)
+                     SELECT {columns} FROM hits
+                     CROSS JOIN item_search s ON s.doc_id = hits.doc_id
+                     CROSS JOIN items i ON i.id = s.item_id{joins}
+                     WHERE i.kind = $2{clauses}
+                     ORDER BY hits.rank ASC, i.id ASC LIMIT ${next}",
                     joins = scope.joins,
                     clauses = scope.clauses,
                 ),

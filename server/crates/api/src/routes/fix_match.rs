@@ -21,6 +21,7 @@ use crate::AppState;
 use crate::authn::{ManageLibraries, Need};
 use crate::extract::{ApiJson, ApiQuery};
 use crate::problem::{ApiError, Problem};
+use crate::routes::audit::record;
 use crate::routes::items::{ExternalId, Item, ItemKindView, item_view, kind_view};
 
 /// The most candidates one answer lists.
@@ -638,6 +639,56 @@ fn result_view(outcome: FixMatchOutcome, applied: bool, scan: Option<String>) ->
 }
 
 /// Checks the caller may reach the item, and the target of a move, then makes the fix.
+/// What a fix did, for the audit log: the action and what it was given, then each item it touched
+/// and each file that changed item.
+fn fix_detail(fix: &FixMatch, outcome: &FixMatchOutcome, scan: Option<&str>) -> serde_json::Value {
+    let mut detail = serde_json::json!({
+        "library_id": outcome.library_id,
+        "set": {
+            "title": fix.set.title,
+            "year": fix.set.year,
+            "external_ids": fix.set.external_ids.iter()
+                .map(|(provider, value)| serde_json::json!({"provider": provider, "value": value}))
+                .collect::<Vec<_>>(),
+        },
+        "items": outcome.items.iter().map(|i| serde_json::json!({
+            "id": i.id,
+            "outcome": match i.outcome {
+                ItemOutcome::Created => "created",
+                ItemOutcome::Updated => "updated",
+                ItemOutcome::Removed => "removed",
+            },
+        })).collect::<Vec<_>>(),
+        "moved_files": outcome.moved_files.iter().map(|m| serde_json::json!({
+            "file_id": m.file_id,
+            "from_item_id": m.from_item_id,
+            "to_item_id": m.to_item_id,
+        })).collect::<Vec<_>>(),
+        "scan_job_id": scan,
+    });
+    match &fix.action {
+        FixAction::Edit => detail["action"] = "edit".into(),
+        FixAction::Split { file_ids, history } => {
+            detail["action"] = "split".into();
+            detail["file_ids"] = serde_json::json!(file_ids);
+            detail["watch_history"] = match history {
+                HistoryChoice::Stays => "stays",
+                HistoryChoice::Moves => "moves",
+            }
+            .into();
+        }
+        FixAction::Move {
+            file_ids,
+            target_id,
+        } => {
+            detail["action"] = "move".into();
+            detail["file_ids"] = serde_json::json!(file_ids);
+            detail["target_item_id"] = target_id.as_str().into();
+        }
+    }
+    detail
+}
+
 async fn run(
     principal: &mp_auth::policy::Principal,
     state: &AppState,
@@ -769,6 +820,14 @@ pub(crate) async fn apply_fix_match(
         FixAction::Split { .. } => "split",
         FixAction::Move { .. } => "move",
     };
+    record(
+        &state,
+        &principal,
+        "item.match_fixed",
+        Some(&item_id),
+        fix_detail(&fix, &outcome, scan.as_deref()),
+    )
+    .await?;
     tracing::info!(
         %item_id,
         action,
