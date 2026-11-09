@@ -36,6 +36,7 @@
 //! `SyncStatus` screen, and the `PlayState` screen of every item a pulled event touched.
 
 use crate::auth::{HostTokens, Secrets, SecureStore};
+use crate::device::DeviceFlow;
 use crate::live::{LiveState, Touched, channel_state};
 use crate::local::{self, Binding, LocalStore, OpenProblem, Opened};
 use crate::remote::{self, ServerLink};
@@ -128,6 +129,11 @@ pub struct Core {
     /// A way to stop each event channel opened on this core, for sign-out (CORE-169). Only
     /// the stop handles: the host holds the channels, and each channel holds the core.
     channels: Mutex<Vec<ChannelStop>>,
+    /// Signing in with a code (CORE-023), shared with its polling thread.
+    device: Arc<DeviceFlow>,
+    /// `CoreConfig::surface`, sent as the platform when signing in with a code.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    surface: String,
 }
 
 /// Shorter "secrets" aren't blanked: blanking every `a` would wreck the log, and no real token
@@ -237,6 +243,7 @@ fn screen_key(screen: &ScreenId) -> String {
         ScreenId::SyncStatus => "syncStatus".to_owned(),
         ScreenId::PlayState { item } => format!("playState/{item}"),
         ScreenId::LiveEvents => "liveEvents".to_owned(),
+        ScreenId::DeviceSignIn => "deviceSignIn".to_owned(),
     }
 }
 
@@ -617,7 +624,7 @@ impl Core {
     pub fn start(config: CoreConfig, time: Box<dyn TimeSource>) -> Result<Core, CoreError> {
         let (profile, device) = Self::own_numbers(&config);
         let opened = local::in_memory(profile, device).map_err(|e| store_problem(&e))?;
-        Ok(Self::with(opened, (profile, device), time))
+        Ok(Self::with(opened, (profile, device), time, config.surface))
     }
 
     /// Starts with the sync state in `data_dir`, a folder the app keeps for the core
@@ -634,7 +641,7 @@ impl Core {
         let (profile, device) = Self::own_numbers(&config);
         let opened = local::on_disk(data_dir, profile, device, time.now_ms())
             .map_err(|e| store_problem(&e))?;
-        Ok(Self::with(opened, (profile, device), time))
+        Ok(Self::with(opened, (profile, device), time, config.surface))
     }
 
     /// Starts on the browser's key-value store (CORE-118): what the WebAssembly host read from
@@ -648,7 +655,7 @@ impl Core {
     ) -> Result<Core, CoreError> {
         let (profile, device) = Self::own_numbers(&config);
         let opened = local::on_kv(start, profile, device).map_err(|e| store_problem(&e))?;
-        Ok(Self::with(opened, (profile, device), time))
+        Ok(Self::with(opened, (profile, device), time, config.surface))
     }
 
     /// What the browser's store changed since the last call, for the host to write in one
@@ -687,7 +694,12 @@ impl Core {
         )
     }
 
-    fn with(opened: Opened, own: (ProfileId, DeviceId), time: Box<dyn TimeSource>) -> Core {
+    fn with(
+        opened: Opened,
+        own: (ProfileId, DeviceId),
+        time: Box<dyn TimeSource>,
+        surface: String,
+    ) -> Core {
         let Opened {
             engine,
             binding,
@@ -730,6 +742,8 @@ impl Core {
             reporter: Reporter::new(),
             sync_round: Mutex::new(()),
             channels: Mutex::new(Vec::new()),
+            device: Arc::new(DeviceFlow::default()),
+            surface,
         }
     }
 
@@ -749,7 +763,7 @@ impl Core {
     }
 
     /// Remembers a secret the host gave, so nothing the core writes can show it.
-    fn keep_secret(&self, secret: &str) {
+    pub(crate) fn keep_secret(&self, secret: &str) {
         self.secrets.keep(secret);
     }
 
@@ -761,7 +775,7 @@ impl Core {
     }
 
     /// The same error, with every secret blanked from its text.
-    fn scrubbed(&self, error: CoreError) -> CoreError {
+    pub(crate) fn scrubbed(&self, error: CoreError) -> CoreError {
         let CoreError::Failed {
             code,
             severity,
@@ -815,19 +829,53 @@ impl Core {
     }
 
     /// `Action::SignedIn` (CORE-024): the server and access token as `UseServer`, and the
-    /// refresh token into the host's secure storage, for the core's own refreshes.
-    fn signed_in(&self, server_url: String, access_token: String, refresh_token: String) {
+    /// refresh token into the host's secure storage, for the core's own refreshes. Signing in
+    /// with a code (CORE-023) ends here too. False if the core syncs with another server, when
+    /// neither token is kept.
+    pub(crate) fn signed_in(
+        &self,
+        server_url: String,
+        access_token: String,
+        refresh_token: String,
+    ) -> bool {
         self.keep_secret(&refresh_token);
         self.tokens.clear_refused();
         if !self.use_server(server_url, Some(access_token)) {
             wipe_secret(refresh_token);
-            return;
+            return false;
         }
         let kept = self.tokens.keep(&refresh_token);
         wipe_secret(refresh_token);
         if let Err(why) = kept {
             self.show_problem(not_kept(&why));
         }
+        true
+    }
+
+    /// Signing in with a code (CORE-023).
+    pub(crate) fn device_flow(&self) -> &Arc<DeviceFlow> {
+        &self.device
+    }
+
+    /// `CoreConfig::surface`.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub(crate) fn surface(&self) -> &str {
+        &self.surface
+    }
+
+    /// The host's clock.
+    pub(crate) fn now_ms(&self) -> u64 {
+        self.time.now_ms()
+    }
+
+    /// Names a screen as changed, for the host's next `take_changes`.
+    pub(crate) fn touch_screen(&self, screen: ScreenId) {
+        self.lock().touch(screen);
+    }
+
+    /// Writes lines to the log, with every secret blanked.
+    pub(crate) fn log_lines(&self, lines: Vec<LogEntry>) {
+        self.write_log(lines);
     }
 
     /// Shows a problem on `SyncStatus`, and logs it.
@@ -984,6 +1032,8 @@ impl Core {
     /// `core/docs/sync-rules.md` section 14. `network` is false for `ForgetServer`: no last
     /// sync and no sign-out call.
     fn sign_out(&self, forget_unsent: bool, network: bool) {
+        // 0. A sign-in with a code still waiting stops, so its tokens can't arrive after this.
+        self.cancel_device_sign_in();
         // 1. The event channels first, so none starts a round while this one waits for it.
         let stops = std::mem::take(
             &mut *self
@@ -1179,7 +1229,10 @@ impl Core {
                 server_url,
                 access_token,
                 refresh_token,
-            } => return self.signed_in(server_url, access_token, refresh_token),
+            } => {
+                self.signed_in(server_url, access_token, refresh_token);
+                return;
+            }
             Action::ResumeSignIn { server_url } => {
                 self.use_server(server_url, None);
                 return;
@@ -1249,6 +1302,11 @@ impl Core {
                 }
             }
             ScreenId::LiveEvents => inner.live.view(),
+            ScreenId::DeviceSignIn => {
+                // Its own lock, never taken while `inner` is held.
+                drop(inner);
+                self.device_sign_in_view()
+            }
             ScreenId::PlayState { item } => {
                 let view = inner.engine.item_view(&ItemId(item.clone()));
                 ViewState::PlayState {
