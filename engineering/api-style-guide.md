@@ -204,6 +204,7 @@ TVs update slowly and can be stuck on old apps. **Draft, awaits Sean:** is one p
 - **Web app:** cookies, if the threat model's [proposal](server-threat-model.md#7-tokens-and-sign-in) is accepted. Writes then need CSRF protection.
 - **Signed media URLs:** an exception, limited to `/media/`.
 - **Event channel tickets:** the other exception, limited to `GET /api/v1/events` ([SRV-022](../backlog/server.md)). A browser can't set headers on a WebSocket, so it asks `POST /api/v1/events/tickets` for a one-time ticket and opens the channel with it in `?ticket=`. A ticket works once, for its device, for 30 seconds, and the server keeps only its hash. Native apps may send the bearer token on the upgrade instead.
+- **Scoped tokens** for scripts, tools and plugins ([SRV-221](../backlog/server.md)): also `Authorization: Bearer`, starting `mps_`, made with `POST /api/v1/scoped-tokens`. A route a token may call lists the `scoped_token` scheme with the scope that opens it. Every other route answers `403` `AUTH.FORBIDDEN`. The list is `server/crates/api/src/scoped_tokens.rs`.
 - **Every route declares its security** in the spec. A route with no auth has to be listed as public on purpose (see [RA-1](server-threat-model.md#4-remote-access)). A lint rule enforces this.
 
 ## 9. Events over WebSocket

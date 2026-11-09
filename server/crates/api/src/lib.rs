@@ -39,6 +39,7 @@ mod refresh_cookie;
 mod remote;
 mod resources;
 mod routes;
+mod scoped_tokens;
 mod subtitles;
 mod web_app;
 
@@ -169,6 +170,22 @@ impl utoipa::Modify for SecuritySchemes {
                  Each refresh replaces it, and a used one coming back signs the device out.",
             ))),
         );
+        doc.components.get_or_insert_default().add_security_scheme(
+            scoped_tokens::SCOPED_TOKEN_SCHEME,
+            SecurityScheme::Http(
+                utoipa::openapi::security::HttpBuilder::new()
+                    .scheme(HttpAuthScheme::Bearer)
+                    .description(Some(
+                        "A scoped token for a script, tool or plugin (SRV-221), from `POST /api/v1/scoped-tokens`. \
+                         It starts `mps_` and goes in `Authorization: Bearer`, like an access token. It opens only \
+                         the routes that list this scheme with one of its scopes, and on those it acts as the account \
+                         and profile it was made for, with their limits. Every other route refuses it with 403 \
+                         `AUTH.FORBIDDEN`. A revoked one answers 401 `AUTH.TOKEN_REVOKED`, an expired one 401 \
+                         `AUTH.TOKEN_EXPIRED`; neither can be refreshed.",
+                    ))
+                    .build(),
+            ),
+        );
         // The macro fills these from Cargo metadata. The licence is undecided (DR-01).
         doc.info.license = None;
         doc.info.contact = None;
@@ -217,6 +234,12 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
             routes::profile_settings::set_profile_settings
         ))
         .routes(routes!(routes::auth::switch_profile))
+        .routes(routes!(
+            routes::scoped_tokens::list_scoped_tokens,
+            routes::scoped_tokens::create_scoped_token
+        ))
+        .routes(routes!(routes::scoped_tokens::get_scoped_token))
+        .routes(routes!(routes::scoped_tokens::revoke_scoped_token))
         .routes(routes!(
             routes::sync::push_sync_events,
             routes::sync::pull_sync_events
@@ -273,7 +296,7 @@ fn collected_routes() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .split_for_parts();
     (
         router,
-        rate_limits_are_listed(refresh_body_is_optional(doc)),
+        scoped_tokens::document_scopes(rate_limits_are_listed(refresh_body_is_optional(doc))),
     )
 }
 

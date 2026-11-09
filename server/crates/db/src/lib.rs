@@ -22,6 +22,7 @@ mod identity;
 mod items;
 mod jobs;
 mod libraries;
+mod scoped_tokens;
 mod search;
 mod subtitles;
 mod sync_log;
@@ -48,6 +49,7 @@ pub use libraries::{
     ContentFilter, DeletedLibrary, FolderRemoval, FolderRow, LibraryFilter, LibraryRow, NewFolder,
     NewLibrary,
 };
+pub use scoped_tokens::{NewScopedToken, ScopedSessionRow, ScopedTokenRow};
 pub use search::{SearchKind, SearchQuery, score_item};
 pub use subtitles::SubtitleSidecar;
 pub use sync_log::{SyncHead, SyncLogRow, SyncWrite};

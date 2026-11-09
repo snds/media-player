@@ -865,6 +865,8 @@ async fn each_role_reaches_only_what_the_matrix_allows() {
         "create_sync_device_id",
         "list_devices",
         "revoke_device",
+        // The account's own scoped tokens (SRV-221): none here, but anyone may list and revoke theirs.
+        "list_scoped_tokens",
         "confirm_password",
         "change_password",
         "create_event_ticket",
