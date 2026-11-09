@@ -179,10 +179,11 @@ export class SessionKeeper {
    * Signs in. `shared` is the shared-computer choice: the sign-in ends when the browser closes. `profileId`
    * binds one of the account's profiles; without it, the server binds the main one.
    *
-   * Signing in while already signed in is how a profile is switched (WEB-036): the server can't move a
-   * device to another profile, so the new sign-in makes a new device, and the old one is signed out once
-   * the new one works. That sign-out carries the old device's bearer token and no transport header, so the
-   * server leaves the cookie, which now holds the new refresh token, alone.
+   * Signing in while already signed in happens when a kids profile is left with the account password
+   * instead of a PIN (WEB-036): the new sign-in makes a new device, and the old one is signed out once the
+   * new one works. That sign-out carries the old device's bearer token and no transport header, so the
+   * server leaves the cookie, which now holds the new refresh token, alone. Other switches move the device
+   * with `switchProfile` and keep its tokens.
    */
   async signIn(username: string, password: string, shared = false, profileId?: string): Promise<TokenSet> {
     const keep: Keep = shared ? 'session-cookie' : 'cookie';

@@ -579,7 +579,7 @@ describe("WEB-036: who's watching, against the real server", () => {
     expect(await familyTitlesAs(undefined)).toEqual(['E2E grown-up film', 'E2E kids film']);
   });
 
-  it('asks who is watching, picks the kids profile by keyboard, keeps it after a reload, and switches back only with the password', async () => {
+  it('asks who is watching, picks the kids profile by keyboard, keeps it after a reload, and with no PIN switches back only with the password', async () => {
     const context = await browser.newContext();
     const page = await context.newPage();
     const from = front.seen.length;
@@ -597,15 +597,14 @@ describe("WEB-036: who's watching, against the real server", () => {
     await page.keyboard.press('Enter');
     await page.getByText('Watching as Mia').waitFor();
 
-    // The server bound Mia at the second sign-in, and the first device was signed out with its own token.
+    // One sign-in, bound to the main profile; the device then moved to Mia with the switch route
+    // (SRV-037), with no PIN for going into a kids profile, and nobody was signed out.
     const signIns = front.seen.slice(from).filter((s) => s.url === '/api/v1/auth/password');
-    expect(signIns.map((s) => s.status)).toEqual([200, 200]);
-    expect(signIns.map((s) => (JSON.parse(s.body!) as { profile_id?: string }).profile_id ?? null)).toEqual([null, miaProfile.id]);
-    const outs = front.seen.slice(from).filter((s) => s.url === '/api/v1/auth/sign-out');
-    expect(outs).toHaveLength(1);
-    expect(outs[0]).toMatchObject({ status: 204 });
-    expect(outs[0]!.headers.authorization).toMatch(/^Bearer /);
-    expect(outs[0]!.headers['x-token-transport']).toBeUndefined();
+    expect(signIns.map((s) => s.status)).toEqual([200]);
+    expect((JSON.parse(signIns[0]!.body!) as { profile_id?: string }).profile_id).toBeUndefined();
+    const moves = front.seen.slice(from).filter((s) => s.url === '/api/v1/auth/session/profile');
+    expect(moves.map((s) => [s.status, JSON.parse(s.body!)])).toEqual([[200, { profile_id: miaProfile.id }]]);
+    expect(front.seen.slice(from).filter((s) => s.url === '/api/v1/auth/sign-out')).toHaveLength(0);
 
     // J10: in the app, Mia reaches only the library she was given. Her films are checked in the next test.
     await page.getByRole('status').waitFor({ state: 'detached' });
@@ -621,8 +620,12 @@ describe("WEB-036: who's watching, against the real server", () => {
     expect(front.seen.slice(beforeReload).some((s) => s.url === '/api/v1/auth/password')).toBe(false);
     await page.getByRole('status').waitFor({ state: 'detached' });
 
-    // Switching from a kids profile asks for the password first, and names no other profile.
+    // Mia has no PIN, so her profile can't be left with one: the account password is the way out, and
+    // no other profile is named.
     await page.getByRole('button', { name: 'Switch profile' }).click();
+    await page.getByRole('heading', { name: 'This profile has no PIN' }).waitFor();
+    expect(await page.locator('main').innerText()).not.toContain('Sam');
+    await page.getByRole('button', { name: 'Use the account password' }).click();
     await page.getByRole('heading', { name: 'Switch profile' }).waitFor();
     expect(await page.locator('main').innerText()).not.toContain('Sam');
     await page.getByLabel('Password').fill('a wrong passphrase');

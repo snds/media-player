@@ -1,6 +1,7 @@
 // WEB-036 in the app: who's watching after sign-in, remembering the choice, switching from inside the app,
 // and keeping each profile's saved answers away from the others. The server here is a stand-in shaped by
-// the generated types; the real server is in web/e2e.
+// the generated types (fake-family.ts); the real server is in web/e2e. PINs and viewing hours are in
+// App.pins.test.tsx.
 import { cleanup, fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { afterEach, describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
@@ -8,69 +9,23 @@ import type { DeviceCaps } from '@web/capabilities';
 import { openCache, scopeKey, type CacheStore } from '@web/data';
 import { FakeAdapter, type PlayerAdapter } from '@web/player';
 import { App, type AppDeps } from './App';
-import { accessOnly, discovery, fakeFetch, films, item, json, problem, profile, rails, session } from './fake-server';
+import { family, grownFilm, kidsFilm, kidsLibrary, mia, PASSWORD, type FamilyOptions } from './fake-family';
+import { films, json, rails } from './fake-server';
 import { memoryStorage } from './fake-session';
 import { LAST_PROFILE_KEY } from './profiles';
 
 afterEach(cleanup);
 
 const ORIGIN = 'http://127.0.0.1:8096';
-const PASSWORD = 'a passphrase';
-const sam = profile('prf_1', 'Sam');
-const mia = profile('prf_kids', 'Mia', true);
 const scopeOf = (profileId: string) => scopeKey({ serverId: 'srv_1', userId: 'usr_1', profileId });
 
-type Handler = (request: Request, body: unknown) => Response | Promise<Response>;
+/** Lets a test's own routes ask which profile a request's token is on, once the fake exists. */
+const whoHolder: { who: (request: Request) => string } = { who: () => 'nobody' };
+const isMia = (request: Request) => whoHolder.who(request) === mia.id;
 
-/** Synthetic films: one under Mia's ceiling, in her library, and one only Sam's sign-in is shown. */
-const kidsFilm = item({ id: 'itm_kids', library_id: 'lib_kids', title: 'Kids film', sort_title: 'kids film' });
-const grownFilm = item({ id: 'itm_grown', title: 'Grown film', sort_title: 'grown film', content_rating: 'US:R', rating_min_age: 17 });
-
-/**
- * One account with two profiles, Sam (main) and Mia (a child). The server binds the profile a sign-in
- * names, or Sam; a token answers for the profile it was signed in as. Mia's sign-in sees only Mia, as
- * the server does for a child. Sam has Films; Mia has Kids. `jar` is the browser's cookie, shared
- * between "reloads".
- */
-function family(routes: Record<string, Handler> = {}, jar: { value?: string | undefined; profileId?: string | undefined } = {}) {
-  let next = 1;
-  const boundTo = new Map<string, string>();
-  const issue = (profileId: string) => {
-    const n = next++;
-    boundTo.set(`tok-${n}`, profileId);
-    jar.value = `mpr_${n}`;
-    jar.profileId = profileId;
-    return json(200, { ...accessOnly(n), profile_id: profileId });
-  };
-  const who = (request: Request) => boundTo.get((request.headers.get('authorization') ?? '').replace('Bearer ', '')) ?? 'nobody';
-  const server = fakeFetch({
-    'POST /api/v1/auth/password': (_request, body) => {
-      const { password, profile_id } = body as { password: string; profile_id?: string };
-      if (password !== PASSWORD) return problem(401, 'AUTH.BAD_CREDENTIALS', 'Wrong username or password');
-      if (profile_id && ![sam.id, mia.id].includes(profile_id)) return problem(404, 'NOT_FOUND', 'Not found');
-      return issue(profile_id ?? sam.id);
-    },
-    'POST /api/v1/auth/refresh': () => {
-      if (!jar.value || !jar.profileId) return problem(401, 'AUTH.TOKEN_INVALID', 'Not signed in');
-      return issue(jar.profileId);
-    },
-    'POST /api/v1/auth/sign-out': (request) => {
-      if (request.headers.get('x-token-transport') && !request.headers.get('authorization')) jar.value = undefined;
-      return new Response(null, { status: 204 });
-    },
-    'GET /.well-known/server': () => json(200, discovery),
-    'GET /api/v1/auth/session': (request) => json(200, session(who(request), 'usr_1', who(request) === mia.id ? mia : sam)),
-    'GET /api/v1/users/usr_1/profiles': (request) => json(200, { items: who(request) === mia.id ? [mia] : [sam, mia], next_cursor: null }),
-    'GET /api/v1/libraries': (request) =>
-      json(200, { items: [who(request) === mia.id ? { ...films, id: 'lib_kids', name: 'Kids' } : films], next_cursor: null }),
-    'GET /api/v1/home': (request) => json(200, rails({ recently_added: [who(request) === mia.id ? kidsFilm : grownFilm] })),
-    ...routes,
-  });
-  return { ...server, jar };
-}
-
-function setup(options: { routes?: Record<string, Handler>; memory?: ReturnType<typeof memoryStorage>; cache?: Promise<CacheStore>; jar?: { value?: string | undefined } } = {}) {
-  const server = family(options.routes, options.jar);
+function setup(options: FamilyOptions & { memory?: ReturnType<typeof memoryStorage>; cache?: Promise<CacheStore> } = {}) {
+  const server = family(options);
+  whoHolder.who = server.who;
   const memory = options.memory ?? memoryStorage();
   const deps: AppDeps = {
     origin: ORIGIN,
@@ -83,7 +38,7 @@ function setup(options: { routes?: Record<string, Handler>; memory?: ReturnType<
     ...(options.cache ? { cache: options.cache } : {}),
   };
   render(() => <App mode={{ form: 'desktop', theme: 'dark', motion: 'full' }} deps={deps} />);
-  return { calls: server.calls, memory, jar: server.jar };
+  return { ...server, memory };
 }
 
 async function signIn(options: { shared?: boolean; password?: string } = {}) {
@@ -94,7 +49,9 @@ async function signIn(options: { shared?: boolean; password?: string } = {}) {
 }
 
 const profileButton = (name: RegExp) => screen.getByRole('button', { name });
-const passwordCalls = (calls: ReturnType<typeof setup>['calls']) => calls.filter((c) => c.path === '/api/v1/auth/password');
+type Calls = ReturnType<typeof setup>['calls'];
+const passwordCalls = (calls: Calls) => calls.filter((c) => c.path === '/api/v1/auth/password');
+const switchCalls = (calls: Calls) => calls.filter((c) => c.path === '/api/v1/auth/session/profile');
 const idle = () => waitFor(() => expect(screen.queryByRole('status')).toBeNull());
 
 describe("who's watching after sign-in", () => {
@@ -107,8 +64,9 @@ describe("who's watching after sign-in", () => {
     expect(miaButton.textContent).toContain('Kids');
     expect(document.activeElement).toBe(samButton);
     expect([samButton.tabIndex, miaButton.tabIndex]).toEqual([0, -1]);
-    // The account bar doesn't offer a switch while the picker is the switch.
+    // The account bar doesn't offer a switch while the picker is the switch, and a sign-in's picker has no Cancel.
     expect(screen.queryByRole('button', { name: 'Switch profile' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
   });
 
   it('arrows, Home and End move along the row, for a keyboard or a TV remote', async () => {
@@ -128,28 +86,28 @@ describe("who's watching after sign-in", () => {
     expect(document.activeElement).toBe(miaButton);
   });
 
-  it("picking the profile the server bound needs no second sign-in", async () => {
+  it('picking the profile the server bound changes nothing on the server', async () => {
     const { calls } = setup();
     await signIn();
     await screen.findByRole('heading', { name: "Who's watching?" });
     fireEvent.click(profileButton(/^Sam/));
     await screen.findByRole('button', { name: 'Films' });
     expect(passwordCalls(calls)).toHaveLength(1);
+    expect(switchCalls(calls)).toHaveLength(0);
     expect(screen.getByText('Watching as Sam')).toBeTruthy();
   });
 
-  it('picking another profile signs in as that one, then signs the first device out with its own token', async () => {
+  it('picking another profile moves this device to it (SRV-037): no second sign-in, no sign-out, no PIN for a kids profile', async () => {
     const { calls } = setup();
     await signIn();
     await screen.findByRole('heading', { name: "Who's watching?" });
     fireEvent.click(profileButton(/^Mia/));
     await screen.findByRole('button', { name: 'Kids' });
     expect(screen.getByText('Watching as Mia')).toBeTruthy();
-    const signIns = passwordCalls(calls);
-    expect(signIns).toHaveLength(2);
-    expect(signIns[0]!.body).not.toHaveProperty('profile_id');
-    expect(signIns[1]!.body).toMatchObject({ profile_id: 'prf_kids', password: PASSWORD });
-    expect(calls.find((c) => c.path === '/api/v1/auth/sign-out')).toMatchObject({ authorization: 'Bearer tok-1', transport: null });
+    expect(passwordCalls(calls)).toHaveLength(1);
+    expect(passwordCalls(calls)[0]!.body).not.toHaveProperty('profile_id');
+    expect(switchCalls(calls).map((c) => c.body)).toEqual([{ profile_id: 'prf_kids' }]);
+    expect(calls.filter((c) => c.path === '/api/v1/auth/sign-out')).toHaveLength(0);
   });
 
   it('remembers the choice, so the next sign-in goes straight to it with no picker', async () => {
@@ -188,18 +146,19 @@ describe("who's watching after sign-in", () => {
     await signIn({ shared: true });
     await screen.findByRole('heading', { name: "Who's watching?" });
     expect(passwordCalls(calls)[0]!.body).not.toHaveProperty('profile_id');
-    fireEvent.click(profileButton(/^Sam/));
-    await screen.findByRole('button', { name: 'Films' });
+    fireEvent.click(profileButton(/^Mia/));
+    await screen.findByRole('button', { name: 'Kids' });
     expect(memory.map.size).toBe(0);
   });
 
-  it('signing out forgets the remembered profile', async () => {
+  it('signing out forgets the remembered profile, and the way back from a kids profile', async () => {
     const memory = memoryStorage();
     setup({ memory });
     await signIn();
-    fireEvent.click(await screen.findByRole('button', { name: /^Sam/ }));
-    await screen.findByRole('button', { name: 'Films' });
-    expect(memory.map.size).toBe(1);
+    fireEvent.click(await screen.findByRole('button', { name: /^Mia/ }));
+    await screen.findByRole('button', { name: 'Kids' });
+    expect([...memory.map.keys()].sort()).toEqual(['mp-last-profile', 'mp-return-profile']);
+    expect(JSON.parse(memory.getItem('mp-return-profile')!)).toEqual({ userId: 'usr_1', profileId: 'prf_1' });
     await idle();
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     await screen.findByRole('heading', { name: 'Sign in' });
@@ -218,31 +177,53 @@ describe('switching profile from inside the app', () => {
     return result;
   }
 
-  it("from a kids profile asks for the account password first, and shows no other profile's name", async () => {
-    await onMia();
+  it('from a grown-up profile opens the picker at once, focused on the profile in use, with a Cancel that changes nothing', async () => {
+    const { calls } = setup();
+    await signIn();
+    fireEvent.click(await screen.findByRole('button', { name: /^Sam/ }));
+    await screen.findByRole('button', { name: 'Films' });
+    await idle();
     fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
-    await screen.findByRole('heading', { name: 'Switch profile' });
-    expect(screen.getByText(/Leaving a kids profile needs the account password/)).toBeTruthy();
-    expect(screen.queryByText('Sam')).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Sam/ })).toBeNull();
-    expect((screen.getByLabelText('Username') as HTMLInputElement).value).toBe('owner');
+    await screen.findByRole('heading', { name: "Who's watching?" });
+    expect(document.activeElement).toBe(profileButton(/^Sam, profile, 1 of 2, used last time$/));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await screen.findByRole('button', { name: 'Films' });
+    expect(switchCalls(calls)).toHaveLength(0);
+    expect(passwordCalls(calls)).toHaveLength(1);
   });
 
-  it('a wrong password stays on the kids profile, with nothing changed', async () => {
+  it("from a kids profile with no PIN says it can't be left with one, names no other profile, and offers the account password", async () => {
     const { calls } = await onMia();
     fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
+    await screen.findByRole('heading', { name: 'This profile has no PIN' });
+    expect(screen.queryByText(/Sam/)).toBeNull();
+    // Nothing was asked of the server: it would refuse with AUTH.FORBIDDEN.
+    expect(switchCalls(calls)).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Use the account password' }));
+    await screen.findByRole('heading', { name: 'Switch profile' });
+    expect(screen.getByText(/Leaving a kids profile without its PIN needs the account password/)).toBeTruthy();
+    expect((screen.getByLabelText('Username') as HTMLInputElement).value).toBe('owner');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await screen.findByRole('button', { name: 'Kids' });
+  });
+
+  it('a wrong account password stays on the kids profile, with nothing changed', async () => {
+    const { calls } = await onMia();
+    fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use the account password' }));
     fireEvent.input(await screen.findByLabelText('Password'), { target: { value: 'guessing' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Wrong username or password');
     expect(screen.queryByRole('heading', { name: "Who's watching?" })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await screen.findByRole('button', { name: 'Kids' });
-    expect(calls.filter((c) => c.path === '/api/v1/auth/sign-out')).toHaveLength(1);
+    expect(calls.filter((c) => c.path === '/api/v1/auth/sign-out')).toHaveLength(0);
   });
 
-  it('the right password opens the picker on the profile being left, then switches', async () => {
+  it('the right account password opens the picker on the profile being left, then the main profile needs no switch', async () => {
     const { calls } = await onMia();
     fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use the account password' }));
     fireEvent.input(await screen.findByLabelText('Password'), { target: { value: PASSWORD } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByRole('heading', { name: "Who's watching?" });
@@ -251,17 +232,15 @@ describe('switching profile from inside the app', () => {
     fireEvent.click(profileButton(/^Sam/));
     await screen.findByRole('button', { name: 'Films' });
     expect(screen.getByText('Watching as Sam')).toBeTruthy();
-    // The switch signed in as the main profile (to see every profile), and Sam is it: no third sign-in.
-    // Mia's device was signed out with its own token.
-    const signIns = passwordCalls(calls);
-    expect(signIns).toHaveLength(3);
-    expect(signIns[2]!.body).not.toHaveProperty('profile_id');
-    expect(calls.filter((c) => c.path === '/api/v1/auth/sign-out').map((c) => c.authorization)).toEqual(['Bearer tok-1', 'Bearer tok-2']);
+    // The password signed in again as the main profile, and Sam is it: no switch. Mia's device was signed
+    // out with its own token.
+    expect(passwordCalls(calls)).toHaveLength(2);
+    expect(switchCalls(calls)).toHaveLength(1);
+    expect(calls.filter((c) => c.path === '/api/v1/auth/sign-out').map((c) => c.authorization)).toEqual(['Bearer tok-1']);
   });
 
   it("deletes the saved answers of the profile left, and the next profile never sees them", async () => {
-    const idb = new IDBFactory();
-    const cache = openCache({ indexedDB: idb });
+    const cache = openCache({ indexedDB: new IDBFactory() });
     const store = await cache;
     // Sam's libraries answer is held back, so anything on screen before it lands came from the cache.
     let release!: () => void;
@@ -271,15 +250,16 @@ describe('switching profile from inside the app', () => {
       cache,
       routes: {
         'GET /api/v1/libraries': async (request) => {
-          const kids = request.headers.get('authorization') === 'Bearer tok-2';
+          const kids = isMia(request);
           if (!kids && holdSam) await gate;
-          return json(200, { items: [kids ? { ...films, id: 'lib_kids', name: 'Kids' } : films], next_cursor: null });
+          return json(200, { items: [kids ? kidsLibrary : films], next_cursor: null });
         },
       },
     });
     expect(await store.get(scopeOf('prf_kids'), 'libraries')).toBeDefined();
     holdSam = true;
     fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use the account password' }));
     fireEvent.input(await screen.findByLabelText('Password'), { target: { value: PASSWORD } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.click(await screen.findByRole('button', { name: /^Sam/ }));
@@ -293,7 +273,7 @@ describe('switching profile from inside the app', () => {
     expect(await store.get(scopeOf('prf_1'), 'libraries')).toBeDefined();
   });
 
-  it('a grown-up switching to a kids profile never sees the grown-up list saved, while the server is still answering', async () => {
+  it('a grown-up switching to a kids profile sees nothing of the grown-up list while the server is still answering', async () => {
     const cache = openCache({ indexedDB: new IDBFactory() });
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
@@ -302,9 +282,9 @@ describe('switching profile from inside the app', () => {
       cache,
       routes: {
         'GET /api/v1/libraries': async (request) => {
-          const kids = request.headers.get('authorization') === 'Bearer tok-3';
+          const kids = isMia(request);
           if (kids && holdKids) await gate;
-          return json(200, { items: [kids ? { ...films, id: 'lib_kids', name: 'Kids' } : films], next_cursor: null });
+          return json(200, { items: [kids ? kidsLibrary : films], next_cursor: null });
         },
       },
     });
@@ -314,14 +294,12 @@ describe('switching profile from inside the app', () => {
     await idle();
     holdKids = true;
     fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
-    expect(screen.getByText('Enter the account password to switch profiles.')).toBeTruthy();
-    fireEvent.input(await screen.findByLabelText('Password'), { target: { value: PASSWORD } });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.click(await screen.findByRole('button', { name: /^Mia/ }));
-    // Mia's libraries are asked for (sign-ins 1 and 2 were Sam's; 3 is Mia's), and held back.
-    await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/libraries' && c.authorization === 'Bearer tok-3')).toBe(true));
+    // Mia's libraries are asked for with the same token, now on Mia, and held back.
+    await waitFor(() => expect(calls.filter((c) => c.path === '/api/v1/libraries')).toHaveLength(2));
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(screen.queryByRole('button', { name: 'Films' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Switching profile' })).toBeTruthy();
     release();
     await screen.findByRole('button', { name: 'Kids' });
   });
@@ -332,8 +310,7 @@ describe('switching profile from inside the app', () => {
     setup({
       routes: {
         'GET /api/v1/home': async (request) => {
-          // Sam's first sign-in is tok-1; after signing out, the picker's sign-ins are tok-2 (Sam) and tok-3 (Mia).
-          const kids = request.headers.get('authorization') === 'Bearer tok-3';
+          const kids = isMia(request);
           if (!kids) await gate;
           return json(200, rails({ recently_added: [kids ? kidsFilm : grownFilm] }));
         },
@@ -342,11 +319,8 @@ describe('switching profile from inside the app', () => {
     await signIn();
     fireEvent.click(await screen.findByRole('button', { name: /^Sam/ }));
     await screen.findByRole('button', { name: 'Films' });
-    // Sam's rails are still on their way when Sam signs out, and the next sign-in picks Mia.
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-    await screen.findByRole('heading', { name: 'Sign in' });
-    await idle();
-    await signIn();
+    // Sam's rails are still on their way when he switches to Mia.
+    fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
     fireEvent.click(await screen.findByRole('button', { name: /^Mia/ }));
     await screen.findByRole('button', { name: /^Kids film/ });
     release();
@@ -360,12 +334,13 @@ describe('switching profile from inside the app', () => {
     // Each Home answer can be held back by whose it is.
     const holds = { kids: false, sam: false };
     const gates: (() => void)[] = [];
+    let samHomes = 0;
     setup({
       routes: {
         'GET /api/v1/home': async (request) => {
-          const token = (request.headers.get('authorization') ?? '').replace('Bearer ', '');
-          const kids = token === 'tok-3';
-          if ((kids && holds.kids) || (!kids && token !== 'tok-1' && holds.sam)) await new Promise<void>((resolve) => gates.push(resolve));
+          const kids = isMia(request);
+          if (!kids) samHomes++;
+          if ((kids && holds.kids) || (!kids && samHomes > 1 && holds.sam)) await new Promise<void>((resolve) => gates.push(resolve));
           return json(200, rails({ recently_added: [kids ? kidsFilm : grownFilm] }));
         },
       },
@@ -378,8 +353,6 @@ describe('switching profile from inside the app', () => {
     // Switch to Mia with her rails held: Sam's are gone at once.
     holds.kids = true;
     fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
-    fireEvent.input(await screen.findByLabelText('Password'), { target: { value: PASSWORD } });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.click(await screen.findByRole('button', { name: /^Mia/ }));
     await screen.findByRole('button', { name: 'Kids' });
     expect(screen.queryByText(/Grown film/)).toBeNull();
