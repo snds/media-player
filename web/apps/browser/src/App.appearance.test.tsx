@@ -106,6 +106,52 @@ describe('DS-005: the appearance a profile chose', () => {
     expect(look().value).toBe('cinema');
   });
 
+  it("keeps the new profile's look when the old profile's read answers after a switch", async () => {
+    // Sam (prf_1) at sign-in; Alex (prf_2) is listed by the time Switch profile asks.
+    let on = 'prf_1';
+    let withAlex = false;
+    let answerSam: (r: Response) => void = () => {};
+    const samRead = new Promise<Response>((resolve) => (answerSam = resolve));
+    const server = cookieServer({
+      'GET /.well-known/server': () => json(200, discovery),
+      'GET /api/v1/auth/session': () => json(200, session(on, 'usr_1', profile(on, on === 'prf_1' ? 'Sam' : 'Alex'))),
+      'GET /api/v1/users/usr_1/profiles': () =>
+        json(200, { items: [profile('prf_1', 'Sam'), ...(withAlex ? [profile('prf_2', 'Alex')] : [])], next_cursor: null }),
+      'PUT /api/v1/auth/session/profile': (_request, body) => {
+        on = (body as { profile_id: string }).profile_id;
+        return json(200, session(on, 'usr_1', profile(on, 'Alex')));
+      },
+      'GET /api/v1/libraries': () => json(200, { items: [films], next_cursor: null }),
+      'GET /api/v1/home': () => json(200, rails({ recently_added: [item()] })),
+      // Sam's read is held open until the test answers it.
+      'GET /api/v1/profiles/prf_1/settings': () => samRead,
+      'GET /api/v1/profiles/prf_2/settings': () => json(200, { version: 1, appearance: 'matinee' }),
+    });
+    const deps: AppDeps = {
+      origin: ORIGIN,
+      fetch: server.fetch,
+      probe: async () => ({}) as DeviceCaps,
+      createPlayer: () => new FakeAdapter({ durationMs: 6000 }) as PlayerAdapter,
+      sleep: async () => {},
+    };
+    const theme = themeKeeper('desktop', root, system());
+    render(() => <App mode={{ form: 'desktop', theme: 'cinema', motion: 'full' }} deps={deps} theme={theme} />);
+    await signIn();
+    await waitFor(() => expect(server.calls.some((c) => c.path === '/api/v1/profiles/prf_1/settings')).toBe(true));
+
+    withAlex = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Alex/ }));
+    await screen.findByText('Watching as Alex');
+    await waitFor(() => expect(root.dataset['theme']).toBe('matinee'));
+
+    // Sam's read answers late, with Sam's own choice: Alex's look stays.
+    answerSam(json(200, { version: 1, appearance: 'projector' }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(root.dataset['theme']).toBe('matinee');
+    expect(root.dataset['themeChoice']).toBe('matinee');
+  });
+
   it('follows a save on another device of the profile', async () => {
     const settings = fakeSettings('prf_1');
     const sockets = fakeSockets();
