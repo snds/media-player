@@ -1,6 +1,6 @@
 # API style guide (SRV-007)
 
-_Status: **Draft, awaits Sean.** Written 2026-11-04. Each style choice below is a recommendation until he accepts it. No API exists yet._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** Written 2026-11-04, before any API existed. Each style choice below is the working rule until Sean changes it._
 _Ticket: [SRV-007](../backlog/server.md). It feeds [SRV-020](../backlog/server.md), [SRV-021](../backlog/server.md) and [SRV-025](../backlog/server.md). Inputs: [plan 01 §5.3](../plans/01-server.md#53-api-surface-outline-rest--openapi-31-events-over-websocket), [core/01 §8](core/01-app-core.md#8-error-model-and-abi-versioning), [core/04](core/04-identity-pairing-networking.md)._
 
 ## 1. The answer first

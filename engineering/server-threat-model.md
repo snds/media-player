@@ -1,6 +1,6 @@
 # Server threat model (SRV-006)
 
-_Status: **Draft, awaits Sean.** Written 2026-11-04, before any product code exists. Every rating is judgement, not measurement. Nothing here has been tested, because there's nothing to test yet._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** Written 2026-11-04, before any product code exists. Every rating is judgement, not measurement. Nothing here has been tested, because there's nothing to test yet._
 _Ticket: [SRV-006](../backlog/server.md). Inputs: [plan 01](../plans/01-server.md), [core/04](core/04-identity-pairing-networking.md), [plan 08](../plans/08-cloud-services.md), [experience/05](../experience/05-roles-and-server-journeys.md). Whole-system version: [PGM-030](../backlog/program.md)._
 
 ## 1. The answer first

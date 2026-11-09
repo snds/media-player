@@ -1,6 +1,6 @@
 # Checkpoint review template
 
-_Status: template. Written 2026-11-04 by Claude. **Awaits Sean's approval.** Ticket: [PGM-045](../backlog/program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking)._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** Template, written 2026-11-04 by Claude. Ticket: [PGM-045](../backlog/program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking)._
 
 ## How to use it
 

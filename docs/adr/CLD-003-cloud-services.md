@@ -1,6 +1,6 @@
 # ADR CLD-003: Which cloud services exist
 
-_Status: **Draft, awaits Sean.** An ADR (architecture decision record) is a short note of a decision and its reasons. Ticket: [CLD-003](../../backlog/cloud.md#cld-e01--charter-privacy-and-decisions). Written 2026-11-04. Nothing below is decided until Sean says so._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** An ADR (architecture decision record) is a short note of a decision and its reasons. Ticket: [CLD-003](../../backlog/cloud.md#cld-e01--charter-privacy-and-decisions). Written 2026-11-04. Nothing below is decided until Sean says so._
 
 ## Answer first
 

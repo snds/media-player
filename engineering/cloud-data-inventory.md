@@ -1,6 +1,6 @@
 # Cloud data inventory
 
-_Status: **Draft, awaits Sean.** Ticket: [CLD-002](../backlog/cloud.md#cld-e01--charter-privacy-and-decisions). Written 2026-11-04. No service exists yet, so this describes what we plan to store._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** Ticket: [CLD-002](../backlog/cloud.md#cld-e01--charter-privacy-and-decisions). Written 2026-11-04. No service exists yet, so this describes what we plan to store._
 
 ## Answer first
 

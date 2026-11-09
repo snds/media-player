@@ -1,6 +1,6 @@
 # Apple TV information architecture
 
-_Status: **Draft, awaiting approval by Sean.** Ticket: [APL-022](../../backlog/apple.md#epic-apl-e03--design-system-on-apple). Written flows only: no visuals, no Figma. Written 2026-11-04. Not tested on an Apple TV._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** Ticket: [APL-022](../../backlog/apple.md#epic-apl-e03--design-system-on-apple). Written flows only: no visuals, no Figma. Written 2026-11-04. Not tested on an Apple TV._
 
 ## Answer first
 

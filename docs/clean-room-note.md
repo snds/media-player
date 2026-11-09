@@ -1,6 +1,6 @@
 # Clean-room note
 
-_Status: **Draft, awaits Sean. Counsel pending.** Written 2026-11-04 by Claude, who isn't a lawyer. [DR-50](../product/00-product-plan.md#125-experience-and-server-journey-questions) stays open, and this follows its default rule._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** Counsel pending. Written 2026-11-04 by Claude, who isn't a lawyer. [DR-50](../product/00-product-plan.md#125-experience-and-server-journey-questions) stays open, and this follows its default rule._
 _Ticket: [PGM-013](../backlog/program.md#pgm-e02--legal-and-licensing). Rule source: [docs/00-scope-and-method.md](00-scope-and-method.md#clean-room-rule-for-the-build-phase)._
 
 ## 1. The rule

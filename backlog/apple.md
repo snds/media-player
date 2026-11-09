@@ -18,7 +18,7 @@ Goal: prove the hardest Apple playback paths and settle Apple-specific decisions
 | APL-007 | Decide minimum OS versions (iOS, iPadOS, tvOS, macOS) | decision | P0 | 0 | S | — | — | Written decision with device-share data; recorded in plan. Met on 2026-11-09: Sean accepted `docs/adr/APL-007-minimum-os.md` with the rule current major plus one back (26 everywhere today); tvOS reviewed at the Phase 2 TV gate. |
 | APL-008 | Decide whether to support Apple TV HD (A8 chip) | decision | P1 | 0 | S | APL-007 | D5 | Decision with performance test of a prototype rail screen. |
 | APL-009 | Write bundle ID, extension and entitlement plan | docs | P0 | 0 | S | — | — | Document lists IDs, extensions, entitlements, App Groups; reviewed. Update 2026-11-09: Sean accepted `engineering/surfaces/apple-identifiers.md`. Registration waits on the name, prefix and Apple account. |
-| APL-010 | Decide universal purchase vs separate App Store records | decision | P1 | 0 | S | Program decision: business model | — | Decision recorded with pricing implications. |
+| APL-010 | Decide universal purchase vs separate App Store records | decision | P1 | 0 | S | Program decision: business model | — | Decision recorded with pricing implications. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Working assumption only: one universal App Store record for iPhone, iPad, Apple TV and Mac, since the apps are free and sell nothing at 1.0; nothing is registered. |
 | APL-011 | Decide Dolby MAT route for TrueHD Atmos on Apple TV | decision | P1 | 0 | S | Program open decision 3 | D3 | Decision: licence pursued or PCM-only, with cost and timeline. |
 | APL-012 | Re-check this plan against the mobile/TV teardown | docs | P1 | 0 | S | Teardown report | — | Plan updated with any new lessons; changes listed in a short note. |
 
@@ -42,7 +42,7 @@ Goal: generated tokens and our components in SwiftUI, with first-class TV focus.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| APL-022 | Design: Apple TV information architecture and navigation | design | P0 | 0 | M | DS foundations | D5, D6 | Approved flows for home, pinned libraries, search, settings on TV. |
+| APL-022 | Design: Apple TV information architecture and navigation | design | P0 | 0 | M | DS foundations | D5, D6 | Approved flows for home, pinned libraries, search, settings on TV. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Use the drafted flows in `experience/ia/apple-tv.md`: keep the top tab bar, keep the new All libraries entry, and test the bar with six or more libraries. |
 | APL-023 | Design: iPhone and iPad information architecture | design | P0 | 1 | M | DS foundations | D6 | Tab and sidebar models approved, incl. Stage Manager sizes. |
 | APL-024 | Design: Mac information architecture, menus and shortcuts | design | P1 | 3 | M | APL-023 | — | Window model, full menu map and shortcut list approved. |
 | APL-025 | Consume generated Swift tokens in DesignSystem module | feature | P0 | 1 | S | DS token build | A9 | No hard-coded colours, sizes or durations in app code (lint enforced). |

@@ -9,9 +9,9 @@ Goal: settle what the cloud is allowed to do before building it.
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
 | CLD-001 | Draft "free forever" charter including the never-required list | docs | P0 | 0 | S | — | D9, A13 | Charter lists the 9 never-required items; Sean approves. Update 2026-11-09: Sean accepted the charter's five recommendations (`docs/free-forever-charter.md`). Left: lawyer's read before publishing. |
-| CLD-002 | Data inventory per service (fields, purpose, retention) | docs | P0 | 0 | S | — | D17, A12 | Every stored field has a purpose and retention period. |
-| CLD-003 | Decide which cloud services exist given the business model | decision | P0 | 0 | S | — | A4 | ADR lists services in and out, tied to open decision 1. |
-| CLD-004 | Relay cost model and free allowance proposal | decision | P0 | 0 | S | — | D11 | Cost per GB per region and proposed free allowance documented. |
+| CLD-002 | Data inventory per service (fields, purpose, retention) | docs | P0 | 0 | S | — | D17, A12 | Every stored field has a purpose and retention period. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Accept `engineering/cloud-data-inventory.md` with its proposed retention periods, and treat its four leaks (public DNS records, public certificate logs, relay connection data, unlisted outside-facing jobs) as design requirements. |
+| CLD-003 | Decide which cloud services exist given the business model | decision | P0 | 0 | S | — | A4 | ADR lists services in and out, tied to open decision 1. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Option B: start with the DNS and certificate helper, the directory with a reachability probe, smart links and a static update feed; add relay and push when needed; hold Entitlements; no crash-report service at 1.0; no domain is registered yet. |
+| CLD-004 | Relay cost model and free allowance proposal | decision | P0 | 0 | S | — | D11 | Cost per GB per region and proposed free allowance documented. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Working assumption only: run our own relays, give each household 100 GB a month free at up to 8 Mbps, then slow to 2 Mbps up to 300 GB rather than cut off; nothing is rented until relays are measured. |
 | CLD-005 | Publish privacy page in plain language | docs | P0 | 5 | S | CLD-002 | D17 | Page published; matches data inventory exactly. |
 
 ### CLD-E02 — Platform and operations

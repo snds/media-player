@@ -1,6 +1,6 @@
 # Android TV information architecture
 
-_Status: **Draft, awaiting approval by Sean.** Ticket: [AND-023](../../backlog/android.md#epic-and-e03--design-system-on-android). Covers `android-tv` and `fire-os` (one app). Written flows only. Written 2026-11-04. Not tested on a device._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** Ticket: [AND-023](../../backlog/android.md#epic-and-e03--design-system-on-android). Covers `android-tv` and `fire-os` (one app). Written flows only. Written 2026-11-04. Not tested on a device._
 
 ## Answer first
 

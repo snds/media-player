@@ -1,5 +1,7 @@
 # Sync rules
 
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** Rule B (clear only events the reset had seen) is the provisional Start over rule for [CORE-148](../../backlog/core.md); rule A stays built behind `START_OVER_RULE`._
+
 _The one source for every merge rule (CORE-149), and the table of user actions (CORE-150). The code is [core/crates/sync](../crates/sync). Written 2026-11-04 by Claude._
 
 **Two parts here are working calls, not decisions.** The Start over rule (DR-52, section 3) and the action table (section 6) are Claude's calls until Sean reviews them. [CORE-148](../../backlog/core.md)'s acceptance says "rule chosen by Sean", so it is not met until he chooses. If he picks differently, this file and `START_OVER_RULE` in [rules.rs](../crates/sync/src/rules.rs) change together.

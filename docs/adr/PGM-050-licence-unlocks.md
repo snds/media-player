@@ -1,6 +1,6 @@
 # PGM-050: What the supporter licence unlocks
 
-_Status: **Draft, awaits Sean. Counsel pending.** Written 2026-11-04 by Claude, who isn't a lawyer. [DR-49](../../product/00-product-plan.md#125-experience-and-server-journey-questions) stays open._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** A working assumption only, and counsel pending: nothing is sold. Written 2026-11-04 by Claude, who isn't a lawyer. [DR-49](../../product/00-product-plan.md#125-experience-and-server-journey-questions) stays open._
 _Ticket: [PGM-050](../../backlog/program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking). Store text read 2026-11-04. Decided already: open core and a household supporter licence, nothing sold inside store apps at 1.0 ([DR-01, DR-02](../../product/00-product-plan.md#120-decision-log))._
 
 ## 1. The answer first

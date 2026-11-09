@@ -1,6 +1,6 @@
 # Admin console card-sort kit
 
-_Status: **Kit only. Not run, and it can't run yet.** Ticket: [SRV-140](../../backlog/server.md#srv-e14--admin-console-design-specs-built-by-web-team). Written 2026-11-04._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** Kit only: the card sort hasn't run, and it can't run until Sean recruits admins. Ticket: [SRV-140](../../backlog/server.md#srv-e14--admin-console-design-specs-built-by-web-team). Written 2026-11-04._
 
 ## Answer first
 

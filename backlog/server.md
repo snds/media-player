@@ -11,10 +11,10 @@ Goal: prove the risky server paths and settle the choices that are hard to undo.
 | SRV-001 | Spike: scan 50k files into SQLite with bounded probe pool | spike | P0 | 0 | M | — | D13 | 50k-file fixture scanned < 30 min on N100; home query p95 < 120 ms; written pass/fail report. |
 | SRV-002 | Spike: remux MKV (HEVC, DV 8.1, TrueHD) to fMP4 HLS | spike | P0 | 0 | M | — | D1, J5 | Apple TV and Android TV play the output with correct HDR flag; report lists failures. |
 | SRV-003 | Spike: Dolby Vision profile 7 → 8.1 conversion | spike | P0 | 0 | M | SRV-002 | D2 | Five P7 FEL/MEL samples play as DV on a P8-only device; licence of any reused tool recorded. |
-| SRV-004 | Decide FFmpeg build (LGPL default, optional GPL on server) | decision | P0 | 0 | S | — | A8 | ADR merged with counsel's view noted or explicitly pending. |
-| SRV-005 | Decide DV conversion tool: reuse vs write | decision | P0 | 0 | S | SRV-003 | D2 | ADR merged naming tool, licence and owner. |
-| SRV-006 | Write server threat model | docs | P0 | 0 | M | — | D11, D17 | Threat model covers remote access, invites, plugins, tokens; reviewed by two engineers. |
-| SRV-007 | Write API style guide (naming, paging, errors, versioning) | docs | P0 | 0 | S | — | A3 | Guide merged; linted in CI against the OpenAPI spec. |
+| SRV-004 | Decide FFmpeg build (LGPL default, optional GPL on server) | decision | P0 | 0 | S | — | A8 | ADR merged with counsel's view noted or explicitly pending. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Ship only an LGPL FFmpeg as a separate program, with the BSD OpenH264 software fallback, and let an owner point the server at their own FFmpeg for GPL encoders; counsel pending. |
+| SRV-005 | Decide DV conversion tool: reuse vs write | decision | P0 | 0 | S | SRV-003 | D2 | ADR merged naming tool, licence and owner. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Use the MIT `dolby_vision` library inside our own code and don't ship the `dovi_tool` program; it stays open until real profile 7 samples pass SRV-003. |
+| SRV-006 | Write server threat model | docs | P0 | 0 | M | — | D11, D17 | Threat model covers remote access, invites, plugins, tokens; reviewed by two engineers. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Accept the threat model and the draft answers to T-1 to T-7; for T-8, Sean plus a fresh Claude review session stand in for two engineers. |
+| SRV-007 | Write API style guide (naming, paging, errors, versioning) | docs | P0 | 0 | S | — | A3 | Guide merged; linted in CI against the OpenAPI spec. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Accept `engineering/api-style-guide.md` as the API rules: `/api/v1/`, snake_case fields, opaque cursors, RFC 9457 errors with our stable codes, and support for the current and previous versions. |
 | SRV-008 | Spike: iroh hole punching from server to iOS and Android hello-world | spike | P0 | 0 | M | — | D11, A6 | Connection succeeds across two consumer NATs and one CGNAT; relay fallback observed. |
 
 ### SRV-E02 — Foundations
@@ -89,7 +89,7 @@ Goal: accurate matches, editable fields that survive rescans, and licensing-safe
 | SRV-056 | Bulk metadata edit API | feature | P1 | 2 | M | SRV-054 | J2 | Edit 200 items' genre in one request < 2 s. Not started. |
 | SRV-057 | Artwork cache with resizing | feature | P0 | 1 | M | SRV-050 | J4 | Resized variants served with caching headers; cache size capped. Not started. |
 | SRV-058 | Low-confidence "needs review" queue | feature | P1 | 1 | S | SRV-050 | J2 | Matches below threshold appear in the queue with suggestions. Not started. |
-| SRV-059 | Decide commercial metadata licences (TMDB, TVDB) | decision | P0 | 0 | S | — | D14 | ADR records terms, costs and launch gating. |
+| SRV-059 | Decide commercial metadata licences (TMDB, TVDB) | decision | P0 | 0 | S | — | D14 | ADR records terms, costs and launch gating. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Working assumption only: each owner uses their own TMDB key while nothing is sold, metadata older than six months is refreshed, and a signed TMDB agreement comes before any licence sale; nothing is signed or sent. |
 | SRV-216 | Compute artwork colour palettes at ingest; serve with metadata | feature | P0 | 1 | M | SRV-057, DS-052 | A11 | Every artwork has a stored palette (Material Color Utilities port) returned in item metadata; same values on all clients. |
 
 ### SRV-E07 — Playback decision and sessions
@@ -183,7 +183,7 @@ Goal: the "manage" surface that makes P2 a confident admin.
 
 | ID | Title | Type | Priority | Phase | Size | Depends on | Links | Acceptance |
 |---|---|---|---|---|---|---|---|---|
-| SRV-140 | Admin console information architecture | design | P0 | 0 | M | — | J1, J12 | IA from plan §4.1 validated by card sort with 6 admins. |
+| SRV-140 | Admin console information architecture | design | P0 | 0 | M | — | J1, J12 | IA from plan §4.1 validated by card sort with 6 admins. Provisional 2026-11-09 (Claude's first stab, Sean to refine): Treat the seven areas in `experience/ia/manage-and-setup.md` as the working map, and keep 6 admins as a first card-sort round once Sean recruits them; the card sort itself can't be done without real admins. |
 | SRV-141 | Setup wizard design, all states | design | P0 | 1 | M | SRV-140 | J1, D13 | Prototype test: 5 of 6 P2 users reach step 6 unaided. |
 | SRV-142 | Sessions + timeline + fix cards design | design | P0 | 1 | M | SRV-140 | J12, D4 | Users identify cause of a buffering scenario in < 1 min. |
 | SRV-143 | Invites and devices design | design | P0 | 1 | M | SRV-140 | J3, J6, D12 | Invite created and shared in < 30 s in test. |

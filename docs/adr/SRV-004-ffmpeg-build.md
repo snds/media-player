@@ -1,6 +1,6 @@
 # ADR SRV-004: FFmpeg build for the server
 
-_Status: **Draft, awaits Sean. Counsel pending** ([PGM-010](../../backlog/program.md), [PGM-011](../../backlog/program.md)). Written 2026-11-04._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** Counsel pending ([PGM-010](../../backlog/program.md), [PGM-011](../../backlog/program.md)). Written 2026-11-04._
 _Ticket: [SRV-004](../../backlog/server.md). Its acceptance lets the ADR merge with counsel's view "noted or explicitly pending", and that view is pending. Evidence: [SRV-001 to SRV-003 spike](../../spikes/server-media/RESULT.md)._
 
 ## 1. The answer first

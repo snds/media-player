@@ -1,6 +1,6 @@
 # Decision register audit
 
-_Status: report for Sean. Written 2026-11-04 by Claude. **The register wasn't edited**, and every change below is a proposal._
+_Status: **Provisional: Claude's first stab on 2026-11-09, at Sean's request; Sean may refine.** The proposals in §4 are the working format for the register (PGM-035, PGM-044). Report written 2026-11-04 by Claude; the register itself wasn't edited._
 _Tickets: [PGM-035](../backlog/program.md#pgm-e05--planning-set-v2-2026-10-29-decisions-and-tiers), [PGM-044](../backlog/program.md#pgm-e07--planning-set-v2-2026-10-29-product-tracking). Audited: [product/00 §12](../product/00-product-plan.md#12-decision-register) as of commit `b086501`._
 
 ## 1. The answer first
