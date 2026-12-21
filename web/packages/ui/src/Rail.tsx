@@ -4,13 +4,16 @@
 // arrows move along it, Home and End go to the ends, and in a wrapped grid Up and Down move a line, using
 // the layout to count the cards across. Each card says what it is and its place, as the screen builds it.
 //
+// The keys come from the focus package (WEB-016): a row is a FocusRow and a wrapped grid a FocusGrid. At an
+// edge the arrows leave the rail for whatever is next that way, and focus comes back to the card last used.
+//
 // A long library uses the browser app's virtualised grid instead, which draws only what's on screen.
 import { createEffect, createMemo, createSignal, For, on, onMount, type JSX } from 'solid-js';
-import { columnsOf, gridMove } from './grid-keys';
+import { columnsOf, createFocusGrid, createFocusRow } from '@web/focus';
 import { PosterCard, type PosterCardContent } from './PosterCard';
 import './rail.css';
 
-export { columnsOf, gridMove } from './grid-keys';
+export { columnsOf, gridMove } from '@web/focus';
 
 /** What a rail can move focus to from outside, such as the A–Z jump. */
 export interface RailHandle {
@@ -30,6 +33,7 @@ export interface RailProps<T> {
 }
 
 export function Rail<T>(props: RailProps<T>): JSX.Element {
+  let list: HTMLUListElement | undefined;
   const buttons: HTMLButtonElement[] = [];
   const [active, setActive] = createSignal(0);
   // A shorter list after a filter or a fresh answer: keep the tab stop on a card that's there.
@@ -54,15 +58,24 @@ export function Rail<T>(props: RailProps<T>): JSX.Element {
     return columnsOf(buttons.slice(0, n).map((b) => b.offsetTop));
   };
 
-  const onKey = (index: number, event: KeyboardEvent) => {
-    const to = gridMove(event.key, index, props.items.length, columns());
-    if (to === undefined) return;
-    event.preventDefault();
-    focus(to);
+  const group = {
+    el: () => list,
+    count: () => props.items.length,
+    indexOf: (node: Element) => {
+      const i = buttons.indexOf(node as HTMLButtonElement);
+      return i >= 0 && i < props.items.length ? i : undefined;
+    },
+    focus,
+    active,
+    cards: () => buttons,
   };
+  // A rail is a row or a grid for as long as it's on the page.
+  // eslint-disable-next-line solid/reactivity
+  if (props.wrap) createFocusGrid({ ...group, columns });
+  else createFocusRow(group);
 
   return (
-    <ul class="ui-rail" data-wrap={props.wrap ? 'true' : undefined} aria-label={props.label}>
+    <ul class="ui-rail" data-wrap={props.wrap ? 'true' : undefined} aria-label={props.label} ref={(el) => (list = el)}>
       <For each={props.items}>
         {(item, index) => {
           const card = createMemo(() => props.card(item, index(), props.items.length));
@@ -78,7 +91,6 @@ export function Rail<T>(props: RailProps<T>): JSX.Element {
                 progress={card().progress}
                 tabIndex={index() === active() ? 0 : -1}
                 onFocus={() => setActive(index())}
-                onKeyDown={(event: KeyboardEvent) => onKey(index(), event)}
                 onClick={() => props.onOpen(item)}
               />
             </li>

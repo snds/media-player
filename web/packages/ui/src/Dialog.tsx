@@ -3,7 +3,11 @@
 // behind it hidden from screen readers and the page behind it not scrolling, and focus put back when it
 // closes. Our part is the look, from tokens, and one rule: it's open for as long as it's on screen, so a
 // screen shows it with <Show> and closes it by taking it away in `onClose`.
+//
+// It is also a FocusTrap (WEB-016) for the arrows only, so a TV remote's D-pad moves among the dialog's
+// controls and never out to the page behind it. Tab and the hand-back of focus stay Ark's and ours below.
 import { Dialog as ArkDialog } from '@ark-ui/solid/dialog';
+import { createFocusTrap } from '@web/focus';
 import { onCleanup, onMount, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import './dialog.css';
@@ -32,6 +36,7 @@ export function Dialog(props: DialogProps): JSX.Element {
   // What had focus as the dialog opened (usually the button that opened it), kept here because focus is
   // inside the dialog by the time Ark would note it.
   const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : undefined;
+  createFocusTrap(() => content, { tab: false, restore: false, initial: false });
   // Ark moves focus in a moment, after it has measured the page. Focus goes in now, as the dialog appears,
   // so a key pressed straight away lands inside it; Ark then finds focus already where it would put it.
   onMount(() => {

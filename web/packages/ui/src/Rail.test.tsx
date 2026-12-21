@@ -78,12 +78,17 @@ describe('WEB-019: Rail', () => {
     expect(cards().map((c) => c.tabIndex)).toEqual([-1, 0, -1, -1]);
   });
 
-  it('leaves Up and Down to the page in a row, but moves a line with them when wrapped', async () => {
+  it('leaves a row with Up and Down (WEB-016), but moves a line with them when wrapped', async () => {
     const user = userEvent.setup();
     const row = mount(films(6));
     row.cards()[1]!.focus();
     await user.keyboard('{ArrowDown}');
+    expect(document.activeElement?.textContent).toBe('After');
+    await user.keyboard('{ArrowUp}');
+    // Back on the card it left from, not the first.
     expect(row.focused()).toBe('Film 2, film, 2 of 6');
+    await user.keyboard('{ArrowUp}');
+    expect(document.activeElement?.textContent).toBe('Before');
     cleanup();
 
     // Wrapped, three across: the layout puts cards 0–2 on the first line and 3–5 on the second.
@@ -92,7 +97,10 @@ describe('WEB-019: Rail', () => {
     grid.cards()[1]!.focus();
     await user.keyboard('{ArrowDown}');
     expect(grid.focused()).toBe('Film 5, film, 5 of 6');
+    // Down on the last line leaves the grid, and Up comes back to the same card.
     await user.keyboard('{ArrowDown}');
+    expect(document.activeElement?.textContent).toBe('After');
+    await user.keyboard('{ArrowUp}');
     expect(grid.focused()).toBe('Film 5, film, 5 of 6');
     await user.keyboard('{ArrowUp}{ArrowLeft}');
     expect(grid.focused()).toBe('Film 1, film, 1 of 6');
