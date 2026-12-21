@@ -4,6 +4,7 @@ import type { FixMatchResult } from './fix-match';
 import type { HealthEvent } from './HealthCard';
 import type { SessionEvent } from './OverviewScreen';
 import type { DeviceCaps } from '@web/capabilities';
+import { startFocus } from '@web/focus';
 import { CachedReads, memoryCache, noCache, type CacheStore, type From } from '@web/data';
 import type { PlayerAdapter } from '@web/player';
 import { readThemeChoice, StreamDetails, type DSMode, type ThemeKeeper } from '@web/ui';
@@ -1129,6 +1130,8 @@ export function App(props: { mode: DSMode; deps: AppDeps; theme?: ThemeKeeper | 
   };
 
   onCleanup(stopLive);
+  // WEB-016 and WEB-017: the arrows on every screen, and focus never left on nothing.
+  onCleanup(startFocus());
 
   return (
     <main class="app" data-mode-form={props.mode.form} ref={(el) => (mainEl = el)}>

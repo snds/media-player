@@ -209,6 +209,13 @@ mod tests {
     fn a_windows_path_after_two_slashes_loses_its_place() {
         let path = r"C:\Users\runner\api.db";
         let url = format!("sqlite://{path}?mode=rwc");
-        assert_ne!(file_opened(&url), Path::new(path));
+        // sqlx 0.9.0 opened the wrong file (`C/\Users\...`); 0.9.1 reads `C:` as a host with a bad
+        // port and refuses the URL. Either way the path never reaches SQLite as written.
+        let opened = url
+            .parse::<AnyConnectOptions>()
+            .ok()
+            .and_then(|any| SqliteConnectOptions::try_from(&any).ok())
+            .map(|opts| opts.get_filename().to_path_buf());
+        assert_ne!(opened.as_deref(), Some(Path::new(path)));
     }
 }

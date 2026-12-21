@@ -13,6 +13,7 @@
     "@web/api": "workspace:*",
     "@web/capabilities": "workspace:*",
     "@web/data": "workspace:*",
+    "@web/focus": "workspace:*",
     "@web/player": "workspace:*",
     "@web/tokens": "workspace:*",
     "@web/ui": "workspace:*",
