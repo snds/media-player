@@ -1,9 +1,17 @@
 //! Process entry for the media server.
 //!
-//! Usage: `mp-server [--config FILE]` runs the server. `mp-server openapi` prints the API document.
-//! `mp-server recover-owner [--config FILE]` sets a new owner password, read from standard input,
-//! with the server stopped. The file can also come from `MP_SERVER_CONFIG`. Service integration (systemd, launchd, Windows
-//! service) isn't built yet: this runs in the foreground and stops on Ctrl-C or SIGTERM.
+//! Usage: `mp-server [--config FILE] [--data-dir DIR]` runs the server in the foreground, until
+//! Ctrl-C or SIGTERM. `mp-server openapi` prints the API document. `mp-server recover-owner` sets a
+//! new owner password, read from standard input, with the server stopped. The config file can also
+//! come from `MP_SERVER_CONFIG`, and `--data-dir` beats `server.data_dir` wherever it's set.
+//!
+//! Starting on boot (SRV-016): `mp-server service install [--config FILE] [--user NAME]
+//! [--dry-run]` sets the server up as this system's service, and `mp-server service uninstall`
+//! removes it: a systemd unit on Linux, a launchd daemon on macOS (`--user` is the account it runs
+//! as), and a Windows service. Each shows what it will do first, and needs `sudo` or an
+//! administrator window. `--dry-run` shows the steps and files and changes nothing. Windows' service
+//! manager starts `mp-server service run`, which stops on the service's stop request the same way
+//! the foreground server stops on Ctrl-C. server/packaging/README.md has the details.
 //!
 //! Logs go to stderr as JSON lines and pass through the privacy filter. Stdout carries only the
 //! short startup notice, so it can show a local file path that the logs never would.
@@ -39,42 +47,251 @@ const SESSION_REAP_EVERY: Duration = Duration::from_secs(60);
 /// stayed connected.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(10);
 
+/// What the server is started with, beyond its config file and the environment.
+#[derive(Debug, Default)]
+struct Options {
+    /// From `--config` or `MP_SERVER_CONFIG`.
+    config_file: Option<PathBuf>,
+    /// From `--data-dir`. It beats `server.data_dir` from the file and the environment.
+    data_dir: Option<PathBuf>,
+    /// Logs go to `server.log` in the data folder, not stderr. A Windows service's output goes
+    /// nowhere.
+    log_to_file: bool,
+    /// More `MP_SERVER_…` settings, which beat the environment. Tests use these.
+    overrides: Vec<(String, String)>,
+}
+
+/// What the command line asks for.
+#[derive(Debug, PartialEq, Eq)]
+enum Mode {
+    Serve,
+    RecoverOwner,
+    OpenApi,
+    ServiceInstall,
+    ServiceUninstall,
+    /// Started by Windows' service manager.
+    ServiceRun,
+}
+
+const USAGE: &str = "Use `--config FILE`, `--data-dir DIR`, `openapi`, `recover-owner`, `service install`, `service uninstall` or `service run`.";
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let mut config_file = std::env::var_os(ENV_CONFIG_FILE).map(PathBuf::from);
-    let mut recover = false;
+    let mut options = Options {
+        config_file: std::env::var_os(ENV_CONFIG_FILE).map(PathBuf::from),
+        ..Options::default()
+    };
+    let mut mode = Mode::Serve;
+    let mut user = None;
+    let mut dry_run = false;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
-            "recover-owner" => recover = true,
-            "openapi" => {
-                print!("{}", mp_api::openapi_json());
-                return ExitCode::SUCCESS;
+            "recover-owner" => mode = Mode::RecoverOwner,
+            "openapi" => mode = Mode::OpenApi,
+            "service" => {
+                mode = match iter.next().map(String::as_str) {
+                    Some("install") => Mode::ServiceInstall,
+                    Some("uninstall") => Mode::ServiceUninstall,
+                    Some("run") => Mode::ServiceRun,
+                    _ => {
+                        return fail("`service` needs `install`, `uninstall` or `run` after it.");
+                    }
+                }
             }
             "--config" => match iter.next() {
-                Some(path) => config_file = Some(PathBuf::from(path)),
+                Some(path) => options.config_file = Some(PathBuf::from(path)),
                 None => return fail("`--config` needs a file path after it."),
             },
-            other => {
-                return fail(&format!(
-                    "`{other}` isn't an option. Use `--config FILE`, `openapi` or `recover-owner`."
-                ));
-            }
+            "--data-dir" => match iter.next() {
+                Some(path) => options.data_dir = Some(PathBuf::from(path)),
+                None => return fail("`--data-dir` needs a folder after it."),
+            },
+            "--user" => match iter.next() {
+                Some(name) => user = Some(name.clone()),
+                None => return fail("`--user` needs an account name after it."),
+            },
+            "--dry-run" => dry_run = true,
+            other => return fail(&format!("`{other}` isn't an option. {USAGE}")),
         }
     }
-    let runtime = match tokio::runtime::Runtime::new() {
-        Ok(runtime) => runtime,
-        Err(error) => return fail(&format!("Could not start: {error}")),
-    };
-    let outcome = if recover {
-        runtime.block_on(recover_owner(config_file))
-    } else {
-        runtime.block_on(run(config_file))
+    if user.is_some() && mode != Mode::ServiceInstall {
+        return fail("`--user` goes with `service install` only.");
+    }
+    if dry_run && !matches!(mode, Mode::ServiceInstall | Mode::ServiceUninstall) {
+        return fail("`--dry-run` goes with `service install` and `service uninstall` only.");
+    }
+    let outcome = match mode {
+        Mode::OpenApi => {
+            print!("{}", mp_api::openapi_json());
+            Ok(())
+        }
+        Mode::ServiceInstall => service_install(&options, user, dry_run),
+        Mode::ServiceUninstall => service_uninstall(dry_run),
+        Mode::ServiceRun => service_run(options),
+        Mode::Serve | Mode::RecoverOwner => match tokio::runtime::Runtime::new() {
+            Err(error) => Err(format!("Could not start: {error}")),
+            Ok(runtime) if mode == Mode::RecoverOwner => runtime.block_on(recover_owner(&options)),
+            Ok(runtime) => runtime.block_on(run(options, wait_for_signal())),
+        },
     };
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => fail(&message),
     }
+}
+
+/// A path as text, which every service file format needs.
+fn path_text(path: &Path, what: &str) -> Result<String, String> {
+    path.to_str().map(str::to_string).ok_or_else(|| {
+        format!(
+            "The {what}'s path, {}, has characters a service file can't hold. Move it somewhere with a plainer name.",
+            path.display()
+        )
+    })
+}
+
+/// The service files name the program where it is now, and the config file by its full path.
+fn service_paths(options: &Options) -> Result<(String, Option<String>), String> {
+    if options.data_dir.is_some() {
+        return Err(
+            "`--data-dir` can't be set when installing: the service uses this system's usual data folder. `--dry-run` shows it, and the installed file can be edited afterwards."
+                .to_string(),
+        );
+    }
+    let executable = std::env::current_exe()
+        .map_err(|e| format!("Could not find where this program is: {e}"))?;
+    let executable = path_text(&executable, "program")?;
+    let config = match &options.config_file {
+        None => None,
+        Some(file) => {
+            let full = std::path::absolute(file)
+                .map_err(|e| format!("Could not find the config file {}: {e}", file.display()))?;
+            if !full.is_file() {
+                return Err(format!("The config file {} doesn't exist.", full.display()));
+            }
+            Some(path_text(&full, "config file")?)
+        }
+    };
+    println!(
+        "The service will run the program at {executable}, so leave it there. A build folder is a poor place: copy it somewhere lasting, such as /usr/local/bin, and install from there."
+    );
+    Ok((executable, config))
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn carry_out(plan: mp_service::plan::Plan, dry_run: bool) -> Result<(), String> {
+    if dry_run {
+        print!("{}", plan.describe_with_files());
+        println!("\nThis was a dry run, so nothing was changed.");
+        return Ok(());
+    }
+    plan.carry_out(&mut std::io::stdout())
+}
+
+#[allow(unused_variables)]
+fn service_install(options: &Options, user: Option<String>, dry_run: bool) -> Result<(), String> {
+    #[cfg(not(target_os = "macos"))]
+    if user.is_some() {
+        return Err(
+            "`--user` is for macOS only. Elsewhere the service has its own account.".to_string(),
+        );
+    }
+    let (executable, config) = service_paths(options)?;
+    #[cfg(target_os = "linux")]
+    {
+        let settings = mp_service::Settings::linux(&executable, config.as_deref());
+        carry_out(mp_service::plan::linux_install(&settings), dry_run)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let user = mp_service::macos_account(user, std::env::var("SUDO_USER").ok())?;
+        let settings = mp_service::Settings::macos(&executable, config.as_deref(), &user);
+        carry_out(mp_service::plan::macos_install(&settings), dry_run)
+    }
+    #[cfg(windows)]
+    {
+        let settings =
+            mp_service::Settings::windows(&executable, config.as_deref(), &program_data());
+        if dry_run {
+            println!("This would install the media server as a Windows service:");
+            for (n, step) in mp_service::windows_install_steps(&settings)
+                .iter()
+                .enumerate()
+            {
+                println!("  {}. {step}", n + 1);
+            }
+            println!("\nThis was a dry run, so nothing was changed.");
+            return Ok(());
+        }
+        mp_service::windows::install(&settings, &mut std::io::stdout())
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+    {
+        Err("Installing as a service works on Linux, macOS and Windows only.".to_string())
+    }
+}
+
+fn service_uninstall(dry_run: bool) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        carry_out(mp_service::plan::linux_uninstall(), dry_run)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        carry_out(mp_service::plan::macos_uninstall(), dry_run)
+    }
+    #[cfg(windows)]
+    {
+        let settings = mp_service::Settings::windows("", None, &program_data());
+        if dry_run {
+            println!(
+                "This would stop the Windows service `{}` and remove it. The data in {} would be kept.\n\nThis was a dry run, so nothing was changed.",
+                mp_service::SERVICE_NAME,
+                settings.data_dir
+            );
+            return Ok(());
+        }
+        mp_service::windows::uninstall(&settings.data_dir, &mut std::io::stdout())
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+    {
+        let _ = dry_run;
+        Err("Removing a service works on Linux, macOS and Windows only.".to_string())
+    }
+}
+
+/// Where Windows keeps data for every account.
+#[cfg(windows)]
+fn program_data() -> String {
+    std::env::var("ProgramData").unwrap_or_else(|_| r"C:\ProgramData".to_string())
+}
+
+/// Runs inside Windows' service manager. A stop request cancels the token, and the server stops
+/// as it does on Ctrl-C: connections get their grace, jobs end, and the database is closed.
+#[cfg(windows)]
+fn service_run(mut options: Options) -> Result<(), String> {
+    options.log_to_file = true;
+    let data_dir = options.data_dir.clone();
+    mp_service::windows::run_dispatcher(move |stop| {
+        let outcome = tokio::runtime::Runtime::new()
+            .map_err(|e| format!("Could not start: {e}"))
+            .and_then(|runtime| runtime.block_on(run(options, stop.cancelled_owned())));
+        // A failure before logging started would otherwise be lost.
+        if let (Err(message), Some(dir)) = (&outcome, data_dir) {
+            let _ = fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(dir.join("server.log"))
+                .and_then(|mut log| writeln!(log, "The service stopped: {message}"));
+        }
+        outcome
+    })
+}
+
+#[cfg(not(windows))]
+fn service_run(_options: Options) -> Result<(), String> {
+    Err("`service run` is for Windows' service manager only. Here, run `mp-server` with no command, or use `service install`.".to_string())
 }
 
 fn fail(message: &str) -> ExitCode {
@@ -86,8 +303,8 @@ fn fail(message: &str) -> ExitCode {
 /// the server's data folder and config, and it holds the folder's lock, so the server can't be
 /// running. Whoever can do that already controls the database. The password comes from standard
 /// input, so it stays out of the shell history and the process list.
-async fn recover_owner(config_file: Option<PathBuf>) -> Result<(), String> {
-    let layers = base_layers(config_file.as_deref())?;
+async fn recover_owner(options: &Options) -> Result<(), String> {
+    let layers = base_layers(options)?;
     let config = layers.resolve().map_err(|e| e.to_string())?.config();
     if !config.data_dir.is_dir() {
         return Err("The data folder set by `server.data_dir` doesn't exist.".to_string());
@@ -120,16 +337,31 @@ async fn recover_owner(config_file: Option<PathBuf>) -> Result<(), String> {
     Ok(())
 }
 
-async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
-    let layers = base_layers(config_file.as_deref())?;
+/// Runs the server until `stop` finishes, then stops it in order: connections get their grace,
+/// background work ends, sessions stop, and the database is closed. Ctrl-C and SIGTERM in the
+/// foreground and a Windows service's stop request all come through `stop`.
+async fn run(
+    options: Options,
+    stop: impl Future<Output = ()> + Send + 'static,
+) -> Result<(), String> {
+    let layers = base_layers(&options)?;
     let config = layers.resolve().map_err(|e| e.to_string())?.config();
 
     make_private_dir(&config.data_dir)
         .map_err(|e| format!("Could not create the data folder set by `server.data_dir`: {e}"))?;
     let _instance_lock = lock_data_dir(&config.data_dir)?;
 
-    let log_handle =
-        mp_diagnostics::init(&config.log_level, Arc::new(Mutex::new(std::io::stderr())));
+    let sink: mp_diagnostics::LogSink = if options.log_to_file {
+        let file = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(config.data_dir.join("server.log"))
+            .map_err(|e| format!("Could not open the log file in the data folder: {e}"))?;
+        Arc::new(Mutex::new(file))
+    } else {
+        Arc::new(Mutex::new(std::io::stderr()))
+    };
+    let log_handle = mp_diagnostics::init(&config.log_level, sink);
 
     let db = Db::connect(&config.database_url, config.database_max_connections)
         .await
@@ -279,6 +511,7 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
 
     let lan_task = start_lan_advertising(&state, address, shutdown.clone());
 
+    let stop_requested = stop;
     let stop = shutdown.clone();
     let stopping_sessions = playback.clone();
     let stopping_events = events.clone();
@@ -289,7 +522,7 @@ async fn run(config_file: Option<PathBuf>) -> Result<(), String> {
         mp_api::router(state).into_make_service_with_connect_info::<mp_api::connection::Peer>();
     let listener = mp_api::connection::Listener::new(listener);
     let served = axum::serve(listener, app).with_graceful_shutdown(async move {
-        wait_for_signal().await;
+        stop_requested.await;
         stop.cancel();
         // An event channel stays open for as long as its app runs, so each is told and closed.
         stopping_events
@@ -426,14 +659,23 @@ async fn run_session_reaper(playback: Arc<Playback>, stop: CancellationToken) {
     }
 }
 
-fn base_layers(config_file: Option<&Path>) -> Result<Layers, String> {
+fn base_layers(options: &Options) -> Result<Layers, String> {
     let mut layers = Layers::default();
-    if let Some(path) = config_file {
+    if let Some(path) = &options.config_file {
         let text = fs::read_to_string(path)
             .map_err(|e| format!("Could not read the config file {}: {e}", path.display()))?;
         layers = layers.with_file_text(&text).map_err(|e| e.to_string())?;
     }
-    layers.with_env(std::env::vars()).map_err(|e| e.to_string())
+    // Later pairs win, so `--data-dir` beats `MP_SERVER_SERVER__DATA_DIR`.
+    let mut env: Vec<(String, String)> = std::env::vars().collect();
+    if let Some(dir) = &options.data_dir {
+        env.push((
+            "MP_SERVER_SERVER__DATA_DIR".to_string(),
+            path_text(dir, "data folder")?,
+        ));
+    }
+    env.extend(options.overrides.iter().cloned());
+    layers.with_env(env).map_err(|e| e.to_string())
 }
 
 fn make_private_dir(path: &Path) -> std::io::Result<()> {
@@ -524,5 +766,69 @@ async fn wait_for_signal() {
     #[cfg(not(unix))]
     {
         let _ = tokio::signal::ctrl_c().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use super::*;
+
+    /// The stop path a Windows service takes: a cancelled token, with no signal involved. The
+    /// end-to-end tests cover SIGTERM, which takes the same path once the signal arrives.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_service_stop_request_drains_and_closes_the_database() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        let options = Options {
+            data_dir: Some(data.clone()),
+            overrides: vec![(
+                "MP_SERVER_SERVER__BIND".to_string(),
+                "127.0.0.1:0".to_string(),
+            )],
+            ..Options::default()
+        };
+        let stop = CancellationToken::new();
+        let server = tokio::spawn(run(options, stop.clone().cancelled_owned()));
+        let started = Instant::now();
+        // The setup code is written once the database is open and up to date.
+        while !data.join("setup-code").exists() {
+            assert!(!server.is_finished(), "it stopped by itself");
+            assert!(
+                started.elapsed() < Duration::from_secs(30),
+                "it never started"
+            );
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert!(
+            data.join("server.db-wal").exists(),
+            "the database isn't open"
+        );
+
+        stop.cancel();
+        let outcome = tokio::time::timeout(Duration::from_secs(30), server)
+            .await
+            .expect("it didn't stop")
+            .unwrap();
+        assert_eq!(outcome, Ok(()));
+        // Closing the database writes its log back into the file and removes it. Left open, the
+        // log would still be there.
+        assert!(
+            !data.join("server.db-wal").exists(),
+            "the database wasn't closed"
+        );
+        // The data folder is free for the next start.
+        lock_data_dir(&data).unwrap();
+    }
+
+    #[test]
+    fn the_data_dir_flag_sets_the_data_folder() {
+        let options = Options {
+            data_dir: Some(PathBuf::from("/from/the/flag")),
+            ..Options::default()
+        };
+        let config = base_layers(&options).unwrap().resolve().unwrap().config();
+        assert_eq!(config.data_dir, Path::new("/from/the/flag"));
     }
 }

@@ -30,6 +30,7 @@ mp-library = { path = "crates/library" }
 mp-metadata = { path = "crates/metadata" }
 mp-net = { path = "crates/net" }
 mp-scanner = { path = "crates/scanner" }
+mp-service = { path = "crates/service" }
 mp-subtitles = { path = "crates/subtitles" }
 mp-sync = { path = "crates/sync" }
 mp-transcode = { path = "crates/transcode" }
@@ -89,6 +90,9 @@ ulid = "3"
 utoipa = "6"
 utoipa-axum = "0.3"
 walkdir = "2"
+# Running as a Windows service (SRV-016): the calls to Windows' service manager, built on Windows
+# only. MIT or Apache-2.0.
+windows-service = "0.8"
 
 # Password hashing is deliberately slow. Unoptimised, it makes every sign-in test take seconds.
 [profile.dev.package.argon2]

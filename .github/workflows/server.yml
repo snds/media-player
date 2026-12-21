@@ -235,6 +235,19 @@ jobs:
           tool: cargo-deny
       - run: cargo deny --locked check
 
+  # SRV-016: systemd itself accepts the shipped unit. A test keeps the file equal to what
+  # `mp-server service install` writes. `verify` also checks that the program is there, so a
+  # stand-in goes where the unit expects it. No Rust build, so it takes seconds.
+  systemd-unit:
+    name: systemd unit check
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sudo install -m 0755 /bin/true /usr/local/bin/mp-server
+      - run: systemd-analyze verify packaging/linux/mp-server.service
+
   sbom:
     name: Software bill of materials
     needs: gate

@@ -1,0 +1,46 @@
+# The media server as a systemd service (SRV-016).
+# `mp-server service install` writes this file. server/packaging/README.md says how to install it
+# by hand.
+
+[Unit]
+Description=Media server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mp-server
+Group=mp-server
+ExecStart=/usr/local/bin/mp-server --data-dir /var/lib/mp-server
+# systemd makes the data folder, owned by the service user and closed to everyone else.
+StateDirectory=mp-server
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=5
+# Stopping gives open connections 10 seconds, then closes the database. This leaves room for both.
+TimeoutStopSec=30
+
+# Hardening. The server reads media from anywhere but writes only its data folder, never gains
+# rights, and can't change the kernel, the clock or the network setup.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

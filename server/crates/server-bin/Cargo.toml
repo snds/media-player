@@ -23,6 +23,7 @@ mp-events.workspace = true
 mp-jobs.workspace = true
 mp-net.workspace = true
 mp-scanner.workspace = true
+mp-service.workspace = true
 mp-sync.workspace = true
 mp-transcode.workspace = true
 serde_json.workspace = true
