@@ -51,6 +51,24 @@ describe('WEB-018: Dialog', () => {
     expect(await axeViolations()).toEqual([]);
   });
 
+  it('is a FocusTrap for the arrows (WEB-016): they move among its controls and never out to the page', async () => {
+    const user = userEvent.setup();
+    render(() => <Page />);
+    const dialog = await openIt(user);
+    expect(dialog.hasAttribute('data-focus-trap')).toBe(true);
+    within(dialog).getByRole('button', { name: 'Turn away' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(document.activeElement?.textContent).toBe('Cancel');
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement?.textContent).toBe('Cancel');
+    await user.keyboard('{ArrowLeft}{ArrowUp}');
+    expect(document.activeElement?.getAttribute('name')).toBe('reason');
+    // The field keeps its own arrows; Up from it is the caret's.
+    await user.keyboard('{ArrowUp}');
+    expect(document.activeElement?.getAttribute('name')).toBe('reason');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
   it('is a modal dialog named by its title', async () => {
     const user = userEvent.setup();
     render(() => <Page />);

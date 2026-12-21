@@ -3,11 +3,12 @@
 // does: one tab stop (a roving tabindex), arrows by card and by row, Home and End, and each card's place
 // for a screen reader. Page Up and Page Down move a screenful. The focused card is always drawn, even when
 // a wheel scrolls far from it, so focus is never dropped onto nothing. Each card is the shared PosterCard
-// (WEB-019), the same one Home's rails use.
+// (WEB-019), the same one Home's rails use. Its keys are a FocusGrid's (WEB-016): at the top and bottom
+// lines the arrows leave it, for the A–Z jump above or whatever is below.
 import { createComputed, createEffect, createMemo, createSignal, For, on, onCleanup, onMount, type JSX } from 'solid-js';
 import { cellOf, columnsFor, drawnIndices, gridHeight, rowsPerPage, scrollToShow, visibleRange } from './grid-window';
+import { createFocusGrid } from '@web/focus';
 import { PosterCard } from '@web/ui/poster-card';
-import { gridMove } from '@web/ui/rail';
 
 /** What a grid can move focus to from outside, such as the A–Z jump. */
 export interface GridHandle {
@@ -42,6 +43,7 @@ export function VirtualGrid<T>(props: {
   let list: HTMLUListElement | undefined;
   let probe: HTMLDivElement | undefined;
   const buttons = new Map<string, HTMLButtonElement>();
+  const keyOf = new WeakMap<Element, string>();
 
   const [scrollTop, setScrollTop] = createSignal(0);
   const [viewport, setViewport] = createSignal(0);
@@ -143,12 +145,18 @@ export function VirtualGrid<T>(props: {
     ),
   );
 
-  const onKey = (index: number, event: KeyboardEvent) => {
-    const to = gridMove(event.key, index, count(), columns(), rowsPerPage(viewport(), rowHeight()));
-    if (to === undefined) return;
-    event.preventDefault();
-    focus(to);
-  };
+  createFocusGrid({
+    el: () => list,
+    count,
+    indexOf: (node) => {
+      const key = keyOf.get(node);
+      return key === undefined || buttons.get(key) !== node ? undefined : indexOfKey().get(key);
+    },
+    focus,
+    active,
+    columns,
+    pageRows: () => rowsPerPage(viewport(), rowHeight()),
+  });
 
   const place = (index: number): JSX.CSSProperties => {
     const { row, column } = cellOf(index, columns());
@@ -196,13 +204,13 @@ export function VirtualGrid<T>(props: {
                   ref={(el: HTMLButtonElement) => {
                     button = el;
                     buttons.set(key, el);
+                    keyOf.set(el, key);
                   }}
                   title={props.name(item)}
                   note={props.note?.(item)}
                   label={props.aria(item, index(), count())}
                   tabIndex={index() === active() ? 0 : -1}
                   onFocus={() => setActiveKey(key)}
-                  onKeyDown={(event: KeyboardEvent) => onKey(index(), event)}
                   onClick={() => props.onOpen(item)}
                 />
               </li>
