@@ -13,6 +13,7 @@ use sqlx::{AnyPool, Executor};
 
 mod accounts;
 mod audit;
+mod bulk_edit;
 mod config_overrides;
 mod device_codes;
 mod files;
@@ -31,6 +32,7 @@ mod tokens;
 
 pub use accounts::{CreatedUser, FirstDevice, NewProfile, NewUser, ProfileRow, UserRow};
 pub use audit::{AuditRow, NewAudit};
+pub use bulk_edit::{BulkEdit, BulkEditError, BulkEditedItem, BulkFacts};
 pub use device_codes::{DeviceCodeRow, LanRequest, NewDeviceCode};
 pub use files::{
     FileMove, FileRow, FileState, MoveCandidate, NewStream, PlayableFile, ProbedFile, StreamRow,

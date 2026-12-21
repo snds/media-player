@@ -2000,6 +2000,176 @@
         ]
       }
     },
+    "/api/v1/items/bulk-edit": {
+      "post": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Set the same values on many items at once.",
+        "description": "Sets `sort_title`, `year` or `content_rating` on every item in `item_ids`, at most 500, and\nlocks each field set, so no rescan changes it. A content rating set on a show or season is the\none its episodes take when they have none of their own. All or nothing: when one item doesn't\nexist, or the caller's profile can't reach it by library or rating ceiling, nothing changes.\nUnder a rating ceiling, a rating above it is refused. Sends one `library.items_changed` for each\nlibrary whose items changed, and writes `item.bulk_edited` to the audit log, once per library.\nAdmins only.",
+        "operationId": "apply_bulk_edit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkEditRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What the edit did",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkEditResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is invalid, more than 500 items are named, a rating is above the caller's own ceiling, or an item doesn't exist (`errors[].code` is `ITEM.NOT_FOUND`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
+    "/api/v1/items/bulk-edit/preview": {
+      "post": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Preview a bulk edit: each item's values before and after, and which change. Changes nothing.",
+        "description": "Runs the very steps applying does and undoes them, so the answer is what applying would do now.\nSee `POST /api/v1/items/bulk-edit` for the rules. Admins only.",
+        "operationId": "preview_bulk_edit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkEditRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What the edit would do",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkEditResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is invalid, more than 500 items are named, a rating is above the caller's own ceiling, or an item doesn't exist (`errors[].code` is `ITEM.NOT_FOUND`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account can't do that",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before trying again (RFC 9110 section 10.2.3)."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ]
+      }
+    },
     "/api/v1/items/{item_id}": {
       "get": {
         "tags": [
@@ -2171,7 +2341,7 @@
             }
           },
           "409": {
-            "description": "Not allowed: a split of every file, a file holding several episodes, or a move that would hide watch history: `REQUEST.NOT_ALLOWED`",
+            "description": "Not allowed. `code` says why: `ITEM.SPLIT_LEAVES_NO_FILES`, a split named every file; `ITEM.FILE_HOLDS_SEVERAL_EPISODES`, a file named holds several episodes; `ITEM.MOVE_WOULD_HIDE_WATCH_HISTORY`, a move would leave an item with watch history and no files, and `params.profiles` says how many profiles have it",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2287,7 +2457,7 @@
             }
           },
           "409": {
-            "description": "Not allowed: a split of every file, a file holding several episodes, or a move that would hide watch history: `REQUEST.NOT_ALLOWED`",
+            "description": "Not allowed. `code` says why: `ITEM.SPLIT_LEAVES_NO_FILES`, a split named every file; `ITEM.FILE_HOLDS_SEVERAL_EPISODES`, a file named holds several episodes; `ITEM.MOVE_WOULD_HIDE_WATCH_HISTORY`, a move would leave an item with watch history and no files, and `params.profiles` says how many profiles have it",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7372,6 +7542,229 @@
         "example": {
           "items": [],
           "next_cursor": "YXVkaXR8YXVkXzAxSg"
+        }
+      },
+      "BulkEditFacts": {
+        "type": "object",
+        "description": "The fields a bulk edit can set, as one item has them.",
+        "required": [
+          "sort_title",
+          "locked_fields"
+        ],
+        "properties": {
+          "content_rating": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The content rating."
+          },
+          "locked_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The fields no scan may change."
+          },
+          "rating_min_age": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The youngest age the rating allows. Left out when the rating is unknown."
+          },
+          "sort_title": {
+            "type": "string",
+            "description": "The title to sort by."
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The year."
+          }
+        },
+        "example": {
+          "content_rating": "PG",
+          "locked_fields": [
+            "content_rating",
+            "year"
+          ],
+          "rating_min_age": 10,
+          "sort_title": "harbor light",
+          "year": 2001
+        }
+      },
+      "BulkEditRequest": {
+        "type": "object",
+        "description": "A bulk edit to preview or apply.",
+        "required": [
+          "item_ids"
+        ],
+        "properties": {
+          "item_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The items, each once, at most 500."
+          },
+          "set": {
+            "$ref": "#/components/schemas/BulkEditValues",
+            "description": "What to set on each."
+          }
+        },
+        "example": {
+          "item_ids": [
+            "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+          ],
+          "set": {
+            "content_rating": "PG"
+          }
+        }
+      },
+      "BulkEditResult": {
+        "type": "object",
+        "description": "What a bulk edit did, or would do.",
+        "required": [
+          "applied",
+          "changed_items",
+          "items"
+        ],
+        "properties": {
+          "applied": {
+            "type": "boolean",
+            "description": "False for a preview, which changes nothing."
+          },
+          "changed_items": {
+            "type": "integer",
+            "description": "How many items have at least one value that changes.",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkEditedItemView"
+            },
+            "description": "Every item named, in the order named."
+          }
+        },
+        "example": {
+          "applied": false,
+          "changed_items": 1,
+          "items": []
+        }
+      },
+      "BulkEditValues": {
+        "type": "object",
+        "description": "The values to set on every item. Each one given is set and locked.",
+        "properties": {
+          "content_rating": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A content rating, such as `PG-13` or `gb:15`. Under a rating ceiling, only a rating whose\nage is known and fits it."
+          },
+          "sort_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title to sort by, 1 to 500 characters. Stored in lower case, as sort titles are."
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The year, 1800 to 2200."
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "content_rating": "PG",
+          "year": 2001
+        }
+      },
+      "BulkEditedItemView": {
+        "type": "object",
+        "description": "One item a bulk edit touches.",
+        "required": [
+          "id",
+          "library_id",
+          "kind",
+          "title",
+          "before",
+          "after",
+          "changed_fields"
+        ],
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/BulkEditFacts",
+            "description": "After."
+          },
+          "before": {
+            "$ref": "#/components/schemas/BulkEditFacts",
+            "description": "Before."
+          },
+          "changed_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The fields whose value changes. Every field set is locked, changed or not."
+          },
+          "id": {
+            "type": "string",
+            "description": "The item."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ItemKindView",
+            "description": "What it is."
+          },
+          "library_id": {
+            "type": "string",
+            "description": "Its library."
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A season's show, or an episode's season."
+          },
+          "title": {
+            "type": "string",
+            "description": "Its display title, which a bulk edit doesn't change."
+          }
+        },
+        "example": {
+          "after": {
+            "content_rating": "PG",
+            "locked_fields": [
+              "content_rating"
+            ],
+            "rating_min_age": 10,
+            "sort_title": "harbor light",
+            "year": 2001
+          },
+          "before": {
+            "locked_fields": [],
+            "sort_title": "harbor light",
+            "year": 2001
+          },
+          "changed_fields": [
+            "content_rating"
+          ],
+          "id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "kind": "movie",
+          "library_id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+          "title": "Harbor Light"
         }
       },
       "CandidateReason": {

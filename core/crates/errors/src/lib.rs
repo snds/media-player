@@ -360,6 +360,19 @@ macro_rules! error_catalogue {
             // Subtitles (SRV-100). The track couldn't be read, pulled out of the film or turned
             // into WebVTT. The film plays on; the app offers another track. Sent from a `409`.
             SubtitleUnreadable = 108, "SUBTITLE.UNREADABLE", ServerProblem, Warn, false, GoBack, Everyone;
+
+            // Fix match (SRV-055). Moving these files would leave an item with watch history and
+            // no files, which would hide the history. The problem's `params.profiles` says how
+            // many profiles have it. The fix: move the other item's files here instead, or set
+            // this item's title, year and IDs. Sent from a `409`.
+            ItemMoveWouldHideWatchHistory = 109, "ITEM.MOVE_WOULD_HIDE_WATCH_HISTORY", ServerProblem, Warn, false, FixInput, Admin;
+            // Fix match (SRV-055). A file named holds several episodes (`S01E03-E04`), and such a
+            // file can't be split or moved yet. The fix: pick other files. Sent from a `409`.
+            ItemFileHoldsSeveralEpisodes = 110, "ITEM.FILE_HOLDS_SEVERAL_EPISODES", ServerProblem, Warn, false, FixInput, Admin;
+            // Fix match (SRV-055). A split named every one of the item's files, which would leave
+            // it with none. The fix: leave at least one file, or set the item's title, year or IDs
+            // instead. Sent from a `409`.
+            ItemSplitLeavesNoFiles = 111, "ITEM.SPLIT_LEAVES_NO_FILES", ServerProblem, Warn, false, FixInput, Admin;
         }
     };
 }

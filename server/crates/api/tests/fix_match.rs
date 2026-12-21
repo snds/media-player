@@ -234,7 +234,7 @@ async fn an_admin_previews_then_splits_two_films_joined_as_one() {
         (
             json!({"action": "split", "file_ids": [a], "watch_history": "stays"}),
             StatusCode::CONFLICT,
-            "REQUEST.NOT_ALLOWED",
+            "ITEM.SPLIT_LEAVES_NO_FILES",
             None,
         ),
         (
@@ -423,11 +423,13 @@ async fn a_file_finds_its_film_and_moves_there() {
     watched(&app, 42, &wrong).await;
     let (status, headers, problem) = app.call("POST", &uri, Some(to_hill.clone()), true).await;
     assert_eq!(status, StatusCode::CONFLICT, "{problem}");
-    assert_problem(&headers, &problem, status, "REQUEST.NOT_ALLOWED");
-    assert!(
-        problem["detail"].as_str().unwrap().contains("1 profile"),
-        "{problem}"
+    assert_problem(
+        &headers,
+        &problem,
+        status,
+        "ITEM.MOVE_WOULD_HIDE_WATCH_HISTORY",
     );
+    assert_eq!(problem["params"]["profiles"], "1", "{problem}");
     sqlx::query("DELETE FROM watch_states WHERE item_id = $1")
         .bind(wrong.as_str())
         .execute(app.db.pool())
@@ -456,4 +458,63 @@ async fn a_file_finds_its_film_and_moves_there() {
         .map(|f| f["field"].as_str().unwrap())
         .collect();
     assert_eq!(locked, ["sort_title", "title", "year"]);
+}
+
+/// Each refusal of fix match has its own code, so a screen can tell them apart without reading the
+/// text: a split of every file, a file holding several episodes, and a move that would hide watch
+/// history, which says how many profiles have it in `params`, not only in the text. All are 409,
+/// in a preview as in an apply, and none changes anything.
+#[tokio::test]
+async fn each_refusal_has_its_own_code() {
+    let (app, library) = setup().await;
+    let (a, b, c) = (
+        stored_file(&app, &library, "a/Harbor Light (2001).mkv").await,
+        stored_file(&app, &library, "b/Harbor Light (2001).mkv").await,
+        stored_file(&app, &library, "Owl Night (2004).mkv").await,
+    );
+    let joined = film(&app, &library, &a, "Harbor Light", 2001, &[]).await;
+    film(&app, &library, &b, "Harbor Light", 2001, &[]).await;
+    let owl = film(&app, &library, &c, "Owl Night", 2004, &[]).await;
+    watched(&app, 41, &owl).await;
+    watched(&app, 42, &owl).await;
+    // File b holds two episodes' worth, as `S01E03-E04` would.
+    sqlx::query("INSERT INTO file_episodes (file_id, item_id) VALUES ($1, $2)")
+        .bind(b.as_str())
+        .bind(joined.as_str())
+        .execute(app.db.pool())
+        .await
+        .unwrap();
+    for (item, body, code) in [
+        (
+            &owl,
+            json!({"action": "split", "file_ids": [c], "watch_history": "stays"}),
+            "ITEM.SPLIT_LEAVES_NO_FILES",
+        ),
+        (
+            &joined,
+            json!({"action": "split", "file_ids": [b], "watch_history": "stays"}),
+            "ITEM.FILE_HOLDS_SEVERAL_EPISODES",
+        ),
+        (
+            &owl,
+            json!({"action": "move", "file_ids": [c], "target_item_id": joined}),
+            "ITEM.MOVE_WOULD_HIDE_WATCH_HISTORY",
+        ),
+    ] {
+        for uri in [
+            format!("/api/v1/items/{item}/fix-match/preview"),
+            format!("/api/v1/items/{item}/fix-match"),
+        ] {
+            let (status, headers, problem) = app.call("POST", &uri, Some(body.clone()), true).await;
+            assert_eq!(status, StatusCode::CONFLICT, "{uri} {body}: {problem}");
+            assert_problem(&headers, &problem, status, code);
+            if code == "ITEM.MOVE_WOULD_HIDE_WATCH_HISTORY" {
+                assert_eq!(problem["params"], json!({"profiles": "2"}), "{problem}");
+            } else {
+                assert!(problem.get("params").is_none(), "{problem}");
+            }
+        }
+    }
+    assert_eq!(app.db.item_files(&joined, 10).await.unwrap().len(), 2);
+    assert_eq!(app.db.item_files(&owl, 10).await.unwrap().len(), 1);
 }

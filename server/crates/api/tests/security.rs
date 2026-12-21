@@ -232,6 +232,9 @@ fn sample_body(method: &str, path: &str) -> Option<Value> {
         "/api/v1/items/{item_id}/fix-match" | "/api/v1/items/{item_id}/fix-match/preview" => {
             json!({"action": "edit", "title": "x"})
         }
+        "/api/v1/items/bulk-edit" | "/api/v1/items/bulk-edit/preview" => {
+            json!({"item_ids": ["itm_x"], "set": {"year": 2001}})
+        }
         "/api/v1/users" => json!({"username": "new", "role": "guest", "password": PASSWORD}),
         "/api/v1/users/{user_id}" => json!({"is_disabled": true}),
         "/api/v1/users/{user_id}/profiles" => json!({"name": "x"}),
@@ -1073,9 +1076,10 @@ async fn each_role_reads_only_the_items_its_libraries_and_ceiling_allow() {
     }
 }
 
-/// SRV-055, walked with a real item, since the walk above uses made-up IDs, where a 404 also counts.
-/// Fix match needs `ManageLibraries`: every role without it, a paired TV and a child included, is
-/// refused with 403 on an item it can read, and nothing changes; an admin and the owner get through.
+/// SRV-055 and SRV-056, walked with a real item, since the walk above uses made-up IDs, where a 404
+/// also counts. Fix match and bulk edit need `ManageLibraries`: every role without it, a paired TV
+/// and a child included, is refused with 403 on an item it can read, and nothing changes; an admin
+/// and the owner get through.
 #[tokio::test]
 async fn only_roles_that_manage_libraries_reach_fix_match() {
     let app = app().await;
@@ -1101,6 +1105,7 @@ async fn only_roles_that_manage_libraries_reach_fix_match() {
     };
     let calls = |title: &str| {
         let body = json!({"action": "edit", "title": title});
+        let bulk = json!({"item_ids": [film], "set": {"sort_title": title}});
         [
             (
                 "GET",
@@ -1117,6 +1122,12 @@ async fn only_roles_that_manage_libraries_reach_fix_match() {
                 format!("/api/v1/items/{film}/fix-match"),
                 Some(body),
             ),
+            (
+                "POST",
+                "/api/v1/items/bulk-edit/preview".to_owned(),
+                Some(bulk.clone()),
+            ),
+            ("POST", "/api/v1/items/bulk-edit".to_owned(), Some(bulk)),
         ]
     };
     let mut refused = vec![
@@ -1147,6 +1158,7 @@ async fn only_roles_that_manage_libraries_reach_fix_match() {
     }
     let (_, _, item) = app.get(&format!("/api/v1/items/{film}")).await;
     assert_eq!(item["title"], "for-all", "nothing changed");
+    assert_eq!(item["sort_title"], "for-all", "nothing changed");
 
     let (admin, _) = app.user("a-admin", "admin").await;
     for (who, bearer) in [
@@ -1159,6 +1171,7 @@ async fn only_roles_that_manage_libraries_reach_fix_match() {
         }
         let (_, _, item) = app.get(&format!("/api/v1/items/{film}")).await;
         assert_eq!(item["title"], who);
+        assert_eq!(item["sort_title"], who);
     }
 }
 

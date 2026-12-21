@@ -552,19 +552,20 @@ fn fix_problem(error: FixMatchError) -> ApiError {
         ),
         FixMatchError::SharedFile(_) => ApiError::new(
             StatusCode::CONFLICT,
-            "REQUEST.NOT_ALLOWED",
+            "ITEM.FILE_HOLDS_SEVERAL_EPISODES",
             "A file holding several episodes can't be split or moved yet.",
         ),
         FixMatchError::SplitsEverything => ApiError::new(
             StatusCode::CONFLICT,
-            "REQUEST.NOT_ALLOWED",
+            "ITEM.SPLIT_LEAVES_NO_FILES",
             "A split must leave the item at least one file. To change what the item is, set its title, year or IDs.",
         ),
         FixMatchError::HistoryWouldBeHidden { profiles } => ApiError::new(
             StatusCode::CONFLICT,
-            "REQUEST.NOT_ALLOWED",
+            "ITEM.MOVE_WOULD_HIDE_WATCH_HISTORY",
             "This would leave an item with watch history and no files.",
         )
+        .with_param("profiles", profiles)
         .with_detail(format!(
             "{profiles} profile(s) have watch history on this item, and moving its last file would \
              hide it. Move the other item's files here instead, or set this item's title, year \
@@ -738,7 +739,7 @@ async fn run(
         (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "This account can't do that", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such item", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "Not allowed: a split of every file, a file holding several episodes, or a move that would hide watch history: `REQUEST.NOT_ALLOWED`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "Not allowed. `code` says why: `ITEM.SPLIT_LEAVES_NO_FILES`, a split named every file; `ITEM.FILE_HOLDS_SEVERAL_EPISODES`, a file named holds several episodes; `ITEM.MOVE_WOULD_HIDE_WATCH_HISTORY`, a move would leave an item with watch history and no files, and `params.profiles` says how many profiles have it", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn preview_fix_match(
@@ -779,7 +780,7 @@ pub(crate) async fn preview_fix_match(
         (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "This account can't do that", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such item", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "Not allowed: a split of every file, a file holding several episodes, or a move that would hide watch history: `REQUEST.NOT_ALLOWED`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "Not allowed. `code` says why: `ITEM.SPLIT_LEAVES_NO_FILES`, a split named every file; `ITEM.FILE_HOLDS_SEVERAL_EPISODES`, a file named holds several episodes; `ITEM.MOVE_WOULD_HIDE_WATCH_HISTORY`, a move would leave an item with watch history and no files, and `params.profiles` says how many profiles have it", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn apply_fix_match(

@@ -101,7 +101,11 @@ pub use types::*;
 /// `core_adapters!` as Swift protocols and Kotlin interfaces the app implements, the
 /// `AdapterEvents` the core hands to them, and their new types. Only additions; `SecureStore`
 /// is unchanged.
-pub const CORE_ABI: &str = "2.15";
+///
+/// 2.16 added fix match's own refusals, at the end (SRV-055, SRV-056):
+/// `ErrorCode::ItemMoveWouldHideWatchHistory`, `ItemFileHoldsSeveralEpisodes` and
+/// `ItemSplitLeavesNoFiles`. The server sent all three as `REQUEST.NOT_ALLOWED` before.
+pub const CORE_ABI: &str = "2.16";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

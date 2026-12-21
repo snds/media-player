@@ -555,6 +555,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/bulk-edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the same values on many items at once.
+         * @description Sets `sort_title`, `year` or `content_rating` on every item in `item_ids`, at most 500, and
+         *     locks each field set, so no rescan changes it. A content rating set on a show or season is the
+         *     one its episodes take when they have none of their own. All or nothing: when one item doesn't
+         *     exist, or the caller's profile can't reach it by library or rating ceiling, nothing changes.
+         *     Under a rating ceiling, a rating above it is refused. Sends one `library.items_changed` for each
+         *     library whose items changed, and writes `item.bulk_edited` to the audit log, once per library.
+         *     Admins only.
+         */
+        post: operations["apply_bulk_edit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/bulk-edit/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a bulk edit: each item's values before and after, and which change. Changes nothing.
+         * @description Runs the very steps applying does and undoes them, so the answer is what applying would do now.
+         *     See `POST /api/v1/items/bulk-edit` for the rules. Admins only.
+         */
+        post: operations["preview_bulk_edit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/{item_id}": {
         parameters: {
             query?: never;
@@ -1763,6 +1810,135 @@ export interface components {
             items: components["schemas"]["AuditEvent"][];
             /** @description Pass this as `cursor` for the next page. Left out on the last page. */
             next_cursor?: string | null;
+        };
+        /**
+         * @description The fields a bulk edit can set, as one item has them.
+         * @example {
+         *       "content_rating": "PG",
+         *       "locked_fields": [
+         *         "content_rating",
+         *         "year"
+         *       ],
+         *       "rating_min_age": 10,
+         *       "sort_title": "harbor light",
+         *       "year": 2001
+         *     }
+         */
+        BulkEditFacts: {
+            /** @description The content rating. */
+            content_rating?: string | null;
+            /** @description The fields no scan may change. */
+            locked_fields: string[];
+            /**
+             * Format: int64
+             * @description The youngest age the rating allows. Left out when the rating is unknown.
+             */
+            rating_min_age?: number | null;
+            /** @description The title to sort by. */
+            sort_title: string;
+            /**
+             * Format: int64
+             * @description The year.
+             */
+            year?: number | null;
+        };
+        /**
+         * @description A bulk edit to preview or apply.
+         * @example {
+         *       "item_ids": [
+         *         "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ"
+         *       ],
+         *       "set": {
+         *         "content_rating": "PG"
+         *       }
+         *     }
+         */
+        BulkEditRequest: {
+            /** @description The items, each once, at most 500. */
+            item_ids: string[];
+            /** @description What to set on each. */
+            set?: components["schemas"]["BulkEditValues"];
+        };
+        /**
+         * @description What a bulk edit did, or would do.
+         * @example {
+         *       "applied": false,
+         *       "changed_items": 1,
+         *       "items": []
+         *     }
+         */
+        BulkEditResult: {
+            /** @description False for a preview, which changes nothing. */
+            applied: boolean;
+            /** @description How many items have at least one value that changes. */
+            changed_items: number;
+            /** @description Every item named, in the order named. */
+            items: components["schemas"]["BulkEditedItemView"][];
+        };
+        /**
+         * @description The values to set on every item. Each one given is set and locked.
+         * @example {
+         *       "content_rating": "PG",
+         *       "year": 2001
+         *     }
+         */
+        BulkEditValues: {
+            /**
+             * @description A content rating, such as `PG-13` or `gb:15`. Under a rating ceiling, only a rating whose
+             *     age is known and fits it.
+             */
+            content_rating?: string | null;
+            /** @description The title to sort by, 1 to 500 characters. Stored in lower case, as sort titles are. */
+            sort_title?: string | null;
+            /**
+             * Format: int64
+             * @description The year, 1800 to 2200.
+             */
+            year?: number | null;
+        };
+        /**
+         * @description One item a bulk edit touches.
+         * @example {
+         *       "after": {
+         *         "content_rating": "PG",
+         *         "locked_fields": [
+         *           "content_rating"
+         *         ],
+         *         "rating_min_age": 10,
+         *         "sort_title": "harbor light",
+         *         "year": 2001
+         *       },
+         *       "before": {
+         *         "locked_fields": [],
+         *         "sort_title": "harbor light",
+         *         "year": 2001
+         *       },
+         *       "changed_fields": [
+         *         "content_rating"
+         *       ],
+         *       "id": "itm_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "kind": "movie",
+         *       "library_id": "lib_01J9ZZZZZZZZZZZZZZZZZZZZZZ",
+         *       "title": "Harbor Light"
+         *     }
+         */
+        BulkEditedItemView: {
+            /** @description After. */
+            after: components["schemas"]["BulkEditFacts"];
+            /** @description Before. */
+            before: components["schemas"]["BulkEditFacts"];
+            /** @description The fields whose value changes. Every field set is locked, changed or not. */
+            changed_fields: string[];
+            /** @description The item. */
+            id: string;
+            /** @description What it is. */
+            kind: components["schemas"]["ItemKindView"];
+            /** @description Its library. */
+            library_id: string;
+            /** @description A season's show, or an episode's season. */
+            parent_id?: string | null;
+            /** @description Its display title, which a bulk edit doesn't change. */
+            title: string;
         };
         /**
          * @description Why an item is a candidate.
@@ -6853,6 +7029,130 @@ export interface operations {
             };
         };
     };
+    apply_bulk_edit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkEditRequest"];
+            };
+        };
+        responses: {
+            /** @description What the edit did */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkEditResult"];
+                };
+            };
+            /** @description A field is invalid, more than 500 items are named, a rating is above the caller's own ceiling, or an item doesn't exist (`errors[].code` is `ITEM.NOT_FOUND`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview_bulk_edit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkEditRequest"];
+            };
+        };
+        responses: {
+            /** @description What the edit would do */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkEditResult"];
+                };
+            };
+            /** @description A field is invalid, more than 500 items are named, a rating is above the caller's own ceiling, or an item doesn't exist (`errors[].code` is `ITEM.NOT_FOUND`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This account can't do that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A rate limit: `code` is `REQUEST.RATE_LIMITED`. Wait for `Retry-After` */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again (RFC 9110 section 10.2.3). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_item: {
         parameters: {
             query?: never;
@@ -6975,7 +7275,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not allowed: a split of every file, a file holding several episodes, or a move that would hide watch history: `REQUEST.NOT_ALLOWED` */
+            /** @description Not allowed. `code` says why: `ITEM.SPLIT_LEAVES_NO_FILES`, a split named every file; `ITEM.FILE_HOLDS_SEVERAL_EPISODES`, a file named holds several episodes; `ITEM.MOVE_WOULD_HIDE_WATCH_HISTORY`, a move would leave an item with watch history and no files, and `params.profiles` says how many profiles have it */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7058,7 +7358,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not allowed: a split of every file, a file holding several episodes, or a move that would hide watch history: `REQUEST.NOT_ALLOWED` */
+            /** @description Not allowed. `code` says why: `ITEM.SPLIT_LEAVES_NO_FILES`, a split named every file; `ITEM.FILE_HOLDS_SEVERAL_EPISODES`, a file named holds several episodes; `ITEM.MOVE_WOULD_HIDE_WATCH_HISTORY`, a move would leave an item with watch history and no files, and `params.profiles` says how many profiles have it */
             409: {
                 headers: {
                     [name: string]: unknown;
