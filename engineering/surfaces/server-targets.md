@@ -83,6 +83,8 @@ Every store reviewer needs to see real playback, and none of them has a home ser
 
 ## 5. Adapter contract implementation (loose mapping)
 
+Generated interfaces to implement (contract v0, CORE-127): the Rust traits in [`adapters.rs`](../../core/bindings/api/src/adapters.rs), in [`core/bindings/adapters/`](../../core/bindings/adapters/).
+
 | Interface | Server install-target implementation |
 |---|---|
 | `PlayerEngine` | N/A as a player. The equivalent is the **FFmpeg process supervisor** ([SRV-070](../../backlog/server.md)) and typed transcode pipeline ([SRV-217](../../backlog/server.md)). |

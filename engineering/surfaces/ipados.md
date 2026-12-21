@@ -48,6 +48,8 @@ iPad-specific work is in the view layer only:
 
 ## 5. Adapter contract implementation
 
+Generated interfaces to implement (contract v0, CORE-127): Swift [`CoreAdapters.swift`](../../core/bindings/adapters/swift/CoreAdapters.swift), in [`core/bindings/adapters/`](../../core/bindings/adapters/).
+
 Only rows that differ from [ios.md §5](ios.md) are filled in. "Same" means identical code.
 
 | Interface | iPadOS implementation |

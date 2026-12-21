@@ -509,6 +509,7 @@ dependencies = [
 name = "core-sim"
 version = "0.0.1"
 dependencies = [
+ "core-api",
  "core-store",
  "core-sync",
 ]

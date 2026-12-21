@@ -63,6 +63,8 @@ When the Apple TV cannot do something (TrueHD or DTS bitstream, Dolby Vision pro
 
 ## 5. Adapter contract implementation
 
+Generated interfaces to implement (contract v0, CORE-127): Swift [`CoreAdapters.swift`](../../core/bindings/adapters/swift/CoreAdapters.swift), in [`core/bindings/adapters/`](../../core/bindings/adapters/).
+
 One row per interface in [core/05-surface-adapter-contract.md](../core/05-surface-adapter-contract.md).
 
 | Interface | tvOS implementation |

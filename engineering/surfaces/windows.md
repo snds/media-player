@@ -56,6 +56,8 @@ Pass criteria are plan 04 §6 (HDR10 with UI visible; 4K24 HDR 10 min with 0 dro
 
 ## 5. Adapter contract implementation
 
+Generated interfaces to implement (contract v0, CORE-127): the Rust traits in [`adapters.rs`](../../core/bindings/api/src/adapters.rs) for the Tauri host, TypeScript [`adapters.ts`](../../core/bindings/adapters/ts/adapters.ts) for the web view, in [`core/bindings/adapters/`](../../core/bindings/adapters/).
+
 | Interface | Windows implementation | Notes / limits |
 |---|---|---|
 | `PlayerEngine` | libmpv `gpu-next` on D3D11 (Vulkan as option), surface per the DSK-001 winner ([DSK-021](../../backlog/desktop.md)); `hwdec=auto-safe` with D3D11VA ([DSK-024](../../backlog/desktop.md)). | mpv plays nearly everything; decision usually returns direct play ([plans/04 §5.2](../../plans/04-desktop-windows-linux.md)). |

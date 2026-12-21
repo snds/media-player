@@ -37,6 +37,8 @@ No video while driving.
 
 ## 5. Adapter contract implementation
 
+Generated interfaces to implement (contract v0, CORE-127): Swift [`CoreAdapters.swift`](../../core/bindings/adapters/swift/CoreAdapters.swift) (CarPlay) and Kotlin [`CoreAdapters.kt`](../../core/bindings/adapters/kotlin/CoreAdapters.kt) (Android Auto), in [`core/bindings/adapters/`](../../core/bindings/adapters/).
+
 | Interface | CarPlay | Android Auto |
 |---|---|---|
 | `PlayerEngine` | Phone's audio engine (`AVPlayer` / sample-buffer audio) | Phone's Media3 audio path |
