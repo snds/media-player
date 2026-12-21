@@ -56,6 +56,8 @@ The cheap Fire sticks (1 GB, no Dolby Vision) are a primary audience, so the "ch
 
 ## 5. Adapter contract implementation
 
+Generated interfaces to implement (contract v0, CORE-127): Kotlin [`CoreAdapters.kt`](../../core/bindings/adapters/kotlin/CoreAdapters.kt), in [`core/bindings/adapters/`](../../core/bindings/adapters/).
+
 Rows not listed are the same as [android-tv.md §5](android-tv.md).
 
 | Interface | Fire OS delta |

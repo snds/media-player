@@ -1,6 +1,6 @@
 # Core 05 — Surface adapter contract
 
-_Status: **Approved by Sean as contract v0 on 2026-11-09.** Written 2026-10-29. v0 may change as the apps are built; only `SecureStore` exists in code so far (CORE-024)._
+_Status: **Approved by Sean as v0 on 2026-11-09.** Written 2026-10-29. v0 may change as the apps are built. The generated interfaces are published in [`core/bindings/adapters/`](../../core/bindings/adapters/) (CORE-127, §1.1)._
 _The interfaces every surface implements so the app core can reach the device. Surface plans ([../surfaces/](../surfaces/)) say how they implement each one in their §5._
 
 ## 1. The answer first
@@ -10,11 +10,36 @@ The core needs sixteen things from a device: a way to play video, to learn what 
 Each of those is one **adapter interface**. Each surface implements all sixteen. An adapter may answer "not supported here" — that is a valid implementation, and it is how `N/A` cells in the [parity matrix](../parity-matrix.md) come about.
 
 **Rules for every adapter:**
-1. **Defined once** in `core/bindings/api` and generated into Swift protocols, Kotlin interfaces and TypeScript interfaces (core/01 §5).
+1. **Defined once** in `core/bindings/api` and generated into Swift protocols, Kotlin interfaces and TypeScript interfaces (core/01 §5). Published in [`core/bindings/adapters/`](../../core/bindings/adapters/) (§1.1).
 2. **Capabilities first.** Every adapter has a `capabilities()` call. The core never calls a method the adapter said it lacks.
 3. **Async and non-blocking.** No adapter call may block the core's actor. Long work returns a handle and reports progress as events.
 4. **Facts with provenance.** Anything describing hardware returns `Fact<T>` (Yes/No/Unknown + source), as in [core/02 §2](02-playback-core.md).
 5. **Has a fake.** Each adapter has a fake in `core/sim` and a **contract test suite** that a real implementation must pass (CORE-128).
+
+### 1.1 Generated interfaces (CORE-127)
+
+The contract is defined once, in `core_adapters!` in [`core/bindings/api/src/adapters.rs`](../../core/bindings/api/src/adapters.rs), and generated into each language. Surface teams implement these:
+
+| Language | File | Who implements it |
+|---|---|---|
+| Swift | [`swift/CoreAdapters.swift`](../../core/bindings/adapters/swift/CoreAdapters.swift) | Apple apps (tvOS, iOS, iPadOS, macOS, CarPlay) |
+| Kotlin | [`kotlin/CoreAdapters.kt`](../../core/bindings/adapters/kotlin/CoreAdapters.kt) | Android TV, Google TV, Fire OS, Android phones, Android Auto |
+| TypeScript | [`ts/adapters.ts`](../../core/bindings/adapters/ts/adapters.ts) and the type files beside it | Browser, webOS, Tizen, Vega, Cast receiver, the desktop web view |
+| Rust | [`adapters.rs`](../../core/bindings/api/src/adapters.rs) | The Tauri desktop host |
+
+The Swift and Kotlin files are excerpts for reading; an app builds against the whole generated module from `core/scripts/generate-bindings.sh`. `core/scripts/abi-check.py write` refreshes the folder, and CI's ABI gate fails when it is stale. Adding a method or an adapter is a MINOR `CORE_ABI` bump; changing one is MAJOR.
+
+**How v0 code differs from the sketches in §3:**
+- **One `capabilities()` per adapter.** `PlayerEngine.id()` is `engine_id` inside it; `DisplayCaps.report()`/`control()`, `AudioOutputCaps.report()`/`control()` and `NetworkAccess.tls_policy()` are folded into it.
+- **Non-blocking without `async`.** Every call returns at once. Long work (`load`, a display switch, `prepare`, the local-network prompt, background tasks, `send`) returns a work number, and exactly one outcome follows as an event. Each adapter's events go to the one `AdapterEvents` the core passes to `listen`, instead of a `Stream` per adapter. Events never come from inside a call.
+- **Facts.** `FactFlag`, `FactCount` and `FactName` carry Yes/No/Unknown and the source (`Default`, `Probe`, `ModelTable`, `UserOverride`). Fact lists leave out what is No.
+- **"Not supported here"** is the error `AdapterError.NotSupported`, only for what `capabilities()` ruled out. TypeScript throws `AdapterFailure`.
+
+**Reserved: named in §3, not in v0, because the core doesn't use them yet.** `PlayerEngine`: `set_subtitle_style`, `set_subtitle_offset`, `set_audio_delay`, `EngineOpts`, request headers, and the `Buffered`, `Stats` and `TracksChanged` events. `DisplayCaps`: the `SwitchInProgress` event. `AudioOutputCaps`: `DeviceAdded`/`DeviceRemoved`. `FileStore`: the web's key-value handle (the browser store is wired through CORE-118 instead). `NetworkAccess`: `browse`/`resolve`, SSDP, and `fetch`/`WebSocket` for WebAssembly. `InputModel`: focus hints. `A11yBridge`: caption style. `Notifications`: push registration. `CastHandoff`: the receiver side (`TakeOver`, Cast Connect). `Entitlements`: `products`, `purchase`, `restore`. Each comes back as a MINOR bump when the core first needs it.
+
+**`SecureStore`** stays as CORE-024 shipped it (`get`, `set`, `delete`, in the `core_uniffi` module). Its `capabilities()` is not in code yet: apps already implement the protocol, so adding a method is a MAJOR `CORE_ABI` bump. Its fake and contract suite exist.
+
+**Fakes and suites.** [`core/sim/src/adapters/`](../../core/sim/src/adapters/) has a fake for every adapter and one contract suite each (CORE-128 started). The suites check capabilities are honoured both ways, no event comes from inside a call, each piece of long work has exactly one outcome, fact lists are well formed, the calls that must always work do (`restore`, `clear`, `cancel`, `emit`, `free_mib`, a 4 KB secret), and each adapter's own rules (`Started` first and once, a `Back` key when `back_key` is Yes, `Free` with no store). Not yet checked: timing (`Position` at 1–4 Hz, `Ended` once after real playback), `restore` after a simulated crash, events a suite can't cause, a second `listen` replacing the first, and running the suites on device against the Swift, Kotlin and TypeScript adapters.
 
 ## 2. Interface list
 
@@ -177,7 +202,7 @@ One line per surface family; each surface plan has the full table.
 
 ## 5. Conformance
 
-- Each interface has a **contract test suite** in `core/sim` (CORE-128). Surface teams run it on device in CI or the lab. Examples: `DisplayCaps.restore` is idempotent and works after a simulated crash; `PlayerEngine` emits `Position` at 1–4 Hz and `Ended` exactly once; `SecureStore` round-trips 4 KB values.
+- Each interface has a **contract test suite** in `core/sim` (CORE-128; first suites in [`core/sim/src/adapters/contract.rs`](../../core/sim/src/adapters/contract.rs), see §1.1). Surface teams run it on device in CI or the lab. Examples: `DisplayCaps.restore` is idempotent and works after a simulated crash; `PlayerEngine` emits `Position` at 1–4 Hz and `Ended` exactly once; `SecureStore` round-trips 4 KB values.
 - A surface may not ship a Tier 1 beta until every adapter's contract suite passes or the matrix records the gap ([core/06](06-conformance-and-quality.md)).
 - Adapters report their `capabilities()` in the support bundle so a bug report shows what the core believed.
 

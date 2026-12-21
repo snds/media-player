@@ -71,6 +71,8 @@ Plan 03 named "LG 2021/2024". We add the 2023 OLED because the DTS rule depends 
 
 ## 5. Adapter contract implementation
 
+Generated interfaces to implement (contract v0, CORE-127): TypeScript [`adapters.ts`](../../core/bindings/adapters/ts/adapters.ts), in [`core/bindings/adapters/`](../../core/bindings/adapters/).
+
 One row per interface in [core/05](../core/05-surface-adapter-contract.md).
 
 | Interface | webOS implementation | Notes / limits |

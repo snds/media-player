@@ -286,20 +286,31 @@ fn a_code_that_runs_out_ends_as_expired_by_the_servers_word_or_the_cores_own_cou
     assert_eq!(expired.seconds_left, 0);
 
     // The core's own count, with the server saying nothing at all: every poll is dropped.
+    // 30 s of life (600 ms here), so a slow test machine still gets a poll in before the end:
+    // with 8 s, a poll thread woken late on a busy CI runner saw the code run out before it
+    // ever asked, so there was no NetworkTrouble to see.
     let sim2 = sim(
         (2..200).fold(Conditions::none(), |c, n| c.with_scripted(n, Fault::Drop)),
         1,
-        8,
+        30,
     );
     let tv = Tv::new();
     tv.start(&sim2);
     shown_code(&tv);
+    // Waits for each state as it comes, not for a fixed time. `seen` is written as each change
+    // happens, so the short NetworkTrouble spell can't be missed between two looks.
+    assert!(
+        wait_until(|| tv.seen().contains(&DeviceSignInState::NetworkTrouble)),
+        "never NetworkTrouble: seen {:?}",
+        tv.seen()
+    );
     let expired = tv.wait_for(DeviceSignInState::Expired);
     assert_eq!(expired.problem, Some("DEVICE.CODE_EXPIRED"));
-    assert!(tv.seen().contains(&DeviceSignInState::NetworkTrouble));
     let polled = polls(&sim2);
-    // 8 s of life, 1 s at first and then 2, 4, 8 between tries: never more than a handful.
-    assert!(polled <= 5, "{polled} polls");
+    // Tries 1 s in, then 2, 4, 8 and 8 apart (8 is the most): at 1, 3, 7, 15 and 23 s. The last
+    // wait stops at the code's end, and waking a moment early can bring one more try. A slow
+    // machine only asks later, so never more than 6.
+    assert!(polled <= 6, "{polled} polls");
     std::thread::sleep(SECOND * 10);
     assert_eq!(polls(&sim2), polled, "nothing more is asked");
 }
