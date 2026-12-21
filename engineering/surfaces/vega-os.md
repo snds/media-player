@@ -77,6 +77,8 @@ Messaging between RN and the WebView uses `injectJavaScript` and `window.ReactNa
 
 ## 5. Adapter contract implementation
 
+Generated interfaces to implement (contract v0, CORE-127): TypeScript [`adapters.ts`](../../core/bindings/adapters/ts/adapters.ts), in [`core/bindings/adapters/`](../../core/bindings/adapters/).
+
 Assumes option B. Rows marked (C) change if we fall back to RN-native UI.
 
 | Interface | Vega implementation | Notes / limits |

@@ -1,6 +1,6 @@
-//! The facade list as data, read by the TypeScript generator.
+//! The facade list and the adapter contract as data, read by the TypeScript generator.
 
-use crate::core_facade;
+use crate::{core_adapters, core_facade};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Method {
@@ -36,3 +36,37 @@ macro_rules! describe {
 }
 
 core_facade!(describe);
+
+/// One adapter interface from `core_adapters!` (CORE-127). Types are written as in Rust.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Adapter {
+    pub name: &'static str,
+    pub doc: &'static str,
+    pub methods: &'static [Method],
+}
+
+macro_rules! describe_adapters {
+    ($(
+        $side:ident
+        $(#[doc = $td:literal])*
+        trait $name:ident {
+            $( $(#[doc = $md:literal])* fn $m:ident ( $($a:ident : $at:ty),* ) -> $r:ty ; )*
+        }
+    )*) => {
+        pub const ADAPTERS: &[Adapter] = &[
+            $(Adapter {
+                name: stringify!($name),
+                doc: concat!($($td, "\n"),*),
+                methods: &[$(Method {
+                    name: stringify!($m),
+                    doc: concat!($($md, "\n"),*),
+                    args: &[$((stringify!($a), stringify!($at))),*],
+                    returns: stringify!($r),
+                    is_async_fallible: false,
+                },)*],
+            },)*
+        ];
+    };
+}
+
+core_adapters!(describe_adapters);

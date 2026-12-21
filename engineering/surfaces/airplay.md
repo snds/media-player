@@ -32,6 +32,8 @@ Nothing to ship separately. AirPlay is a system feature of the sender apps. The 
 
 ## 5. Adapter contract implementation
 
+Generated interfaces to implement (contract v0, CORE-127): Swift [`CoreAdapters.swift`](../../core/bindings/adapters/swift/CoreAdapters.swift), in [`core/bindings/adapters/`](../../core/bindings/adapters/).
+
 AirPlay is driven from the sender's adapters. Only the rows that matter are listed.
 
 | Interface | Behaviour |

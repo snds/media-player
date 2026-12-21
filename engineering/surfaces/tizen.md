@@ -73,6 +73,8 @@ Lab TVs must be listed by **DUID** in our distributor certificate (§3).
 
 ## 5. Adapter contract implementation
 
+Generated interfaces to implement (contract v0, CORE-127): TypeScript [`adapters.ts`](../../core/bindings/adapters/ts/adapters.ts), in [`core/bindings/adapters/`](../../core/bindings/adapters/).
+
 | Interface | Tizen implementation | Notes / limits |
 |---|---|---|
 | `PlayerEngine` | **AVPlay** (`webapis.avplay`) is the default ([TVW-031](../../backlog/web.md)). It plays progressive MKV/MP4, HLS and DASH; lists tracks with `getTotalTrackInfo()`; switches audio/text with `setSelectTrack()`. HTML5 `<video>`/MSE is a per-model fallback only. | AVPlay draws video on a plane behind the web layer, so the UI overlays it (A1). Text-track switching does not work for DASH; we use HLS. |

@@ -15,6 +15,7 @@ uniffi::setup_scaffolding!("core_api");
 
 #[macro_use]
 mod macros;
+pub mod adapters;
 mod auth;
 mod device;
 pub mod facade;
@@ -26,6 +27,7 @@ mod report;
 pub mod router;
 pub mod types;
 
+pub use adapters::*;
 pub use auth::{REFRESH_TOKEN_KEY, SecureStore};
 pub use core_api_client::events::{ChannelSettings, EventChannel};
 pub use core_store::{KvStore, KvWrites, SET_ASIDE_PREFIX, set_aside_key};
@@ -94,6 +96,11 @@ pub use types::*;
 ///
 /// 2.14 added the subtitle error codes, at the end (SRV-100): `ErrorCode::SubtitleImageOnly` and
 /// `ErrorCode::SubtitleUnreadable`.
+///
+/// 2.15 added the surface adapter contract v0 (CORE-127): the 15 adapter interfaces from
+/// `core_adapters!` as Swift protocols and Kotlin interfaces the app implements, the
+/// `AdapterEvents` the core hands to them, and their new types. Only additions; `SecureStore`
+/// is unchanged.
 ///
 /// 2.16 added fix match's own refusals, at the end (SRV-055, SRV-056):
 /// `ErrorCode::ItemMoveWouldHideWatchHistory`, `ItemFileHoldsSeveralEpisodes` and
