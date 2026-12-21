@@ -59,6 +59,8 @@ This changes the Linux promise: **Linux v1 is SDR**; HDR arrives via (b) when it
 
 ## 5. Adapter contract implementation
 
+Generated interfaces to implement (contract v0, CORE-127): the Rust traits in [`adapters.rs`](../../core/bindings/api/src/adapters.rs) for the Tauri host, TypeScript [`adapters.ts`](../../core/bindings/adapters/ts/adapters.ts) for the web view, in [`core/bindings/adapters/`](../../core/bindings/adapters/).
+
 Rows identical to [windows.md §5](windows.md) are marked "as Windows".
 
 | Interface | Linux implementation | Notes |

@@ -58,6 +58,8 @@ Every claim the app makes about the device comes from **probes of the decoder, t
 
 ## 5. Adapter contract implementation
 
+Generated interfaces to implement (contract v0, CORE-127): Kotlin [`CoreAdapters.kt`](../../core/bindings/adapters/kotlin/CoreAdapters.kt), in [`core/bindings/adapters/`](../../core/bindings/adapters/).
+
 | Interface | Android TV implementation |
 |---|---|
 | `PlayerEngine` | `Media3Engine` (primary: hardware decode, tunneling where reported, FFmpeg audio extension, dav1d) and `MpvEngine` (VC-1, odd MPEG-2, edge containers). Chosen per file by the core with a logged rule (Wholphin model, [android-jellyfin-clients.md lesson 4](../../research/teardown/decompile/android-jellyfin-clients.md)). Mid-play engine failure falls back once (`AND-062`). |

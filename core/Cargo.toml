@@ -3,6 +3,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "bindings/*", "sim", "sim/server"]
+# Not a crate: the generated adapter interfaces, published for surface teams (CORE-127).
+exclude = ["bindings/adapters"]
 
 [workspace.package]
 version = "0.0.1"

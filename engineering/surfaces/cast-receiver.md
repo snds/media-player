@@ -49,6 +49,8 @@ Three rules:
 
 ## 5. Adapter contract implementation
 
+Generated interfaces to implement (contract v0, CORE-127): TypeScript [`adapters.ts`](../../core/bindings/adapters/ts/adapters.ts), in [`core/bindings/adapters/`](../../core/bindings/adapters/).
+
 The receiver is a tiny surface. It implements only the interfaces that make sense for it. Sender-side behaviour is in each sender's surface file under `CastHandoff`.
 
 | Interface | Cast Web Receiver implementation |
