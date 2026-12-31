@@ -11,8 +11,8 @@
 //!   once its token is checked ([`crate::authn`]).
 //! - **Requests with no token**, requests to the routes open to anyone, and tokens the server doesn't
 //!   know share one budget per address (`limits.anonymous_per_address`), counted by [`guard`].
-//! - **Sign-in, device codes, password checks, event tickets and pairing requests from the local
-//!   network** each have their own limits per address and per account, counted in their handlers on
+//! - **Sign-in, device codes, password checks, passkeys, event tickets and pairing requests from the
+//!   local network** each have their own limits per address and per account, counted in their handlers on
 //!   top of the above. Sign-in's lockout after
 //!   wrong passwords (`mp-auth`, SRV-032) still applies too: that one counts failures, these count tries.
 //! - **Reading media is never counted.** A `GET` or `HEAD` under `/media/` (playlists, segments, a
@@ -163,6 +163,8 @@ pub(crate) enum Limit {
     EventTicketsPerAddress,
     EventTicketsPerAccount,
     PairingRequestsPerAddress,
+    PasskeysPerAddress,
+    PasskeysPerAccount,
 }
 
 impl Limit {
@@ -179,6 +181,8 @@ impl Limit {
             Limit::EventTicketsPerAddress => "event_tickets_per_address",
             Limit::EventTicketsPerAccount => "event_tickets_per_account",
             Limit::PairingRequestsPerAddress => "pairing_requests_per_address",
+            Limit::PasskeysPerAddress => "passkeys_per_address",
+            Limit::PasskeysPerAccount => "passkeys_per_account",
         }
     }
 
@@ -192,6 +196,7 @@ impl Limit {
                 | Limit::PasswordPerAddress
                 | Limit::EventTicketsPerAddress
                 | Limit::PairingRequestsPerAddress
+                | Limit::PasskeysPerAddress
         )
     }
 
@@ -208,6 +213,8 @@ impl Limit {
             Limit::EventTicketsPerAddress => limits.event_tickets_per_address,
             Limit::EventTicketsPerAccount => limits.event_tickets_per_account,
             Limit::PairingRequestsPerAddress => limits.pairing_requests_per_address,
+            Limit::PasskeysPerAddress => limits.passkeys_per_address,
+            Limit::PasskeysPerAccount => limits.passkeys_per_account,
         }
     }
 }

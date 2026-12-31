@@ -23,6 +23,7 @@ mod identity;
 mod items;
 mod jobs;
 mod libraries;
+mod passkeys;
 mod scoped_tokens;
 mod search;
 mod subtitles;
@@ -51,6 +52,7 @@ pub use libraries::{
     ContentFilter, DeletedLibrary, FolderRemoval, FolderRow, LibraryFilter, LibraryRow, NewFolder,
     NewLibrary,
 };
+pub use passkeys::{NewPasskey, PasskeyRemoval, PasskeyRow};
 pub use scoped_tokens::{NewScopedToken, ScopedSessionRow, ScopedTokenRow};
 pub use search::{SearchKind, SearchQuery, score_item};
 pub use subtitles::SubtitleSidecar;

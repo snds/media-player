@@ -6,8 +6,8 @@ use mp_db::{
     CandidateSearch, ContentFilter, ContentRating, Db, DbError, FieldSource, FileMatch, FileRating,
     FixAction, FixMatch, FixMatchError, FolderRemoval, HandSet, HistoryChoice, ItemEdit, ItemFacts,
     ItemField, ItemOutcome, LanRequest, LibraryFilter, MatchTarget, NewDeviceCode, NewFolder,
-    NewJob, NewLibrary, NewStream, ProbedFile, SearchKind, SearchQuery, Sourced, WatchState,
-    now_ms,
+    NewJob, NewLibrary, NewPasskey, NewProfile, NewStream, NewUser, PasskeyRemoval, ProbedFile,
+    SearchKind, SearchQuery, Sourced, WatchState, now_ms,
 };
 
 async fn exercise(db: &Db) {
@@ -312,6 +312,7 @@ async fn exercise(db: &Db) {
     pairing_queue(db).await;
     one_ceiling_rule(db).await;
     scoped_tokens(db).await;
+    passkeys(db).await;
 
     // A scan of part of a folder flags only what's under it (SRV-042): not a sibling folder whose
     // name starts the same, and a `%` or `_` in a name matches only itself.
@@ -2193,6 +2194,121 @@ async fn one_ceiling_rule(db: &Db) {
         search(db, "Gale", SearchKind::Episode, ceiling)
             .await
             .is_empty()
+    );
+}
+
+/// Passkeys (SRV-031): one user handle per account, credential IDs unique across the server, a
+/// counter written only over the state it was read with, and never removing the last way in.
+async fn passkeys(db: &Db) {
+    let user = |name: &str, password: Option<&str>| NewUser {
+        username: name.into(),
+        display_name: name.into(),
+        role: "member".into(),
+        password_hash: password.map(str::to_string),
+        parent_user_id: None,
+    };
+    let profile = || NewProfile {
+        name: "p".into(),
+        all_libraries: true,
+        ..Default::default()
+    };
+    let keyless = db
+        .create_user(user("keyless", None), profile(), None)
+        .await
+        .unwrap()
+        .user;
+    let with_password = db
+        .create_user(user("withpass", Some("hash")), profile(), None)
+        .await
+        .unwrap()
+        .user;
+
+    assert_eq!(db.passkey_user_handle(&keyless.id).await.unwrap(), None);
+    let handle = db
+        .ensure_passkey_user_handle(&keyless.id, "aa11")
+        .await
+        .unwrap();
+    assert_eq!(handle, "aa11");
+    assert_eq!(
+        db.ensure_passkey_user_handle(&keyless.id, "bb22")
+            .await
+            .unwrap(),
+        "aa11",
+        "an account keeps its first handle"
+    );
+    assert_eq!(
+        db.user_for_passkey_handle("aa11").await.unwrap().as_deref(),
+        Some(keyless.id.as_str())
+    );
+
+    fn key<'a>(user_id: &'a str, credential_id: &'a str) -> NewPasskey<'a> {
+        NewPasskey {
+            user_id,
+            credential_id,
+            credential: "s0",
+            name: "Phone",
+        }
+    }
+    let keyless_id = keyless.id.as_str();
+    let with_password_id = with_password.id.as_str();
+    let first = db.insert_passkey(key(keyless_id, "c1")).await.unwrap();
+    let second = db.insert_passkey(key(keyless_id, "c2")).await.unwrap();
+    assert!(matches!(
+        db.insert_passkey(key(with_password_id, "c1")).await,
+        Err(DbError::Conflict)
+    ));
+    let only = db
+        .insert_passkey(key(with_password_id, "c3"))
+        .await
+        .unwrap();
+    assert_eq!(db.passkeys_of(keyless_id).await.unwrap().len(), 2);
+    let found = db.passkey_by_credential("c2").await.unwrap().unwrap();
+    assert_eq!(found.id, second.id);
+    assert_eq!(found.last_used_at_ms, None);
+
+    assert!(
+        db.record_passkey_use(&first.id, "s0", "s1", 42)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !db.record_passkey_use(&first.id, "s0", "s9", 43)
+            .await
+            .unwrap(),
+        "a write over a state that's gone doesn't count"
+    );
+    let used = db.passkey_by_credential("c1").await.unwrap().unwrap();
+    assert_eq!(
+        (used.credential.as_str(), used.last_used_at_ms),
+        ("s1", Some(42))
+    );
+
+    // No password: one passkey must stay. With a password, the last passkey may go.
+    assert_eq!(
+        db.remove_passkey_keeping_a_sign_in(with_password_id, &first.id)
+            .await
+            .unwrap(),
+        PasskeyRemoval::NotFound,
+        "only the account's own"
+    );
+    assert_eq!(
+        db.remove_passkey_keeping_a_sign_in(keyless_id, &first.id)
+            .await
+            .unwrap(),
+        PasskeyRemoval::Removed
+    );
+    assert_eq!(
+        db.remove_passkey_keeping_a_sign_in(keyless_id, &second.id)
+            .await
+            .unwrap(),
+        PasskeyRemoval::LastSignInMethod
+    );
+    assert_eq!(db.passkeys_of(keyless_id).await.unwrap().len(), 1);
+    assert_eq!(
+        db.remove_passkey_keeping_a_sign_in(with_password_id, &only.id)
+            .await
+            .unwrap(),
+        PasskeyRemoval::Removed
     );
 }
 

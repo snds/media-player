@@ -23,6 +23,13 @@ exceptions = [
     { allow = ["CC0-1.0"], crate = "notify" },
     { allow = ["ISC"], crate = "inotify" },
     { allow = ["ISC"], crate = "inotify-sys" },
+    # Passkeys (SRV-031): webauthn-rs and the crates it's made of. MPL-2.0 covers their own files, not
+    # ours. Sean's decision of 2026-12-31; the working assumption is in docs/legal-check-list.md, row 47.
+    { allow = ["MPL-2.0"], crate = "webauthn-rs" },
+    { allow = ["MPL-2.0"], crate = "webauthn-rs-core" },
+    { allow = ["MPL-2.0"], crate = "webauthn-rs-proto" },
+    { allow = ["MPL-2.0"], crate = "webauthn-attestation-ca" },
+    { allow = ["MPL-2.0"], crate = "crypto-glue" },
 ]
 
 # Our own crates have no licence field yet (DR-01).

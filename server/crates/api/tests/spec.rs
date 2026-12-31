@@ -18,6 +18,9 @@ const PUBLIC_ROUTES: &[&str] = &[
     "/api/v1/setup/owner",
     "/api/v1/auth/password",
     "/api/v1/auth/refresh",
+    // SRV-031: signing in with a passkey, begin and finish.
+    "/api/v1/auth/passkey/begin",
+    "/api/v1/auth/passkey/finish",
     "/api/v1/device-codes",
     "/api/v1/device-codes/token",
     // SRV-039: a TV on the local network asks to pair. Only local addresses, only while the server

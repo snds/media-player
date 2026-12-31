@@ -105,7 +105,10 @@ pub use types::*;
 /// 2.16 added fix match's own refusals, at the end (SRV-055, SRV-056):
 /// `ErrorCode::ItemMoveWouldHideWatchHistory`, `ItemFileHoldsSeveralEpisodes` and
 /// `ItemSplitLeavesNoFiles`. The server sent all three as `REQUEST.NOT_ALLOWED` before.
-pub const CORE_ABI: &str = "2.16";
+///
+/// 2.17 added `ErrorCode::AuthPasskeysUnavailable`, `AuthPasskeyCeremonyUnknown`,
+/// `AuthPasskeyRejected` and `AuthLastSignInMethod`, at the end (SRV-031).
+pub const CORE_ABI: &str = "2.17";
 
 /// The facade: the whole public surface, listed once. See `meta` and the binding crates
 /// for what each transport makes of it.

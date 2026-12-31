@@ -1,5 +1,5 @@
-//! Accounts, roles, passwords, tokens and device pairing (SRV-030, SRV-032, SRV-033, SRV-035,
-//! SRV-036). Passkeys and OIDC come later. The threat model is `engineering/server-threat-model.md`.
+//! Accounts, roles, passwords, passkeys, tokens and device pairing (SRV-030, SRV-031, SRV-032,
+//! SRV-033, SRV-035, SRV-036). OIDC comes later. The threat model is `engineering/server-threat-model.md`.
 //!
 //! - [`address_group`]: which addresses count as one caller for limits and lockouts (SRV-262).
 //! - [`policy`]: the one place that says who may do what.
@@ -7,12 +7,14 @@
 //! - [`media_links`]: signed media links for players that can't send a header (SRV-223).
 //! - [`time_windows`]: when a profile may be used, in the server's time zone (SRV-037).
 //! - Scoped tokens for scripts, tools and plugins (SRV-221): [`TokenScope`] and `scoped_tokens`.
+//! - [`passkeys`]: WebAuthn registration and sign-in, and where they can work (SRV-031).
 //! - [`Auth`]: the operations, which the HTTP API calls and which check the policy themselves.
 
 mod address;
 mod cleanup;
 mod device_flow;
 pub mod media_links;
+pub mod passkeys;
 mod pins;
 pub mod policy;
 mod scoped_tokens;
@@ -29,6 +31,9 @@ pub use device_flow::{
 };
 pub use media_links::{
     MEDIA_LINK_LIFE_MS, MEDIA_LINK_PARAMETER, MEDIA_LINK_PREFIX, MediaLinkKeys, MediaTarget,
+};
+pub use passkeys::{
+    PasskeyInfo, PasskeySignIn, PasskeysUnavailable, RelyingParty, StartedCeremony,
 };
 pub use pins::{MAX_PIN_DIGITS, MIN_PIN_DIGITS};
 pub use policy::{
@@ -114,6 +119,22 @@ pub enum AuthError {
         /// Plain-language text.
         message: String,
     },
+    /// Passkeys can't work with this server's settings (SRV-031).
+    #[error("passkeys unavailable: {0:?}")]
+    PasskeysUnavailable(PasskeysUnavailable),
+    /// The passkey ceremony is unknown, used already, out of time, or was begun by someone else.
+    #[error("passkey ceremony unknown")]
+    PasskeyCeremonyUnknown,
+    /// The browser's passkey answer didn't pass. `reason` is a short stable name, such as
+    /// `origin_mismatch` or `signature_counter`, that holds no secret.
+    #[error("passkey refused: {reason}")]
+    PasskeyRejected {
+        /// Why.
+        reason: &'static str,
+    },
+    /// That would leave the account no way to sign in: no password and no other passkey.
+    #[error("last sign-in method")]
+    LastSignInMethod,
     /// A pairing poll came too soon, or is still waiting, or the code is finished.
     #[error("device code: {0:?}")]
     DeviceCode(DeviceCodeProblem),

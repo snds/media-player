@@ -1,4 +1,4 @@
-core-abi 2.16
+core-abi 2.17
 == core_api.swift
 import Foundation
 #if canImport(core_apiFFI)
@@ -3866,6 +3866,10 @@ public enum ErrorCode: UInt16, Equatable, Hashable {
     case itemMoveWouldHideWatchHistory = 109
     case itemFileHoldsSeveralEpisodes = 110
     case itemSplitLeavesNoFiles = 111
+    case authPasskeysUnavailable = 112
+    case authPasskeyCeremonyUnknown = 113
+    case authPasskeyRejected = 114
+    case authLastSignInMethod = 115
 }
 #if compiler(>=6)
 extension ErrorCode: Sendable {}
@@ -3989,6 +3993,10 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
         case 109: return .itemMoveWouldHideWatchHistory
         case 110: return .itemFileHoldsSeveralEpisodes
         case 111: return .itemSplitLeavesNoFiles
+        case 112: return .authPasskeysUnavailable
+        case 113: return .authPasskeyCeremonyUnknown
+        case 114: return .authPasskeyRejected
+        case 115: return .authLastSignInMethod
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -4216,6 +4224,14 @@ public struct FfiConverterTypeErrorCode: FfiConverterRustBuffer {
             writeInt(&buf, Int32(110))
         case .itemSplitLeavesNoFiles:
             writeInt(&buf, Int32(111))
+        case .authPasskeysUnavailable:
+            writeInt(&buf, Int32(112))
+        case .authPasskeyCeremonyUnknown:
+            writeInt(&buf, Int32(113))
+        case .authPasskeyRejected:
+            writeInt(&buf, Int32(114))
+        case .authLastSignInMethod:
+            writeInt(&buf, Int32(115))
         }
     }
 }
