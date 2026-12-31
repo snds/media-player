@@ -123,6 +123,10 @@ fn decision(operation: &str) -> Option<Decision> {
         | "list_user_profiles"
         | "create_user_profile"
         | "change_password"
+        | "list_passkeys"
+        | "begin_passkey_registration"
+        | "finish_passkey_registration"
+        | "remove_passkey"
         | "get_server_health"
         | "list_scoped_tokens"
         | "create_scoped_token"
@@ -143,6 +147,8 @@ fn decision(operation: &str) -> Option<Decision> {
         | "get_setup_status"
         | "create_owner"
         | "sign_in_with_password"
+        | "begin_passkey_sign_in"
+        | "finish_passkey_sign_in"
         | "refresh_tokens"
         | "start_device_code"
         | "poll_device_code"
@@ -634,6 +640,13 @@ fn sample_body(operation: &str, file_id: &str) -> Option<Value> {
         "create_scoped_token" => json!({"name": "x", "scopes": ["library_read"]}),
         "push_sync_events" => json!({"events": []}),
         "confirm_password" => json!({"password": "wrong"}),
+        "begin_passkey_sign_in" => json!({}),
+        "finish_passkey_registration" => {
+            json!({"ceremony_id": "mpk_x", "name": "x", "credential": {}})
+        }
+        "finish_passkey_sign_in" => json!({
+            "ceremony_id": "mpk_x", "credential": {}, "device_name": "x", "platform": "web",
+        }),
         "change_password" => {
             json!({"current_password": "wrong", "new_password": "a new long passphrase"})
         }

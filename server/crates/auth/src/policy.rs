@@ -145,6 +145,8 @@ pub enum Permission {
     ManageOwnDevices,
     /// Change this account's own password.
     ChangeOwnPassword,
+    /// Add, list and remove this account's own passkeys (SRV-031).
+    ManageOwnPasskeys,
     /// Add profiles to this account, including child profiles.
     ManageOwnProfiles,
     /// Start a scan of a library, and nothing else about libraries (SRV-221). Kept apart from
@@ -159,7 +161,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission.
-    pub const ALL: [Permission; 19] = [
+    pub const ALL: [Permission; 20] = [
         Permission::ManageOwnership,
         Permission::ManageUsers,
         Permission::ManageServer,
@@ -175,6 +177,7 @@ impl Permission {
         Permission::UseOwnSession,
         Permission::ManageOwnDevices,
         Permission::ChangeOwnPassword,
+        Permission::ManageOwnPasskeys,
         Permission::ManageOwnProfiles,
         Permission::ScanLibraries,
         Permission::ViewPlayback,
@@ -199,6 +202,7 @@ impl Permission {
             Permission::UseOwnSession => "use_own_session",
             Permission::ManageOwnDevices => "manage_own_devices",
             Permission::ChangeOwnPassword => "change_own_password",
+            Permission::ManageOwnPasskeys => "manage_own_passkeys",
             Permission::ManageOwnProfiles => "manage_own_profiles",
             Permission::ScanLibraries => "scan_libraries",
             Permission::ViewPlayback => "view_playback",
@@ -229,7 +233,7 @@ pub fn role_allows(role: Role, permission: Permission) -> bool {
         P::EditMetadata => matches!(role, R::Owner | R::Admin | R::Curator),
         P::BrowseLibraries | P::SyncOwnProfile => !matches!(role, R::Automation),
         P::UseOwnSession => true,
-        P::ManageOwnDevices | P::ChangeOwnPassword => matches!(
+        P::ManageOwnDevices | P::ChangeOwnPassword | P::ManageOwnPasskeys => matches!(
             role,
             R::Owner | R::Admin | R::Curator | R::Member | R::Guest
         ),
@@ -696,6 +700,7 @@ mod tests {
             (P::UseOwnSession, [1, 1, 1, 1, 1, 1, 1, 1]),
             (P::ManageOwnDevices, [1, 1, 1, 1, 1, 0, 0, 0]),
             (P::ChangeOwnPassword, [1, 1, 1, 1, 1, 0, 0, 0]),
+            (P::ManageOwnPasskeys, [1, 1, 1, 1, 1, 0, 0, 0]),
             (P::ManageOwnProfiles, [1, 1, 1, 1, 0, 0, 0, 0]),
             (P::ScanLibraries, [1, 1, 0, 0, 0, 0, 0, 0]),
             (P::ViewPlayback, [1, 1, 0, 0, 0, 0, 0, 0]),

@@ -96,7 +96,7 @@ impl TokenSet {
     }
 
     /// A `200` with these tokens, as JSON and, when asked for, a cookie.
-    fn respond(tokens: IssuedTokens, cookie: Option<Keep>) -> Response {
+    pub(crate) fn respond(tokens: IssuedTokens, cookie: Option<Keep>) -> Response {
         let (set, cookies) = Self::delivered(tokens, cookie);
         if cookies.is_empty() {
             Json(set).into_response()

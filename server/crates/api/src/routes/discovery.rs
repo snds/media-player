@@ -36,7 +36,8 @@ pub(crate) struct ServerDiscovery {
     pub api_versions: Vec<String>,
     /// Exact version of the API spec.
     pub spec_version: String,
-    /// Sign-in methods on offer. Empty until the server has an owner. Clients must ignore unknown
+    /// Sign-in methods on offer: `password`, `device_code`, and `passkey` when `server.public_url`
+    /// lets a browser use one. Empty until the server has an owner. Clients must ignore unknown
     /// values.
     pub auth_methods: Vec<String>,
 }
@@ -72,7 +73,13 @@ fn server_discovery(state: &AppState) -> ServerDiscovery {
         api_versions: vec![API_VERSION.to_string()],
         spec_version: crate::SPEC_VERSION.to_string(),
         auth_methods: if state.setup.has_owner() {
-            vec!["password".to_string(), "device_code".to_string()]
+            let mut methods = vec!["password".to_string(), "device_code".to_string()];
+            // Only where a browser could use one (SRV-031).
+            let public_url = state.config.get().public_url.clone();
+            if mp_auth::RelyingParty::for_public_url(public_url.as_deref()).is_ok() {
+                methods.push("passkey".to_string());
+            }
+            methods
         } else {
             Vec::new()
         },

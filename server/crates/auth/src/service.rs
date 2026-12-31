@@ -87,6 +87,7 @@ pub struct Auth {
     decoy_hash: Arc<OnceCell<String>>,
     media_links: Arc<MediaLinkKeys>,
     zone: ServerZone,
+    pub(crate) ceremonies: Arc<crate::passkeys::Ceremonies>,
 }
 
 pub(crate) fn invalid(field: &'static str, code: &'static str, message: String) -> AuthError {
@@ -147,7 +148,7 @@ pub(crate) fn check_new_password(password: &str, username: &str) -> Result<(), A
     Ok(())
 }
 
-fn clean_device(device: &DeviceInfo) -> Result<DeviceInfo, AuthError> {
+pub(crate) fn clean_device(device: &DeviceInfo) -> Result<DeviceInfo, AuthError> {
     Ok(DeviceInfo {
         name: clean_name("device_name", &device.name)?,
         platform: clean_name("platform", &device.platform)?,
@@ -199,6 +200,7 @@ impl Auth {
             decoy_hash: Arc::new(OnceCell::new()),
             media_links: Arc::new(MediaLinkKeys::new()),
             zone: ServerZone::system(),
+            ceremonies: Arc::new(crate::passkeys::Ceremonies::new()),
         }
     }
 
@@ -437,7 +439,7 @@ impl Auth {
         })
     }
 
-    async fn profile_for_sign_in(
+    pub(crate) async fn profile_for_sign_in(
         &self,
         user: &UserRow,
         profile_id: Option<&str>,

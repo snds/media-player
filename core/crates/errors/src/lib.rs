@@ -373,6 +373,16 @@ macro_rules! error_catalogue {
             // it with none. The fix: leave at least one file, or set the item's title, year or IDs
             // instead. Sent from a `409`.
             ItemSplitLeavesNoFiles = 111, "ITEM.SPLIT_LEAVES_NO_FILES", ServerProblem, Warn, false, FixInput, Admin;
+
+            // Passkeys (SRV-031). The server has no address a browser would allow passkeys on
+            // (`server.public_url` unset, an IP address, or plain HTTP off localhost); `detail` says
+            // which. The ceremony ran out, was used, or was begun elsewhere: start again. The
+            // passkey's answer failed a check, such as the origin or the signature counter. The
+            // account's last way to sign in can't be removed.
+            AuthPasskeysUnavailable = 112, "AUTH.PASSKEYS_UNAVAILABLE", ServerProblem, Blocking, false, AskAdmin, Everyone;
+            AuthPasskeyCeremonyUnknown = 113, "AUTH.PASSKEY_CEREMONY_UNKNOWN", ServerProblem, Blocking, true, Retry, Everyone;
+            AuthPasskeyRejected = 114, "AUTH.PASSKEY_REJECTED", ServerProblem, Blocking, false, Retry, Everyone;
+            AuthLastSignInMethod = 115, "AUTH.LAST_SIGN_IN_METHOD", ServerProblem, Warn, false, None, Everyone;
         }
     };
 }
